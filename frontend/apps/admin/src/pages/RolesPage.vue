@@ -14,8 +14,9 @@ import {
   roleCodeError,
   roleNameError,
 } from '@yunhefc/shared';
+import { usePagedFeed } from '@yunhefc/shared/use-paged-feed';
 import { ElMessage, ElMessageBox } from 'element-plus';
-import { computed, onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref, watch } from 'vue';
 
 import { api } from '../api/client';
 import { useSessionStore } from '../stores/session';
@@ -50,18 +51,46 @@ const error = ref('');
 const saving = ref(false);
 let requestSeq = 0;
 
-const userRows = ref<UserSummary[]>([]);
-const userTotal = ref(0);
-const userPage = ref(1);
-const userPageSize = ref(10);
 const keyword = ref('');
 const statusFilter = ref<string | undefined>(undefined);
-const usersLoading = ref(false);
-const usersError = ref('');
 const selectedUserId = ref<number | null>(null);
 const checkedRoleIds = ref<number[]>([]);
 const savingUserRoles = ref(false);
-let userRequestSeq = 0;
+
+/** 筛选 token：key 变更触发清空重取；fetchPage 读 live 筛选。 */
+function usersKey(): string {
+  return `${keyword.value.trim()}|${statusFilter.value ?? ''}`;
+}
+
+const usersFeed = usePagedFeed<UserSummary>({
+  fetchPage: ({ page, pageSize }) => {
+    const query: QueryParams = { page, pageSize };
+    const trimmed = keyword.value.trim();
+    if (trimmed) {
+      query.keyword = trimmed;
+    }
+    if (statusFilter.value !== undefined && statusFilter.value !== '') {
+      query.status = Number(statusFilter.value);
+    }
+    return api.get<Page<UserSummary>>('/users', { query });
+  },
+  initialKey: usersKey(),
+  errorText: '加载失败，请稍后重试',
+});
+const {
+  items: userRows,
+  total: userTotal,
+  page: userPage,
+  pageSize: userPageSize,
+  loading: usersLoading,
+  error: usersError,
+} = usersFeed;
+// 新一页数据提交后，选中用户不在当前页时清空编辑器。
+watch(userRows, (items) => {
+  if (selectedUserId.value !== null && !items.some((user) => user.id === selectedUserId.value)) {
+    selectedUserId.value = null;
+  }
+});
 
 const selectedUser = computed(
   () => userRows.value.find((user) => user.id === selectedUserId.value) ?? null,
@@ -317,58 +346,26 @@ function roleIdsFor(codes: readonly string[]): number[] {
   return roles.value.filter((role) => codes.includes(role.code)).map((role) => role.id);
 }
 
-async function loadUsers(): Promise<void> {
-  if (!canManage.value) {
+function searchUsers(): void {
+  const key = usersKey();
+  if (usersFeed.key.value !== key) {
+    usersFeed.setKey(key);
     return;
   }
-  const seq = ++userRequestSeq;
-  usersLoading.value = true;
-  usersError.value = '';
-  try {
-    const query: QueryParams = { page: userPage.value, pageSize: userPageSize.value };
-    const trimmed = keyword.value.trim();
-    if (trimmed) {
-      query.keyword = trimmed;
-    }
-    if (statusFilter.value !== undefined && statusFilter.value !== '') {
-      query.status = Number(statusFilter.value);
-    }
-    const result = await api.get<Page<UserSummary>>('/users', { query });
-    if (seq !== userRequestSeq) {
-      return;
-    }
-    userRows.value = result.items;
-    userTotal.value = result.total;
-    if (
-      selectedUserId.value !== null &&
-      !result.items.some((user) => user.id === selectedUserId.value)
-    ) {
-      selectedUserId.value = null;
-    }
-  } catch (caught) {
-    if (seq !== userRequestSeq) {
-      return;
-    }
-    usersError.value = isApiError(caught) ? caught.message : '加载失败，请稍后重试';
-  } finally {
-    if (seq === userRequestSeq) {
-      usersLoading.value = false;
-    }
+  // 同条件重搜：回第 1 页刷新（setKey 同 key no-op）。
+  if (usersFeed.page.value === 1) {
+    void usersFeed.reload();
+  } else {
+    void usersFeed.setPage(1);
   }
 }
 
-function searchUsers(): void {
-  userPage.value = 1;
-  void loadUsers();
+function onUserPageChange(next: number): void {
+  void usersFeed.setPage(next);
 }
 
-function onUserPageChange(): void {
-  void loadUsers();
-}
-
-function onUserPageSizeChange(): void {
-  userPage.value = 1;
-  void loadUsers();
+function onUserPageSizeChange(next: number): void {
+  void usersFeed.setPageSize(next);
 }
 
 function selectUser(user: UserSummary): void {
@@ -445,7 +442,7 @@ function reportUserRoleError(caught: unknown): void {
   }
   if (isApiError(caught) && caught.code === ERROR_CODES.NOT_FOUND) {
     ElMessage.warning('用户不存在，已刷新列表');
-    void loadUsers();
+    void usersFeed.reload();
     return;
   }
   ElMessage.error(isApiError(caught) ? caught.message : '操作失败，请稍后重试');
@@ -487,7 +484,7 @@ async function saveUserRoles(): Promise<void> {
 onMounted(() => {
   void load();
   if (canManage.value) {
-    void loadUsers();
+    void usersFeed.reload();
   }
 });
 </script>
@@ -600,7 +597,7 @@ onMounted(() => {
         :closable="false"
         show-icon
       >
-        <el-button size="small" @click="loadUsers">重试</el-button>
+        <el-button size="small" @click="usersFeed.reload()">重试</el-button>
       </el-alert>
 
       <el-form class="user-filters" :inline="true" @submit.prevent="searchUsers">
@@ -661,8 +658,8 @@ onMounted(() => {
 
       <div class="table-footer">
         <el-pagination
-          v-model:current-page="userPage"
-          v-model:page-size="userPageSize"
+          :current-page="userPage"
+          :page-size="userPageSize"
           background
           layout="total, sizes, prev, pager, next"
           :total="userTotal"

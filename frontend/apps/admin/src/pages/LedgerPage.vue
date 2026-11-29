@@ -12,6 +12,7 @@ import type {
   PlayerAdmin,
 } from '@yunhefc/shared';
 import { formatAmount, formatDateTime } from '@yunhefc/shared';
+import { usePagedFeed } from '@yunhefc/shared/use-paged-feed';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { computed, onMounted, reactive, ref } from 'vue';
 
@@ -72,22 +73,28 @@ interface ActivityOption {
 const session = useSessionStore();
 const canManage = computed(() => hasPermission(session.permissions, LEDGER_MANAGE_ANY));
 
-const rows = ref<LedgerEntry[]>([]);
-const total = ref(0);
-const page = ref(1);
-const pageSize = ref(10);
+const entriesFeed = usePagedFeed<LedgerEntry>({
+  fetchPage: ({ page, pageSize }) =>
+    api.get<Page<LedgerEntry>>('/ledger/entries', {
+      query: {
+        ...buildFilterQuery(),
+        keyword: keyword.value.trim(),
+        page,
+        pageSize,
+      },
+    }),
+  errorText: '加载失败，请稍后重试',
+});
+const { items: rows, total, page, pageSize, loading, error } = entriesFeed;
 const typeFilter = ref('');
 const categoryFilter = ref('');
 const playerFilter = ref('');
 const activityFilter = ref('');
 const dateRange = ref<[string, string] | null>(null);
 const keyword = ref('');
-const loading = ref(false);
-const error = ref('');
 const summary = ref<LedgerSummary>({ income: 0, expense: 0, balance: 0 });
 const summaryLoading = ref(false);
 const summaryError = ref('');
-let entrySeq = 0;
 let summarySeq = 0;
 
 const activeCategories = ref<LedgerCategory[]>([]);
@@ -193,36 +200,6 @@ function buildFilterQuery(): QueryParams {
   return query;
 }
 
-async function loadEntries(): Promise<void> {
-  const seq = ++entrySeq;
-  loading.value = true;
-  error.value = '';
-  try {
-    const result = await api.get<Page<LedgerEntry>>('/ledger/entries', {
-      query: {
-        ...buildFilterQuery(),
-        keyword: keyword.value.trim(),
-        page: page.value,
-        pageSize: pageSize.value,
-      },
-    });
-    if (seq !== entrySeq) {
-      return;
-    }
-    rows.value = result.items;
-    total.value = result.total;
-  } catch (caught) {
-    if (seq !== entrySeq) {
-      return;
-    }
-    error.value = describeError(caught, '加载失败，请稍后重试');
-  } finally {
-    if (seq === entrySeq) {
-      loading.value = false;
-    }
-  }
-}
-
 async function loadSummary(): Promise<void> {
   const seq = ++summarySeq;
   summaryLoading.value = true;
@@ -247,8 +224,13 @@ async function loadSummary(): Promise<void> {
   }
 }
 
-async function refreshAll(): Promise<void> {
-  await Promise.all([loadEntries(), loadSummary()]);
+/** 汇总与流水并行刷新；fromFirstPage 时流水回第 1 页（筛选变更口径）。 */
+async function refreshAll(fromFirstPage = false): Promise<void> {
+  const entries =
+    fromFirstPage && entriesFeed.page.value !== 1
+      ? entriesFeed.setPage(1)
+      : entriesFeed.reload();
+  await Promise.all([entries, loadSummary()]);
 }
 
 async function loadCategories(): Promise<void> {
@@ -324,8 +306,7 @@ async function loadActivities(): Promise<void> {
 }
 
 function onFilterChange(): void {
-  page.value = 1;
-  void refreshAll();
+  void refreshAll(true);
 }
 
 function onTypeFilterChange(): void {
@@ -351,17 +332,15 @@ function resetFilters(): void {
   activityFilter.value = '';
   dateRange.value = null;
   keyword.value = '';
-  page.value = 1;
-  void refreshAll();
+  void refreshAll(true);
 }
 
-function onPageChange(): void {
-  void loadEntries();
+function onPageChange(next: number): void {
+  void entriesFeed.setPage(next);
 }
 
-function onSizeChange(): void {
-  page.value = 1;
-  void loadEntries();
+function onSizeChange(next: number): void {
+  void entriesFeed.setPageSize(next);
 }
 
 // ---------------------------------------------------------------- entry form
@@ -457,9 +436,8 @@ async function submitEntry(): Promise<void> {
         idempotencyKey: newIdempotencyKey(),
       });
       entryDialog.visible = false;
-      page.value = 1;
       ElMessage.success('流水已新增');
-      await refreshAll();
+      await refreshAll(true);
       return;
     }
     const target = entryDialog.entry;
@@ -511,10 +489,11 @@ async function deleteEntry(row: LedgerEntry): Promise<void> {
       },
     );
     ElMessage.success('流水已删除');
-    if (rows.value.length === 1 && page.value > 1) {
-      page.value -= 1;
-    }
-    await refreshAll();
+    const entries =
+      rows.value.length === 1 && page.value > 1
+        ? entriesFeed.setPage(page.value - 1)
+        : entriesFeed.reload();
+    await Promise.all([entries, loadSummary()]);
   } catch (caught) {
     if (isVersionConflict(caught)) {
       ElMessage.error('已被他人修改，请刷新后重试');
@@ -808,7 +787,7 @@ onMounted(() => {
       :closable="false"
       show-icon
     >
-      <el-button size="small" @click="loadEntries">重试</el-button>
+      <el-button size="small" @click="entriesFeed.reload()">重试</el-button>
     </el-alert>
 
     <el-table v-loading="loading" :data="rows" empty-text="暂无流水" stripe>
@@ -853,8 +832,8 @@ onMounted(() => {
 
     <div class="table-footer">
       <el-pagination
-        v-model:current-page="page"
-        v-model:page-size="pageSize"
+        :current-page="page"
+        :page-size="pageSize"
         background
         layout="total, sizes, prev, pager, next"
         :total="total"

@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import type { QueryParams } from '@yunhefc/api-client';
-import { isApiError } from '@yunhefc/api-client';
 import type { AuditLog, Page } from '@yunhefc/shared';
 import {
   AUDIT_ACTION_TEXT,
@@ -10,6 +9,7 @@ import {
   formatDateTime,
   isEmptySnapshot,
 } from '@yunhefc/shared';
+import { usePagedFeed } from '@yunhefc/shared/use-paged-feed';
 import { onMounted, reactive, ref } from 'vue';
 
 import { api } from '../api/client';
@@ -42,16 +42,28 @@ function emptyFilters(): AuditFilters {
 }
 
 const filters = reactive<AuditFilters>(emptyFilters());
-const rows = ref<AuditLog[]>([]);
-const total = ref(0);
-const page = ref(1);
-const pageSize = ref(10);
-const loading = ref(false);
-const error = ref('');
-let requestSeq = 0;
 
-function buildQuery(): QueryParams {
-  const query: QueryParams = { page: page.value, pageSize: pageSize.value };
+/** 筛选 token：key 变更触发清空重取；fetchPage 读 live 筛选。 */
+function filtersKey(): string {
+  return [
+    filters.range ? `${filters.range[0].toISOString()}~${filters.range[1].toISOString()}` : '',
+    filters.actor.trim(),
+    filters.action ?? '',
+    filters.targetType ?? '',
+    filters.targetId ?? '',
+  ].join('|');
+}
+
+const listFeed = usePagedFeed<AuditLog>({
+  fetchPage: ({ page, pageSize }) =>
+    api.get<Page<AuditLog>>('/audit-logs', { query: buildQuery(page, pageSize) }),
+  initialKey: filtersKey(),
+  errorText: '加载失败，请稍后重试',
+});
+const { items: rows, total, page, pageSize, loading, error } = listFeed;
+
+function buildQuery(page: number, pageSize: number): QueryParams {
+  const query: QueryParams = { page, pageSize };
   const actor = filters.actor.trim();
   if (actor) {
     query.actor = actor;
@@ -72,47 +84,40 @@ function buildQuery(): QueryParams {
   return query;
 }
 
-async function load(): Promise<void> {
-  const seq = ++requestSeq;
-  loading.value = true;
-  error.value = '';
-  try {
-    const result = await api.get<Page<AuditLog>>('/audit-logs', { query: buildQuery() });
-    if (seq !== requestSeq) {
-      return;
-    }
-    rows.value = result.items;
-    total.value = result.total;
-  } catch (caught) {
-    if (seq !== requestSeq) {
-      return;
-    }
-    error.value = isApiError(caught) ? caught.message : '加载失败，请稍后重试';
-  } finally {
-    if (seq === requestSeq) {
-      loading.value = false;
-    }
+/** 写后刷新：默认重取当前页；fromFirstPage 回第 1 页。 */
+async function reloadList(fromFirstPage = false): Promise<void> {
+  if (fromFirstPage && listFeed.page.value !== 1) {
+    await listFeed.setPage(1);
+    return;
   }
+  await listFeed.reload();
+}
+
+/** 筛选变更：key 变更清空重取第 1 页；同 key 仍回第 1 页刷新（与旧口径一致）。 */
+async function applyFiltersKey(): Promise<void> {
+  const key = filtersKey();
+  if (listFeed.key.value !== key) {
+    listFeed.setKey(key);
+    return;
+  }
+  await reloadList(true);
 }
 
 function search(): void {
-  page.value = 1;
-  void load();
+  void applyFiltersKey();
 }
 
 function resetFilters(): void {
   Object.assign(filters, emptyFilters());
-  page.value = 1;
-  void load();
+  void applyFiltersKey();
 }
 
-function onPageChange(): void {
-  void load();
+function onPageChange(next: number): void {
+  void listFeed.setPage(next);
 }
 
-function onSizeChange(): void {
-  page.value = 1;
-  void load();
+function onSizeChange(next: number): void {
+  void listFeed.setPageSize(next);
 }
 
 /** 展开行只渲染非空快照；两者都为空时显示「无变更快照」。 */
@@ -138,7 +143,9 @@ function actorText(row: AuditLog): string {
   return row.actor.id !== null ? `用户 #${row.actor.id}` : '系统';
 }
 
-onMounted(load);
+onMounted(() => {
+  void listFeed.reload();
+});
 </script>
 
 <template>
@@ -158,7 +165,7 @@ onMounted(load);
       :closable="false"
       show-icon
     >
-      <el-button size="small" @click="load">重试</el-button>
+      <el-button size="small" @click="listFeed.reload()">重试</el-button>
     </el-alert>
 
     <el-form class="audit-filters" :inline="true" @submit.prevent="search">
@@ -273,8 +280,8 @@ onMounted(load);
 
     <div class="table-footer">
       <el-pagination
-        v-model:current-page="page"
-        v-model:page-size="pageSize"
+        :current-page="page"
+        :page-size="pageSize"
         background
         layout="total, sizes, prev, pager, next"
         :total="total"

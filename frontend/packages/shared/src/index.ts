@@ -14,6 +14,7 @@ export * from './ledger';
 export * from './lineup';
 export * from './match';
 export * from './notification';
+export * from './paged-feed';
 export * from './player';
 export * from './role';
 export * from './settings';

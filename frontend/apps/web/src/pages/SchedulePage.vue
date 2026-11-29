@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { isApiError } from '@yunhefc/api-client';
 import type { MatchSummary, Page } from '@yunhefc/shared';
+import { usePagedFeed } from '@yunhefc/shared/use-paged-feed';
 import { Button, Empty, Loading, Pagination, Popup } from 'vant';
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { LocationQuery } from 'vue-router';
@@ -30,46 +30,23 @@ const appliedQuery = ref<ScheduleQuery>(parseScheduleQuery(route.query));
 const form = ref<ScheduleForm>(toScheduleForm(appliedQuery.value));
 /** 最近一次由 URL 决定的表单快照；用于区分用户编辑与程序性回写。 */
 let appliedForm: ScheduleForm = { ...form.value };
-const rows = ref<MatchSummary[]>([]);
-const total = ref(0);
-const loading = ref(true);
-const error = ref('');
+/** URL 是筛选与分页的唯一事实源；fetchPage 读 appliedQuery，页码由响应回写 feed。 */
+const listFeed = usePagedFeed<MatchSummary>({
+  fetchPage: () =>
+    api.get<Page<MatchSummary>>('/matches', { query: toMatchListQuery(appliedQuery.value) }),
+  errorText: '加载失败，请稍后重试',
+});
+const { items: rows, total, loading, error } = listFeed;
 const drawerOpen = ref(false);
 const mobileQuery = window.matchMedia('(max-width: 760px)');
 const isMobile = ref(mobileQuery.matches);
 const AUTO_SEARCH_DELAY = 300;
-let requestSeq = 0;
 let autoSearchTimer: number | undefined;
 
 function syncViewport(event: MediaQueryListEvent): void {
   isMobile.value = event.matches;
   if (!isMobile.value) {
     drawerOpen.value = false;
-  }
-}
-
-async function load(): Promise<void> {
-  const seq = ++requestSeq;
-  loading.value = true;
-  error.value = '';
-  try {
-    const result = await api.get<Page<MatchSummary>>('/matches', {
-      query: toMatchListQuery(appliedQuery.value),
-    });
-    if (seq !== requestSeq) {
-      return;
-    }
-    rows.value = result.items;
-    total.value = result.total;
-  } catch (caught) {
-    if (seq !== requestSeq) {
-      return;
-    }
-    error.value = isApiError(caught) ? caught.message : '加载失败，请稍后重试';
-  } finally {
-    if (seq === requestSeq) {
-      loading.value = false;
-    }
   }
 }
 
@@ -144,7 +121,7 @@ watch(
     const nextForm = toScheduleForm(appliedQuery.value);
     appliedForm = nextForm;
     form.value = { ...nextForm };
-    void load();
+    void listFeed.reload();
   },
   { immediate: true },
 );
@@ -207,7 +184,7 @@ onBeforeUnmount(() => {
 
     <div v-else-if="error" class="state">
       <p class="muted">{{ error }}</p>
-      <Button size="small" type="primary" @click="load()">重试</Button>
+      <Button size="small" type="primary" @click="listFeed.reload()">重试</Button>
     </div>
 
     <div v-else-if="rows.length === 0" class="state schedule-empty">

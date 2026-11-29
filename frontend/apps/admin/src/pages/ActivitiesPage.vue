@@ -20,6 +20,7 @@ import {
   activityStatusDisabledReason,
   formatDateTime,
 } from '@yunhefc/shared';
+import { usePagedFeed } from '@yunhefc/shared/use-paged-feed';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 
@@ -85,16 +86,34 @@ const STATUS_CANCELLED: ActivityStatus = 3;
 const session = useSessionStore();
 const canManage = computed(() => hasPermission(session.permissions, ACTIVITY_MANAGE_ANY));
 
-const rows = ref<ActivityAdmin[]>([]);
-const total = ref(0);
-const page = ref(1);
-const pageSize = ref(10);
 const typeFilter = ref('');
 const statusFilter = ref('');
 const dateRange = ref<[string, string] | null>(null);
-const loading = ref(false);
-const error = ref('');
-let requestSeq = 0;
+
+/** 筛选 token：key 变更触发清空重取；fetchPage 读 live 筛选。 */
+function filtersKey(): string {
+  return `${typeFilter.value}|${statusFilter.value}|${dateRange.value ? dateRange.value.join('~') : ''}`;
+}
+
+const listFeed = usePagedFeed<ActivityAdmin>({
+  fetchPage: ({ page, pageSize }) => {
+    const query: QueryParams = { page, pageSize };
+    if (!isBlank(typeFilter.value)) {
+      query.type = Number(typeFilter.value);
+    }
+    if (!isBlank(statusFilter.value)) {
+      query.status = Number(statusFilter.value);
+    }
+    if (dateRange.value) {
+      query.startDate = dateRange.value[0];
+      query.endDate = dateRange.value[1];
+    }
+    return api.get<Page<ActivityAdmin>>('/activities', { query });
+  },
+  initialKey: filtersKey(),
+  errorText: '加载失败，请稍后重试',
+});
+const { items: rows, total, page, pageSize, loading, error } = listFeed;
 
 const hasActiveFilters = computed(
   () => !isBlank(typeFilter.value) || !isBlank(statusFilter.value) || dateRange.value !== null,
@@ -133,15 +152,23 @@ const cancelReason = ref('');
 const rosterDrawer = reactive({
   visible: false,
   activity: null as ActivityAdmin | null,
-  rows: [] as ActivitySignupRow[],
-  total: 0,
-  page: 1,
-  pageSize: 10,
-  loading: false,
-  error: '',
   busy: false,
 });
-let rosterSeq = 0;
+const rosterFeed = usePagedFeed<ActivitySignupRow>({
+  fetchPage: ({ key, page, pageSize }) =>
+    api.get<Page<ActivitySignupRow>>(`/activities/${Number(key)}/signups`, {
+      query: { page, pageSize },
+    }),
+  errorText: '名单加载失败，请稍后重试',
+});
+const {
+  items: rosterRows,
+  total: rosterTotal,
+  page: rosterPage,
+  pageSize: rosterPageSize,
+  loading: rosterLoading,
+  error: rosterError,
+} = rosterFeed;
 
 const actionBusy = ref<string | null>(null);
 
@@ -207,63 +234,32 @@ function fillForm(activity: ActivityAdmin): void {
   imagePreviews.value = activity.locationImageUrls.map(displayableImageUrl);
 }
 
-async function load(): Promise<void> {
-  const seq = ++requestSeq;
-  loading.value = true;
-  error.value = '';
-  try {
-    const query: QueryParams = {
-      page: page.value,
-      pageSize: pageSize.value,
-    };
-    if (!isBlank(typeFilter.value)) {
-      query.type = Number(typeFilter.value);
-    }
-    if (!isBlank(statusFilter.value)) {
-      query.status = Number(statusFilter.value);
-    }
-    if (dateRange.value) {
-      query.startDate = dateRange.value[0];
-      query.endDate = dateRange.value[1];
-    }
-    const result = await api.get<Page<ActivityAdmin>>('/activities', { query });
-    if (seq !== requestSeq) {
-      return;
-    }
-    rows.value = result.items;
-    total.value = result.total;
-  } catch (caught) {
-    if (seq !== requestSeq) {
-      return;
-    }
-    error.value = describeError(caught, '加载失败，请稍后重试');
-  } finally {
-    if (seq === requestSeq) {
-      loading.value = false;
-    }
+/** 写后刷新：默认重取当前页；fromFirstPage 回第 1 页（新建活动排首位）。 */
+async function reloadList(fromFirstPage = false): Promise<void> {
+  if (fromFirstPage && listFeed.page.value !== 1) {
+    await listFeed.setPage(1);
+    return;
   }
+  await listFeed.reload();
 }
 
 function onFilterChange(): void {
-  page.value = 1;
-  void load();
+  listFeed.setKey(filtersKey());
 }
 
 function resetFilters(): void {
   typeFilter.value = '';
   statusFilter.value = '';
   dateRange.value = null;
-  page.value = 1;
-  void load();
+  listFeed.setKey(filtersKey());
 }
 
-function onPageChange(): void {
-  void load();
+function onPageChange(next: number): void {
+  void listFeed.setPage(next);
 }
 
-function onSizeChange(): void {
-  page.value = 1;
-  void load();
+function onSizeChange(next: number): void {
+  void listFeed.setPageSize(next);
 }
 
 async function fetchAuthoritative(id: number): Promise<ActivityAdmin> {
@@ -442,14 +438,14 @@ async function reportWriteError(
     activityDialog.visible = false;
     cancelDialog.visible = false;
     ElMessage.error('已被他人修改，请刷新后重试');
-    await load();
+    await reloadList();
     return;
   }
   if (isApiError(caught) && caught.code === ERROR_CODES.ACTIVITY_STATE_CONFLICT) {
     activityDialog.visible = false;
     cancelDialog.visible = false;
     ElMessage.error(caught.message);
-    await load();
+    await reloadList();
     return;
   }
   const message = describeError(caught, '操作失败，请稍后重试');
@@ -507,9 +503,8 @@ async function submitActivity(): Promise<void> {
       activitySubmitKey = null;
       activityDialog.visible = false;
       revokeLocalPreviews();
-      page.value = 1;
       ElMessage.success('活动已创建');
-      await load();
+      await reloadList(true);
       return;
     }
 
@@ -524,7 +519,7 @@ async function submitActivity(): Promise<void> {
     activityDialog.visible = false;
     revokeLocalPreviews();
     ElMessage.success('活动已更新');
-    await load();
+    await reloadList();
   } catch (caught) {
     if (isVersionConflict(caught) && activityDialog.mode === 'edit') {
       const target = activityDialog.activity;
@@ -533,7 +528,7 @@ async function submitActivity(): Promise<void> {
           const latest = await fetchAuthoritative(target.id);
           activityDialog.activity = latest;
           activityDialog.error = '已被他人修改，已载入最新版本，请确认后再次保存。';
-          await load();
+          await reloadList();
           return;
         } catch {
           // 拉取失败时按通用冲突处理。
@@ -584,7 +579,7 @@ async function changeStatus(row: ActivityAdmin, target: ActivityStatus): Promise
       { idempotencyKey: newIdempotencyKey() },
     );
     ElMessage.success('活动状态已更新');
-    await load();
+    await reloadList();
   } catch (caught) {
     await reportWriteError(caught);
   } finally {
@@ -645,7 +640,7 @@ async function submitCancel(): Promise<void> {
     );
     cancelDialog.visible = false;
     ElMessage.success('活动已取消');
-    await load();
+    await reloadList();
   } catch (caught) {
     await reportWriteError(caught, (message) => {
       cancelDialog.error = message;
@@ -659,50 +654,26 @@ async function submitCancel(): Promise<void> {
 
 function openRoster(row: ActivityAdmin): void {
   rosterDrawer.activity = row;
-  rosterDrawer.rows = [];
-  rosterDrawer.total = 0;
-  rosterDrawer.page = 1;
-  rosterDrawer.error = '';
   rosterDrawer.visible = true;
-  void loadRoster();
-}
-
-async function loadRoster(): Promise<void> {
-  const activity = rosterDrawer.activity;
-  if (!activity) {
+  const key = String(row.id);
+  if (rosterFeed.key.value !== key) {
+    rosterFeed.setKey(key);
     return;
   }
-  const seq = ++rosterSeq;
-  rosterDrawer.loading = true;
-  rosterDrawer.error = '';
-  try {
-    const result = await api.get<Page<ActivitySignupRow>>(`/activities/${activity.id}/signups`, {
-      query: { page: rosterDrawer.page, pageSize: rosterDrawer.pageSize },
-    });
-    if (seq !== rosterSeq) {
-      return;
-    }
-    rosterDrawer.rows = result.items;
-    rosterDrawer.total = result.total;
-  } catch (caught) {
-    if (seq !== rosterSeq) {
-      return;
-    }
-    rosterDrawer.error = describeError(caught, '名单加载失败，请稍后重试');
-  } finally {
-    if (seq === rosterSeq) {
-      rosterDrawer.loading = false;
-    }
+  // 同活动重开：回第 1 页刷新，与旧重置口径一致（setKey 同 key no-op）。
+  if (rosterFeed.page.value === 1) {
+    void rosterFeed.reload();
+  } else {
+    void rosterFeed.setPage(1);
   }
 }
 
-function onRosterPageChange(): void {
-  void loadRoster();
+function onRosterPageChange(next: number): void {
+  void rosterFeed.setPage(next);
 }
 
-function onRosterSizeChange(): void {
-  rosterDrawer.page = 1;
-  void loadRoster();
+function onRosterSizeChange(next: number): void {
+  void rosterFeed.setPageSize(next);
 }
 
 async function removeSignup(row: ActivitySignupRow): Promise<void> {
@@ -727,11 +698,12 @@ async function removeSignup(row: ActivitySignupRow): Promise<void> {
       { idempotencyKey: newIdempotencyKey() },
     );
     ElMessage.success(result.removed ? '报名已移除' : '该报名已不存在');
-    if (rosterDrawer.rows.length === 1 && rosterDrawer.page > 1) {
-      rosterDrawer.page -= 1;
+    if (rosterRows.value.length === 1 && rosterPage.value > 1) {
+      await rosterFeed.setPage(rosterPage.value - 1);
+    } else {
+      await rosterFeed.reload();
     }
-    await loadRoster();
-    await load();
+    await reloadList();
     try {
       rosterDrawer.activity = await fetchAuthoritative(activity.id);
     } catch {
@@ -744,7 +716,9 @@ async function removeSignup(row: ActivitySignupRow): Promise<void> {
   }
 }
 
-onMounted(load);
+onMounted(() => {
+  void listFeed.reload();
+});
 onBeforeUnmount(() => {
   revokeLocalPreviews();
 });
@@ -768,7 +742,7 @@ onBeforeUnmount(() => {
       :closable="false"
       show-icon
     >
-      <el-button size="small" @click="load">重试</el-button>
+      <el-button size="small" @click="listFeed.reload()">重试</el-button>
     </el-alert>
 
     <div class="toolbar">
@@ -903,8 +877,8 @@ onBeforeUnmount(() => {
 
     <div class="table-footer">
       <el-pagination
-        v-model:current-page="page"
-        v-model:page-size="pageSize"
+        :current-page="page"
+        :page-size="pageSize"
         background
         layout="total, sizes, prev, pager, next"
         :total="total"
@@ -1115,18 +1089,18 @@ onBeforeUnmount(() => {
         / {{ rosterDrawer.activity.capacity }}
       </div>
       <el-alert
-        v-if="rosterDrawer.error"
+        v-if="rosterError"
         class="page-error"
         type="error"
-        :title="rosterDrawer.error"
+        :title="rosterError"
         :closable="false"
         show-icon
       >
-        <el-button size="small" @click="loadRoster">重试</el-button>
+        <el-button size="small" @click="rosterFeed.reload()">重试</el-button>
       </el-alert>
       <el-table
-        v-loading="rosterDrawer.loading"
-        :data="rosterDrawer.rows"
+        v-loading="rosterLoading"
+        :data="rosterRows"
         empty-text="暂无报名"
         stripe
       >
@@ -1159,11 +1133,11 @@ onBeforeUnmount(() => {
       </el-table>
       <div class="table-footer">
         <el-pagination
-          v-model:current-page="rosterDrawer.page"
-          v-model:page-size="rosterDrawer.pageSize"
+          :current-page="rosterPage"
+          :page-size="rosterPageSize"
           background
           layout="total, sizes, prev, pager, next"
-          :total="rosterDrawer.total"
+          :total="rosterTotal"
           :page-sizes="[10, 20, 50, 100]"
           @current-change="onRosterPageChange"
           @size-change="onRosterSizeChange"

@@ -14,6 +14,7 @@ import {
   formatDayStartTime,
   isDisplayableAvatarUrl,
 } from '@yunhefc/shared';
+import { usePagedFeed } from '@yunhefc/shared/use-paged-feed';
 import { Button, Empty, Loading, Pagination, Popup, showToast } from 'vant';
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
@@ -98,7 +99,11 @@ function applyRouteState(): void {
   activityId.value = nextActivity;
   focusPostId.value = nextPost;
   if (access.value === 'ok') {
-    void loadCurrentTab(postChanged && nextPost !== null);
+    if (nextTab === 'albums' && scopeChanged) {
+      albumsFeed.setKey(albumScopeKey());
+    } else {
+      void loadCurrentTab(postChanged && nextPost !== null);
+    }
   }
 }
 
@@ -109,14 +114,21 @@ watch(
 
 // ---------- 时间线 ----------
 
-const posts = ref<ContentPost[]>([]);
-const postPage = ref(1);
-const postPageSize = ref<number>(CONTENT_PAGE_SIZE_OPTIONS[0]);
-const postTotal = ref(0);
-const postsLoading = ref(false);
-const postsError = ref('');
+const timelineFeed = usePagedFeed<ContentPost>({
+  fetchPage: ({ page, pageSize }) => listPosts({ page, pageSize }),
+  pageSize: CONTENT_PAGE_SIZE_OPTIONS[0],
+  pageSizes: [...CONTENT_PAGE_SIZE_OPTIONS],
+  errorText: '动态加载失败，请稍后重试',
+});
+const {
+  items: posts,
+  page: postPage,
+  pageSize: postPageSize,
+  total: postTotal,
+  loading: postsLoading,
+  error: postsError,
+} = timelineFeed;
 const highlightId = ref<number | null>(null);
-let timelineSeq = 0;
 
 const composerText = ref('');
 const composerAlbumId = ref('');
@@ -131,32 +143,6 @@ const canPublish = computed(() => composerLength.value > 0 && !publishing.value)
 const likeBusy = ref<number | null>(null);
 const reportBusy = ref<number | null>(null);
 const deletingPostId = ref<number | null>(null);
-
-async function loadTimeline(): Promise<void> {
-  const seq = ++timelineSeq;
-  postsLoading.value = true;
-  postsError.value = '';
-  try {
-    const result = await listPosts({ page: postPage.value, pageSize: postPageSize.value });
-    if (seq !== timelineSeq) {
-      return;
-    }
-    posts.value = result.items;
-    postTotal.value = result.total;
-    postPage.value = result.page;
-  } catch (caught) {
-    if (seq !== timelineSeq) {
-      return;
-    }
-    posts.value = [];
-    postTotal.value = 0;
-    postsError.value = describeError(caught, '动态加载失败，请稍后重试');
-  } finally {
-    if (seq === timelineSeq) {
-      postsLoading.value = false;
-    }
-  }
-}
 
 async function loadAlbumChoices(): Promise<void> {
   try {
@@ -183,10 +169,10 @@ async function publishPost(): Promise<void> {
       content: composerText.value.trim(),
       albumId: composerAlbumId.value ? Number(composerAlbumId.value) : null,
     });
-    if (postPage.value === 1) {
-      posts.value = [post, ...posts.value].slice(0, postPageSize.value);
-    }
-    postTotal.value += 1;
+    timelineFeed.update(
+      (items) => (postPage.value === 1 ? [post, ...items].slice(0, postPageSize.value) : items),
+      { totalDelta: 1 },
+    );
     composerText.value = '';
     composerAlbumId.value = '';
     showToast('已发布');
@@ -197,15 +183,20 @@ async function publishPost(): Promise<void> {
   }
 }
 
-async function toggleLike(post: ContentPost): Promise<void> {
+async function toggleLike(post: Readonly<ContentPost>): Promise<void> {
   if (likeBusy.value !== null) {
     return;
   }
   likeBusy.value = post.id;
   try {
     const result = await setPostLike(post.id, !post.likedByMe);
-    post.likedByMe = result.liked;
-    post.likeCount = result.likeCount;
+    timelineFeed.update((items) =>
+      items.map((item) =>
+        item.id === post.id
+          ? { ...item, likedByMe: result.liked, likeCount: result.likeCount }
+          : item,
+      ),
+    );
   } catch (caught) {
     showToast(describeError(caught, '操作失败，请稍后重试'));
   } finally {
@@ -213,7 +204,7 @@ async function toggleLike(post: ContentPost): Promise<void> {
   }
 }
 
-async function reportPost(post: ContentPost): Promise<void> {
+async function reportPost(post: Readonly<ContentPost>): Promise<void> {
   if (reportBusy.value !== null) {
     return;
   }
@@ -225,11 +216,11 @@ async function reportPost(post: ContentPost): Promise<void> {
   }
 }
 
-function canRemovePost(post: ContentPost): boolean {
+function canRemovePost(post: Readonly<ContentPost>): boolean {
   return canDeleteOwned(post.author.id, session.user?.id, canDeleteAny.value);
 }
 
-async function removePost(post: ContentPost): Promise<void> {
+async function removePost(post: Readonly<ContentPost>): Promise<void> {
   if (deletingPostId.value !== null) {
     return;
   }
@@ -239,8 +230,9 @@ async function removePost(post: ContentPost): Promise<void> {
   deletingPostId.value = post.id;
   try {
     await deletePost(post.id);
-    posts.value = posts.value.filter((item) => item.id !== post.id);
-    postTotal.value = Math.max(0, postTotal.value - 1);
+    timelineFeed.update((items) => items.filter((item) => item.id !== post.id), {
+      totalDelta: -1,
+    });
     showToast('动态已删除');
   } catch (caught) {
     showToast(describeError(caught, '删除失败，请稍后重试'));
@@ -250,14 +242,11 @@ async function removePost(post: ContentPost): Promise<void> {
 }
 
 function onPostPageChange(next: number): void {
-  postPage.value = next;
-  void loadTimeline();
+  void timelineFeed.setPage(next);
 }
 
 function onPostPageSizeChange(event: Event): void {
-  postPageSize.value = Number((event.target as HTMLSelectElement).value);
-  postPage.value = 1;
-  void loadTimeline();
+  void timelineFeed.setPageSize(Number((event.target as HTMLSelectElement).value));
 }
 
 async function focusPost(id: number): Promise<void> {
@@ -273,29 +262,18 @@ async function focusPost(id: number): Promise<void> {
   }, 4000);
 }
 
-/** 通知落点：在最近 5 页（每页 100）内定位动态，避免额外新增接口。 */
+/** 通知落点：在最近 5 页（每页 100）内定位动态；module locate 作废在途请求，失败不影响时间线。 */
 async function locatePost(id: number): Promise<void> {
   if (posts.value.some((post) => post.id === id)) {
     await focusPost(id);
     return;
   }
-  try {
-    for (let page = 1; page <= CONTENT_LOCATE_MAX_PAGES; page += 1) {
-      const result = await listPosts({ page, pageSize: CONTENT_LOCATE_PAGE_SIZE });
-      if (result.items.some((post) => post.id === id)) {
-        posts.value = result.items;
-        postPage.value = page;
-        postPageSize.value = CONTENT_LOCATE_PAGE_SIZE;
-        postTotal.value = result.total;
-        await focusPost(id);
-        return;
-      }
-      if (page >= result.totalPages) {
-        return;
-      }
-    }
-  } catch {
-    // 定位失败不影响正常时间线展示。
+  const found = await timelineFeed.locate((post) => post.id === id, {
+    pageSize: CONTENT_LOCATE_PAGE_SIZE,
+    maxPages: CONTENT_LOCATE_MAX_PAGES,
+  });
+  if (found) {
+    await focusPost(id);
   }
 }
 
@@ -314,13 +292,32 @@ function markCoverBroken(url: string | null): void {
 
 // ---------- 相册 ----------
 
-const albums = ref<AlbumSummary[]>([]);
-const albumPage = ref(1);
-const albumPageSize = ref<number>(CONTENT_PAGE_SIZE_OPTIONS[0]);
-const albumTotal = ref(0);
-const albumsLoading = ref(false);
-const albumsError = ref('');
-let albumsSeq = 0;
+/** 相册归属 token：key 变更触发清空重取；fetchPage 直接读 live refs，二者始终同步后再取数。 */
+function albumScopeKey(): string {
+  return `${matchId.value ?? ''}:${activityId.value ?? ''}`;
+}
+
+const albumsFeed = usePagedFeed<AlbumSummary>({
+  fetchPage: ({ page, pageSize }) =>
+    listAlbums({
+      matchId: matchId.value ?? undefined,
+      activityId: activityId.value ?? undefined,
+      page,
+      pageSize,
+    }),
+  initialKey: albumScopeKey(),
+  pageSize: CONTENT_PAGE_SIZE_OPTIONS[0],
+  pageSizes: [...CONTENT_PAGE_SIZE_OPTIONS],
+  errorText: '相册加载失败，请稍后重试',
+});
+const {
+  items: albums,
+  page: albumPage,
+  pageSize: albumPageSize,
+  total: albumTotal,
+  loading: albumsLoading,
+  error: albumsError,
+} = albumsFeed;
 
 const scopeText = computed(() => {
   if (matchId.value === null && activityId.value === null) {
@@ -333,43 +330,11 @@ const scopeText = computed(() => {
   return matchId.value !== null ? `比赛 #${matchId.value}` : `活动 #${activityId.value}`;
 });
 
-async function loadAlbums(): Promise<void> {
-  const seq = ++albumsSeq;
-  albumsLoading.value = true;
-  albumsError.value = '';
-  try {
-    const result = await listAlbums({
-      matchId: matchId.value ?? undefined,
-      activityId: activityId.value ?? undefined,
-      page: albumPage.value,
-      pageSize: albumPageSize.value,
-    });
-    if (seq !== albumsSeq) {
-      return;
-    }
-    albums.value = result.items;
-    albumTotal.value = result.total;
-    albumPage.value = result.page;
-  } catch (caught) {
-    if (seq !== albumsSeq) {
-      return;
-    }
-    albums.value = [];
-    albumTotal.value = 0;
-    albumsError.value = describeError(caught, '相册加载失败，请稍后重试');
-  } finally {
-    if (seq === albumsSeq) {
-      albumsLoading.value = false;
-    }
-  }
-}
-
 function clearScope(): void {
   matchId.value = null;
   activityId.value = null;
-  albumPage.value = 1;
   syncQuery();
-  void loadAlbums();
+  albumsFeed.setKey(albumScopeKey());
 }
 
 function openAlbum(album: AlbumSummary): void {
@@ -386,7 +351,7 @@ async function removeAlbum(album: AlbumSummary): Promise<void> {
   try {
     await deleteAlbum(album.id);
     showToast('相册已删除');
-    await loadAlbums();
+    await albumsFeed.reload();
     await loadAlbumChoices();
   } catch (caught) {
     showToast(describeError(caught, '删除失败，请稍后重试'));
@@ -394,14 +359,11 @@ async function removeAlbum(album: AlbumSummary): Promise<void> {
 }
 
 function onAlbumPageChange(next: number): void {
-  albumPage.value = next;
-  void loadAlbums();
+  void albumsFeed.setPage(next);
 }
 
 function onAlbumPageSizeChange(event: Event): void {
-  albumPageSize.value = Number((event.target as HTMLSelectElement).value);
-  albumPage.value = 1;
-  void loadAlbums();
+  void albumsFeed.setPageSize(Number((event.target as HTMLSelectElement).value));
 }
 
 // ---------- 新建相册 ----------
@@ -486,13 +448,13 @@ async function submitCreate(): Promise<void> {
 
 async function loadCurrentTab(locateFocus = false): Promise<void> {
   if (activeTab.value === 'timeline') {
-    await loadTimeline();
+    await timelineFeed.reload();
     if (locateFocus && focusPostId.value !== null) {
       await locatePost(focusPostId.value);
     }
     await loadAlbumChoices();
   } else {
-    await loadAlbums();
+    await albumsFeed.reload();
   }
 }
 
@@ -503,7 +465,17 @@ function selectTab(next: TabKey): void {
   }
   activeTab.value = next;
   syncQuery();
-  void loadCurrentTab();
+  if (next === 'albums') {
+    // 离开期间归属可能经 URL 变化：key 不一致走清空重取，一致保留当前页刷新。
+    const key = albumScopeKey();
+    if (albumsFeed.key.value !== key) {
+      albumsFeed.setKey(key);
+    } else {
+      void albumsFeed.reload();
+    }
+  } else {
+    void loadCurrentTab();
+  }
 }
 
 async function boot(): Promise<void> {
@@ -591,7 +563,7 @@ onMounted(boot);
 
         <div v-else-if="postsError" class="state">
           <p class="muted">{{ postsError }}</p>
-          <Button size="small" type="primary" @click="loadTimeline">重试</Button>
+          <Button size="small" type="primary" @click="timelineFeed.reload()">重试</Button>
         </div>
 
         <Empty v-else-if="!posts.length" description="暂无动态" />
@@ -737,7 +709,7 @@ onMounted(boot);
 
         <div v-else-if="albumsError" class="state">
           <p class="muted">{{ albumsError }}</p>
-          <Button size="small" type="primary" @click="loadAlbums">重试</Button>
+          <Button size="small" type="primary" @click="albumsFeed.reload()">重试</Button>
         </div>
 
         <Empty v-else-if="!albums.length" description="暂无相册" />

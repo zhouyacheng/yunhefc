@@ -10,6 +10,7 @@ import {
   inviteTypeText,
   matchStatusText,
 } from '@yunhefc/shared';
+import { usePagedFeed } from '@yunhefc/shared/use-paged-feed';
 import type { InputInstance } from 'element-plus';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
@@ -24,13 +25,12 @@ const INVITABLE_MATCH_STATUSES = new Set([0, 1, 2]);
 const session = useSessionStore();
 const canManage = computed(() => hasPermission(session.permissions, INVITE_MANAGE_ANY));
 
-const rows = ref<Invite[]>([]);
-const total = ref(0);
-const page = ref(1);
-const pageSize = ref(10);
-const loading = ref(false);
-const error = ref('');
-let requestSeq = 0;
+const listFeed = usePagedFeed<Invite>({
+  fetchPage: ({ page, pageSize }) =>
+    api.get<Page<Invite>>('/invites', { query: { page, pageSize } }),
+  errorText: '加载失败，请稍后重试',
+});
+const { items: rows, total, page, pageSize, loading, error } = listFeed;
 
 // 列表停留期间也按当前时间重算过期状态，无需等下一次加载。
 const now = ref(Date.now());
@@ -73,38 +73,21 @@ const createdDialog = reactive({
 });
 const urlInput = ref<InputInstance | null>(null);
 
-async function load(): Promise<void> {
-  const seq = ++requestSeq;
-  loading.value = true;
-  error.value = '';
-  try {
-    const result = await api.get<Page<Invite>>('/invites', {
-      query: { page: page.value, pageSize: pageSize.value },
-    });
-    if (seq !== requestSeq) {
-      return;
-    }
-    rows.value = result.items;
-    total.value = result.total;
-  } catch (caught) {
-    if (seq !== requestSeq) {
-      return;
-    }
-    error.value = describeError(caught, '加载失败，请稍后重试');
-  } finally {
-    if (seq === requestSeq) {
-      loading.value = false;
-    }
+/** 写后刷新：默认重取当前页；fromFirstPage 回第 1 页（新邀请按 id 倒序排首位）。 */
+async function reloadList(fromFirstPage = false): Promise<void> {
+  if (fromFirstPage && listFeed.page.value !== 1) {
+    await listFeed.setPage(1);
+    return;
   }
+  await listFeed.reload();
 }
 
-function onPageChange(): void {
-  void load();
+function onPageChange(next: number): void {
+  void listFeed.setPage(next);
 }
 
-function onSizeChange(): void {
-  page.value = 1;
-  void load();
+function onSizeChange(next: number): void {
+  void listFeed.setPageSize(next);
 }
 
 function openCreate(): void {
@@ -216,8 +199,7 @@ async function submitCreate(): Promise<void> {
     createdDialog.copyFailed = false;
     createdDialog.visible = true;
     // 新邀请按 id 倒序排在第一页；停留在后续页时看不到新增行。
-    page.value = 1;
-    void load();
+    void reloadList(true);
   } catch (caught) {
     if (isUncertainCreateFailure(caught)) {
       createDialog.retryable = true;
@@ -300,11 +282,11 @@ async function revokeInvite(invite: Invite): Promise<void> {
       idempotencyKey: newIdempotencyKey(),
     });
     ElMessage.success('邀请已撤销');
-    void load();
+    void reloadList();
   } catch (caught) {
     if (isApiError(caught) && caught.code === ERROR_CODES.NOT_FOUND) {
       ElMessage.warning('邀请不存在，已刷新列表');
-      void load();
+      void reloadList();
       return;
     }
     ElMessage.error(describeError(caught, '撤销失败，请稍后重试'));
@@ -336,7 +318,7 @@ watch(
 );
 
 onMounted(() => {
-  void load();
+  void listFeed.reload();
   clockTimer = setInterval(() => {
     now.value = Date.now();
   }, 60_000);
@@ -368,7 +350,7 @@ onUnmounted(() => {
       :closable="false"
       show-icon
     >
-      <el-button size="small" @click="load">重试</el-button>
+      <el-button size="small" @click="listFeed.reload()">重试</el-button>
     </el-alert>
 
     <template v-else>
@@ -412,8 +394,8 @@ onUnmounted(() => {
 
       <div class="table-footer">
         <el-pagination
-          v-model:current-page="page"
-          v-model:page-size="pageSize"
+          :current-page="page"
+          :page-size="pageSize"
           background
           layout="total, sizes, prev, pager, next"
           :total="total"

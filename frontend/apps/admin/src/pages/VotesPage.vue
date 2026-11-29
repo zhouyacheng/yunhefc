@@ -10,6 +10,7 @@ import {
   voteStatusLabel,
   voteStatusTone,
 } from '@yunhefc/shared';
+import { usePagedFeed } from '@yunhefc/shared/use-paged-feed';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 
@@ -43,14 +44,13 @@ const session = useSessionStore();
 const canCreate = computed(() => hasPermission(session.permissions, VOTE_CREATE_ANY));
 const canManage = computed(() => hasPermission(session.permissions, VOTE_MANAGE_ANY));
 
-const rows = ref<VoteAdminSummary[]>([]);
-const total = ref(0);
-const page = ref(1);
-const pageSize = ref(10);
 const statusFilter = ref('');
-const loading = ref(false);
-const error = ref('');
-let requestSeq = 0;
+const listFeed = usePagedFeed<VoteAdminSummary>({
+  fetchPage: ({ key, page, pageSize }) =>
+    listVotes({ page, pageSize, ...(isBlank(key) ? {} : { status: Number(key) }) }),
+  errorText: '加载失败，请稍后重试',
+});
+const { items: rows, total, page, pageSize, loading, error } = listFeed;
 
 const voteDialog = reactive({
   visible: false,
@@ -80,14 +80,20 @@ const deadlineDialog = reactive({
 const ballotsDrawer = reactive({
   visible: false,
   vote: null as VoteAdminSummary | null,
-  rows: [] as VoteBallotRow[],
-  total: 0,
-  page: 1,
-  pageSize: 10,
-  loading: false,
-  error: '',
 });
-let ballotsSeq = 0;
+const ballotsFeed = usePagedFeed<VoteBallotRow>({
+  fetchPage: ({ key, page, pageSize }) => listBallots(Number(key), page, pageSize),
+  pageSizes: [10, 20, 50],
+  errorText: '实名明细加载失败，请稍后重试',
+});
+const {
+  items: ballotRows,
+  total: ballotsTotal,
+  page: ballotsPage,
+  pageSize: ballotsPageSize,
+  loading: ballotsLoading,
+  error: ballotsError,
+} = ballotsFeed;
 
 const actionBusy = ref<string | null>(null);
 
@@ -143,51 +149,30 @@ function revokeLocalPreviews(): void {
 
 // ---------------------------------------------------------------- list
 
-async function load(): Promise<void> {
-  const seq = ++requestSeq;
-  loading.value = true;
-  error.value = '';
-  try {
-    const result = await listVotes({
-      page: page.value,
-      pageSize: pageSize.value,
-      ...(isBlank(statusFilter.value) ? {} : { status: Number(statusFilter.value) }),
-    });
-    if (seq !== requestSeq) {
-      return;
-    }
-    rows.value = result.items;
-    total.value = result.total;
-  } catch (caught) {
-    if (seq !== requestSeq) {
-      return;
-    }
-    error.value = describeError(caught, '加载失败，请稍后重试');
-  } finally {
-    if (seq === requestSeq) {
-      loading.value = false;
-    }
+/** 写后刷新：默认重取当前页；fromFirstPage 回第 1 页（新建投票按创建时间倒序排首位）。 */
+async function reloadList(fromFirstPage = false): Promise<void> {
+  if (fromFirstPage && listFeed.page.value !== 1) {
+    await listFeed.setPage(1);
+    return;
   }
+  await listFeed.reload();
 }
 
 function onFilterChange(): void {
-  page.value = 1;
-  void load();
+  listFeed.setKey(statusFilter.value);
 }
 
 function resetFilters(): void {
   statusFilter.value = '';
-  page.value = 1;
-  void load();
+  listFeed.setKey('');
 }
 
-function onPageChange(): void {
-  void load();
+function onPageChange(next: number): void {
+  void listFeed.setPage(next);
 }
 
-function onSizeChange(): void {
-  page.value = 1;
-  void load();
+function onSizeChange(next: number): void {
+  void listFeed.setPageSize(next);
 }
 
 // ---------------------------------------------------------------- dialogs
@@ -356,14 +341,14 @@ async function reportWriteError(
     voteDialog.visible = false;
     deadlineDialog.visible = false;
     ElMessage.error('已被他人修改，请刷新后重新填写');
-    await load();
+    await reloadList();
     return;
   }
   if (isApiError(caught) && caught.code === ERROR_CODES.VOTE_ALREADY_CLOSED) {
     voteDialog.visible = false;
     deadlineDialog.visible = false;
     ElMessage.error(describeError(caught, '投票已结束或已取消'));
-    await load();
+    await reloadList();
     return;
   }
   const errors = voteFieldErrors(caught);
@@ -403,9 +388,8 @@ async function submitVote(): Promise<void> {
       await createVote(buildVoteCreatePayload(real));
       voteDialog.visible = false;
       revokeLocalPreviews();
-      page.value = 1;
       ElMessage.success('投票已创建，已通知全体可见成员');
-      await load();
+      await reloadList(true);
       return;
     }
     const target = voteDialog.vote;
@@ -416,7 +400,7 @@ async function submitVote(): Promise<void> {
     voteDialog.visible = false;
     revokeLocalPreviews();
     ElMessage.success('文字已更新');
-    await load();
+    await reloadList();
   } catch (caught) {
     await reportWriteError(caught, 'vote');
   } finally {
@@ -450,7 +434,7 @@ async function submitDeadline(): Promise<void> {
     });
     deadlineDialog.visible = false;
     ElMessage.success('截止时间已更新');
-    await load();
+    await reloadList();
   } catch (caught) {
     await reportWriteError(caught, 'deadline');
   } finally {
@@ -475,7 +459,7 @@ async function cancelVoteRow(row: VoteAdminSummary): Promise<void> {
   try {
     await cancelVote(row.id, { version: row.version });
     ElMessage.success('投票已取消，已发送取消通知');
-    await load();
+    await reloadList();
   } catch (caught) {
     await reportWriteError(caught);
   } finally {
@@ -501,9 +485,10 @@ async function deleteVoteRow(row: VoteAdminSummary): Promise<void> {
     await deleteVote(row.id, { version: row.version });
     ElMessage.success('投票已删除');
     if (rows.value.length === 1 && page.value > 1) {
-      page.value -= 1;
+      await listFeed.setPage(page.value - 1);
+    } else {
+      await reloadList();
     }
-    await load();
   } catch (caught) {
     await reportWriteError(caught);
   } finally {
@@ -515,51 +500,31 @@ async function deleteVoteRow(row: VoteAdminSummary): Promise<void> {
 
 function openBallots(row: VoteAdminSummary): void {
   ballotsDrawer.vote = row;
-  ballotsDrawer.rows = [];
-  ballotsDrawer.total = 0;
-  ballotsDrawer.page = 1;
-  ballotsDrawer.error = '';
   ballotsDrawer.visible = true;
-  void loadBallots();
-}
-
-async function loadBallots(): Promise<void> {
-  const vote = ballotsDrawer.vote;
-  if (!vote) {
+  const key = String(row.id);
+  if (ballotsFeed.key.value !== key) {
+    ballotsFeed.setKey(key);
     return;
   }
-  const seq = ++ballotsSeq;
-  ballotsDrawer.loading = true;
-  ballotsDrawer.error = '';
-  try {
-    const result = await listBallots(vote.id, ballotsDrawer.page, ballotsDrawer.pageSize);
-    if (seq !== ballotsSeq) {
-      return;
-    }
-    ballotsDrawer.rows = result.items;
-    ballotsDrawer.total = result.total;
-  } catch (caught) {
-    if (seq !== ballotsSeq) {
-      return;
-    }
-    ballotsDrawer.error = describeError(caught, '实名明细加载失败，请稍后重试');
-  } finally {
-    if (seq === ballotsSeq) {
-      ballotsDrawer.loading = false;
-    }
+  // 同投票重开：回第 1 页刷新，与旧重置口径一致（setKey 同 key no-op）。
+  if (ballotsFeed.page.value === 1) {
+    void ballotsFeed.reload();
+  } else {
+    void ballotsFeed.setPage(1);
   }
 }
 
-function onBallotsPageChange(): void {
-  void loadBallots();
+function onBallotsPageChange(next: number): void {
+  void ballotsFeed.setPage(next);
 }
 
-function onBallotsSizeChange(): void {
-  ballotsDrawer.page = 1;
-  void loadBallots();
+function onBallotsSizeChange(next: number): void {
+  void ballotsFeed.setPageSize(next);
 }
 
-onMounted(load);
+onMounted(() => {
+  void listFeed.reload();
+});
 onBeforeUnmount(() => {
   revokeLocalPreviews();
 });
@@ -585,7 +550,7 @@ onBeforeUnmount(() => {
       :closable="false"
       show-icon
     >
-      <el-button size="small" @click="load">重试</el-button>
+      <el-button size="small" @click="listFeed.reload()">重试</el-button>
     </el-alert>
 
     <div class="toolbar">
@@ -684,8 +649,8 @@ onBeforeUnmount(() => {
 
     <div class="table-footer">
       <el-pagination
-        v-model:current-page="page"
-        v-model:page-size="pageSize"
+        :current-page="page"
+        :page-size="pageSize"
         background
         layout="total, sizes, prev, pager, next"
         :total="total"
@@ -853,18 +818,18 @@ onBeforeUnmount(() => {
         {{ ballotsDrawer.vote.eligibleCount }}
       </div>
       <el-alert
-        v-if="ballotsDrawer.error"
+        v-if="ballotsError"
         class="page-error"
         type="error"
-        :title="ballotsDrawer.error"
+        :title="ballotsError"
         :closable="false"
         show-icon
       >
-        <el-button size="small" @click="loadBallots">重试</el-button>
+        <el-button size="small" @click="ballotsFeed.reload()">重试</el-button>
       </el-alert>
       <el-table
-        v-loading="ballotsDrawer.loading"
-        :data="ballotsDrawer.rows"
+        v-loading="ballotsLoading"
+        :data="ballotRows"
         empty-text="暂无投票记录"
         stripe
       >
@@ -885,11 +850,11 @@ onBeforeUnmount(() => {
       </el-table>
       <div class="table-footer">
         <el-pagination
-          v-model:current-page="ballotsDrawer.page"
-          v-model:page-size="ballotsDrawer.pageSize"
+          :current-page="ballotsPage"
+          :page-size="ballotsPageSize"
           background
           layout="total, sizes, prev, pager, next"
-          :total="ballotsDrawer.total"
+          :total="ballotsTotal"
           :page-sizes="[10, 20, 50]"
           @current-change="onBallotsPageChange"
           @size-change="onBallotsSizeChange"

@@ -15,6 +15,10 @@
 
 小程序 `utils/paged-feed.ts`：统一 reset/append、key 切换、generation 丢弃与 load-more 守卫的列表 module；页面只消费 state 快照。
 
+## Web/Admin 分页 Feed module
+
+shared `paged-feed.ts`（纯 core，内部 seam）+ `use-paged-feed.ts`（`usePagedFeed` composable，对外 interface，vue 为 peerDependency）：web/admin 页码替换分页的加载 module，拥有代次丢弃、key 切换清空并自动 load、失败保留旧 items 写 error、setPage/setPageSize（改 pageSize 回第 1 页）、reload（重取当前页）、locate（跨页定位，作废在途）与 update（条目变换 + totalDelta）；页面消费扁平 refs + actions，URL query 同步留在页面。不含 append/loadMore、silent 刷新与非分页详情加载（详情属后续 guarded-load 兄弟 module）；NotificationList 与 web useLedgerDetail 保留手写。小程序不引（ADR 0003），与「分页 Feed module」为两端独立实现，失败口径统一到小程序已验证口径（2026-11-29 评审确认）。
+
 ## Content feed module
 
 小程序 `utils/content-feed.ts`：动态/相册/照片列表的 feed module，建立在「分页 Feed module」之上，拥有 content 列表的 pageSize、跨页定位（通知定位 5 页 ×100）与条目更新；页面只消费 state 快照，不持有 cursor、total 或分页守卫。

@@ -76,7 +76,7 @@ public class VoteQueryService {
         if (votes.isEmpty()) {
             return PageResponse.of(List.of(), result.getTotal(), pageQuery.page(), pageQuery.pageSize());
         }
-        Aggregation agg = aggregate(votes, false, principal.userId());
+        Aggregation agg = aggregate(votes, false, principal);
         Set<Long> balloted = new HashSet<>(selectionMapper.selectBallotedVoteIds(
                 principal.userId(), voteIds(votes)));
         List<VoteSummary> items = votes.stream()
@@ -99,13 +99,13 @@ public class VoteQueryService {
     @Transactional(readOnly = true)
     public VoteDetail detail(Long voteId) {
         AuthPrincipal principal = CurrentUser.principal();
-        return detailOf(requireVote(principal.teamId(), voteId));
+        return detailOf(requireVote(principal.teamId(), voteId), principal);
     }
 
-    /** 详情装配复用：写接口在事务内直接传入已锁定的投票行。 */
-    public VoteDetail detailOf(Vote vote) {
+    /** 详情装配复用：写接口在事务内传入已锁定的投票行与主体，不隐式再读会话。 */
+    public VoteDetail detailOf(Vote vote, AuthPrincipal actor) {
         LocalDateTime now = ShanghaiTime.now();
-        Aggregation agg = aggregate(List.of(vote), true, CurrentUser.principal().userId());
+        Aggregation agg = aggregate(List.of(vote), true, actor);
         List<VoteOption> options = agg.optionsByVote.getOrDefault(vote.getId(), List.of());
         Map<Long, Integer> votesByOption = agg.tallyByVote
                 .getOrDefault(vote.getId(), Map.of());
@@ -155,7 +155,7 @@ public class VoteQueryService {
             return PageResponse.of(List.of(), result.getTotal(), pageQuery.page(), pageQuery.pageSize());
         }
         LocalDateTime now = ShanghaiTime.now();
-        Aggregation agg = aggregate(votes, false, principal.userId());
+        Aggregation agg = aggregate(votes, false, principal);
         Map<Long, String> names = playerNames(votes.stream().map(Vote::getCreatedBy).collect(Collectors.toSet()));
         List<VoteAdminSummary> items = votes.stream()
                 .map(vote -> new VoteAdminSummary(
@@ -269,7 +269,7 @@ public class VoteQueryService {
      * 一页投票的批量聚合：选项、票数、已投与应投各一条 SQL；
      * 本人选票仅详情（withMyChoices）逐票读取，列表用 {@code selectBallotedVoteIds} 批量判定。
      */
-    private Aggregation aggregate(List<Vote> votes, boolean withMyChoices, Long userId) {
+    private Aggregation aggregate(List<Vote> votes, boolean withMyChoices, AuthPrincipal actor) {
         List<Long> ids = voteIds(votes);
         Aggregation agg = new Aggregation();
         for (VoteOption option : optionMapper.selectList(new LambdaQueryWrapper<VoteOption>()
@@ -290,11 +290,10 @@ public class VoteQueryService {
         if (withMyChoices) {
             for (Vote vote : votes) {
                 agg.myChoices.put(vote.getId(), new HashSet<>(
-                        selectionMapper.selectActiveOptionIds(vote.getId(), userId)));
+                        selectionMapper.selectActiveOptionIds(vote.getId(), actor.userId())));
             }
         }
-        agg.eligible = playerReadPort.findPublicRoster(
-                CurrentUser.principal().teamId()).size();
+        agg.eligible = playerReadPort.countPublicRoster(actor.teamId());
         return agg;
     }
 

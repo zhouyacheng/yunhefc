@@ -2,7 +2,6 @@ package com.yunhefc.vote.application;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
-import com.yunhefc.common.api.PageResponse;
 import com.yunhefc.common.error.BusinessException;
 import com.yunhefc.common.error.ErrorCode;
 import com.yunhefc.common.security.CurrentUser;
@@ -21,8 +20,6 @@ import com.yunhefc.vote.domain.VoteOption;
 import com.yunhefc.vote.domain.VoteRules;
 import com.yunhefc.vote.domain.VoteSelection;
 import com.yunhefc.vote.domain.VoteStatus;
-import com.yunhefc.vote.dto.VoteDtos.VoteAdminSummary;
-import com.yunhefc.vote.dto.VoteDtos.VoteBallotRow;
 import com.yunhefc.vote.dto.VoteDtos.VoteCancelRequest;
 import com.yunhefc.vote.dto.VoteDtos.VoteCreateRequest;
 import com.yunhefc.vote.dto.VoteDtos.VoteDeadlineRequest;
@@ -43,6 +40,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.time.LocalDateTime;
@@ -75,18 +73,12 @@ public class VoteAdminApplicationService {
     private final OutboxService outboxService;
     private final ImageStore imageStore;
     private final OssGateway ossGateway;
+    private final TransactionTemplate transactionTemplate;
 
-    @Transactional(readOnly = true)
-    public PageResponse<VoteAdminSummary> list(Integer status, long page, long pageSize) {
-        return queryService.adminList(status, page, pageSize);
-    }
-
-    @Transactional(readOnly = true)
-    public PageResponse<VoteBallotRow> ballots(Long voteId, long page, long pageSize) {
-        return queryService.ballots(voteId, page, pageSize);
-    }
-
-    @Transactional
+    /**
+     * 校验（含 OSS 存在性等远程读）在事务外完成；事务内只做「批量查重 → 落库 →
+     * 审计/Outbox 同事务」（java-rules §6 不在事务内做远程调用）。
+     */
     public VoteDetail create(VoteCreateRequest request) {
         AuthPrincipal principal = CurrentUser.principal();
         LocalDateTime now = ShanghaiTime.now();
@@ -95,47 +87,51 @@ public class VoteAdminApplicationService {
         VoteRules.requireDeadlineFuture(request.deadlineAt(), now);
         List<VoteOptionInput> inputs = request.options();
         VoteRules.requireOptionCount(inputs.size());
+        int maxChoices = VoteRules.requireMaxChoices(request.maxChoices(), inputs.size());
+        List<String> labels = inputs.stream()
+                .map(input -> VoteRules.requireOptionLabel(input.label()))
+                .toList();
+        List<String> imageKeys = requireImageKeys(inputs, principal.userId());
 
-        Vote vote = new Vote();
-        vote.setTeamId(principal.teamId());
-        vote.setTitle(title);
-        vote.setDescription(description);
-        vote.setMaxChoices(VoteRules.requireMaxChoices(request.maxChoices(), inputs.size()));
-        vote.setDeadlineAt(request.deadlineAt());
-        vote.setStatus(VoteStatus.ONGOING);
-        vote.setVersion(0);
-        vote.setCreatedBy(principal.userId());
-        voteMapper.insert(vote);
+        Long voteId = transactionTemplate.execute(status -> {
+            requireKeysUnbound(imageKeys);
+            Vote vote = new Vote();
+            vote.setTeamId(principal.teamId());
+            vote.setTitle(title);
+            vote.setDescription(description);
+            vote.setMaxChoices(maxChoices);
+            vote.setDeadlineAt(request.deadlineAt());
+            vote.setStatus(VoteStatus.ONGOING);
+            vote.setVersion(0);
+            vote.setCreatedBy(principal.userId());
+            voteMapper.insert(vote);
 
-        List<VoteOption> options = new ArrayList<>(inputs.size());
-        for (int i = 0; i < inputs.size(); i++) {
-            requireImageBinding(inputs.get(i).imageObjectKey(), principal.userId());
-            VoteOption option = new VoteOption();
-            option.setVoteId(vote.getId());
-            option.setLabel(VoteRules.requireOptionLabel(inputs.get(i).label()));
-            option.setImageObjectKey(inputs.get(i).imageObjectKey());
-            option.setSortNo(i);
-            optionMapper.insert(option);
-            options.add(option);
-        }
-
-        auditRecorder.recordCurrent("VOTE_CREATE", "VOTE", vote.getId(),
-                null, VoteAuditSnapshot.of(vote, options));
-        outboxService.append(vote.getTeamId(), "VOTE", vote.getId(),
-                EventTypes.VOTE_CREATED,
-                new VoteCreatedEvent(vote.getId(), vote.getTitle(), vote.getDeadlineAt()));
-        log.info("vote created, voteId={}, teamId={}, options={}",
-                vote.getId(), vote.getTeamId(), options.size());
-        return queryService.detailOf(voteMapper.selectById(vote.getId()));
+            List<VoteOption> options = new ArrayList<>(inputs.size());
+            for (int i = 0; i < inputs.size(); i++) {
+                VoteOption option = new VoteOption();
+                option.setVoteId(vote.getId());
+                option.setLabel(labels.get(i));
+                option.setImageObjectKey(blankToNull(inputs.get(i).imageObjectKey()));
+                option.setSortNo(i);
+                optionMapper.insert(option);
+                options.add(option);
+            }
+            auditRecorder.recordCurrent("VOTE_CREATE", "VOTE", vote.getId(),
+                    null, VoteAuditSnapshot.of(vote, options));
+            outboxService.append(vote.getTeamId(), "VOTE", vote.getId(),
+                    EventTypes.VOTE_CREATED,
+                    new VoteCreatedEvent(vote.getId(), vote.getTitle(), vote.getDeadlineAt()));
+            return vote.getId();
+        });
+        log.info("vote created, voteId={}, teamId={}, options={}", voteId, principal.teamId(), inputs.size());
+        return queryService.detail(voteId);
     }
 
     @Transactional
     public VoteDetail updateText(Long voteId, VoteTextUpdateRequest request) {
         request.rejectUnknownFields();
         AuthPrincipal principal = CurrentUser.principal();
-        Vote vote = lockVote(principal.teamId(), voteId);
-        VoteRules.requireOpen(vote, ShanghaiTime.now());
-        requireVersion(vote, request.getVersion());
+        Vote vote = lockOpenVote(principal, voteId, request.getVersion());
 
         Map<String, Object> before = VoteAuditSnapshot.of(vote, queryService.optionsByVote(voteId));
         String title = request.hasTitle() ? VoteRules.requireTitle(request.getTitle()) : vote.getTitle();
@@ -154,17 +150,15 @@ public class VoteAdminApplicationService {
         auditRecorder.recordCurrent("VOTE_UPDATE", "VOTE", voteId,
                 before, VoteAuditSnapshot.of(saved, queryService.optionsByVote(voteId)));
         log.info("vote text updated, voteId={}", voteId);
-        return queryService.detailOf(saved);
+        return queryService.detailOf(saved, principal);
     }
 
     @Transactional
     public VoteDetail updateDeadline(Long voteId, VoteDeadlineRequest request) {
         AuthPrincipal principal = CurrentUser.principal();
-        Vote vote = lockVote(principal.teamId(), voteId);
-        VoteRules.requireOpen(vote, ShanghaiTime.now());
+        Vote vote = lockOpenVote(principal, voteId, request.version());
         // 新值晚于当前：可提前可推后（05 VOT-08）；不合法 40001。
         VoteRules.requireDeadlineFuture(request.deadlineAt(), ShanghaiTime.now());
-        requireVersion(vote, request.version());
 
         Map<String, Object> before = VoteAuditSnapshot.of(vote, queryService.optionsByVote(voteId));
         int updated = voteMapper.update(null, new LambdaUpdateWrapper<Vote>()
@@ -177,15 +171,13 @@ public class VoteAdminApplicationService {
         auditRecorder.recordCurrent("VOTE_DEADLINE", "VOTE", voteId,
                 before, VoteAuditSnapshot.of(saved, queryService.optionsByVote(voteId)));
         log.info("vote deadline updated, voteId={}, to={}", voteId, request.deadlineAt());
-        return queryService.detailOf(saved);
+        return queryService.detailOf(saved, principal);
     }
 
     @Transactional
     public VoteDetail cancel(Long voteId, VoteCancelRequest request) {
         AuthPrincipal principal = CurrentUser.principal();
-        Vote vote = lockVote(principal.teamId(), voteId);
-        VoteRules.requireOpen(vote, ShanghaiTime.now());
-        requireVersion(vote, request.version());
+        Vote vote = lockOpenVote(principal, voteId, request.version());
 
         Map<String, Object> before = VoteAuditSnapshot.of(vote, queryService.optionsByVote(voteId));
         int updated = voteMapper.update(null, new LambdaUpdateWrapper<Vote>()
@@ -201,7 +193,7 @@ public class VoteAdminApplicationService {
         outboxService.append(saved.getTeamId(), "VOTE", voteId, EventTypes.VOTE_CANCELLED,
                 new VoteCancelledEvent(voteId, saved.getTitle()));
         log.info("vote cancelled, voteId={}, teamId={}", voteId, saved.getTeamId());
-        return queryService.detailOf(saved);
+        return queryService.detailOf(saved, principal);
     }
 
     /** 任意状态可伪删除（含终态，05 VOT-10）；同事务级联选项与选择，选项图提交后 best-effort 删除。 */
@@ -267,19 +259,51 @@ public class VoteAdminApplicationService {
         }
     }
 
-    /** 对象键须为本用户经 VOT-12 上传、存在于 OSS 且未绑定任何投票的 vote/** 对象。 */
-    private void requireImageBinding(String objectKey, Long userId) {
-        if (objectKey == null || objectKey.isBlank()) {
+    /**
+     * 事务外校验：格式/属主/OSS 存在性；同一请求内重复对象键一并拒绝
+     * （04 §5.38 每选项至多 1 图——否则两选项可绑同一张图穿透「未绑定」检查）。
+     */
+    private List<String> requireImageKeys(List<VoteOptionInput> inputs, Long userId) {
+        List<String> keys = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
+        for (VoteOptionInput input : inputs) {
+            String key = blankToNull(input.imageObjectKey());
+            if (key == null) {
+                continue;
+            }
+            VoteRules.requireImageObjectKey(key, userId);
+            if (!seen.add(key)) {
+                throw VoteRules.validationError("imageObjectKey", "同一对象键不能绑定多个选项");
+            }
+            if (!ossGateway.exists(key)) {
+                throw VoteRules.validationError("imageObjectKey", "选项图不存在或已失效");
+            }
+            keys.add(key);
+        }
+        return keys;
+    }
+
+    /** 事务内「未绑定投票」复核：单条 IN 批量查询（05 VOT-06）。 */
+    private void requireKeysUnbound(List<String> keys) {
+        if (keys.isEmpty()) {
             return;
         }
-        VoteRules.requireImageObjectKey(objectKey, userId);
-        if (!ossGateway.exists(objectKey)) {
-            throw VoteRules.validationError("imageObjectKey", "选项图不存在或已失效");
-        }
         if (optionMapper.selectCount(new LambdaQueryWrapper<VoteOption>()
-                .eq(VoteOption::getImageObjectKey, objectKey)) > 0) {
+                .in(VoteOption::getImageObjectKey, keys)) > 0) {
             throw VoteRules.validationError("imageObjectKey", "选项图已绑定其他投票");
         }
+    }
+
+    private static String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value;
+    }
+
+    /** 写前奏同形收敛：锁行 → 仅进行中（终态/过期 40921）→ 版本匹配（40901）。 */
+    private Vote lockOpenVote(AuthPrincipal principal, Long voteId, Integer version) {
+        Vote vote = lockVote(principal.teamId(), voteId);
+        VoteRules.requireOpen(vote, ShanghaiTime.now());
+        requireVersion(vote, version);
+        return vote;
     }
 
     private Vote lockVote(Long teamId, Long voteId) {

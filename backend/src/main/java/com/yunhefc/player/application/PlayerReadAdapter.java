@@ -91,6 +91,23 @@ public class PlayerReadAdapter implements PlayerReadPort {
                 .toList();
     }
 
+    /** 口径同 findPublicRoster；只计数不构造快照（VOT 应投聚合）。 */
+    @Override
+    public int countPublicRoster(Long teamId) {
+        List<Long> userIds = playerMapper.selectList(new LambdaQueryWrapper<Player>()
+                        .select(Player::getUserId)
+                        .eq(Player::getTeamId, teamId)
+                        .eq(Player::getType, PlayerType.PLAYER))
+                .stream()
+                .map(Player::getUserId)
+                .toList();
+        if (userIds.isEmpty()) {
+            return 0;
+        }
+        Set<Long> activeUserIds = userAccountReadPort.findUserIds(ACTIVE, null);
+        return (int) userIds.stream().filter(activeUserIds::contains).count();
+    }
+
     static Player findEntityByUserId(PlayerMapper playerMapper, Long userId) {
         return playerMapper.selectOne(new LambdaQueryWrapper<Player>()
                 .eq(Player::getUserId, userId)

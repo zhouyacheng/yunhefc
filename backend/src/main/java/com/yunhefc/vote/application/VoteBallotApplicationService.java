@@ -47,9 +47,9 @@ public class VoteBallotApplicationService {
         List<Long> targets = VoteRules.requireBallotOptionIds(
                 request.optionIds(), vote.getMaxChoices(), owned);
         replaceBallot(voteId, principal.userId(), targets);
-        log.info("vote ballot cast, voteId={}, userId={}, optionIds={}",
-                voteId, principal.userId(), targets);
-        return queryService.detailOf(vote);
+        log.info("vote ballot cast, voteId={}, userId={}, optionCount={}",
+                voteId, principal.userId(), targets.size());
+        return queryService.detailOf(vote, principal);
     }
 
     @Transactional

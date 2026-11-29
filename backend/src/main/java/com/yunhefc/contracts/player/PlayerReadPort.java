@@ -26,4 +26,9 @@ public interface PlayerReadPort {
      * 球队页公开名单：正式球员且账号 ACTIVE。
      */
     List<PlayerPublicSnapshot> findPublicRoster(Long teamId);
+
+    /**
+     * 公开名单计数（VOT 应投口径）：口径同 {@link #findPublicRoster}，不构造快照。
+     */
+    int countPublicRoster(Long teamId);
 }

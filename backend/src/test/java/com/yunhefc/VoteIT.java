@@ -535,6 +535,14 @@ class VoteIT extends ActivityITSupport {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value(40001));
 
+        // 同一请求内两个选项绑同一对象键 → 40001（04 §5.38 每选项至多 1 图）。
+        createVote(admin, """
+                {"title":"批内重复键","deadlineAt":"%s","maxChoices":1,
+                 "options":[{"label":"甲","imageObjectKey":"%s"},{"label":"乙","imageObjectKey":"%s"}]}
+                """.formatted(futureAt(3, 20), key, key))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(40001));
+
         // VOT-07 不接受 imageObjectKey 修改：重发原样文字不动图。
         List<Long> optionIds = optionsOf(created);
         mockMvc.perform(patch("/api/v1/b/votes/" + voteId)

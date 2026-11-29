@@ -118,7 +118,7 @@ public final class VoteDtos {
             @Size(max = 500) String description,
             @NotNull LocalDateTime deadlineAt,
             @NotNull Integer maxChoices,
-            @NotEmpty List<VoteOptionInput> options) {
+            @NotEmpty @Valid List<VoteOptionInput> options) {
 
         public VoteCreateRequest {
             title = title == null ? null : title.strip();

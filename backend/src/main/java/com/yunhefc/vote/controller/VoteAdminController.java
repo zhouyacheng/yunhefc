@@ -4,6 +4,7 @@ import com.yunhefc.common.api.ApiResponse;
 import com.yunhefc.common.api.PageResponse;
 import com.yunhefc.common.idempotency.Idempotent;
 import com.yunhefc.vote.application.VoteAdminApplicationService;
+import com.yunhefc.vote.application.VoteQueryService;
 import com.yunhefc.vote.dto.VoteDtos.VoteAdminSummary;
 import com.yunhefc.vote.dto.VoteDtos.VoteBallotRow;
 import com.yunhefc.vote.dto.VoteDtos.VoteCancelRequest;
@@ -40,6 +41,7 @@ import org.springframework.web.multipart.MultipartFile;
 public class VoteAdminController {
 
     private final VoteAdminApplicationService adminService;
+    private final VoteQueryService queryService;
 
     @GetMapping
     @PreAuthorize("hasAuthority('vote:view:any')")
@@ -47,7 +49,7 @@ public class VoteAdminController {
             @RequestParam(required = false) Integer status,
             @RequestParam(defaultValue = "1") long page,
             @RequestParam(defaultValue = "10") long pageSize) {
-        return ApiResponse.ok(adminService.list(status, page, pageSize));
+        return ApiResponse.ok(queryService.adminList(status, page, pageSize));
     }
 
     @PostMapping
@@ -95,7 +97,7 @@ public class VoteAdminController {
             @PathVariable Long id,
             @RequestParam(defaultValue = "1") long page,
             @RequestParam(defaultValue = "10") long pageSize) {
-        return ApiResponse.ok(adminService.ballots(id, page, pageSize));
+        return ApiResponse.ok(queryService.ballots(id, page, pageSize));
     }
 
     /** VOT-12 multipart 上传：不用 Idempotency-Key（05 §2.6，前端防重）。 */

@@ -6,6 +6,7 @@ import com.yunhefc.common.error.ErrorCode;
 import java.time.LocalDateTime;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
 
@@ -142,6 +143,6 @@ public final class VoteRules {
     public static BusinessException validationError(String field, String message) {
         return new BusinessException(ErrorCode.VALIDATION_FAILED,
                 ErrorCode.VALIDATION_FAILED.message(),
-                java.util.Map.of("details", java.util.Map.of(field, message)));
+                Map.of("details", Map.of(field, message)));
     }
 }

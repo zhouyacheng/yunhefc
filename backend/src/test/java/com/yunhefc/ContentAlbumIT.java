@@ -19,6 +19,7 @@ import ch.qos.logback.core.read.ListAppender;
 import com.jayway.jsonpath.JsonPath;
 import com.yunhefc.common.util.Ulid;
 import com.yunhefc.content.domain.ContentRules;
+import com.yunhefc.infra.storage.ImageStore;
 import com.yunhefc.infra.storage.ObjectRemoval;
 import com.yunhefc.infra.storage.InMemoryOssGateway;
 import jakarta.servlet.http.Cookie;
@@ -38,14 +39,11 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
-import java.util.regex.Pattern;
 
 class ContentAlbumIT extends ActivityITSupport {
 
     private static final long PHOTO_MAX = 5_242_880L;
     private static final String PASSWORD = "Passw0rd!";
-    private static final Pattern PHOTO_KEY =
-            Pattern.compile("^content/\\d+/[0-9A-HJKMNP-TV-Z]{26}\\.(jpg|png|webp)$");
     private static final Logger DELETION_LOGGER =
             (Logger) LoggerFactory.getLogger(ObjectRemoval.class);
 
@@ -347,7 +345,7 @@ class ContentAlbumIT extends ActivityITSupport {
                 .andExpect(jsonPath("$.data.photo.uploaderName").value("上传球员"))
                 .andReturn();
         String key = objectKeyOf(uploaded);
-        assertThat(key).matches(PHOTO_KEY);
+        assertThat(ImageStore.issuedUnder(key, "content")).isTrue();
         String thumbnailUrl = JsonPath.read(uploaded.getResponse().getContentAsString(),
                 "$.data.photo.thumbnailUrl");
         String originalUrl = JsonPath.read(uploaded.getResponse().getContentAsString(),

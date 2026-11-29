@@ -16,6 +16,7 @@ import com.yunhefc.contracts.player.Position;
 import com.yunhefc.contracts.security.UserAccountReadPort;
 import com.yunhefc.contracts.security.UserAccountSnapshot;
 import com.yunhefc.infra.storage.AvatarUrlSigner;
+import com.yunhefc.infra.storage.ImageStore;
 import com.yunhefc.player.domain.AvatarObjectKey;
 import com.yunhefc.player.domain.Player;
 import com.yunhefc.player.domain.SecondaryPositions;
@@ -119,7 +120,10 @@ public class PlayerAdminApplicationService {
         boolean regionProvided = request.region() != null;
         String region = regionProvided ? normalize(request.region()) : null;
         boolean avatarProvided = request.avatarUrl() != null;
-        String avatarUrl = avatarProvided ? AvatarObjectKey.normalize(request.avatarUrl()) : null;
+        String avatarUrl = avatarProvided
+                ? AvatarObjectKey.normalize(request.avatarUrl(),
+                        key -> ImageStore.issuedUnder(key, AvatarUploadApplicationService.AVATAR_IMAGE_POLICY.prefix()))
+                : null;
         Position newPosition = position(request.position());
         int effectivePosition = newPosition == null ? player.getPosition().code() : newPosition.code();
         validateJersey(request.jersey());

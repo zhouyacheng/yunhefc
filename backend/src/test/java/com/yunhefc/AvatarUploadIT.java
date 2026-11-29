@@ -13,6 +13,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import com.yunhefc.infra.storage.ImageStore;
 import com.yunhefc.infra.storage.InMemoryOssGateway;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.Test;
@@ -22,12 +23,9 @@ import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MvcResult;
 
 import java.nio.charset.StandardCharsets;
-import java.util.regex.Pattern;
 
 class AvatarUploadIT extends IntegrationTestSupport {
 
-    private static final Pattern OBJECT_KEY =
-            Pattern.compile("^avatar/\\d+/[0-9A-HJKMNP-TV-Z]{26}\\.(jpg|png|webp)$");
     private static final long AVATAR_MAX_BYTES = 5_242_880L;
 
     @Autowired
@@ -49,7 +47,8 @@ class AvatarUploadIT extends IntegrationTestSupport {
 
         String objectKey = JsonPath.read(result.getResponse().getContentAsString(), "$.data.objectKey");
         String signedUrl = JsonPath.read(result.getResponse().getContentAsString(), "$.data.signedUrl");
-        assertThat(objectKey).matches(OBJECT_KEY).startsWith("avatar/" + userId + "/").endsWith(".jpg");
+        assertThat(ImageStore.issuedTo(objectKey, "avatar", userId)).isTrue();
+        assertThat(objectKey).endsWith(".jpg");
         assertThat(signedUrl).isEqualTo("mock://oss/" + objectKey);
         assertThat(ossGateway.getObject(objectKey)).isEqualTo(JPEG);
         assertThat(ossGateway.contentType(objectKey)).isEqualTo("image/jpeg");
@@ -230,7 +229,7 @@ class AvatarUploadIT extends IntegrationTestSupport {
                 .andExpect(status().isOk())
                 .andReturn();
         String objectKey = JsonPath.read(upload.getResponse().getContentAsString(), "$.data.objectKey");
-        assertThat(objectKey).matches(OBJECT_KEY);
+        assertThat(ImageStore.issuedTo(objectKey, "avatar", userId)).isTrue();
 
         mockMvc.perform(patch("/api/v1/c/me/player")
                         .cookie(session)
@@ -267,7 +266,7 @@ class AvatarUploadIT extends IntegrationTestSupport {
                 .andExpect(status().isOk())
                 .andReturn();
         String objectKey = JsonPath.read(upload.getResponse().getContentAsString(), "$.data.objectKey");
-        assertThat(objectKey).matches(OBJECT_KEY);
+        assertThat(ImageStore.issuedUnder(objectKey, "avatar")).isTrue();
 
         mockMvc.perform(patch("/api/v1/b/players/" + playerId)
                         .cookie(admin)

@@ -130,7 +130,8 @@ public class ActivityAdminApplicationService {
         ActivityRules.validateSchedule(activity.getStartAt(), activity.getEndAt(), activity.getSignupDeadline());
         ActivityRules.validateCapacity(activity.getCapacity());
         ActivityRules.validateCost(activity.getCostPerPerson());
-        ActivityRules.validateImageKeys(request.locationImageKeys());
+        ActivityRules.validateImageKeys(request.locationImageKeys(),
+                ActivityAdminApplicationService::issuedImageKey);
         activity.setStatus(ActivityStatus.SIGNUP_OPEN);
         activity.setVersion(0);
         activity.setCreatedBy(principal.userId());
@@ -302,6 +303,11 @@ public class ActivityAdminApplicationService {
         return new ActivityImageUploadView(stored.objectKey(), stored.signedUrl());
     }
 
+    /** FIL-03 生成的对象键：activity/{uploaderUserId}/{ULID}.{ext}；布局判定在 ImageStore，不校验 owner。 */
+    private static boolean issuedImageKey(String objectKey) {
+        return ImageStore.issuedUnder(objectKey, ACTIVITY_IMAGE_POLICY.prefix());
+    }
+
     private void applyChanges(TeamActivity activity, ActivityUpdateRequest request) {
         if (request.getTitle() != null) {
             activity.setTitle(requiredText(request.getTitle(), "title", "活动名称"));
@@ -331,7 +337,8 @@ public class ActivityAdminApplicationService {
             activity.setLocation(requiredText(request.getLocation(), "location", "活动地址"));
         }
         if (request.hasLocationImageKeys()) {
-            ActivityRules.validateImageKeysPresent(request.getLocationImageKeys());
+            ActivityRules.validateImageKeysPresent(request.getLocationImageKeys(),
+                    ActivityAdminApplicationService::issuedImageKey);
         }
         if (request.hasDescription()) {
             activity.setDescription(optionalText(request.getDescription()));

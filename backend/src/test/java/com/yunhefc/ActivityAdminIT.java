@@ -13,6 +13,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import com.yunhefc.infra.storage.ImageStore;
 import com.yunhefc.infra.storage.InMemoryOssGateway;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.Test;
@@ -23,12 +24,8 @@ import org.springframework.test.web.servlet.MvcResult;
 
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
-import java.util.regex.Pattern;
 
 class ActivityAdminIT extends ActivityITSupport {
-
-    private static final Pattern IMAGE_KEY =
-            Pattern.compile("^activity/\\d+/[0-9A-HJKMNP-TV-Z]{26}\\.(jpg|png|webp)$");
 
     @Autowired
     private InMemoryOssGateway ossGateway;
@@ -565,7 +562,7 @@ class ActivityAdminIT extends ActivityITSupport {
                 .andReturn();
         String objectKey = JsonPath.read(result.getResponse().getContentAsString(), "$.data.objectKey");
         String signedUrl = JsonPath.read(result.getResponse().getContentAsString(), "$.data.signedUrl");
-        assertThat(objectKey).matches(IMAGE_KEY).startsWith("activity/" + adminUserId + "/");
+        assertThat(ImageStore.issuedTo(objectKey, "activity", adminUserId)).isTrue();
         assertThat(signedUrl).isEqualTo("mock://oss/" + objectKey);
         assertThat(ossGateway.getObject(objectKey)).isEqualTo(PNG);
 

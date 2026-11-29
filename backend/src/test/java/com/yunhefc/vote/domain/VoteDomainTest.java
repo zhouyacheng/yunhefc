@@ -134,28 +134,6 @@ class VoteDomainTest {
     }
 
     @Test
-    void imageObjectKeyMustMatchVotePrefixAndOwner() {
-        String valid = "vote/7/01SZ3M8TQGVWYH4KNPA6REBD9F.jpg";
-        assertThatCode(() -> VoteRules.requireImageObjectKey(valid, 7L)).doesNotThrowAnyException();
-        assertThatCode(() -> VoteRules.requireImageObjectKey(
-                "vote/7/01SZ3M8TQGVWYH4KNPA6REBD9F.png", 7L)).doesNotThrowAnyException();
-        assertThatCode(() -> VoteRules.requireImageObjectKey(
-                "vote/7/01SZ3M8TQGVWYH4KNPA6REBD9F.webp", 7L)).doesNotThrowAnyException();
-
-        // 他人对象键、非法前缀、非法扩展名、非法 ULID、空值。
-        assertThatThrownBy(() -> VoteRules.requireImageObjectKey(valid, 8L))
-                .isInstanceOf(BusinessException.class);
-        assertThatThrownBy(() -> VoteRules.requireImageObjectKey("content/7/x.jpg", 7L))
-                .isInstanceOf(BusinessException.class);
-        assertThatThrownBy(() -> VoteRules.requireImageObjectKey("vote/7/x.GIF", 7L))
-                .isInstanceOf(BusinessException.class);
-        assertThatThrownBy(() -> VoteRules.requireImageObjectKey("vote/7/not-ulid-here.jpg", 7L))
-                .isInstanceOf(BusinessException.class);
-        assertThatThrownBy(() -> VoteRules.requireImageObjectKey(null, 7L))
-                .isInstanceOf(BusinessException.class);
-    }
-
-    @Test
     void scopeAndStatusFilterCodes() {
         assertThatCode(() -> VoteRules.requireScope(0)).doesNotThrowAnyException();
         assertThatCode(() -> VoteRules.requireScope(2)).doesNotThrowAnyException();

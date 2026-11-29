@@ -20,7 +20,7 @@ description: MySQL 表结构、命名、枚举、伪删除、索引、约束与 
 1. 数据库对象统一小写 `snake_case`；表名使用单数，例如 `team`、`player`、`team_match`。
 2. 避开 MySQL 保留字；已用 `team_match`、`app_user`、`app_role`、`match_grouping`。
 3. 主键统一 `id BIGINT UNSIGNED AUTO_INCREMENT`；关联字段使用 `{实体}_id`，例如 `team_id`、`player_id`、`match_id`。
-4. 关联表使用复合主键，例如 `user_role(user_id, role_id)`、`role_permission(role_id, permission_id)`。例外：`content_post_like` 按 04 §5.36 采用自增 `id` + `uk_content_post_like(post_id, user_id)`，与业务表统一自增主键一致，并支持取消点赞后恢复同一行。
+4. 关联表使用复合主键，例如 `user_role(user_id, role_id)`、`role_permission(role_id, permission_id)`。例外：`content_post_like` 按 04 §5.36 采用自增 `id` + `uk_content_post_like(post_id, user_id)`，与业务表统一自增主键一致，并支持取消点赞后恢复同一行；`vote_selection` 仿该先例按 04 §5.39 采用自增 `id` + `uk_vote_selection(vote_id, option_id, user_id)`，改票整批替换恢复同一行、不留改票史。
 5. 字段类型准确表达业务含义：
    - 时间：`DATETIME(3)`，统一 Asia/Shanghai（+08:00）墙钟。
    - 布尔：`TINYINT(1)`，0/1，`COMMENT` 写明含义。
@@ -54,7 +54,7 @@ description: MySQL 表结构、命名、枚举、伪删除、索引、约束与 
 
 1. 每张业务表必须有表级中文 `COMMENT`；所有字段必须带中文 `COMMENT`；枚举/布尔字段的 COMMENT 同时写明数字与含义。
 2. 枚举编码以 `04.数据库设计.md` §2.4 为唯一事实源；API 返回 code + `*Label`，请求只接受数字 code。
-3. 36 张业务表（含 P-142 内容 4 张，已由 V20 与 `schema.sql` 同步）均包含：
+3. 39 张业务表（含 P-142 内容 4 张，已由 V20 与 `schema.sql` 同步；P-175 投票批 3 张 `vote`/`vote_option`/`vote_selection` 已由 V22 与 `schema.sql` 同步）均包含：
 
 ```sql
 is_deleted TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '0-未删除;1-伪删除'
@@ -72,7 +72,7 @@ is_deleted TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '0-未删除;1-伪删除'
 1. 高频查询、分页排序、逻辑关联字段建立索引；索引以实际查询与执行计划为依据。
 2. 列表分页优先使用 `(过滤列, 排序列)` 组合索引，并带稳定 tie-breaker。
 3. 唯一约束由唯一索引实现；不要为同一列重复建普通索引。
-4. 业务表现有 80 条 KEY/UNIQUE 定义（P-74 V13 新增 `uk_user_mp_openid`；V14 排行榜仅加列不建索引；V16 活动与账本新增 12 条后为 72；V18 新增 `idx_activity_image_activity` 后为 73；V15（待批准）删除旧 `openid` 后为 79；P-142 内容 4 表新增 7 条后为 80）；复核未发现完全重复或前缀可覆盖项，不重复建可覆盖索引（P-66 新增 `idx_audit_team_operated`）。
+4. 业务表现有 85 条 KEY/UNIQUE 定义（P-74 V13 新增 `uk_user_mp_openid`；V14 排行榜仅加列不建索引；V16 活动与账本新增 12 条后为 72；V18 新增 `idx_activity_image_activity` 后为 73；V15（待批准）删除旧 `openid` 后为 79；P-142 内容 4 表新增 7 条后为 80；P-175 投票批 3 表新增 5 条后为 85）；复核未发现完全重复或前缀可覆盖项，不重复建可覆盖索引（P-66 新增 `idx_audit_team_operated`）。
 5. `is_deleted` 作为通用过滤条件，不单独建低选择性索引；查询在现有索引前缀后附加 `is_deleted=0`。
 6. Quartz 官方索引随框架保留，不做业务索引收敛。
 7. 索引变更通过 Flyway 迁移；不在生产环境手工 `CREATE INDEX`。
@@ -119,6 +119,8 @@ is_deleted TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '0-未删除;1-伪删除'
    - `V19__activity_capacity_required.sql`：`team_activity.capacity` 存量 NULL 回填 50，改为 `NOT NULL DEFAULT 50`（P-121）。
    - `V20__content_album_post.sql`（P-142）：新增 `content_album`、`content_album_photo`、`content_post`、`content_post_like` 四表与 7 条索引，并补 `notification.type` 列注释 14-内容举报。
    - `V21__seed_content_permissions.sql`（P-142）：新增 4 个内容权限码与角色授权（ADMIN 全授、PLAYER 授 `content:view:any`/`content:create:own`、GUEST 不授）。
+   - `V22__vote.sql`（P-175，已实施）：新增 `vote`、`vote_option`、`vote_selection` 三表与 5 条索引，并补 `notification.type` 列注释 15-投票发布/16-投票取消；DDL 与 04 §5.37–§5.39 逐字一致（见 06 §199）。生产库待发布窗口执行。
+   - `V23__seed_vote_permissions.sql`（P-175，已实施）：新增 3 个投票权限码与角色授权（ADMIN 全授、PLAYER 授 `vote:view:any`、GUEST 不授）。生产库待发布窗口执行。
 3. 迁移保持小步、向后兼容；采用 expand/contract：先加兼容字段，再切读写，最后清理旧字段。单部署单元不存在新旧版本并行的滚动窗口时，允许在同一迁移完成加列/建表/回填/删列，但必须在 04 §9 记录该例外（如 V18）。
 4. 不做逆向迁移；回滚优先回滚代码，不兼容变更人工修复或从手工 `mysqldump` 恢复（生产无自动备份、无 PITR，P-168）。
 5. 启动健康检查覆盖迁移结果；迁移失败阻断启动。
@@ -163,13 +165,13 @@ is_deleted TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '0-未删除;1-伪删除'
 - [ ] 表名/字段 snake_case、单数、避开保留字
 - [ ] 主键/关联字段类型与命名正确，关联表使用复合主键
 - [ ] 枚举字段为 TINYINT UNSIGNED，COMMENT 含数字映射
-- [ ] 36 张业务表有表级中文 COMMENT；所有字段有中文 COMMENT
-- [ ] 36 张业务表均有 `is_deleted`，查询默认过滤
+- [ ] 39 张业务表有表级中文 COMMENT；所有字段有中文 COMMENT
+- [ ] 39 张业务表均有 `is_deleted`，查询默认过滤
 - [ ] `registration.active` 0/1，`active_unique` 参与唯一键
 - [ ] 业务表 0 物理外键；Quartz 5 框架外键保留
 - [ ] 数据库无 CHECK（永久禁用）；应用层校验清单（04 §8.1）已实现并被测试覆盖
 - [ ] 索引覆盖查询，无重复/可覆盖索引；`is_deleted` 不单独建索引
 - [ ] 时间存 Asia/Shanghai 墙钟、`DATETIME(3)`；业务边界直接在 Asia/Shanghai 推导
 - [ ] 唯一约束、`version` 乐观锁、批量写入正确
-- [ ] Flyway V1–V21 顺序正确、可重复、无环境硬编码（V15 为空号）
+- [ ] Flyway V1–V23 顺序正确、可重复、无环境硬编码（V15 为空号；V22/V23 随投票批实施票 02 创建，生产待发布窗口执行）
 - [ ] 未执行生产 DDL、未手工改表

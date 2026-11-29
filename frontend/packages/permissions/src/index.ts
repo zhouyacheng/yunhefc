@@ -39,6 +39,9 @@ export const ROLE_VIEW_ANY = 'role:view:any' as const;
 export const SETTINGS_MANAGE_ANY = 'settings:manage:any' as const;
 export const SETTINGS_VIEW_ANY = 'settings:view:any' as const;
 export const USER_APPROVE_ANY = 'user:approve:any' as const;
+export const VOTE_CREATE_ANY = 'vote:create:any' as const;
+export const VOTE_MANAGE_ANY = 'vote:manage:any' as const;
+export const VOTE_VIEW_ANY = 'vote:view:any' as const;
 
 export const PERMISSIONS = {
   ACTIVITY_MANAGE_ANY,
@@ -78,6 +81,9 @@ export const PERMISSIONS = {
   SETTINGS_MANAGE_ANY,
   SETTINGS_VIEW_ANY,
   USER_APPROVE_ANY,
+  VOTE_CREATE_ANY,
+  VOTE_MANAGE_ANY,
+  VOTE_VIEW_ANY,
 } as const;
 
 export type PermissionCode = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];
@@ -110,6 +116,7 @@ export const ADMIN_SECTIONS = [
   'invites',
   'activities',
   'ledger',
+  'votes',
 ] as const;
 
 export type AdminSection = (typeof ADMIN_SECTIONS)[number];
@@ -132,6 +139,7 @@ export const ADMIN_SECTION_PERMISSIONS: Record<AdminSection, readonly Permission
   invites: [INVITE_MANAGE_ANY],
   activities: [ACTIVITY_MANAGE_ANY],
   ledger: [LEDGER_VIEW_ANY],
+  votes: [VOTE_MANAGE_ANY],
 };
 
 export function hasPermission(

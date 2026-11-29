@@ -294,6 +294,18 @@ WHERE a.cover_photo_id IS NOT NULL
 DELETE FROM content_post WHERE author_user_id IN (SELECT id FROM tmp_test_user);
 DELETE FROM content_album WHERE created_by IN (SELECT id FROM tmp_test_user);
 
+-- 投票：先删选择与选项，再删投票；只删测试账号投出或创建的记录。
+DELETE FROM vote_selection
+WHERE user_id IN (SELECT id FROM tmp_test_user)
+   OR vote_id IN (
+     SELECT id FROM vote WHERE created_by IN (SELECT id FROM tmp_test_user)
+   );
+DELETE FROM vote_option
+WHERE vote_id IN (
+  SELECT id FROM vote WHERE created_by IN (SELECT id FROM tmp_test_user)
+);
+DELETE FROM vote WHERE created_by IN (SELECT id FROM tmp_test_user);
+
 -- 通知按三个来源分句删除，避免同一语句重复引用临时表。
 DELETE FROM notification WHERE user_id IN (SELECT id FROM tmp_test_user);
 DELETE FROM notification WHERE ref_type = 'MATCH' AND ref_id IN (SELECT id FROM tmp_test_match);
@@ -374,6 +386,13 @@ SELECT 'after.content_post_like' AS item, COUNT(*) AS rows_count
 FROM content_post_like WHERE user_id IN (SELECT id FROM tmp_test_user);
 SELECT 'after.content_album_photo' AS item, COUNT(*) AS rows_count
 FROM content_album_photo WHERE uploaded_by IN (SELECT id FROM tmp_test_user);
+SELECT 'after.vote' AS item, COUNT(*) AS rows_count
+FROM vote WHERE created_by IN (SELECT id FROM tmp_test_user);
+SELECT 'after.vote_option' AS item, COUNT(*) AS rows_count
+FROM vote_option
+WHERE vote_id IN (SELECT id FROM vote WHERE created_by IN (SELECT id FROM tmp_test_user));
+SELECT 'after.vote_selection' AS item, COUNT(*) AS rows_count
+FROM vote_selection WHERE user_id IN (SELECT id FROM tmp_test_user);
 SELECT 'after.notification_by_user' AS item, COUNT(*) AS rows_count
 FROM notification WHERE user_id IN (SELECT id FROM tmp_test_user);
 SELECT 'after.notification_by_match' AS item, COUNT(*) AS rows_count

@@ -48,11 +48,11 @@ class FlywayUpgradeIT {
         migrateTo(null);
 
         try (Connection connection = connect()) {
-            assertThat(schemaVersion(connection)).isEqualTo("21");
+            assertThat(schemaVersion(connection)).isEqualTo("23");
             assertThat(countOf(connection, """
                     SELECT COUNT(*) FROM flyway_schema_history
-                    WHERE success = 1 AND version IN ('16', '17', '18', '19', '20', '21')
-                    """)).isEqualTo(6);
+                    WHERE success = 1 AND version IN ('16', '17', '18', '19', '20', '21', '22', '23')
+                    """)).isEqualTo(8);
             assertThat(countOf(connection, """
                     SELECT COUNT(*) FROM flyway_schema_history WHERE version = '15'
                     """)).isZero();
@@ -76,7 +76,7 @@ class FlywayUpgradeIT {
                         """.formatted(table))).isEqualTo(1);
             }
 
-            assertThat(countOf(connection, "SELECT COUNT(*) FROM permission")).isEqualTo(37);
+            assertThat(countOf(connection, "SELECT COUNT(*) FROM permission")).isEqualTo(40);
             assertThat(countOf(connection, """
                     SELECT COUNT(*) FROM permission
                     WHERE code IN ('activity:signup:own', 'activity:view:any',

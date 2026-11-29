@@ -52,6 +52,7 @@
       ['matches', '⚽', '比赛管理'],
       ['registrations', '✅', '报名 / 考勤'],
       ['events', '📋', '事件 / 比分'],
+      ['votes', '🗳️', '投票管理'],
       ['lineup', '🧩', '阵容'],
       ['grouping', '⚖️', '队内分组'],
       ['players', '👥', '球员'],
@@ -62,7 +63,7 @@
     ];
     // 02 §2.4：侧栏按运营 / 战术 / 球队 / 系统分组。
     const navGroups = [
-      ['运营', ['matches', 'registrations', 'events']],
+      ['运营', ['matches', 'registrations', 'events', 'votes']],
       ['战术', ['lineup', 'grouping']],
       ['球队', ['players', 'roles']],
       ['系统', ['invites', 'settings', 'audit']]
@@ -128,6 +129,7 @@
         if (section === 'matches') renderMatches(host);
         if (section === 'registrations') renderRegistrations(host);
         if (section === 'events') renderEvents(host);
+        if (section === 'votes') renderVotes(host);
         if (section === 'lineup') renderLineup(host);
         if (section === 'grouping') renderGrouping(host);
         if (section === 'players') renderPlayers(host);
@@ -1988,6 +1990,231 @@
         auditPage = 1;
         render();
       });
+    }
+
+    /* ---------------- Votes（B14，P-175 设计冻结口径演示） ---------------- */
+    const VOTE_NOW = new Date('2026-11-28T15:00:00+08:00');
+    const demoVotes = [
+      {
+        id: 1, title: '下赛季球衣主色选哪个？', description: '赞助商给了三个配色方案，队内实名投票，截止后按票数定稿，并列由领队裁定。',
+        status: 'ONGOING', deadline: '2026-12-02 20:00', maxChoices: 1, createdAt: '2026-11-26 21:00', createdBy: '管理员',
+        options: [{ id: 11, label: '深绿 + 金', image: false }, { id: 12, label: '藏青 + 白', image: false }, { id: 13, label: '墨黑 + 橙', image: true }],
+        ballots: { '陈子昂': [12], '王浩': [11], '李岩': [11], '赵鹏': [13] }
+      },
+      {
+        id: 2, title: '赛季收官聚餐候选时间（可多选）', description: '两个候选时间都能参加的优先，最多选 2 项。',
+        status: 'ONGOING', deadline: '2026-11-27 18:00', maxChoices: 2, createdAt: '2026-11-22 12:30', createdBy: '管理员',
+        options: [{ id: 21, label: '周五晚 18:30', image: false }, { id: 22, label: '周六午 12:00', image: false }, { id: 23, label: '周六晚 18:00', image: false }],
+        ballots: { '陈子昂': [21, 22], '王浩': [22], '李岩': [23] }
+      },
+      {
+        id: 3, title: '年度队内评选：最佳进步球员', description: '每人限投 1 人，票数并列时由管理组线下裁定后在动态公布。',
+        status: 'CLOSED', deadline: '2026-11-25 20:00', maxChoices: 1, createdAt: '2026-11-18 09:00', createdBy: '管理员',
+        options: [{ id: 31, label: '孙磊', image: true }, { id: 32, label: '周凯', image: false }, { id: 33, label: '吴迪', image: false }],
+        ballots: { '陈子昂': [31], '王浩': [32], '李岩': [31], '赵鹏': [33], '孙磊': [32], '周凯': [31] }
+      },
+      {
+        id: 4, title: '征集：训练歌单主题', description: '管理员进行中途取消的投票：保留只读留痕，重投需新建。',
+        status: 'CANCELLED', deadline: '2026-12-10 20:00', maxChoices: 2, createdAt: '2026-11-20 15:00', createdBy: '管理员',
+        options: [{ id: 41, label: '摇滚', image: false }, { id: 42, label: '电子', image: false }, { id: 43, label: '民谣', image: false }],
+        ballots: { '王浩': [41] }
+      }
+    ];
+    let voteNextId = 10;
+    let voteNextOptionId = 100;
+
+    function voteEffStatus(vote) {
+      if (vote.status !== 'ONGOING') return vote.status;
+      return new Date(vote.deadline.replace(' ', 'T') + ':00+08:00') <= VOTE_NOW ? 'CLOSED' : 'ONGOING';
+    }
+
+    function voteStatusLabel(status) {
+      return status === 'ONGOING' ? '进行中' : status === 'CLOSED' ? '已结束' : '已取消';
+    }
+
+    function voteOptionVotes(vote, optionId) {
+      return Object.values(vote.ballots).filter((ids) => ids.includes(optionId)).length;
+    }
+
+    function voteVotedCount(vote) {
+      return Object.values(vote.ballots).filter((ids) => ids.length > 0).length;
+    }
+
+    function voteEligible() {
+      return Y.state.players.filter((player) => player.type === 'PLAYER' && player.status === 'ACTIVE').length;
+    }
+
+    function voteOptionForm(options, containerId) {
+      return options.map((option, index) => `
+        <div style="display:flex;gap:8px;align-items:center;margin-top:8px" data-vote-option-row="${option.id}">
+          <span class="muted small">${index + 1}.</span>
+          <input class="input" data-vote-option-label value="${esc(option.label)}">
+          ${option.image ? '<span class="muted small">🖼 图已锁定（发布后只读）</span>' : '<span class="muted small">无图</span>'}
+        </div>`).join('');
+    }
+
+    function openVoteDetailModal(vote) {
+      const rows = Object.entries(vote.ballots)
+        .sort((a, b) => a[0].localeCompare(b[0], 'zh-CN'))
+        .map(([name, ids]) => {
+          const labels = ids.map((id) => (vote.options.find((option) => option.id === id) || {}).label || '?').join('、');
+          return `<tr><td>${esc(name)}</td><td>${esc(labels)}</td><td class="muted small">2026-11-${String(20 + (name.length % 6)).padStart(2, '0')}（演示）</td></tr>`;
+        }).join('');
+      const body = `
+        <p class="muted small">实名明细仅 vote:manage:any 可见；普通投票人在 C15/MP17 只见票数与本人选择（P-175）。</p>
+        ${rows ? `<table class="table"><thead><tr><th>投票人</th><th>选择</th><th>最近投票时间</th></tr></thead><tbody>${rows}</tbody></table>` : '<p class="muted">尚无人投票</p>'}`;
+      Y.openModal(`${esc(vote.title)} · 实名明细`, body, '<button class="btn btn-ghost" data-close-modal>关闭</button>');
+    }
+
+    function openVoteForm(vote) {
+      const editing = Boolean(vote);
+      const body = editing ? `
+        <label class="field"><span>标题（1–64 字，进行中可修正错别字）</span><input class="input" id="vf-title" maxlength="64" value="${esc(vote.title)}"></label>
+        <label class="field"><span>描述（≤500 字，可选）</span><textarea class="input" id="vf-desc" rows="2" maxlength="500">${esc(vote.description)}</textarea></label>
+        <p class="muted small">选项文字仅进行中可修正；选项不可增删、图不可换/补/删：</p>
+        <div id="vf-options">${voteOptionForm(vote.options)}</div>` : `
+        <label class="field"><span>标题（1–64 字）</span><input class="input" id="vf-title" maxlength="64" placeholder="如：下赛季球衣主色"></label>
+        <label class="field"><span>描述（≤500 字，可选）</span><textarea class="input" id="vf-desc" rows="2" maxlength="500"></textarea></label>
+        <label class="field"><span>截止时间（必填，晚于当前）</span><input class="input" id="vf-deadline" type="datetime-local"></label>
+        <label class="field"><span>maxChoices（1–选项数）</span><input class="input" id="vf-max" type="number" value="1" min="1"></label>
+        <div id="vf-options">${voteOptionForm([{ id: -1, label: '', image: false }, { id: -2, label: '', image: false }])}</div>
+        <button class="btn btn-ghost btn-sm" id="vf-add" style="margin-top:8px">+ 添加选项（最多 10 个）</button>
+        <p class="muted small" style="margin-top:8px">每选项至多 1 图（≤5 MiB，原型略）；创建即发布，广播通知 15。</p>`;
+      const modal = Y.openModal(editing ? '编辑投票文字（VOT-07）' : '创建投票（VOT-06）', body,
+        `<button class="btn btn-primary" id="vf-submit">${editing ? '保存' : '创建并发布'}</button><button class="btn btn-ghost" data-close-modal>取消</button>`);
+      if (!editing) {
+        modal.querySelector('#vf-add').addEventListener('click', () => {
+          const boxes = modal.querySelectorAll('[data-vote-option-label]');
+          if (boxes.length >= 10) { Y.toast('选项最多 10 个'); return; }
+          const row = document.createElement('div');
+          row.style.cssText = 'display:flex;gap:8px;align-items:center;margin-top:8px';
+          row.innerHTML = `<span class="muted small">${boxes.length + 1}.</span><input class="input" data-vote-option-label placeholder="选项 ${boxes.length + 1}">`;
+          modal.querySelector('#vf-options').appendChild(row);
+        });
+      }
+      modal.querySelector('#vf-submit').addEventListener('click', () => {
+        const title = modal.querySelector('#vf-title').value.trim();
+        if (!title || title.length > 64) { Y.toast('标题需 1–64 字'); return; }
+        if (editing) {
+          if (voteEffStatus(vote) !== 'ONGOING') { Y.toast('终态投票整体只读'); return; }
+          vote.title = title;
+          vote.description = modal.querySelector('#vf-desc').value.trim();
+          modal.querySelectorAll('[data-vote-option-row]').forEach((row) => {
+            const id = Number(row.dataset.voteOptionRow);
+            const label = row.querySelector('[data-vote-option-label]').value.trim();
+            const option = vote.options.find((item) => item.id === id);
+            if (!option || !label) { Y.toast('选项文字不能为空'); return; }
+            option.label = label;
+          });
+          Y.closeModal();
+          Y.toast('文字已修正（选项与图不可动）');
+          render();
+          return;
+        }
+        const deadline = modal.querySelector('#vf-deadline').value;
+        const maxChoices = Number(modal.querySelector('#vf-max').value || '1');
+        const labels = Array.from(modal.querySelectorAll('[data-vote-option-label]')).map((x) => x.value.trim()).filter(Boolean);
+        if (!deadline) { Y.toast('截止时间必填'); return; }
+        if (new Date(deadline) <= VOTE_NOW) { Y.toast('截止时间须晚于当前'); return; }
+        if (labels.length < 2 || labels.length > 10) { Y.toast('选项需 2–10 个'); return; }
+        if (maxChoices < 1 || maxChoices > labels.length) { Y.toast('maxChoices 须在 1–选项数之间'); return; }
+        demoVotes.unshift({
+          id: voteNextId++, title,
+          description: modal.querySelector('#vf-desc').value.trim(),
+          status: 'ONGOING', deadline: deadline.replace('T', ' '), maxChoices,
+          createdAt: '2026-11-28 15:00', createdBy: Y.currentUser().name,
+          options: labels.map((label) => ({ id: voteNextOptionId++, label, image: false })),
+          ballots: {}
+        });
+        Y.closeModal();
+        Y.toast('已创建并发布，通知 15 已发（演示）');
+        render();
+      });
+    }
+
+    function openVoteDeadline(vote) {
+      const body = `
+        <label class="field"><span>新截止时间（须晚于当前）</span><input class="input" id="vd-deadline" type="datetime-local" value="${vote.deadline.replace(' ', 'T')}"></label>
+        <p class="muted small">仅进行中可改；可提前或推后。改后仍可正常投票/改票/撤票。</p>`;
+      const modal = Y.openModal(`改截止时间 · ${esc(vote.title)}`, body, '<button class="btn btn-primary" id="vd-submit">保存</button><button class="btn btn-ghost" data-close-modal>取消</button>');
+      modal.querySelector('#vd-submit').addEventListener('click', () => {
+        const value = modal.querySelector('#vd-deadline').value;
+        if (!value || new Date(value) <= VOTE_NOW) { Y.toast('截止时间须晚于当前'); return; }
+        if (voteEffStatus(vote) !== 'ONGOING') { Y.toast('终态投票不可改截止'); return; }
+        vote.deadline = value.replace('T', ' ');
+        Y.closeModal();
+        Y.toast('截止时间已更新（通知不变）');
+        render();
+      });
+    }
+
+    function renderVotes(host) {
+      const list = demoVotes.slice().sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
+      const eligible = voteEligible();
+      host.innerHTML = `<div class="admin-section-head">
+        <div><h2>投票管理</h2><p class="muted">分区 \`votes\`，准入 \`vote:manage:any\`；仅管理员可发起与管理（P-175）。</p></div>
+        <button class="btn btn-primary btn-sm" data-vote-create>创建投票</button>
+      </div>
+      <table class="table">
+        <thead><tr><th>标题</th><th>状态</th><th>选项</th><th>已投/应投</th><th>截止时间</th><th>创建</th><th>操作</th></tr></thead>
+        <tbody>${list.map((vote) => {
+          const status = voteEffStatus(vote);
+          const cls = status === 'ONGOING' ? 'badge-open' : status === 'CLOSED' ? 'badge-muted' : 'badge-cancelled';
+          return `<tr>
+            <td><b>${esc(vote.title)}</b><div class="muted small">${vote.maxChoices === 1 ? '单选' : `最多选 ${vote.maxChoices} 项`}</div></td>
+            <td><span class="badge ${cls}">${voteStatusLabel(status)}${status !== vote.status ? '（自动）' : ''}</span></td>
+            <td>${vote.options.length}</td>
+            <td>${voteVotedCount(vote)} / ${eligible}</td>
+            <td class="muted small">${esc(vote.deadline)}${vote.options.some((option) => option.image) ? ' · 含图' : ''}</td>
+            <td class="muted small">${esc(vote.createdBy)} · ${esc(vote.createdAt)}</td>
+            <td style="white-space:nowrap">
+              <button class="btn btn-ghost btn-sm" data-vote-detail="${vote.id}">明细</button>
+              ${status === 'ONGOING' ? `<button class="btn btn-ghost btn-sm" data-vote-edit="${vote.id}">改文字</button>
+              <button class="btn btn-ghost btn-sm" data-vote-deadline="${vote.id}">改截止</button>
+              <button class="btn btn-ghost btn-sm" data-vote-cancel="${vote.id}" style="color:#dc2626">取消</button>` : ''}
+              <button class="btn btn-ghost btn-sm" data-vote-delete="${vote.id}" style="color:#dc2626">删除</button>
+            </td>
+          </tr>`;
+        }).join('')}</tbody>
+      </table>
+      <p class="muted small" style="margin-top:10px">创建即发布并广播通知 15；取消（进行中）广播通知 16；到达截止自动置已结束，终态不可重开（重投走新建）；已取消保留只读留痕。C 端（C15/MP17）普通投票人只见票数与本人选择。</p>`;
+      $('[data-vote-create]', host).addEventListener('click', () => openVoteForm(null));
+      $$('[data-vote-detail]', host).forEach((button) => button.addEventListener('click', () => {
+        const vote = demoVotes.find((item) => item.id === Number(button.dataset.voteDetail));
+        if (vote) openVoteDetailModal(vote);
+      }));
+      $$('[data-vote-edit]', host).forEach((button) => button.addEventListener('click', () => {
+        const vote = demoVotes.find((item) => item.id === Number(button.dataset.voteEdit));
+        if (vote) openVoteForm(vote);
+      }));
+      $$('[data-vote-deadline]', host).forEach((button) => button.addEventListener('click', () => {
+        const vote = demoVotes.find((item) => item.id === Number(button.dataset.voteDeadline));
+        if (vote) openVoteDeadline(vote);
+      }));
+      $$('[data-vote-cancel]', host).forEach((button) => button.addEventListener('click', () => {
+        const vote = demoVotes.find((item) => item.id === Number(button.dataset.voteCancel));
+        if (!vote) return;
+        const modal = Y.openModal('取消投票', `<p>取消「${esc(vote.title)}」？取消后进入终态、只读留痕、不可重开，全体正式球员与管理员收到通知 16。</p>`,
+          '<button class="btn btn-primary" id="vc-ok" style="background:#dc2626;border-color:#dc2626">确认取消</button><button class="btn btn-ghost" data-close-modal>再想想</button>');
+        modal.querySelector('#vc-ok').addEventListener('click', () => {
+          vote.status = 'CANCELLED';
+          Y.closeModal();
+          Y.toast('已取消（通知 16 已发，演示）');
+          render();
+        });
+      }));
+      $$('[data-vote-delete]', host).forEach((button) => button.addEventListener('click', () => {
+        const index = demoVotes.findIndex((item) => item.id === Number(button.dataset.voteDelete));
+        if (index < 0) return;
+        const modal = Y.openModal('删除投票', `<p>伪删除「${esc(demoVotes[index].title)}」？选项与投票选择一并伪删除；历史唯一键不释放。</p>`,
+          '<button class="btn btn-primary" id="vd2-ok" style="background:#dc2626;border-color:#dc2626">删除</button><button class="btn btn-ghost" data-close-modal>取消</button>');
+        modal.querySelector('#vd2-ok').addEventListener('click', () => {
+          demoVotes.splice(index, 1);
+          Y.closeModal();
+          Y.toast('已伪删除（演示）');
+          render();
+        });
+      }));
     }
 
     render();

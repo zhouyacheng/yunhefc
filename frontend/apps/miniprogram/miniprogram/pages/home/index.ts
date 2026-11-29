@@ -1,17 +1,10 @@
 import type { MatchDetail } from '../../types/api';
 import { adminEntryUrl } from '../../utils/admin-entry';
-import {
-  fetchMatchDetail,
-  issueAdminTicket,
-  listRecentMatches,
-  signupMatch,
-} from '../../utils/api-client';
-import { errorMessage, shouldRefreshAfterConflict } from '../../utils/api-errors';
+import { fetchMatchDetail, issueAdminTicket, listRecentMatches } from '../../utils/api-client';
 import { buildHero, type HeroView } from '../../utils/home-view';
 import { buildMatchCard, type MatchCardView } from '../../utils/match-view';
-import { invalidate } from '../../utils/invalidation';
 import { hasBackendPermission } from '../../utils/permissions';
-import { REGISTRATION_STATUS } from '../../utils/registration';
+import { signup } from '../../utils/registration-writes';
 import { getPermissions, getPlayer, getUser, sessionReady } from '../../utils/session';
 
 let requestSeq = 0;
@@ -165,16 +158,9 @@ Page({
     }
     this.setData({ signupBusy: true });
     try {
-      const registration = await signupMatch(hero.id);
-      invalidate('my-registrations');
-      wx.showToast({
-        title: registration.status === REGISTRATION_STATUS.WAITLISTED ? '已加入候补' : '报名成功',
-        icon: 'none',
-      });
-      await this.load(true);
-    } catch (error) {
-      wx.showToast({ title: errorMessage(error, '报名失败，请稍后重试'), icon: 'none' });
-      if (shouldRefreshAfterConflict(error)) {
+      const outcome = await signup(hero.id);
+      wx.showToast({ title: outcome.ok ? outcome.toast : outcome.error, icon: 'none' });
+      if (outcome.ok || outcome.reload) {
         await this.load(true);
       }
     } finally {

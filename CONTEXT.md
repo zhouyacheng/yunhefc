@@ -41,7 +41,7 @@ api-client `conflict.ts`（barrel 导出）：写冲突的域→码集注册表 
 
 ## 写操作 outcome
 
-小程序写操作只接收领域输入，返回 `WriteOutcome`（patch/toast/error/reload/refreshEventId）；setData、忙闲标记、确认弹窗与弹层开关由页面负责。报名/取消当前仍由首页、我的、比赛详情三页各自调用；批次 2 票 04 将收拢到 `utils/registration-writes.ts` 供三页共用。签到、状态修改与事件录入仍在 `pages/match-detail/actions.ts`，复用同一类型。
+小程序写操作只接收领域输入，返回 `WriteOutcome`（patch/toast/error/reload/refreshEventId）；setData、忙闲标记、确认弹窗时机与弹层开关由页面负责。报名/取消已收拢到 `utils/registration-writes.ts`，首页、我的、比赛详情三页共用，取消确认弹窗文案由该 module 的 `confirmCancel` 单源；签到、状态修改与事件录入在 `pages/match-detail/actions.ts`，复用同一协议类型。我的页取消不重取比赛详情：行视图 `canCancel` 作入口门禁，时间窗漂移由服务端 REG-02 校验与冲突重载兜底。
 
 ## 排行榜
 
@@ -69,7 +69,7 @@ api-client `conflict.ts`（barrel 导出）：写冲突的域→码集注册表 
 
 ## 派生状态装配
 
-目标态（批次 2 票 05）：小程序 `utils/match-detail-state.ts` 把比赛详情、本人报名、会话与当前时间派生为页面 patch 与报名/取消决策，页面只应用结果、不重算规则。当前派生逻辑仍在 `pages/match-detail/index.ts` 的 `syncWindowState()`。
+小程序 `utils/match-detail-state.ts`：`deriveMatchDetailState` 把比赛详情、本人报名、考勤、会话（登录/待审核/权限/用户/球员类型）与注入时钟 `now`（纯函数不读时钟）派生为 MP04 页面 patch——报名/取消决策、签到窗口与提示、邀请与内容入口、事件录入门禁、报名状态文案与色调；页面 `syncWindowState()` 只应用结果，不在 `load()` 重算窗口派生。`createEventEditGate` 单份装配逐事件可编辑门禁，事件行渲染与编辑入口共用。
 
 ## 队内活动
 

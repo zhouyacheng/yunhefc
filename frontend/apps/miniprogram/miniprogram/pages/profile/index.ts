@@ -1,15 +1,13 @@
 import type { AuthUser, PlayerView } from '../../types/api';
 import {
-  cancelMyRegistration,
-  fetchMatchDetail,
   listMyRegistrations,
   listNotifications,
   markAllNotificationsRead,
   markNotificationRead,
 } from '../../utils/api-client';
 import { openPrivacy, openTerms } from '../../utils/agreement';
-import { errorMessage, shouldRefreshAfterConflict } from '../../utils/api-errors';
-import { promotionText, registrationDecision } from '../../utils/registration';
+import { errorMessage } from '../../utils/api-errors';
+import { cancel, confirmCancel } from '../../utils/registration-writes';
 import { clearUnreadBadge, refreshUnreadBadge } from '../../utils/notifications';
 import { createPagedFeed, emptyPagedFeedState, type PagedFeed } from '../../utils/paged-feed';
 import { invalidate, subscribe } from '../../utils/invalidation';
@@ -260,51 +258,30 @@ Page({
     if (!row) {
       return;
     }
+    // 不重取详情：canCancel 作入口门禁，时间窗漂移由服务端 REG-02 校验与冲突重载兜底。
+    // cancelledStatus 取行快照；加载后候补才递补为正式时，成功弹窗文案可能停在「已取消候补」。
+    if (!row.canCancel) {
+      wx.showToast({ title: '当前不可取消', icon: 'none' });
+      return;
+    }
+    if (!(await confirmCancel(row.cancelLabel))) {
+      return;
+    }
     this.setData({ cancelBusyId: matchId });
     try {
-      const detail = await fetchMatchDetail(matchId);
-      const currentStatus = detail.myRegistration?.status ?? row.registrationStatus;
-      const { cancel } = registrationDecision({
-        authenticated: true,
-        pending: false,
-        playerType: getPlayer()?.type ?? null,
-        permissions: getPermissions(),
-        matchStatus: detail.status,
-        now: Date.now(),
-        signupDeadline: detail.signupDeadline,
-        cancelLock: detail.cancelLock,
-        queue: detail,
-        myRegistration: { status: currentStatus },
-      });
-      if (!cancel.visible || cancel.disabled) {
-        wx.showToast({ title: cancel.reason || '当前不可取消', icon: 'none' });
-        return;
-      }
-      const confirmed = await new Promise<boolean>((resolve) => {
+      const outcome = await cancel({ matchId, cancelledStatus: row.registrationStatus });
+      if (outcome.ok) {
         wx.showModal({
-          title: cancel.label,
-          content: '确认取消本次报名？',
-          success: (result) => resolve(result.confirm),
-          fail: () => resolve(false),
+          title: '已取消',
+          content: outcome.patch.actionMessage ?? '',
+          showCancel: false,
         });
-      });
-      if (!confirmed) {
-        return;
-      }
-      const result = await cancelMyRegistration(matchId);
-      wx.showModal({
-        title: '已取消',
-        content: promotionText(result, null, currentStatus),
-        showCancel: false,
-      });
-      await registrationFeed?.load();
-    } catch (error) {
-      wx.showToast({
-        title: errorMessage(error, '取消报名失败，请稍后重试'),
-        icon: 'none',
-      });
-      if (shouldRefreshAfterConflict(error)) {
         await registrationFeed?.load();
+      } else {
+        wx.showToast({ title: outcome.error, icon: 'none' });
+        if (outcome.reload) {
+          await registrationFeed?.load();
+        }
       }
     } finally {
       this.setData({ cancelBusyId: 0 });

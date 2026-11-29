@@ -1,0 +1,78 @@
+<view class="container votes-page">
+  <view wx:if="{{access === 'loading'}}" class="state">
+    <van-loading size="20px">加载中…</van-loading>
+  </view>
+
+  <view wx:elif="{{access === 'guest'}}" class="state card">
+    <van-empty description="登录后查看队内投票" />
+    <text class="muted">投票仅对球队成员开放。</text>
+    <view class="btn btn--primary btn--small" bindtap="goLogin" hover-class="btn--pressed">去登录</view>
+  </view>
+
+  <view wx:elif="{{access === 'pending'}}" class="state card">
+    <van-empty description="账号待审核，暂不能查看投票" />
+    <text class="muted">通过审核后即可查看投票。</text>
+  </view>
+
+  <view wx:elif="{{access === 'blocked'}}" class="state card">
+    <van-empty description="投票仅正式球员与管理员可见" />
+  </view>
+
+  <block wx:else>
+    <view class="segmented votes-scopes">
+      <view
+        wx:for="{{scopeOptions}}"
+        wx:key="key"
+        class="segmented__item {{scope === item.key ? 'segmented__item--active' : ''}}"
+        data-scope="{{item.key}}"
+        bindtap="selectScope"
+      >{{item.label}}</view>
+    </view>
+
+    <view wx:if="{{feed.loading && feed.items.length === 0}}" class="state">
+      <van-loading size="20px">加载中…</van-loading>
+    </view>
+
+    <view wx:elif="{{feed.error && feed.items.length === 0}}" class="state">
+      <text class="muted">{{feed.error}}</text>
+      <view class="btn btn--primary btn--small" bindtap="retry" hover-class="btn--pressed">重试</view>
+    </view>
+
+    <view wx:elif="{{feed.loaded && feed.items.length === 0}}" class="state">
+      <van-empty description="{{emptyText}}" />
+    </view>
+
+    <block wx:else>
+      <view class="vote-list">
+        <view
+          wx:for="{{feed.items}}"
+          wx:key="id"
+          class="vote-card"
+          data-id="{{item.id}}"
+          bindtap="goDetail"
+          hover-class="card--pressed"
+        >
+          <view class="vote-card__head">
+            <text class="vote-card__title">{{item.title}}</text>
+            <text class="status-pill status-pill--{{item.statusTone}}">{{item.statusText}}</text>
+          </view>
+          <text class="muted small">{{item.deadlineText}} · {{item.optionCountText}}</text>
+          <view class="vote-card__foot">
+            <text class="muted small">{{item.progressText}}</text>
+            <text class="status-pill status-pill--{{item.ballotTone}}">{{item.ballotStateText}}</text>
+          </view>
+        </view>
+      </view>
+
+      <view wx:if="{{feed.items.length > 0}}" class="feed-footer">
+        <van-loading wx:if="{{feed.loadingMore}}" size="18px">加载中…</van-loading>
+        <block wx:elif="{{feed.error}}">
+          <text class="muted">{{feed.error}}</text>
+          <view class="btn btn--small btn--outline" bindtap="retry" hover-class="btn--pressed">重试加载</view>
+        </block>
+        <text wx:elif="{{feed.page >= feed.totalPages}}" class="muted">已显示全部</text>
+        <text wx:else class="muted">上拉加载更多</text>
+      </view>
+    </block>
+  </block>
+</view>

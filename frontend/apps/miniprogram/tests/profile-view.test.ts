@@ -184,6 +184,28 @@ describe('profile view', () => {
     });
   });
 
+  it('maps vote notifications to the vote detail page', () => {
+    const base: Notification = {
+      id: 8,
+      type: 15,
+      typeLabel: '投票',
+      title: '新投票',
+      body: '球衣配色选型',
+      refType: 'VOTE',
+      refId: 42,
+      readAt: null,
+      createdAt: '2026-12-03T20:00:00+08:00',
+    };
+    expect(decorateNotification(base)).toMatchObject({
+      linkLabel: '查看投票',
+      linkUrl: '/pages/vote-detail/index?id=42',
+      invalidate: null,
+    });
+    expect(decorateNotification({ ...base, type: 16, title: '投票已取消' })).toMatchObject({
+      linkUrl: '/pages/vote-detail/index?id=42',
+    });
+  });
+
   it('leaves notifications without a known target unlinked', () => {
     expect(
       decorateNotification({

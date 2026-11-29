@@ -19,6 +19,7 @@ export const LINEUP_VIEW_ANY = 'lineup:view:any' as const;
 export const MATCH_EDIT_ANY = 'match:edit:any' as const;
 export const MATCH_STATUS_ANY = 'match:status:any' as const;
 export const REGISTRATION_CREATE_OWN = 'registration:create:own' as const;
+export const VOTE_VIEW_ANY = 'vote:view:any' as const;
 
 export function hasPermission(
   permissions: readonly string[] | null | undefined,

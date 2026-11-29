@@ -1,0 +1,59 @@
+.votes-page {
+  padding-bottom: calc(var(--yh-page-pad-y) + env(safe-area-inset-bottom));
+}
+
+.votes-scopes {
+  margin-bottom: 24rpx;
+}
+
+.vote-list {
+  display: flex;
+  flex-direction: column;
+  gap: 20rpx;
+}
+
+/* 与活动卡片同一卡片语言。 */
+.vote-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16rpx;
+  padding: 36rpx;
+  background: var(--yh-surface);
+  border: 2rpx solid var(--yh-line);
+  border-radius: var(--yh-radius);
+  box-shadow: var(--yh-shadow-sm);
+}
+
+.vote-card__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16rpx;
+}
+
+.vote-card__title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--yh-ink);
+  font-size: 32rpx;
+  font-weight: 700;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vote-card__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+}
+
+.feed-footer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12rpx;
+  padding: 32rpx 0 16rpx;
+}

@@ -659,3 +659,56 @@ export interface PostLikeResult {
   liked: boolean;
   likeCount: number;
 }
+
+// ---- M18 投票（05 §3.19 VOT-01~04；镜像 packages/shared/src/vote.ts，仅 C 端） ----
+
+/** 0-进行中；1-已结束；2-已取消。终态不可重开（P-174）。 */
+export type VoteStatus = 0 | 1 | 2;
+
+/** VOT-01：列表卡不内联 description 与选项明细。 */
+export interface VoteSummary {
+  id: number;
+  title: string;
+  status: VoteStatus;
+  statusLabel: string;
+  deadlineAt: string;
+  maxChoices: number;
+  optionCount: number;
+  votedCount: number;
+  eligibleCount: number;
+  /** status 与 deadline_at 取反派生；进行中但已过截止时展示口径按终态。 */
+  closed: boolean;
+  balloted: boolean;
+  /** P-176 三态：0-未投；1-已投；2-已撤。 */
+  ballotState: number;
+  ballotStateLabel: string;
+}
+
+export interface VoteOptionView {
+  id: number;
+  label: string;
+  /** 选项原图 15 分钟签名 URL；无图为 null。 */
+  imageUrl: string | null;
+  votes: number;
+  /** 0–100 百分比，一位小数；无票为 0。 */
+  share: number;
+}
+
+/** VOT-02/03：写响应即最新详情。 */
+export interface VoteDetail {
+  id: number;
+  title: string;
+  description: string;
+  status: VoteStatus;
+  statusLabel: string;
+  deadlineAt: string;
+  maxChoices: number;
+  optionCount: number;
+  votedCount: number;
+  eligibleCount: number;
+  closed: boolean;
+  myChoiceOptionIds: number[];
+  options: VoteOptionView[];
+  version: number;
+  createdAt: string;
+}

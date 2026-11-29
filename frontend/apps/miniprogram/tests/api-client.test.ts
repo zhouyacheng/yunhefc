@@ -34,6 +34,7 @@ import {
   fetchMe,
   fetchTeamStats,
   fetchUnreadNotificationCount,
+  fetchVote,
   listActivities,
   listActivitySignups,
   listLedgerCategories,
@@ -44,6 +45,7 @@ import {
   listNotifications,
   listTeamPlayers,
   listRecentMatches,
+  listVotes,
   logoutRequest,
   markNotificationRead,
   miniLogin,
@@ -52,8 +54,10 @@ import {
   sendBindSmsCode,
   signupActivity,
   signupMatch,
+  submitVoteBallot,
   updateMatchEvent,
   uploadAvatar,
+  withdrawVoteBallot,
 } from '../miniprogram/utils/api-client';
 
 function page<T>(items: T[], totalPages = 1): Page<T> {
@@ -395,6 +399,34 @@ describe('invite client', () => {
     expect(first?.slice(0, 3)).toEqual(['POST', '/matches/5/invites', { expiresInDays: 7 }]);
     expect(first?.[3]?.idempotencyKey).toMatch(/^mp-/);
     expect(second?.[3]?.idempotencyKey).not.toBe(first?.[3]?.idempotencyKey);
+  });
+});
+
+describe('vote client', () => {
+  it('lists votes with scope and pagination', async () => {
+    mocks.request.mockResolvedValue(page([]));
+    await listVotes({ scope: 1, page: 2, pageSize: 10 });
+    expect(mocks.request).toHaveBeenLastCalledWith('GET', '/votes?scope=1&page=2&pageSize=10');
+  });
+
+  it('reads the tiered-visible detail as a plain GET', async () => {
+    mocks.request.mockResolvedValue({ id: 5 });
+    await fetchVote(5);
+    expect(mocks.request).toHaveBeenLastCalledWith('GET', '/votes/5');
+  });
+
+  it('submits and withdraws ballots with CSRF but no idempotency key', async () => {
+    mocks.request.mockResolvedValue({ id: 5 });
+    await submitVoteBallot(5, [11, 12]);
+    expect(mocks.ensureCsrf).toHaveBeenCalledTimes(1);
+    expect(mocks.request).toHaveBeenLastCalledWith('PUT', '/votes/5/ballot', {
+      optionIds: [11, 12],
+    });
+
+    mocks.request.mockResolvedValue({ withdrawn: true });
+    await withdrawVoteBallot(5);
+    expect(mocks.ensureCsrf).toHaveBeenCalledTimes(2);
+    expect(mocks.request).toHaveBeenLastCalledWith('DELETE', '/votes/5/ballot', undefined);
   });
 });
 

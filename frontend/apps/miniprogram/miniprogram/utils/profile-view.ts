@@ -115,6 +115,14 @@ function notificationLink(
       invalidate: null,
     };
   }
+  // 投票创建/取消通知（类型 15/16）进入投票详情（02 MP07/MP17）。
+  if (refType === 'VOTE') {
+    return {
+      linkLabel: '查看投票',
+      linkUrl: `/pages/vote-detail/index?id=${refId}`,
+      invalidate: null,
+    };
+  }
   return { linkLabel: '', linkUrl: '', invalidate: null };
 }
 

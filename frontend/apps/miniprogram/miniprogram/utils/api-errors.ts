@@ -10,6 +10,7 @@ export const ACTIVITY_SIGNUP_CONFLICT = 40916;
 export const ACTIVITY_STATE_CONFLICT = 40917;
 export const ACTIVITY_FULL = 40918;
 export const CONTENT_ALBUM_FULL = 40920;
+export const VOTE_ALREADY_CLOSED = 40921;
 export const GROUPING_MISMATCH = 42203;
 
 /** 这些冲突说明服务端数据已变化，写操作后应静默重载。 */
@@ -29,6 +30,14 @@ export function shouldRefreshAfterActivityConflict(error: unknown): boolean {
     [VERSION_CONFLICT, ACTIVITY_SIGNUP_CONFLICT, ACTIVITY_STATE_CONFLICT, ACTIVITY_FULL].includes(
       error.code,
     )
+  );
+}
+
+/** 投票写冲突：40921 已终态/过截止、40901 版本冲突都应重载详情。 */
+export function shouldRefreshAfterVoteConflict(error: unknown): boolean {
+  return (
+    error instanceof ApiError &&
+    [VOTE_ALREADY_CLOSED, VERSION_CONFLICT].includes(error.code)
   );
 }
 

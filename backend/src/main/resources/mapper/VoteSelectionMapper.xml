@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.yunhefc.vote.infrastructure.VoteSelectionMapper">
+
+    <!-- 整批替换·行复用：UK 冲突即把伪删除行翻回有效，不留改票史（04 §5.39）。 -->
+    <insert id="upsertSelections">
+        INSERT INTO vote_selection (vote_id, option_id, user_id)
+        VALUES
+        <foreach collection="optionIds" item="optionId" separator=",">
+            (#{voteId}, #{optionId}, #{userId})
+        </foreach>
+        ON DUPLICATE KEY UPDATE is_deleted = 0
+    </insert>
+
+    <update id="deactivateExcluding">
+        UPDATE vote_selection SET is_deleted = 1
+        WHERE vote_id = #{voteId} AND user_id = #{userId} AND is_deleted = 0
+        <if test="optionIds != null and !optionIds.isEmpty()">
+            AND option_id NOT IN
+            <foreach collection="optionIds" item="optionId" open="(" separator="," close=")">
+                #{optionId}
+            </foreach>
+        </if>
+    </update>
+
+    <select id="selectTally" resultType="com.yunhefc.vote.infrastructure.VoteOptionTallyRow">
+        SELECT vote_id AS voteId, option_id AS optionId, COUNT(*) AS votes
+        FROM vote_selection
+        WHERE is_deleted = 0
+          AND vote_id IN
+          <foreach collection="voteIds" item="voteId" open="(" separator="," close=")">
+              #{voteId}
+          </foreach>
+        GROUP BY vote_id, option_id
+    </select>
+
+    <select id="selectVotedCounts" resultType="com.yunhefc.vote.infrastructure.VoteVotedCountRow">
+        SELECT vote_id AS voteId, COUNT(DISTINCT user_id) AS votedCount
+        FROM vote_selection
+        WHERE is_deleted = 0
+          AND vote_id IN
+          <foreach collection="voteIds" item="voteId" open="(" separator="," close=")">
+              #{voteId}
+          </foreach>
+        GROUP BY vote_id
+    </select>
+
+    <select id="selectBallotedVoteIds" resultType="java.lang.Long">
+        SELECT DISTINCT vote_id
+        FROM vote_selection
+        WHERE is_deleted = 0
+          AND user_id = #{userId}
+          AND vote_id IN
+          <foreach collection="voteIds" item="voteId" open="(" separator="," close=")">
+              #{voteId}
+          </foreach>
+    </select>
+
+    <select id="selectActiveOptionIds" resultType="java.lang.Long">
+        SELECT option_id
+        FROM vote_selection
+        WHERE is_deleted = 0 AND vote_id = #{voteId} AND user_id = #{userId}
+        ORDER BY option_id
+    </select>
+
+    <!-- VOT-11：一人一行，最近投票时间取有效行的 MAX(updated_at)；伪删除选票不计。 -->
+    <select id="selectBallotAggregates"
+            resultType="com.yunhefc.vote.infrastructure.VoteBallotAggregateRow">
+        SELECT s.user_id AS userId,
+               GROUP_CONCAT(s.option_id ORDER BY o.sort_no SEPARATOR ',') AS optionIds,
+               MAX(s.updated_at) AS lastVotedAt
+        FROM vote_selection s
+        JOIN vote_option o ON o.id = s.option_id AND o.is_deleted = 0
+        WHERE s.vote_id = #{voteId} AND s.is_deleted = 0
+        GROUP BY s.user_id
+        ORDER BY lastVotedAt DESC, s.user_id ASC
+    </select>
+
+</mapper>

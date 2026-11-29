@@ -34,6 +34,10 @@ public interface VoteSelectionMapper extends BaseMapper<VoteSelection> {
     List<Long> selectBallotedVoteIds(@Param("userId") Long userId,
                                      @Param("voteIds") Collection<Long> voteIds);
 
+    /** 列表 ballotState 派生用：本人留下过任何选票行（含伪删除）的投票 ID 集合。 */
+    List<Long> selectAnyBallotedVoteIds(@Param("userId") Long userId,
+                                        @Param("voteIds") Collection<Long> voteIds);
+
     List<Long> selectActiveOptionIds(@Param("voteId") Long voteId, @Param("userId") Long userId);
 
     /** VOT-11 实名明细分页：按投票人去重聚合，默认最近投票时间倒序。 */

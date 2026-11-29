@@ -33,7 +33,9 @@ public final class VoteDtos {
             int votedCount,
             int eligibleCount,
             boolean closed,
-            boolean balloted) {
+            boolean balloted,
+            int ballotState,
+            String ballotStateLabel) {
     }
 
     /** VOT-05 B 端列表：另附创建人与乐观锁版本。 */

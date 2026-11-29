@@ -57,6 +57,17 @@
           </foreach>
     </select>
 
+    <!-- ballotState 派生：不过滤 is_deleted，伪删除行代表「曾投后撤」。 -->
+    <select id="selectAnyBallotedVoteIds" resultType="java.lang.Long">
+        SELECT DISTINCT vote_id
+        FROM vote_selection
+        WHERE user_id = #{userId}
+          AND vote_id IN
+          <foreach collection="voteIds" item="voteId" open="(" separator="," close=")">
+              #{voteId}
+          </foreach>
+    </select>
+
     <select id="selectActiveOptionIds" resultType="java.lang.Long">
         SELECT option_id
         FROM vote_selection

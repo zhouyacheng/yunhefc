@@ -86,6 +86,8 @@ class VoteIT extends ActivityITSupport {
                 .andExpect(jsonPath("$.data.total").value(1))
                 .andExpect(jsonPath("$.data.items[0].id").value(voteId))
                 .andExpect(jsonPath("$.data.items[0].balloted").value(false))
+                .andExpect(jsonPath("$.data.items[0].ballotState").value(0))
+                .andExpect(jsonPath("$.data.items[0].ballotStateLabel").value("NOT_VOTED"))
                 .andExpect(jsonPath("$.data.items[0].votedCount").value(0))
                 .andExpect(jsonPath("$.data.items[0].description").doesNotExist())
                 .andExpect(jsonPath("$.data.items[0].options").doesNotExist());
@@ -106,6 +108,8 @@ class VoteIT extends ActivityITSupport {
 
         mockMvc.perform(get("/api/v1/c/votes").cookie(player))
                 .andExpect(jsonPath("$.data.items[0].balloted").value(true))
+                .andExpect(jsonPath("$.data.items[0].ballotState").value(1))
+                .andExpect(jsonPath("$.data.items[0].ballotStateLabel").value("VOTED"))
                 .andExpect(jsonPath("$.data.items[0].votedCount").value(1));
 
         // 改票：整批替换。
@@ -128,6 +132,11 @@ class VoteIT extends ActivityITSupport {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.withdrawn").value(true));
         assertThat(selectionCount(voteId, 0)).isZero();
+        // 已撤与未投区分（P-176 三态）。
+        mockMvc.perform(get("/api/v1/c/votes").cookie(player))
+                .andExpect(jsonPath("$.data.items[0].balloted").value(false))
+                .andExpect(jsonPath("$.data.items[0].ballotState").value(2))
+                .andExpect(jsonPath("$.data.items[0].ballotStateLabel").value("REVOKED"));
 
         // 再投：UK 行复用翻位；物理行 = 历史选过的选项数，改票不留额外史行。
         mockMvc.perform(put("/api/v1/c/votes/" + voteId + "/ballot")

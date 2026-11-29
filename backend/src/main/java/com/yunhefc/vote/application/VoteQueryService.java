@@ -17,6 +17,7 @@ import com.yunhefc.contracts.security.UserAccountStatusCodes;
 import com.yunhefc.infra.storage.OssGateway;
 import com.yunhefc.vote.domain.Vote;
 import com.yunhefc.vote.domain.VoteOption;
+import com.yunhefc.vote.domain.BallotState;
 import com.yunhefc.vote.domain.VoteRules;
 import com.yunhefc.vote.domain.VoteStatus;
 import com.yunhefc.vote.dto.VoteDtos.VoteAdminSummary;
@@ -77,21 +78,29 @@ public class VoteQueryService {
             return PageResponse.of(List.of(), result.getTotal(), pageQuery.page(), pageQuery.pageSize());
         }
         Aggregation agg = aggregate(votes, false, principal);
+        List<Long> ids = voteIds(votes);
         Set<Long> balloted = new HashSet<>(selectionMapper.selectBallotedVoteIds(
-                principal.userId(), voteIds(votes)));
+                principal.userId(), ids));
+        Set<Long> everBalloted = new HashSet<>(selectionMapper.selectAnyBallotedVoteIds(
+                principal.userId(), ids));
         List<VoteSummary> items = votes.stream()
-                .map(vote -> new VoteSummary(
-                        vote.getId(),
-                        vote.getTitle(),
-                        vote.getStatus().code(),
-                        vote.getStatus().label(),
-                        vote.getDeadlineAt(),
-                        vote.getMaxChoices(),
-                        agg.optionsByVote.getOrDefault(vote.getId(), List.of()).size(),
-                        agg.votedByVote.getOrDefault(vote.getId(), 0),
-                        agg.eligible,
-                        VoteRules.isClosed(vote, now),
-                        balloted.contains(vote.getId())))
+                .map(vote -> {
+                    BallotState state = ballotState(balloted, everBalloted, vote.getId());
+                    return new VoteSummary(
+                            vote.getId(),
+                            vote.getTitle(),
+                            vote.getStatus().code(),
+                            vote.getStatus().label(),
+                            vote.getDeadlineAt(),
+                            vote.getMaxChoices(),
+                            agg.optionsByVote.getOrDefault(vote.getId(), List.of()).size(),
+                            agg.votedByVote.getOrDefault(vote.getId(), 0),
+                            agg.eligible,
+                            VoteRules.isClosed(vote, now),
+                            state == BallotState.VOTED,
+                            state.code(),
+                            state.label());
+                })
                 .toList();
         return PageResponse.of(items, result.getTotal(), pageQuery.page(), pageQuery.pageSize());
     }
@@ -220,6 +229,14 @@ public class VoteQueryService {
                 .eq(VoteOption::getVoteId, voteId)
                 .orderByAsc(VoteOption::getSortNo)
                 .orderByAsc(VoteOption::getId));
+    }
+
+    /** ballotState 派生（P-176）：有效行→已投；仅伪删除行→已撤；无行→未投。 */
+    private static BallotState ballotState(Set<Long> balloted, Set<Long> everBalloted, Long voteId) {
+        if (balloted.contains(voteId)) {
+            return BallotState.VOTED;
+        }
+        return everBalloted.contains(voteId) ? BallotState.REVOKED : BallotState.NOT_VOTED;
     }
 
     private VoteBallotRow toBallotRow(VoteBallotAggregateRow row, Map<Long, VoteOption> options,

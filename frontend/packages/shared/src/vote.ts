@@ -3,7 +3,7 @@
 /** 0-进行中；1-已结束；2-已取消。终态不可重开（P-174）。 */
 export type VoteStatus = 0 | 1 | 2;
 
-/** VOT-01/05：列表卡不内联 description 与 options 明细。 */
+/** VOT-01 C 端列表卡：不内联 description 与 options 明细；B 端行见 VoteAdminSummary（P-177）。 */
 export interface VoteSummary {
   id: number;
   title: string;
@@ -129,13 +129,6 @@ export const VOTE_IMAGE_SIZE_ERROR = '图片不能超过 5MB';
 export const VOTE_IMAGE_UPLOAD_ERROR = '上传失败，请稍后重试';
 
 const ACCEPTED_VOTE_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
-
-/** VOT-05 状态筛选选项（含已取消，只读留痕可见）。 */
-export const VOTE_STATUS_OPTIONS: ReadonlyArray<{ value: VoteStatus; label: string }> = [
-  { value: 0, label: '进行中' },
-  { value: 1, label: '已结束' },
-  { value: 2, label: '已取消' },
-];
 
 /** 选项图本地校验；返回错误文案或 null。 */
 export function validateVoteImage(file: { type: string; size: number }): string | null {

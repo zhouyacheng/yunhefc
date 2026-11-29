@@ -168,29 +168,32 @@ public class VoteQueryService {
         Aggregation agg = aggregate(votes, false, principal);
         Map<Long, String> names = playerNames(votes.stream().map(Vote::getCreatedBy).collect(Collectors.toSet()));
         List<VoteAdminSummary> items = votes.stream()
-                .map(vote -> new VoteAdminSummary(
-                        vote.getId(),
-                        vote.getTitle(),
-                        vote.getDescription(),
-                        vote.getStatus().code(),
-                        vote.getStatus().label(),
-                        vote.getDeadlineAt(),
-                        vote.getMaxChoices(),
-                        agg.optionsByVote.getOrDefault(vote.getId(), List.of()).size(),
-                        agg.votedByVote.getOrDefault(vote.getId(), 0),
-                        agg.eligible,
-                        VoteRules.isClosed(vote, now),
-                        vote.getCreatedBy(),
-                        names.get(vote.getCreatedBy()),
-                        vote.getCreatedAt(),
-                        vote.getVersion(),
-                        agg.optionsByVote.getOrDefault(vote.getId(), List.of()).stream()
-                                .map(option -> new VoteAdminOptionView(
-                                        option.getId(),
-                                        option.getLabel(),
-                                        option.getImageObjectKey() == null
-                                                ? null : ossGateway.signedUrl(option.getImageObjectKey())))
-                                .toList()))
+                .map(vote -> {
+                    List<VoteOption> options = agg.optionsByVote.getOrDefault(vote.getId(), List.of());
+                    return new VoteAdminSummary(
+                            vote.getId(),
+                            vote.getTitle(),
+                            vote.getDescription(),
+                            vote.getStatus().code(),
+                            vote.getStatus().label(),
+                            vote.getDeadlineAt(),
+                            vote.getMaxChoices(),
+                            options.size(),
+                            agg.votedByVote.getOrDefault(vote.getId(), 0),
+                            agg.eligible,
+                            VoteRules.isClosed(vote, now),
+                            vote.getCreatedBy(),
+                            names.get(vote.getCreatedBy()),
+                            vote.getCreatedAt(),
+                            vote.getVersion(),
+                            options.stream()
+                                    .map(option -> new VoteAdminOptionView(
+                                            option.getId(),
+                                            option.getLabel(),
+                                            option.getImageObjectKey() == null
+                                                    ? null : ossGateway.signedUrl(option.getImageObjectKey())))
+                                    .toList());
+                })
                 .toList();
         return PageResponse.of(items, result.getTotal(), pageQuery.page(), pageQuery.pageSize());
     }

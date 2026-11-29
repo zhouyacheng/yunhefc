@@ -6,14 +6,9 @@ import {
   VOTE_OPTION_LABEL_MAX_LENGTH,
   VOTE_OPTION_MAX_COUNT,
   VOTE_OPTION_MIN_COUNT,
-  VOTE_STATUS_TEXT,
   VOTE_TITLE_MAX_LENGTH,
-  voteStatusLabel,
   voteStatusText,
-  voteStatusTone,
 } from '@yunhefc/shared';
-
-export { VOTE_STATUS_TEXT, voteStatusLabel, voteStatusText, voteStatusTone };
 
 /** 列表状态筛选（值走字符串以支持清空；'' 表示不筛选）。 */
 export const VOTE_STATUS_OPTIONS: ReadonlyArray<{ value: string; text: string }> = [
@@ -103,22 +98,6 @@ export function voteFormErrors(
     }
   }
   return errors;
-}
-
-/** 汇总为一条展示文案（按表单字段顺序取首个）。 */
-export function voteFormError(
-  form: VoteFormState,
-  now: Date,
-  mode: 'create' | 'edit',
-): string | null {
-  const errors = voteFormErrors(form, now, mode);
-  const order: VoteFormErrorField[] = ['title', 'description', 'options', 'maxChoices', 'deadlineAt'];
-  for (const field of order) {
-    if (errors[field]) {
-      return errors[field] as string;
-    }
-  }
-  return null;
 }
 
 /** 40001 的 data.details 字段级映射；非 40001 返回空。 */

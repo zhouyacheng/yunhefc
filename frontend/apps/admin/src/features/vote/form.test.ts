@@ -7,7 +7,6 @@ import {
   buildVoteTextUpdatePayload,
   emptyVoteForm,
   voteFieldErrors,
-  voteFormError,
   voteFormErrors,
   voteRowOpen,
 } from './form';
@@ -33,14 +32,13 @@ function validCreateForm(): VoteFormState {
 describe('voteFormErrors（创建）', () => {
   it('合法表单无错误', () => {
     expect(voteFormErrors(validCreateForm(), NOW, 'create')).toEqual({});
-    expect(voteFormError(validCreateForm(), NOW, 'create')).toBeNull();
   });
 
-  it('默认表单为空壳：标题、截止与两个占位选项均报错，且汇总取首个字段', () => {
+  it('默认表单为空壳：标题、截止与两个占位选项均报错', () => {
     const errors = voteFormErrors(emptyVoteForm(), NOW, 'create');
     expect(errors.title).toBe('请输入标题');
     expect(errors.options).toBe('请填写全部选项文字');
-    expect(voteFormError(emptyVoteForm(), NOW, 'create')).toBe('请输入标题');
+    expect(errors.deadlineAt).toBe('请选择截止时间');
   });
 
   it('标题超 64 字报错', () => {

@@ -6,7 +6,7 @@ import {
   isVersionConflict,
 } from '@yunhefc/api-client';
 import { VOTE_CREATE_ANY, VOTE_MANAGE_ANY, hasPermission } from '@yunhefc/permissions';
-import type { Page, VoteAdminSummary, VoteBallotRow } from '@yunhefc/shared';
+import type { VoteAdminSummary, VoteBallotRow } from '@yunhefc/shared';
 import {
   VOTE_OPTION_MAX_COUNT,
   VOTE_OPTION_MIN_COUNT,
@@ -112,13 +112,21 @@ function clearFieldErrors(): void {
   }
 }
 
-function applyFieldErrors(errors: Record<string, string> | undefined, message?: string): void {
+/** 与创建/改文字表单绑定的字段；其余（如 imageObjectKey）回落对话框级，保证 40001 始终可见。 */
+const KNOWN_FORM_FIELDS = new Set(['title', 'description', 'deadlineAt', 'maxChoices', 'options']);
+
+function applyFieldErrors(errors: Record<string, string>, message = ''): void {
   clearFieldErrors();
-  if (errors) {
-    Object.assign(fieldErrors, errors);
+  const extras: string[] = [];
+  for (const [field, text] of Object.entries(errors)) {
+    if (KNOWN_FORM_FIELDS.has(field)) {
+      fieldErrors[field] = text;
+    } else {
+      extras.push(text);
+    }
   }
-  if (message && Object.keys(fieldErrors).length === 0) {
-    voteDialog.error = message;
+  if (extras.length > 0) {
+    voteDialog.error = message ? `${message}：${extras.join('；')}` : extras.join('；');
   }
 }
 
@@ -215,10 +223,9 @@ function openEdit(row: VoteAdminSummary): void {
   if (!canCreate.value || actionBusy.value !== null || !voteRowOpen(row)) {
     return;
   }
+  // 编辑（VOT-07）只回填可改字段：截止与 maxChoices 不在本对话框修改，保持默认。
   voteForm.title = row.title;
-  voteForm.description = row.description ?? '';
-  voteForm.maxChoices = row.maxChoices;
-  voteForm.deadlineAt = toPickerDate(row.deadlineAt);
+  voteForm.description = row.description;
   resetOptionRows(
     row.options.map((option) => ({
       id: option.id,
@@ -345,8 +352,11 @@ function removeOption(index: number): void {
 
 // ---------------------------------------------------------------- write error handling
 
-/** 编辑类写操作统一错误口径：40901 刷新重填、40921 终态刷新、40001 字段级。 */
-async function reportWriteError(caught: unknown, inline?: (message: string) => void): Promise<void> {
+/** 写操作统一错误口径：40901 刷新重填、40921 终态刷新、40001 字段级（按来源对话框落位）。 */
+async function reportWriteError(
+  caught: unknown,
+  dialog: 'vote' | 'deadline' | null = null,
+): Promise<void> {
   if (isVersionConflict(caught)) {
     voteDialog.visible = false;
     deadlineDialog.visible = false;
@@ -363,15 +373,15 @@ async function reportWriteError(caught: unknown, inline?: (message: string) => v
   }
   const errors = voteFieldErrors(caught);
   const message = describeError(caught, '操作失败，请稍后重试');
-  if (Object.keys(errors).length > 0) {
-    applyFieldErrors(errors);
+  if (Object.keys(errors).length === 0) {
+    ElMessage.error(message);
     return;
   }
-  if (inline) {
-    inline(message);
-  } else {
-    ElMessage.error(message);
+  if (dialog === 'deadline') {
+    deadlineDialog.error = `${message}：${Object.values(errors).join('；')}`;
+    return;
   }
+  applyFieldErrors(errors, message);
 }
 
 // ---------------------------------------------------------------- submit
@@ -386,8 +396,8 @@ async function submitVote(): Promise<void> {
   const real = toRealForm(voteForm);
   const errors = voteFormErrors(real, new Date(), voteDialog.mode);
   if (Object.keys(errors).length > 0) {
-    applyFieldErrors(errors as Record<string, string>);
     voteDialog.error = '';
+    applyFieldErrors(errors as Record<string, string>);
     return;
   }
   clearFieldErrors();
@@ -413,9 +423,7 @@ async function submitVote(): Promise<void> {
     ElMessage.success('文字已更新');
     await load();
   } catch (caught) {
-    await reportWriteError(caught, (message) => {
-      voteDialog.error = message;
-    });
+    await reportWriteError(caught, 'vote');
   } finally {
     voteDialog.submitting = false;
   }
@@ -446,9 +454,7 @@ async function submitDeadline(): Promise<void> {
     ElMessage.success('截止时间已更新');
     await load();
   } catch (caught) {
-    await reportWriteError(caught, (message) => {
-      deadlineDialog.error = message;
-    });
+    await reportWriteError(caught, 'deadline');
   } finally {
     deadlineDialog.submitting = false;
   }

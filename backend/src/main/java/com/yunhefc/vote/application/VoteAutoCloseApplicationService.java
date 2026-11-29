@@ -30,7 +30,7 @@ public class VoteAutoCloseApplicationService {
     public int closeExpired() {
         LocalDateTime now = ShanghaiTime.now();
         int closed = voteMapper.closeExpired(
-                VoteStatus.ONGOING.code(), VoteStatus.FINISHED.code(), now);
+                VoteStatus.ONGOING.code(), VoteStatus.CLOSED.code(), now);
         if (closed > 0) {
             log.debug("Closed expired votes, count={}", closed);
         }

@@ -20,7 +20,7 @@ description: MySQL 表结构、命名、枚举、伪删除、索引、约束与 
 1. 数据库对象统一小写 `snake_case`；表名使用单数，例如 `team`、`player`、`team_match`。
 2. 避开 MySQL 保留字；已用 `team_match`、`app_user`、`app_role`、`match_grouping`。
 3. 主键统一 `id BIGINT UNSIGNED AUTO_INCREMENT`；关联字段使用 `{实体}_id`，例如 `team_id`、`player_id`、`match_id`。
-4. 关联表使用复合主键，例如 `user_role(user_id, role_id)`、`role_permission(role_id, permission_id)`。例外：`content_post_like` 按 04 §5.36 采用自增 `id` + `uk_content_post_like(post_id, user_id)`，与业务表统一自增主键一致，并支持取消点赞后恢复同一行。
+4. 关联表使用复合主键，例如 `user_role(user_id, role_id)`、`role_permission(role_id, permission_id)`。例外：`content_post_like` 按 04 §5.36 采用自增 `id` + `uk_content_post_like(post_id, user_id)`，与业务表统一自增主键一致，并支持取消点赞后恢复同一行；`vote_selection` 仿该先例按 04 §5.39 采用自增 `id` + `uk_vote_selection(vote_id, option_id, user_id)`，改票整批替换恢复同一行、不留改票史。
 5. 字段类型准确表达业务含义：
    - 时间：`DATETIME(3)`，统一 Asia/Shanghai（+08:00）墙钟。
    - 布尔：`TINYINT(1)`，0/1，`COMMENT` 写明含义。

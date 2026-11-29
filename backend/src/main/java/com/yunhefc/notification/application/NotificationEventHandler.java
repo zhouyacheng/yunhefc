@@ -27,9 +27,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
@@ -148,8 +148,8 @@ public class NotificationEventHandler implements NotificationEventSink {
      * 投票发布/取消向全体持 vote:view:any 的正常账号广播 15/16；ref_type=VOTE 落投票详情（06 §199）。
      */
     private void insertForVoteViewers(OutboxMessage event) throws JsonProcessingException {
-        List<Long> userIds = new ArrayList<>(userAccountReadPort
-                .findActiveUserIdsByPermission(event.teamId(), VotePermissions.VIEW_ANY));
+        Set<Long> userIds = userAccountReadPort
+                .findActiveUserIdsByPermission(event.teamId(), VotePermissions.VIEW_ANY);
         List<Notification> notifications;
         if (EventTypes.VOTE_CREATED.equals(event.eventType())) {
             VoteCreatedEvent payload = objectMapper.readValue(event.payload(), VoteCreatedEvent.class);

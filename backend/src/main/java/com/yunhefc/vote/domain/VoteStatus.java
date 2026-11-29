@@ -9,7 +9,7 @@ import com.yunhefc.common.enums.CodedEnum;
 public enum VoteStatus implements CodedEnum {
 
     ONGOING(0),
-    FINISHED(1),
+    CLOSED(1),
     CANCELLED(2);
 
     @EnumValue

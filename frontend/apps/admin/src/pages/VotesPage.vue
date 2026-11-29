@@ -1,10 +1,5 @@
 <script setup lang="ts">
-import {
-  ERROR_CODES,
-  describeError,
-  isApiError,
-  isVersionConflict,
-} from '@yunhefc/api-client';
+import { ERROR_CODES, describeError, isApiError, isVersionConflict } from '@yunhefc/api-client';
 import { VOTE_CREATE_ANY, VOTE_MANAGE_ANY, hasPermission } from '@yunhefc/permissions';
 import type { VoteAdminSummary, VoteBallotRow } from '@yunhefc/shared';
 import {
@@ -449,7 +444,10 @@ async function submitDeadline(): Promise<void> {
   deadlineDialog.submitting = true;
   deadlineDialog.error = '';
   try {
-    await updateVoteDeadline(target.id, { deadlineAt: real.toISOString(), version: target.version });
+    await updateVoteDeadline(target.id, {
+      deadlineAt: real.toISOString(),
+      version: target.version,
+    });
     deadlineDialog.visible = false;
     ElMessage.success('截止时间已更新');
     await load();
@@ -666,13 +664,7 @@ onBeforeUnmount(() => {
                 取消
               </el-button>
             </template>
-            <el-button
-              v-if="canManage"
-              link
-              type="primary"
-              size="small"
-              @click="openBallots(row)"
-            >
+            <el-button v-if="canManage" link type="primary" size="small" @click="openBallots(row)">
               明细
             </el-button>
             <el-button
@@ -728,7 +720,11 @@ onBeforeUnmount(() => {
             placeholder="可选，说明投票目的"
           />
         </el-form-item>
-        <el-form-item v-if="voteDialog.mode === 'create'" label="截止时间" :error="fieldErrors.deadlineAt">
+        <el-form-item
+          v-if="voteDialog.mode === 'create'"
+          label="截止时间"
+          :error="fieldErrors.deadlineAt"
+        >
           <el-date-picker
             v-model="voteForm.deadlineAt"
             type="datetime"
@@ -737,7 +733,11 @@ onBeforeUnmount(() => {
             class="full"
           />
         </el-form-item>
-        <el-form-item v-if="voteDialog.mode === 'create'" label="最多可选" :error="fieldErrors.maxChoices">
+        <el-form-item
+          v-if="voteDialog.mode === 'create'"
+          label="最多可选"
+          :error="fieldErrors.maxChoices"
+        >
           <el-input-number
             v-model="voteForm.maxChoices"
             :min="1"
@@ -748,11 +748,7 @@ onBeforeUnmount(() => {
         </el-form-item>
         <el-form-item label="选项" :error="fieldErrors.options">
           <div class="option-list">
-            <div
-              v-for="(option, index) in voteForm.options"
-              :key="index"
-              class="option-row"
-            >
+            <div v-for="(option, index) in voteForm.options" :key="index" class="option-row">
               <span class="option-index">{{ index + 1 }}</span>
               <el-input
                 v-model="option.label"
@@ -807,7 +803,8 @@ onBeforeUnmount(() => {
                 添加选项
               </el-button>
               <span class="muted small">
-                选项 {{ VOTE_OPTION_MIN_COUNT }}–{{ VOTE_OPTION_MAX_COUNT }} 个；每选项至多 1 图（JPG/PNG/WebP，≤5MB）
+                选项 {{ VOTE_OPTION_MIN_COUNT }}–{{ VOTE_OPTION_MAX_COUNT }} 个；每选项至多 1
+                图（JPG/PNG/WebP，≤5MB）
               </span>
             </div>
             <p v-else class="muted small">发布后选项不可增删、图不可换/补/删；此处仅修改文字。</p>
@@ -852,8 +849,8 @@ onBeforeUnmount(() => {
 
     <el-drawer v-model="ballotsDrawer.visible" title="实名明细" size="620px">
       <div v-if="ballotsDrawer.vote" class="ballots-head muted small">
-        {{ ballotsDrawer.vote.title }} · 已投 {{ ballotsDrawer.vote.votedCount }} /
-        应投 {{ ballotsDrawer.vote.eligibleCount }}
+        {{ ballotsDrawer.vote.title }} · 已投 {{ ballotsDrawer.vote.votedCount }} / 应投
+        {{ ballotsDrawer.vote.eligibleCount }}
       </div>
       <el-alert
         v-if="ballotsDrawer.error"
@@ -873,7 +870,10 @@ onBeforeUnmount(() => {
       >
         <el-table-column label="投票人" min-width="120">
           <template #default="{ row }">
-            {{ row.userName }}<span v-if="row.jersey !== null && row.jersey !== undefined">（{{ row.jersey }}号）</span>
+            {{ row.userName
+            }}<span v-if="row.jersey !== null && row.jersey !== undefined"
+              >（{{ row.jersey }}号）</span
+            >
           </template>
         </el-table-column>
         <el-table-column label="所选选项" min-width="180">

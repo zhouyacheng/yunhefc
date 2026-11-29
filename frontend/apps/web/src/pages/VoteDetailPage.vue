@@ -7,7 +7,7 @@ import { Button, Empty, Loading, Popup, Tag, showToast } from 'vant';
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
-import ContentAccessGate from '../components/ContentAccessGate.vue';
+import AccessGate from '../components/AccessGate.vue';
 import { openAdmin } from '../features/admin-handoff/admin-handoff';
 import { confirmAction } from '../features/common/confirm';
 import { toPositiveId } from '../features/content/presentation';
@@ -50,9 +50,7 @@ const effectiveClosed = computed(() => {
   }
   return current.closed || new Date(current.deadlineAt).getTime() <= now.value;
 });
-const ballotWindow = computed(() =>
-  detail.value ? canBallot(detail.value, now.value) : false,
-);
+const ballotWindow = computed(() => (detail.value ? canBallot(detail.value, now.value) : false));
 const countdown = computed(() => {
   const current = detail.value;
   return current && current.status === 0 && !effectiveClosed.value
@@ -70,11 +68,13 @@ const pickError = ref('');
 const submitting = ref(false);
 const withdrawing = ref(false);
 
-/** 选项图签名 URL 失败时显示占位，避免破图。 */
-const brokenOptions = ref<Record<number, true>>({});
+/** 选项图签名 URL 失败时显示占位；按 URL 键控（同 MP17），刷新拿到新签名即自动重试。 */
+const brokenImages = ref<Record<string, true>>({});
 
-function markBroken(optionId: number): void {
-  brokenOptions.value[optionId] = true;
+function markBroken(url: string | null): void {
+  if (url) {
+    brokenImages.value[url] = true;
+  }
 }
 
 async function load(silent = false): Promise<void> {
@@ -126,7 +126,7 @@ watch(countdown, (value, previous) => {
 watch(voteId, () => {
   detail.value = null;
   ballotOpen.value = false;
-  brokenOptions.value = {};
+  brokenImages.value = {};
   if (access.value === 'ok') {
     void load();
   }
@@ -250,7 +250,7 @@ onUnmounted(() => {
 
 <template>
   <section class="page">
-    <ContentAccessGate
+    <AccessGate
       :state="access"
       noun="投票"
       scope-text="投票"
@@ -287,7 +287,8 @@ onUnmounted(() => {
         </p>
         <p class="muted small">
           截止 {{ formatDateTime(detail.deadlineAt) }} · {{ voteChoiceText(detail.maxChoices) }} ·
-          已投 {{ detail.votedCount }} / 应投 {{ detail.eligibleCount }}（应投为当前正式球员数，纯展示）
+          已投 {{ detail.votedCount }} / 应投
+          {{ detail.eligibleCount }}（应投为当前正式球员数，纯展示）
         </p>
         <p v-if="countdown" class="vote-countdown" data-testid="vote-countdown">
           距截止 {{ countdown }}
@@ -309,11 +310,11 @@ onUnmounted(() => {
             </b>
           </div>
           <img
-            v-if="option.imageUrl && !brokenOptions[option.id]"
+            v-if="option.imageUrl && !brokenImages[option.imageUrl]"
             class="vote-option__image"
             :src="option.imageUrl"
             alt=""
-            @error="markBroken(option.id)"
+            @error="markBroken(option.imageUrl)"
           />
           <span v-else-if="option.imageUrl" class="vote-option__broken">图片加载失败</span>
           <div class="progress vote-option__bar"><i :style="{ width: `${option.share}%` }" /></div>

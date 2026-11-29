@@ -27,9 +27,11 @@ test('C01 首页：访客看到 Hero 并引导登录', async ({ page }) => {
     page.locator('.home-hero__actions').getByRole('button', { name: '活动' }),
   ).toHaveCount(0);
   expect(
-    await page.locator('.home-section, .home-entries').evaluateAll((els) =>
-      els.map((el) => (el.classList.contains('home-entries') ? 'entries' : 'matches')),
-    ),
+    await page
+      .locator('.home-section, .home-entries')
+      .evaluateAll((els) =>
+        els.map((el) => (el.classList.contains('home-entries') ? 'entries' : 'matches')),
+      ),
   ).toEqual(['matches', 'entries']);
   // 最近比赛取 Hero 之后的 3 场：1001、1003、1005。
   // 排行榜与账本已上线，二期能力只保留占位卡（不含排行榜/账本）。
@@ -85,7 +87,9 @@ test('C01 首页：登录球员看到最近一场与报名队列', async ({ page
   await expect(page.locator('.hint').filter({ hasText: '已报名' })).toBeVisible();
   // P-166 入口顺序为活动、账本、动态；P-175 转正后追加投票（实施票 05）。
   expect(
-    await page.locator('.home-entry').evaluateAll((els) => els.map((el) => el.getAttribute('href'))),
+    await page
+      .locator('.home-entry')
+      .evaluateAll((els) => els.map((el) => el.getAttribute('href'))),
   ).toEqual(['/activities', '/ledger', '/posts', '/votes']);
 
   expect(errors).toEqual([]);
@@ -212,9 +216,11 @@ test('C01 首页：无比赛显示空态', async ({ page }) => {
   await expect(page.locator('.home-entry[href="/activities"]')).toBeVisible();
   await expect(page.locator('.home-entry[href="/ledger"]')).toHaveCount(0);
   expect(
-    await page.locator('.home-empty, .home-entry').evaluateAll((els) =>
-      els.map((el) => (el.classList.contains('home-empty') ? 'empty' : 'entry')),
-    ),
+    await page
+      .locator('.home-empty, .home-entry')
+      .evaluateAll((els) =>
+        els.map((el) => (el.classList.contains('home-empty') ? 'empty' : 'entry')),
+      ),
   ).toEqual(['empty', 'entry']);
 
   expect(errors).toEqual([]);

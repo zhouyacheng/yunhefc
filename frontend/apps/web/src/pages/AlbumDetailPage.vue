@@ -33,7 +33,7 @@ import {
 import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
-import ContentAccessGate from '../components/ContentAccessGate.vue';
+import AccessGate from '../components/AccessGate.vue';
 import { confirmAction } from '../features/common/confirm';
 import {
   albumDetail,
@@ -452,7 +452,7 @@ onMounted(boot);
       </div>
     </header>
 
-    <ContentAccessGate :state="access" noun="相册" test-id-prefix="album" @retry="boot" />
+    <AccessGate :state="access" noun="相册" test-id-prefix="album" @retry="boot" />
 
     <div v-if="access === 'ok' && detailLoading" class="state">
       <Loading size="24">加载中…</Loading>

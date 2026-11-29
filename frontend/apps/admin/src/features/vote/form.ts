@@ -126,10 +126,14 @@ export function buildVoteCreatePayload(form: VoteFormState): {
   maxChoices: number;
   options: { label: string; imageObjectKey?: string }[];
 } {
+  const deadlineAt = form.deadlineAt;
+  if (!deadlineAt) {
+    throw new Error('创建载荷须先通过 voteFormErrors 校验：截止时间缺失');
+  }
   return {
     title: form.title.trim(),
     description: form.description.trim() || null,
-    deadlineAt: (form.deadlineAt as Date).toISOString(),
+    deadlineAt: deadlineAt.toISOString(),
     maxChoices: form.maxChoices,
     options: form.options.map((option) => ({
       label: option.label.trim(),
@@ -151,10 +155,12 @@ export function buildVoteTextUpdatePayload(
   return {
     title: form.title.trim(),
     description: form.description.trim(),
-    options: form.options.map((option) => ({
-      id: option.id as number,
-      label: option.label.trim(),
-    })),
+    options: form.options.map((option) => {
+      if (option.id === null) {
+        throw new Error('文字修正载荷须为既有选项：选项 id 缺失');
+      }
+      return { id: option.id, label: option.label.trim() };
+    }),
     version,
   };
 }

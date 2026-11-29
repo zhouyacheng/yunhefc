@@ -14,7 +14,7 @@ export interface VoteSummary {
   optionCount: number;
   votedCount: number;
   eligibleCount: number;
-  /** status 与 deadline_at 取反派生；进行中但已过截止时展示口径按终态。 */
+  /** 由 status 与 deadline_at 派生；进行中但已过截止时展示口径按终态。 */
   closed: boolean;
   balloted: boolean;
   /** P-176 三态：0-未投；1-已投；2-已撤。 */
@@ -105,14 +105,11 @@ export function voteStatusLabel(status: VoteStatus, closed: boolean): string {
   return voteStatusText(status);
 }
 
-export function voteStatusTone(status: VoteStatus): 'primary' | 'success' | 'danger' | 'info' {
+export function voteStatusTone(status: VoteStatus): 'primary' | 'success' | 'danger' {
   if (status === 0) {
     return 'primary';
   }
-  if (status === 1) {
-    return 'success';
-  }
-  return status === 2 ? 'danger' : 'info';
+  return status === 1 ? 'success' : 'danger';
 }
 
 /** 05 VOT-06：标题 1–64、描述 ≤500、选项 2–10、选项文字 1–64。 */

@@ -100,7 +100,9 @@ test('B 端：B14 投票管理列表渲染与创建校验链', async ({ page }) 
 
   // 校验链①：全空提交 → 标题必填。
   await dialog.getByRole('button', { name: '创建并发布' }).click();
-  await expect(dialog.locator('.el-form-item__error').filter({ hasText: '请输入标题' })).toBeVisible();
+  await expect(
+    dialog.locator('.el-form-item__error').filter({ hasText: '请输入标题' }),
+  ).toBeVisible();
 
   // 校验链②：选项文字缺失 → options 字段级提示。
   await fillTitle(dialog, title);

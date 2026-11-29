@@ -1,10 +1,6 @@
 import { listVotes } from '../../utils/api-client';
 import { subscribe } from '../../utils/invalidation';
-import {
-  createPagedFeed,
-  emptyPagedFeedState,
-  type PagedFeed,
-} from '../../utils/paged-feed';
+import { createPagedFeed, emptyPagedFeedState, type PagedFeed } from '../../utils/paged-feed';
 import { getPermissions, getUser, sessionReady } from '../../utils/session';
 import {
   buildVoteCard,

@@ -1,6 +1,12 @@
 /** VOT-05~12 接口封装（05 §3.19）；页面不直接拼请求。写接口统一带 Idempotency-Key（VOT-12 除外）。 */
 import { newIdempotencyKey } from '@yunhefc/api-client';
-import type { Page, VoteAdminSummary, VoteBallotRow, VoteDetail, VoteImageView } from '@yunhefc/shared';
+import type {
+  Page,
+  VoteAdminSummary,
+  VoteBallotRow,
+  VoteDetail,
+  VoteImageView,
+} from '@yunhefc/shared';
 
 import { api } from '../../api/client';
 
@@ -29,7 +35,12 @@ export function createVote(body: {
 /** VOT-07：仅进行中；选项按 id 全量给出、只改 label。 */
 export function updateVoteText(
   id: number,
-  body: { title?: string; description?: string; options: { id: number; label: string }[]; version: number },
+  body: {
+    title?: string;
+    description?: string;
+    options: { id: number; label: string }[];
+    version: number;
+  },
 ): Promise<VoteDetail> {
   return api.patch<VoteDetail>(`/votes/${id}`, body, { idempotencyKey: newIdempotencyKey() });
 }
@@ -39,7 +50,9 @@ export function updateVoteDeadline(
   id: number,
   body: { deadlineAt: string; version: number },
 ): Promise<VoteDetail> {
-  return api.patch<VoteDetail>(`/votes/${id}/deadline`, body, { idempotencyKey: newIdempotencyKey() });
+  return api.patch<VoteDetail>(`/votes/${id}/deadline`, body, {
+    idempotencyKey: newIdempotencyKey(),
+  });
 }
 
 /** VOT-09：取消并广播通知 16；取消后只读、不可重开。 */
@@ -49,7 +62,9 @@ export function cancelVote(id: number, body: { version: number }): Promise<VoteD
 
 /** VOT-10：任意状态可伪删除，连带伪删选项与选择。 */
 export function deleteVote(id: number, body: { version: number }): Promise<{ deleted: boolean }> {
-  return api.delete<{ deleted: boolean }>(`/votes/${id}`, body, { idempotencyKey: newIdempotencyKey() });
+  return api.delete<{ deleted: boolean }>(`/votes/${id}`, body, {
+    idempotencyKey: newIdempotencyKey(),
+  });
 }
 
 /** VOT-11：实名明细分页，默认按最近投票时间倒序。 */

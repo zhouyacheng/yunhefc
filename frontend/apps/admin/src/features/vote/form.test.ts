@@ -53,7 +53,8 @@ describe('voteFormErrors（创建）', () => {
 
   it('截止时间缺失或不晚于当前报错', () => {
     expect(
-      voteFormErrors(formWith({ ...validCreateForm(), deadlineAt: null }), NOW, 'create').deadlineAt,
+      voteFormErrors(formWith({ ...validCreateForm(), deadlineAt: null }), NOW, 'create')
+        .deadlineAt,
     ).toBe('请选择截止时间');
     expect(
       voteFormErrors(formWith({ ...validCreateForm(), deadlineAt: NOW }), NOW, 'create').deadlineAt,
@@ -75,9 +76,9 @@ describe('voteFormErrors（创建）', () => {
   it('maxChoices 须在 1–选项数内', () => {
     const form = formWith({ ...validCreateForm(), maxChoices: 3 });
     expect(voteFormErrors(form, NOW, 'create').maxChoices).toBe('最多可选数不能大于选项数（2）');
-    expect(voteFormErrors(formWith({ ...validCreateForm(), maxChoices: 0 }), NOW, 'create').maxChoices).toBe(
-      '最多可选数不能小于 1',
-    );
+    expect(
+      voteFormErrors(formWith({ ...validCreateForm(), maxChoices: 0 }), NOW, 'create').maxChoices,
+    ).toBe('最多可选数不能小于 1');
   });
 
   it('编辑模式不校验截止与 maxChoices，只校验文字', () => {
@@ -124,7 +125,12 @@ describe('payload builders', () => {
       title: ' 队服选型 ',
       description: '  ',
       options: [
-        { id: null, label: ' A 款 ', imageObjectKey: 'vote/1/01ABCDEF0123456789ABCDEF.png', previewUrl: 'x' },
+        {
+          id: null,
+          label: ' A 款 ',
+          imageObjectKey: 'vote/1/01ABCDEF0123456789ABCDEF.png',
+          previewUrl: 'x',
+        },
         { id: null, label: 'B 款', imageObjectKey: null, previewUrl: null },
       ],
     });

@@ -18,7 +18,7 @@ import { Button, Empty, Loading, Pagination, Popup, showToast } from 'vant';
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
-import ContentAccessGate from '../components/ContentAccessGate.vue';
+import AccessGate from '../components/AccessGate.vue';
 import {
   createAlbum,
   createPost,
@@ -524,12 +524,7 @@ onMounted(boot);
       <p class="muted">仅正式球员与管理员可见，不对外公开</p>
     </header>
 
-    <ContentAccessGate
-      :state="access"
-      noun="动态与相册"
-      test-id-prefix="content"
-      @retry="boot"
-    />
+    <AccessGate :state="access" noun="动态与相册" test-id-prefix="content" @retry="boot" />
 
     <template v-if="access === 'ok'">
       <nav class="segmented content-tabs" role="tablist" aria-label="内容视图">

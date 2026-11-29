@@ -82,6 +82,7 @@ interface TestPage {
     options: VoteOptionRow[];
     selectedIds: number[];
     statusText: string;
+    statusTone: string;
     countdownText: string;
     actable: boolean;
     closedText: string;
@@ -96,7 +97,8 @@ interface TestPage {
   setData(patch: Record<string, unknown>): void;
   onLoad(options: Record<string, string | undefined>): void;
   boot(silent: boolean): Promise<void>;
-  loadDetail(): Promise<void>;
+  loadDetail(silent?: boolean): Promise<void>;
+  retryDetail(): void;
   applyDetail(detail: VoteDetail): void;
   syncCountdown(): void;
   selectOption(event: { currentTarget: { dataset: { id: number } } }): void;
@@ -255,9 +257,7 @@ describe('MP17 提交与撤票（VOT-03/04）', () => {
   it('提交成功即时刷新票数并失效列表', async () => {
     const page = await loadedPage();
     page.selectOption({ currentTarget: { dataset: { id: 11 } } });
-    mocks.submitVoteBallot.mockResolvedValue(
-      detail({ myChoiceOptionIds: [11], votedCount: 6 }),
-    );
+    mocks.submitVoteBallot.mockResolvedValue(detail({ myChoiceOptionIds: [11], votedCount: 6 }));
     await page.submit();
 
     expect(mocks.submitVoteBallot).toHaveBeenCalledWith(5, [11]);
@@ -315,6 +315,31 @@ describe('MP17 提交与撤票（VOT-03/04）', () => {
     expect(page.data.submitLabel).toBe('提交投票');
   });
 
+  it('撤票后刷新失败进入可重试错误态，不停留旧「已投」', async () => {
+    const page = await loadedPage({ myChoiceOptionIds: [12] });
+    mocks.withdrawVoteBallot.mockResolvedValue({ withdrawn: true });
+    mocks.fetchVote.mockRejectedValue(new Error('网络异常'));
+    await page.withdraw();
+
+    expect(page.data.detail).toBeNull();
+    expect(page.data.detailError).toBe('网络异常');
+
+    mocks.fetchVote.mockResolvedValue(detail({ myChoiceOptionIds: [], votedCount: 4 }));
+    page.retryDetail();
+    await vi.waitFor(() => expect(page.data.detail).not.toBeNull());
+    expect(page.data.detailError).toBe('');
+    expect(page.data.canWithdraw).toBe(false);
+  });
+
+  it('下拉刷新失败保留旧详情仅提示', async () => {
+    const page = await loadedPage({ myChoiceOptionIds: [12] });
+    mocks.fetchVote.mockRejectedValue(new Error('网络异常'));
+    await page.loadDetail(true);
+    expect(page.data.detail).not.toBeNull();
+    expect(page.data.canWithdraw).toBe(true);
+    expect(mocks.showToast).toHaveBeenCalledWith({ title: '网络异常', icon: 'none' });
+  });
+
   it('写操作成功后列表资源被失效', async () => {
     const { subscribe } = await import('../miniprogram/utils/invalidation');
     subscribe('votes').consume();
@@ -329,14 +354,17 @@ describe('MP17 提交与撤票（VOT-03/04）', () => {
 });
 
 describe('MP17 倒计时与图片占位', () => {
-  it('过截止后本地隐藏操作，无需服务端往返', async () => {
+  it('过截止后本地隐藏操作并同步终态徽标，无需服务端往返', async () => {
     const page = await loadedPage();
     expect(page.data.actable).toBe(true);
+    expect(page.data.statusText).toBe('进行中');
     vi.setSystemTime(Date.parse(DEADLINE) + 1000);
     page.syncCountdown();
     expect(page.data.actable).toBe(false);
     expect(page.data.countdownText).toBe('已截止');
     expect(page.data.closedText).toBe('投票已结束');
+    expect(page.data.statusText).toBe('已结束');
+    expect(page.data.statusTone).toBe('finished');
   });
 
   it('选项图签名失败按 URL 占位，新签名 URL 自动重试', async () => {
@@ -349,7 +377,13 @@ describe('MP17 倒计时与图片占位', () => {
     page.applyDetail(
       detail({
         options: [
-          { id: 11, label: '主场绿', imageUrl: 'https://cdn.example.com/11-new.jpg', votes: 4, share: 40 },
+          {
+            id: 11,
+            label: '主场绿',
+            imageUrl: 'https://cdn.example.com/11-new.jpg',
+            votes: 4,
+            share: 40,
+          },
         ],
       }),
     );

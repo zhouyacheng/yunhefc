@@ -6,7 +6,7 @@ import { Button, Empty, Loading, Pagination, Tag } from 'vant';
 import { onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
-import ContentAccessGate from '../components/ContentAccessGate.vue';
+import AccessGate from '../components/AccessGate.vue';
 import { listVotes } from '../features/vote/api';
 import {
   VOTE_PAGE_SIZE_OPTIONS,
@@ -14,7 +14,6 @@ import {
   ballotStateText,
   voteBadgeText,
   voteBadgeTone,
-  voteChoiceText,
   voteScopeFromQuery,
   type VoteScope,
 } from '../features/vote/presentation';
@@ -133,7 +132,7 @@ onMounted(boot);
       <p class="muted">队内征集与评选 · 实名投票 · 截止即终态</p>
     </header>
 
-    <ContentAccessGate
+    <AccessGate
       :state="access"
       noun="投票"
       scope-text="投票"
@@ -173,13 +172,15 @@ onMounted(boot);
         >
           <div class="vote-card__head">
             <b>{{ vote.title }}</b>
-            <Tag class="status-tag" :class="`status-tag--${voteBadgeTone(vote.status, vote.closed)}`">
+            <Tag
+              class="status-tag"
+              :class="`status-tag--${voteBadgeTone(vote.status, vote.closed)}`"
+            >
               {{ voteBadgeText(vote.status, vote.closed) }}
             </Tag>
           </div>
           <p class="muted small vote-card__meta">
-            截止 {{ formatDateTime(vote.deadlineAt) }} · {{ vote.optionCount }} 个选项 ·
-            {{ voteChoiceText(vote.maxChoices) }}
+            截止 {{ formatDateTime(vote.deadlineAt) }} · {{ vote.optionCount }} 个选项
           </p>
           <div class="vote-card__foot">
             <span class="muted small">

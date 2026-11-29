@@ -24,7 +24,8 @@ public class ImageStore {
     private static final Logger log = LoggerFactory.getLogger(ImageStore.class);
 
     /** 对象键布局 {prefix}/{ownerUserId}/{ULID}.{ext}（04 §5.38）；与 objectKey() 生成同源，键布局只在本 module 定义。
-     * prefix 段只做「非空且不含 /」的宽松切分，正确性由与入参 prefix 的精确比较保证，不另加字符集约束。 */
+     * prefix 段只做「非空且不含 /」的宽松切分，正确性由与入参 prefix 的精确比较保证，不另加字符集约束
+     * （该约束由 ImagePolicy 构造器钉住）。 */
     private static final Pattern KEY_LAYOUT =
             Pattern.compile("^([^/]+)/(\\d+)/[0-9A-HJKMNP-TV-Z]{26}\\.(jpg|png|webp)$");
 
@@ -36,9 +37,19 @@ public class ImageStore {
         return matchesLayout(objectKey, prefix, ownerUserId);
     }
 
+    /** 同上，前缀取上传 policy（签发与判定共用同一 ImagePolicy 即不漂移）。 */
+    public static boolean issuedTo(String objectKey, ImagePolicy policy, long ownerUserId) {
+        return issuedTo(objectKey, policy.prefix(), ownerUserId);
+    }
+
     /** 该对象键是否由本 module 在指定前缀下签发（不校验 owner）。 */
     public static boolean issuedUnder(String objectKey, String prefix) {
         return matchesLayout(objectKey, prefix, null);
+    }
+
+    /** 同上，前缀取上传 policy。 */
+    public static boolean issuedUnder(String objectKey, ImagePolicy policy) {
+        return issuedUnder(objectKey, policy.prefix());
     }
 
     private static boolean matchesLayout(String objectKey, String prefix, Long ownerUserId) {

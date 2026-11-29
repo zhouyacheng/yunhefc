@@ -12,8 +12,8 @@ import java.util.List;
 
 /**
  * OSS 对象的 best-effort 删除：失败只记 WARN，不影响业务结果。
- * 业务删除路径用 deleteAll——时机是本 module 的 implementation：存在活动事务时推迟到提交后执行，
- * 避免回滚后对象已被删除；remove 用于上传失败补偿，立即执行。
+ * 业务删除路径用 deleteAfterCommit——时机是本 module 的 implementation：存在活动事务时推迟到提交后执行，
+ * 避免回滚后对象已被删除（无事务时「提交后」即当前）；remove 用于上传失败补偿，立即执行。
  */
 @Component
 @RequiredArgsConstructor
@@ -34,8 +34,8 @@ public class ObjectRemoval {
         }
     }
 
-    /** 记录删除路径的批量回收：null/空串跳过；无活动事务时立即执行，有则在提交后执行。 */
-    public void deleteAll(Collection<String> objectKeys) {
+    /** 记录删除路径的批量回收：null/空串跳过；存在活动事务时推迟到提交后执行，无事务则立即执行。 */
+    public void deleteAfterCommit(Collection<String> objectKeys) {
         if (objectKeys == null) {
             return;
         }

@@ -216,7 +216,7 @@ public class VoteAdminApplicationService {
         optionMapper.delete(new LambdaQueryWrapper<VoteOption>().eq(VoteOption::getVoteId, voteId));
         selectionMapper.delete(new LambdaQueryWrapper<VoteSelection>()
                 .eq(VoteSelection::getVoteId, voteId));
-        objectRemoval.deleteAll(options.stream()
+        objectRemoval.deleteAfterCommit(options.stream()
                 .map(VoteOption::getImageObjectKey)
                 .filter(Objects::nonNull)
                 .toList());
@@ -271,10 +271,8 @@ public class VoteAdminApplicationService {
             if (key == null) {
                 continue;
             }
-            // VOT-06/07 绑定键：必须为本用户经 VOT-12 上传（键布局判定收在 ImageStore）。
-            if (!ImageStore.issuedTo(key, VOTE_IMAGE_POLICY.prefix(), userId)) {
-                throw VoteRules.validationError("imageObjectKey", "选项图对象键不合法");
-            }
+            VoteRules.requireImageObjectKey(key,
+                    uploaded -> ImageStore.issuedTo(uploaded, VOTE_IMAGE_POLICY, userId));
             if (!seen.add(key)) {
                 throw VoteRules.validationError("imageObjectKey", "同一对象键不能绑定多个选项");
             }

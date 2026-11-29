@@ -168,7 +168,7 @@ public class ContentAlbumApplicationService {
         albumMapper.deleteById(albumId);
         photoMapper.delete(new LambdaQueryWrapper<ContentAlbumPhoto>()
                 .eq(ContentAlbumPhoto::getAlbumId, albumId));
-        objectRemoval.deleteAll(photos.stream().map(ContentAlbumPhoto::getObjectKey).toList());
+        objectRemoval.deleteAfterCommit(photos.stream().map(ContentAlbumPhoto::getObjectKey).toList());
         log.info("content album deleted, albumId={}, teamId={}, photos={}", albumId, teamId, photos.size());
         return new AlbumDeleteResult(true, photos.size());
     }
@@ -237,7 +237,7 @@ public class ContentAlbumApplicationService {
                     .eq(ContentAlbum::getTeamId, principal.teamId())
                     .set(ContentAlbum::getCoverPhotoId, null));
         }
-        objectRemoval.deleteAll(List.of(photo.getObjectKey()));
+        objectRemoval.deleteAfterCommit(List.of(photo.getObjectKey()));
         log.info("content photo deleted, albumId={}, photoId={}, coverReset={}",
                 albumId, photoId, coverReset);
         return new AlbumPhotoDeleteResult(true, coverReset);

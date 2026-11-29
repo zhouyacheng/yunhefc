@@ -6,10 +6,12 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.yunhefc.common.error.BusinessException;
 import com.yunhefc.common.error.ErrorCode;
+import com.yunhefc.infra.storage.ImageStore;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 class VoteDomainTest {
@@ -130,6 +132,23 @@ class VoteDomainTest {
                 .isInstanceOf(BusinessException.class);
         assertThatThrownBy(() -> VoteRules.requireBallotOptionIds(
                 java.util.Arrays.asList(11L, (Long) null), 3, owned))
+                .isInstanceOf(BusinessException.class);
+    }
+
+    @Test
+    void imageObjectKeyMustBeIssuedToCreator() {
+        String valid = "vote/7/01SZ3M8TQGVWYH4KNPA6REBD9F.jpg";
+        // 布局判定走真实 seam（穷举见 infra.storage.ImageStoreTest）；此处钉住属主语义与报错形状。
+        assertThatCode(() -> VoteRules.requireImageObjectKey(valid,
+                key -> ImageStore.issuedTo(key, "vote", 7L))).doesNotThrowAnyException();
+        assertThatThrownBy(() -> VoteRules.requireImageObjectKey(valid,
+                key -> ImageStore.issuedTo(key, "vote", 8L)))
+                .isInstanceOfSatisfying(BusinessException.class, ex -> {
+                    assertThat(ex.errorCode()).isEqualTo(ErrorCode.VALIDATION_FAILED);
+                    assertThat(ex.data()).isEqualTo(
+                            Map.of("details", Map.of("imageObjectKey", "选项图对象键不合法")));
+                });
+        assertThatThrownBy(() -> VoteRules.requireImageObjectKey(null, key -> true))
                 .isInstanceOf(BusinessException.class);
     }
 

@@ -36,18 +36,18 @@ class ObjectRemovalTest {
     }
 
     @Test
-    void deleteAllRemovesEveryObjectImmediatelyWithoutTransaction() {
-        removal.deleteAll(List.of("vote/1/a.jpg", "content/1/b.png"));
+    void removesEveryObjectImmediatelyWithoutTransaction() {
+        removal.deleteAfterCommit(List.of("vote/1/a.jpg", "content/1/b.png"));
 
         verify(ossGateway).deleteObject("vote/1/a.jpg");
         verify(ossGateway).deleteObject("content/1/b.png");
     }
 
     @Test
-    void deleteAllDefersUntilTransactionCommits() {
+    void defersUntilTransactionCommits() {
         TransactionSynchronizationManager.initSynchronization();
 
-        removal.deleteAll(List.of("vote/1/a.jpg"));
+        removal.deleteAfterCommit(List.of("vote/1/a.jpg"));
         verify(ossGateway, never()).deleteObject("vote/1/a.jpg");
 
         TransactionSynchronizationManager.getSynchronizations()
@@ -61,7 +61,7 @@ class ObjectRemovalTest {
     void rolledBackTransactionNeverDeletes() {
         TransactionSynchronizationManager.initSynchronization();
 
-        removal.deleteAll(List.of("vote/1/a.jpg"));
+        removal.deleteAfterCommit(List.of("vote/1/a.jpg"));
         TransactionSynchronizationManager.getSynchronizations()
                 .forEach(synchronization -> synchronization.afterCompletion(
                         TransactionSynchronization.STATUS_ROLLED_BACK));
@@ -70,16 +70,16 @@ class ObjectRemovalTest {
     }
 
     @Test
-    void deleteAllSkipsNullOrEmptyCollections() {
-        removal.deleteAll(null);
-        removal.deleteAll(List.of());
+    void skipsNullOrEmptyCollections() {
+        removal.deleteAfterCommit(null);
+        removal.deleteAfterCommit(List.of());
 
         verifyNoInteractions(ossGateway);
     }
 
     @Test
-    void deleteAllFiltersBlankAndNullKeys() {
-        removal.deleteAll(Arrays.asList(null, "", "   "));
+    void filtersBlankAndNullKeys() {
+        removal.deleteAfterCommit(Arrays.asList(null, "", "   "));
 
         verifyNoInteractions(ossGateway);
     }
@@ -90,7 +90,7 @@ class ObjectRemovalTest {
         ListAppender<ILoggingEvent> appender = attachAppender();
 
         try {
-            assertThatCode(() -> removal.deleteAll(List.of("vote/1/a.jpg", "vote/1/b.png")))
+            assertThatCode(() -> removal.deleteAfterCommit(List.of("vote/1/a.jpg", "vote/1/b.png")))
                     .doesNotThrowAnyException();
         } finally {
             LOGGER.detachAppender(appender);

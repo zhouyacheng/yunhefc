@@ -8,6 +8,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Predicate;
 
 /**
  * 投票校验矩阵（04 §8.1 三行、05 §3.19）：全部规则由应用层强校验，不使用 CHECK。
@@ -95,6 +96,13 @@ public final class VoteRules {
             throw validationError("optionIds", "选项不属于本投票");
         }
         return List.copyOf(distinct);
+    }
+
+    /** VOT-06/07 绑定的 imageObjectKey：必须为本用户经 VOT-12 上传的对象键（布局判定经 issued 注入，实现在 ImageStore）。 */
+    public static void requireImageObjectKey(String objectKey, Predicate<String> issued) {
+        if (objectKey == null || !issued.test(objectKey)) {
+            throw validationError("imageObjectKey", "选项图对象键不合法");
+        }
     }
 
     public static void requireScope(Integer scope) {

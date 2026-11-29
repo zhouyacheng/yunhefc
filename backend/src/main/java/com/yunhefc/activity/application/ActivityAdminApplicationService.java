@@ -305,7 +305,7 @@ public class ActivityAdminApplicationService {
 
     /** FIL-03 生成的对象键：activity/{uploaderUserId}/{ULID}.{ext}；布局判定在 ImageStore，不校验 owner。 */
     private static boolean issuedImageKey(String objectKey) {
-        return ImageStore.issuedUnder(objectKey, ACTIVITY_IMAGE_POLICY.prefix());
+        return ImageStore.issuedUnder(objectKey, ACTIVITY_IMAGE_POLICY);
     }
 
     private void applyChanges(TeamActivity activity, ActivityUpdateRequest request) {

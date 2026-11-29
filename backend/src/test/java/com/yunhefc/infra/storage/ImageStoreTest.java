@@ -61,6 +61,25 @@ class ImageStoreTest {
     }
 
     @Test
+    void policyOverloadsUseThePolicyPrefix() {
+        assertThat(ImageStore.issuedTo("vote/7/" + ULID + ".jpg", new ImagePolicy("vote", MAX_BYTES, "x"), 7L)).isTrue();
+        assertThat(ImageStore.issuedUnder("activity/9/" + ULID + ".webp",
+                new ImagePolicy("activity", MAX_BYTES, "x"))).isTrue();
+        assertThat(ImageStore.issuedTo("avatar/7/" + ULID + ".jpg", new ImagePolicy("vote", MAX_BYTES, "x"), 7L)).isFalse();
+    }
+
+    /** prefix 单段约束在构造处钉住：否则生成的键过不了自身 issuedTo/issuedUnder（键布局生成与判定必须同源）。 */
+    @Test
+    void policyPrefixMustBeASingleNonBlankSegment() {
+        assertThatThrownBy(() -> new ImagePolicy(null, MAX_BYTES, "x"))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new ImagePolicy("", MAX_BYTES, "x"))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new ImagePolicy("vote/2026", MAX_BYTES, "x"))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
     void issuedUnderIgnoresOwner() {
         assertThat(ImageStore.issuedUnder("avatar/12/" + ULID + ".png", "avatar")).isTrue();
         assertThat(ImageStore.issuedUnder("avatar/123/" + ULID + ".webp", "avatar")).isTrue();

@@ -37,7 +37,7 @@ api-client `conflict.ts`（barrel 导出）：写冲突的域→码集注册表 
 
 ## ImageStore
 
-`infra/storage` 的图片上传 module：接收 `MultipartFile`、`ImagePolicy(prefix, maxBytes, tooLargeMessage)` 与 owner 用户 ID，implementation 内完成读取、体积校验、格式嗅探、对象键 `{prefix}/{ownerUserId}/{ULID}.{ext}`、OSS 写入与 15 分钟签名 URL。键布局只在此一处定义，写入口经 `ImageStore.issuedTo`（是否签发给该 owner）/ `issuedUnder` 判定，各域不再持反向正则。callers（头像、活动图片、相册照片、投票选项图）只声明 policy 与后续领域动作；删除时机同样收在 module：落库失败补偿走 `StoredImage.discard()` → `ObjectRemoval.remove`（立即），记录删除路径走 `ObjectRemoval.deleteAll`（存在活动事务时推迟到提交后），均为 best-effort 失败只记 WARN。
+`infra/storage` 的图片上传 module：接收 `MultipartFile`、`ImagePolicy(prefix, maxBytes, tooLargeMessage)` 与 owner 用户 ID，implementation 内完成读取、体积校验、格式嗅探、对象键 `{prefix}/{ownerUserId}/{ULID}.{ext}`、OSS 写入与 15 分钟签名 URL。键布局只在此一处定义，写入口经 `ImageStore.issuedTo`（是否签发给该 owner）/ `issuedUnder` 判定，各域不再持反向正则。callers（头像、活动图片、相册照片、投票选项图）只声明 policy 与后续领域动作；删除时机同样收在 module：落库失败补偿走 `StoredImage.discard()` → `ObjectRemoval.remove`（立即），记录删除路径走 `ObjectRemoval.deleteAfterCommit`（存在活动事务时推迟到提交后），均为 best-effort 失败只记 WARN。
 
 ## 写操作 outcome
 

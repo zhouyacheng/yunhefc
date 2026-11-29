@@ -121,8 +121,7 @@ public class PlayerAdminApplicationService {
         String region = regionProvided ? normalize(request.region()) : null;
         boolean avatarProvided = request.avatarUrl() != null;
         String avatarUrl = avatarProvided
-                ? AvatarObjectKey.normalize(request.avatarUrl(),
-                        key -> ImageStore.issuedUnder(key, AvatarUploadApplicationService.AVATAR_IMAGE_POLICY.prefix()))
+                ? AvatarObjectKey.normalize(request.avatarUrl(), PlayerAdminApplicationService::issuedAvatarKey)
                 : null;
         Position newPosition = position(request.position());
         int effectivePosition = newPosition == null ? player.getPosition().code() : newPosition.code();
@@ -173,6 +172,11 @@ public class PlayerAdminApplicationService {
         }
         auditRecorder.recordCurrent("PLAYER_UPDATE", "PLAYER", playerId, snapshot(player), snapshot(updated));
         return toView(updated, userAccountReadPort.find(updated.getUserId()).orElse(null));
+    }
+
+    /** 头像对象键：avatar/{uploaderUserId}/{ULID}.{ext}；布局判定在 ImageStore，不校验 owner。 */
+    private static boolean issuedAvatarKey(String objectKey) {
+        return ImageStore.issuedUnder(objectKey, AvatarUploadApplicationService.AVATAR_IMAGE_POLICY);
     }
 
     private Player requirePlayer(Long teamId, Long playerId) {

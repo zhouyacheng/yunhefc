@@ -239,3 +239,64 @@ test('B 端：B14 改文字、取消终态与明细/删除', async ({ page }) =>
 
   expect(errors).toEqual([]);
 });
+
+test('B 端：B14 改文字遇 40901 关对话框、固定文案并刷新列表', async ({ page }) => {
+  const errors = collectConsoleErrors(page);
+  await loginAdmin(page);
+  await page.goto('/admin/votes');
+
+  const title = `E2E文字冲突${Date.now()}`;
+  const dialog = await openCreateDialog(page);
+  await fillTitle(dialog, title);
+  await fillTwoOptions(dialog, '方案甲', '方案乙');
+  await fillDialogDateTime(dialog, '截止时间', futureDate(2));
+  await dialog.getByRole('button', { name: '创建并发布' }).click();
+  const row = voteRow(page, title);
+  await expect(row).toBeVisible();
+
+  // 改文字对话框：仅改选项文字即可触发 VOT-07 PATCH。
+  await row.getByRole('button', { name: '改文字' }).click();
+  const editDialog = page.locator('.el-dialog').filter({ hasText: '改文字' });
+  await expect(editDialog).toBeVisible();
+  await editDialog.getByPlaceholder('选项 2（必填）').fill('方案乙改');
+
+  // 一次生效：PATCH 返回 40901 冲突 envelope（200 不落浏览器资源错误），其余请求放行真实后端。
+  const voteDetailPath = (url: URL) => /^\/api\/v1\/b\/votes\/\d+$/.test(url.pathname);
+  let intercepted = false;
+  await page.route(voteDetailPath, async (route) => {
+    if (route.request().method() === 'PATCH' && !intercepted) {
+      intercepted = true;
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          code: 40901,
+          message: '数据已被他人修改',
+          data: { currentVersion: 1 },
+          requestId: 'e2e-vote-conflict',
+        }),
+      });
+      return;
+    }
+    await route.fallback();
+  });
+
+  const listReload = page.waitForResponse(
+    (response) => new URL(response.url()).pathname === '/api/v1/b/votes',
+  );
+  await editDialog.getByRole('button', { name: '保存文字' }).click();
+
+  // resolveWriteConflict（vote 域）口径：关对话框 + 固定文案 + 恰好一次列表重取。
+  await expect(page.getByText('已被他人修改，请刷新后重新填写')).toBeVisible();
+  await expect(editDialog).toBeHidden();
+  await listReload;
+  await expect(voteRow(page, title)).toBeVisible();
+
+  // 清理：删除本次创建的投票，避免本地库残留。
+  await page.unroute(voteDetailPath);
+  await voteRow(page, title).getByRole('button', { name: '删除' }).click();
+  await page.locator('.el-message-box').getByRole('button', { name: '删除' }).click();
+  await expect(page.getByText('投票已删除')).toBeVisible();
+
+  expect(errors).toEqual([]);
+});

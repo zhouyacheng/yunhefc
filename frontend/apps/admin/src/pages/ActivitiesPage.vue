@@ -1,11 +1,10 @@
 <script setup lang="ts">
 import type { QueryParams } from '@yunhefc/api-client';
 import {
-  ERROR_CODES,
   describeError,
-  isApiError,
-  isVersionConflict,
   newIdempotencyKey,
+  resolveWriteConflict,
+  writeConflict,
 } from '@yunhefc/api-client';
 import { ACTIVITY_MANAGE_ANY, hasPermission } from '@yunhefc/permissions';
 import type {
@@ -430,22 +429,20 @@ function closeActivityDialog(): void {
   revokeLocalPreviews();
 }
 
+/** 写操作统一错误口径：冲突分类与刷新交 resolveWriteConflict（activity 域），UX 关对话框+toast。 */
 async function reportWriteError(
   caught: unknown,
   inlineError?: (message: string) => void,
 ): Promise<void> {
-  if (isVersionConflict(caught)) {
+  const conflict = await resolveWriteConflict(caught, 'activity', reloadList);
+  if (conflict) {
     activityDialog.visible = false;
     cancelDialog.visible = false;
-    ElMessage.error('已被他人修改，请刷新后重试');
-    await reloadList();
-    return;
-  }
-  if (isApiError(caught) && caught.code === ERROR_CODES.ACTIVITY_STATE_CONFLICT) {
-    activityDialog.visible = false;
-    cancelDialog.visible = false;
-    ElMessage.error(caught.message);
-    await reloadList();
+    ElMessage.error(
+      conflict.kind === 'version'
+        ? '已被他人修改，请刷新后重试'
+        : describeError(caught, '活动状态已变更，请刷新后重试'),
+    );
     return;
   }
   const message = describeError(caught, '操作失败，请稍后重试');
@@ -521,7 +518,9 @@ async function submitActivity(): Promise<void> {
     ElMessage.success('活动已更新');
     await reloadList();
   } catch (caught) {
-    if (isVersionConflict(caught) && activityDialog.mode === 'edit') {
+    // 编辑态乐观锁冲突先尝试载入最新版本回填表单（writeConflict 只分类、不自动刷新）。
+    const conflict = writeConflict(caught, 'activity');
+    if (conflict?.kind === 'version' && activityDialog.mode === 'edit') {
       const target = activityDialog.activity;
       if (target) {
         try {

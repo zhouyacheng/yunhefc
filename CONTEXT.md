@@ -19,6 +19,10 @@
 
 shared `paged-feed.ts`（纯 core，内部 seam）+ `use-paged-feed.ts`（`usePagedFeed` composable，对外 interface，vue 为 peerDependency）：web/admin 页码替换分页的加载 module，拥有代次丢弃、key 切换清空并自动 load、失败保留旧 items 写 error、setPage/setPageSize（改 pageSize 回第 1 页）、reload（重取当前页）、locate（跨页定位，作废在途）与 update（条目变换 + totalDelta）；页面消费扁平 refs + actions，URL query 同步留在页面。不含 append/loadMore、silent 刷新与非分页详情加载（详情属后续 guarded-load 兄弟 module）；NotificationList 与 web useLedgerDetail 保留手写。小程序不引（ADR 0003），与「分页 Feed module」为两端独立实现，失败口径统一到小程序已验证口径（2026-11-29 评审确认）。
 
+## 写冲突协议 module
+
+api-client `conflict.ts`（barrel 导出）：写冲突的域→码集注册表 + `writeConflict(caught, domain)` 纯分类器（`{kind: version|state|refresh, currentVersion?}`，currentVersion 仅 40901 payload 有数字时提取）+ `resolveWriteConflict(caught, domain, refresh)` 分类并恰好一次 await 注入的刷新。域集：match（40901/40902/40903/40905）、activity（40901/40916/40917/40918，40919 报名忙不入）、vote（40901/40921，与小程序防御集对齐）、event/lineup（40901/40905）、grouping（40905/40911）、ledger（40901）。UX 意图（关对话框 / 重取权威版本回填 / inline+手动刷新）与文案、version 取数协议（写前 fetchAuthoritative vs 列表行快照）均留页面。语义例外不入域集：LED-10 分类保存的 40901（名称重复复用码）、40915 结果未知重试编排。小程序 `utils/api-errors.ts` 的三个谓词为本地移植，不引本 module（ADR 0003），口径以注册表为准。
+
 ## Content feed module
 
 小程序 `utils/content-feed.ts`：动态/相册/照片列表的 feed module，建立在「分页 Feed module」之上，拥有 content 列表的 pageSize、跨页定位（通知定位 5 页 ×100）与条目更新；页面只消费 state 快照，不持有 cursor、total 或分页守卫。

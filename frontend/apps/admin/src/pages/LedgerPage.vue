@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { QueryParams } from '@yunhefc/api-client';
-import { describeError, isVersionConflict, newIdempotencyKey } from '@yunhefc/api-client';
+import { describeError, newIdempotencyKey, resolveWriteConflict } from '@yunhefc/api-client';
 import { LEDGER_MANAGE_ANY, hasPermission } from '@yunhefc/permissions';
 import type {
   ActivitySummary,
@@ -455,10 +455,14 @@ async function submitEntry(): Promise<void> {
     ElMessage.success('流水已更新');
     await refreshAll();
   } catch (caught) {
-    if (isVersionConflict(caught)) {
+    const conflict = await resolveWriteConflict(caught, 'ledger', refreshAll);
+    if (conflict) {
       entryDialog.visible = false;
-      ElMessage.error('已被他人修改，请刷新后重试');
-      await refreshAll();
+      ElMessage.error(
+        conflict.kind === 'version'
+          ? '已被他人修改，请刷新后重试'
+          : describeError(caught, '保存失败，请稍后重试'),
+      );
       return;
     }
     entryDialog.error = describeError(caught, '保存失败，请稍后重试');
@@ -495,9 +499,13 @@ async function deleteEntry(row: LedgerEntry): Promise<void> {
         : entriesFeed.reload();
     await Promise.all([entries, loadSummary()]);
   } catch (caught) {
-    if (isVersionConflict(caught)) {
-      ElMessage.error('已被他人修改，请刷新后重试');
-      await refreshAll();
+    const conflict = await resolveWriteConflict(caught, 'ledger', refreshAll);
+    if (conflict) {
+      ElMessage.error(
+        conflict.kind === 'version'
+          ? '已被他人修改，请刷新后重试'
+          : describeError(caught, '删除失败，请稍后重试'),
+      );
       return;
     }
     ElMessage.error(describeError(caught, '删除失败，请稍后重试'));

@@ -436,3 +436,44 @@ test('C03 已结束比赛：事件统计卡显示最终比分', async ({ page })
 
   expect(errors).toEqual([]);
 });
+
+test('C03 报名冲突：40902 行内提示后端文案并重新拉取详情', async ({ page }) => {
+  const errors = collectConsoleErrors(page);
+  await loginAs(page, '13910000023', 'Passw0rd!');
+  await page.goto('/matches/1005');
+  await expect(page.getByTestId('signup-button')).toBeVisible();
+
+  // 一次生效：报名 POST 返回 40902 业务 envelope（200 不落浏览器资源错误），其余请求放行真实后端。
+  let intercepted = false;
+  const registrationsPath = (url: URL) => url.pathname === '/api/v1/c/matches/1005/registrations';
+  await page.route(registrationsPath, async (route) => {
+    if (route.request().method() === 'POST' && !intercepted) {
+      intercepted = true;
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          code: 40902,
+          message: '已有有效报名/候补',
+          data: null,
+          requestId: 'e2e-match-conflict',
+        }),
+      });
+      return;
+    }
+    await route.fallback();
+  });
+
+  const detailReload = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === '/api/v1/c/matches/1005' &&
+      response.request().method() === 'GET',
+  );
+  await page.getByTestId('signup-button').click();
+
+  // resolveWriteConflict（match 域）口径：行内展示后端 message，并恰好一次静默重取详情。
+  await expect(page.getByTestId('action-error')).toContainText('已有有效报名/候补');
+  expect((await detailReload).ok()).toBe(true);
+  await expect(page.getByTestId('signup-button')).toBeVisible();
+  expect(errors).toEqual([]);
+});

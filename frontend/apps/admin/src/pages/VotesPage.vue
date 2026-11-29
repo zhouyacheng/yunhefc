@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ERROR_CODES, describeError, isApiError, isVersionConflict } from '@yunhefc/api-client';
+import { describeError, resolveWriteConflict } from '@yunhefc/api-client';
 import { VOTE_CREATE_ANY, VOTE_MANAGE_ANY, hasPermission } from '@yunhefc/permissions';
 import type { VoteAdminSummary, VoteBallotRow } from '@yunhefc/shared';
 import {
@@ -332,23 +332,20 @@ function removeOption(index: number): void {
 
 // ---------------------------------------------------------------- write error handling
 
-/** 写操作统一错误口径：40901 刷新重填、40921 终态刷新、40001 字段级（按来源对话框落位）。 */
+/** 写操作统一错误口径：冲突分类与刷新交 resolveWriteConflict（vote 域），UX 关对话框+toast；40001 字段级按来源对话框落位。 */
 async function reportWriteError(
   caught: unknown,
   dialog: 'vote' | 'deadline' | null = null,
 ): Promise<void> {
-  if (isVersionConflict(caught)) {
+  const conflict = await resolveWriteConflict(caught, 'vote', reloadList);
+  if (conflict) {
     voteDialog.visible = false;
     deadlineDialog.visible = false;
-    ElMessage.error('已被他人修改，请刷新后重新填写');
-    await reloadList();
-    return;
-  }
-  if (isApiError(caught) && caught.code === ERROR_CODES.VOTE_ALREADY_CLOSED) {
-    voteDialog.visible = false;
-    deadlineDialog.visible = false;
-    ElMessage.error(describeError(caught, '投票已结束或已取消'));
-    await reloadList();
+    ElMessage.error(
+      conflict.kind === 'version'
+        ? '已被他人修改，请刷新后重新填写'
+        : describeError(caught, '投票已结束或已取消'),
+    );
     return;
   }
   const errors = voteFieldErrors(caught);

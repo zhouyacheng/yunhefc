@@ -1,12 +1,6 @@
 <script setup lang="ts">
 import type { QueryParams } from '@yunhefc/api-client';
-import {
-  ERROR_CODES,
-  describeError,
-  isApiError,
-  isVersionConflict,
-  newIdempotencyKey,
-} from '@yunhefc/api-client';
+import { describeError, newIdempotencyKey, resolveWriteConflict } from '@yunhefc/api-client';
 import {
   MATCH_CREATE_ANY,
   MATCH_EDIT_ANY,
@@ -278,20 +272,19 @@ function closeAllDialogs(): void {
   cancelDialog.visible = false;
 }
 
+/** 写操作统一错误口径：冲突分类与刷新交 resolveWriteConflict（match 域，报名域码防御性并入）。 */
 async function reportWriteError(
   caught: unknown,
   inlineError?: (message: string) => void,
 ): Promise<void> {
-  if (isVersionConflict(caught)) {
+  const conflict = await resolveWriteConflict(caught, 'match', reloadList);
+  if (conflict) {
     closeAllDialogs();
-    ElMessage.error('已被他人修改，请刷新后重试');
-    await reloadList();
-    return;
-  }
-  if (isApiError(caught) && caught.code === ERROR_CODES.MATCH_STATE_CONFLICT) {
-    closeAllDialogs();
-    ElMessage.error(caught.message);
-    await reloadList();
+    ElMessage.error(
+      conflict.kind === 'version'
+        ? '已被他人修改，请刷新后重试'
+        : describeError(caught, '比赛状态已变更，请刷新后重试'),
+    );
     return;
   }
   const message = describeError(caught, '操作失败，请稍后重试');

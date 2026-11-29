@@ -1,5 +1,11 @@
 <script setup lang="ts">
-import { ERROR_CODES, describeError, isApiError, newIdempotencyKey } from '@yunhefc/api-client';
+import {
+  ERROR_CODES,
+  describeError,
+  isApiError,
+  newIdempotencyKey,
+  resolveWriteConflict,
+} from '@yunhefc/api-client';
 import { ACTIVITY_MANAGE_ANY, ACTIVITY_VIEW_ANY, hasPermission } from '@yunhefc/permissions';
 import type { ActivityDetail, ActivitySignup, ActivityStatus, Page } from '@yunhefc/shared';
 import { formatDateTime, formatDayTimeRange } from '@yunhefc/shared';
@@ -209,17 +215,6 @@ function stepGallery(step: -1 | 1): void {
   gallerySwipe.value?.swipeTo(target);
 }
 
-const REFRESH_CONFLICT_CODES: readonly number[] = [
-  ERROR_CODES.VERSION_CONFLICT,
-  ERROR_CODES.ACTIVITY_SIGNUP_CONFLICT,
-  ERROR_CODES.ACTIVITY_STATE_CONFLICT,
-  ERROR_CODES.ACTIVITY_FULL,
-];
-
-function onConflict(caught: unknown): boolean {
-  return isApiError(caught) && REFRESH_CONFLICT_CODES.includes(caught.code);
-}
-
 async function load(silent = false): Promise<void> {
   const seq = ++requestSeq;
   if (!silent) {
@@ -339,10 +334,10 @@ async function submitSignup(): Promise<void> {
     actionMessage.value = '报名成功';
     await load(true);
   } catch (caught) {
-    if (onConflict(caught)) {
+    const conflict = await resolveWriteConflict(caught, 'activity', () => load(true));
+    if (conflict) {
       popupOpen.value = false;
       actionMessage.value = describeError(caught, '报名失败，请稍后重试');
-      await load(true);
     } else {
       actionError.value = describeError(caught, '报名失败，请稍后重试');
     }
@@ -369,9 +364,7 @@ async function cancelSignup(): Promise<void> {
     await load(true);
   } catch (caught) {
     actionError.value = describeError(caught, '取消报名失败，请稍后重试');
-    if (onConflict(caught)) {
-      await load(true);
-    }
+    await resolveWriteConflict(caught, 'activity', () => load(true));
   } finally {
     cancelling.value = false;
   }
@@ -395,9 +388,7 @@ async function postStatusChange(
     );
     return null;
   } catch (caught) {
-    if (onConflict(caught)) {
-      await load(true);
-    }
+    await resolveWriteConflict(caught, 'activity', () => load(true));
     return describeError(caught, fallback);
   }
 }

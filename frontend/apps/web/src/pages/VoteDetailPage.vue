@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ERROR_CODES, describeError, isApiError } from '@yunhefc/api-client';
+import { describeError, ERROR_CODES, isApiError, resolveWriteConflict } from '@yunhefc/api-client';
 import { VOTE_MANAGE_ANY, hasPermission } from '@yunhefc/permissions';
 import type { VoteDetail } from '@yunhefc/shared';
 import { formatDateTime } from '@yunhefc/shared';
@@ -173,7 +173,7 @@ async function submit(): Promise<void> {
     ballotOpen.value = false;
     showToast(updating ? '投票已更新' : '投票成功');
   } catch (caught) {
-    await handleBallotConflict(caught);
+    await reportBallotWriteError(caught);
   } finally {
     submitting.value = false;
   }
@@ -200,19 +200,26 @@ async function withdraw(): Promise<void> {
     // 撤票后必须取回最新详情：静默刷新失败会让 UI 停留在「已投」，与事实不符。
     await load();
   } catch (caught) {
-    await handleBallotConflict(caught);
+    await reportBallotWriteError(caught);
   } finally {
     withdrawing.value = false;
   }
 }
 
-/** 40921：投票已结束或已取消 → 提示并刷新详情（02 §5.16）。 */
-async function handleBallotConflict(caught: unknown): Promise<void> {
-  if (isApiError(caught) && caught.code === ERROR_CODES.VOTE_ALREADY_CLOSED) {
+/**
+ * 投票写冲突统一口径（vote 域）：resolveWriteConflict 恰好刷新一次详情（02 §5.16）。
+ * 刷新失败进入可重试错误态，避免终态冲突后仍展示可投按钮；
+ * 版本冲突在 C 端契约不可达（VOT-03/04 无 version），防御性统一刷新与提示。
+ */
+async function reportBallotWriteError(caught: unknown): Promise<void> {
+  const conflict = await resolveWriteConflict(caught, 'vote', load);
+  if (conflict) {
     ballotOpen.value = false;
-    showToast('投票已结束或已取消');
-    // 刷新失败进入可重试错误态，避免终态冲突后仍展示可投按钮。
-    await load();
+    showToast(
+      conflict.kind === 'version'
+        ? describeError(caught, '投票数据已变化，已刷新')
+        : '投票已结束或已取消',
+    );
     return;
   }
   showToast(describeError(caught, '操作失败，请稍后重试'));

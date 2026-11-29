@@ -553,11 +553,14 @@
     { code: 'content:view:any', label: '浏览动态与相册', group: '动态与相册' },
     { code: 'content:create:own', label: '发布动态/上传照片/点赞', group: '动态与相册' },
     { code: 'content:delete:any', label: '删除任意内容', group: '动态与相册' },
-    { code: 'content:manage:any', label: '管理相册', group: '动态与相册' }
+    { code: 'content:manage:any', label: '管理相册', group: '动态与相册' },
+    { code: 'vote:view:any', label: '浏览投票/投票·改票·撤票', group: '投票' },
+    { code: 'vote:create:any', label: '发起投票/修文字/传选项图', group: '投票' },
+    { code: 'vote:manage:any', label: '管理投票（改截止/取消/删除/实名明细）', group: '投票' }
   ];
 
   const guestPermissions = ['player:edit:own', 'registration:create:own', 'attendance:checkin:own'];
-  const playerPermissions = guestPermissions.concat(['attendance:view:any', 'lineup:view:any', 'grouping:view:any', 'event:create:own', 'event:edit:own', 'invite:create:match', 'activity:signup:own', 'activity:view:any', 'ledger:view:any', 'content:view:any', 'content:create:own']);
+  const playerPermissions = guestPermissions.concat(['attendance:view:any', 'lineup:view:any', 'grouping:view:any', 'event:create:own', 'event:edit:own', 'invite:create:match', 'activity:signup:own', 'activity:view:any', 'ledger:view:any', 'content:view:any', 'content:create:own', 'vote:view:any']);
 
   const roles = [
     { code: 'GUEST', name: '外挂球员', isDefault: true, permissions: guestPermissions },

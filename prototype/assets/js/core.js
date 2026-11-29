@@ -333,14 +333,15 @@
     roles: 'role:view:any',
     settings: 'settings:view:any',
     audit: 'audit:view:any',
-    invites: 'invite:manage:any'
+    invites: 'invite:manage:any',
+    votes: 'vote:manage:any'
   };
 
   const ADMIN_ENTRY_PERMISSIONS = [
     'match:create:any', 'match:edit:any', 'match:status:any', 'registration:remove:any',
     'attendance:mark:any', 'event:edit:any', 'event:delete:any', 'lineup:edit:any',
     'grouping:generate:any', 'player:edit:any', 'role:manage:any', 'settings:manage:any',
-    'invite:manage:any'
+    'invite:manage:any', 'vote:manage:any'
   ];
 
   function canAccessAdmin(player) {

@@ -240,7 +240,7 @@ async function markAllRead(): Promise<void> {
   }
 }
 
-type NotificationLinkKind = 'match' | 'post' | 'album';
+type NotificationLinkKind = 'match' | 'post' | 'album' | 'vote';
 
 const NOTIFICATION_LINKS: Readonly<
   Record<NotificationLinkKind, { label: string; path: (id: number) => string }>
@@ -248,6 +248,7 @@ const NOTIFICATION_LINKS: Readonly<
   match: { label: '查看比赛', path: (id) => `/matches/${id}` },
   post: { label: '查看动态', path: (id) => `/posts?post=${id}` },
   album: { label: '查看相册', path: (id) => `/posts/albums/${id}` },
+  vote: { label: '查看投票', path: (id) => `/votes/${id}` },
 };
 
 function notificationLink(item: Notification): { label: string; path: string } | null {

@@ -56,6 +56,8 @@ import type {
   Registration,
   RegistrationRow,
   TeamStats,
+  VoteDetail,
+  VoteSummary,
 } from '../types/api';
 import { errorMessage } from './api-errors';
 import type { ContentReportTargetType } from './content';
@@ -705,4 +707,36 @@ export function reportContent(
     targetId,
     reason: reason ?? null,
   });
+}
+
+// ---- 投票（M18，05 §3.19 VOT-01~04） ----
+
+export interface VoteListQuery {
+  /** 0-进行中（默认）；1-已结束（含已取消）；2-全部。 */
+  scope?: number;
+  page: number;
+  pageSize: number;
+}
+
+/** VOT-01：进行中按截止升序、其余按创建倒序；附 ballotState 三态。 */
+export function listVotes(query: VoteListQuery): Promise<Page<VoteSummary>> {
+  return request<Page<VoteSummary>>(
+    'GET',
+    `/votes${queryString({ scope: query.scope, page: query.page, pageSize: query.pageSize })}`,
+  );
+}
+
+/** VOT-02：分级可见，只返回票数、占比与本人选择。 */
+export function fetchVote(id: number): Promise<VoteDetail> {
+  return request<VoteDetail>('GET', `/votes/${id}`);
+}
+
+/** VOT-03：目标状态幂等，不用幂等键；整批替换本人行集，写响应即最新详情。 */
+export function submitVoteBallot(id: number, optionIds: number[]): Promise<VoteDetail> {
+  return plainWrite<VoteDetail>('PUT', `/votes/${id}/ballot`, { optionIds });
+}
+
+/** VOT-04：状态幂等，不用幂等键；本人无有效票时幂等返回。 */
+export function withdrawVoteBallot(id: number): Promise<{ withdrawn: boolean }> {
+  return plainWrite<{ withdrawn: boolean }>('DELETE', `/votes/${id}/ballot`);
 }

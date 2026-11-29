@@ -229,6 +229,11 @@ describe('notification target', () => {
     });
   });
 
+  it('routes VOTE notifications (types 15/16) to the vote detail', () => {
+    expect(notificationTarget({ refType: 'VOTE', refId: 12 })).toEqual({ kind: 'vote', id: 12 });
+    expect(notificationTarget({ refType: 'VOTE', refId: null })).toEqual({ kind: 'none' });
+  });
+
   it('treats USER and unknown ref types as read-only', () => {
     expect(notificationTarget({ refType: 'USER', refId: 1002 })).toEqual({ kind: 'none' });
     expect(notificationTarget({ refType: 'OTHER', refId: 1002 })).toEqual({ kind: 'none' });

@@ -20,6 +20,7 @@ import com.yunhefc.vote.domain.VoteOption;
 import com.yunhefc.vote.domain.BallotState;
 import com.yunhefc.vote.domain.VoteRules;
 import com.yunhefc.vote.domain.VoteStatus;
+import com.yunhefc.vote.dto.VoteDtos.VoteAdminOptionView;
 import com.yunhefc.vote.dto.VoteDtos.VoteAdminSummary;
 import com.yunhefc.vote.dto.VoteDtos.VoteBallotRow;
 import com.yunhefc.vote.dto.VoteDtos.VoteDetail;
@@ -167,21 +168,32 @@ public class VoteQueryService {
         Aggregation agg = aggregate(votes, false, principal);
         Map<Long, String> names = playerNames(votes.stream().map(Vote::getCreatedBy).collect(Collectors.toSet()));
         List<VoteAdminSummary> items = votes.stream()
-                .map(vote -> new VoteAdminSummary(
-                        vote.getId(),
-                        vote.getTitle(),
-                        vote.getStatus().code(),
-                        vote.getStatus().label(),
-                        vote.getDeadlineAt(),
-                        vote.getMaxChoices(),
-                        agg.optionsByVote.getOrDefault(vote.getId(), List.of()).size(),
-                        agg.votedByVote.getOrDefault(vote.getId(), 0),
-                        agg.eligible,
-                        VoteRules.isClosed(vote, now),
-                        vote.getCreatedBy(),
-                        names.get(vote.getCreatedBy()),
-                        vote.getCreatedAt(),
-                        vote.getVersion()))
+                .map(vote -> {
+                    List<VoteOption> options = agg.optionsByVote.getOrDefault(vote.getId(), List.of());
+                    return new VoteAdminSummary(
+                            vote.getId(),
+                            vote.getTitle(),
+                            vote.getDescription(),
+                            vote.getStatus().code(),
+                            vote.getStatus().label(),
+                            vote.getDeadlineAt(),
+                            vote.getMaxChoices(),
+                            options.size(),
+                            agg.votedByVote.getOrDefault(vote.getId(), 0),
+                            agg.eligible,
+                            VoteRules.isClosed(vote, now),
+                            vote.getCreatedBy(),
+                            names.get(vote.getCreatedBy()),
+                            vote.getCreatedAt(),
+                            vote.getVersion(),
+                            options.stream()
+                                    .map(option -> new VoteAdminOptionView(
+                                            option.getId(),
+                                            option.getLabel(),
+                                            option.getImageObjectKey() == null
+                                                    ? null : ossGateway.signedUrl(option.getImageObjectKey())))
+                                    .toList());
+                })
                 .toList();
         return PageResponse.of(items, result.getTotal(), pageQuery.page(), pageQuery.pageSize());
     }

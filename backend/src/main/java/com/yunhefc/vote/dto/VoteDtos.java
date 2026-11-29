@@ -38,10 +38,15 @@ public final class VoteDtos {
             String ballotStateLabel) {
     }
 
-    /** VOT-05 B 端列表：另附创建人与乐观锁版本。 */
+    /** VOT-05 行选项（P-177）：B14 改文字按 id 全量回传 VOT-07 的取数源；不含票数与 share。 */
+    public record VoteAdminOptionView(Long id, String label, String imageUrl) {
+    }
+
+    /** VOT-05 B 端列表：另附创建人、乐观锁版本与改文字取数源（description/options，P-177）。 */
     public record VoteAdminSummary(
             Long id,
             String title,
+            String description,
             int status,
             String statusLabel,
             LocalDateTime deadlineAt,
@@ -53,7 +58,8 @@ public final class VoteDtos {
             Long createdBy,
             String createdByName,
             LocalDateTime createdAt,
-            int version) {
+            int version,
+            List<VoteAdminOptionView> options) {
     }
 
     public record VoteOptionView(

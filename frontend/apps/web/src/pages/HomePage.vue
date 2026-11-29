@@ -19,10 +19,10 @@ import { isPending } from '../features/auth/user-status';
 import { contentVisible } from '../features/content/access';
 import { homeCta, type HomeCtaResult } from '../features/home/cta';
 import { queuePercent, scoreText, statusTone, winnerSide } from '../features/matches/presentation';
+import { voteVisible } from '../features/vote/access';
 import { useSessionStore } from '../stores/session';
 
 const FEATURES = [
-  { icon: '🗳️', title: '投票', text: '标题、图片选项、多选、截止时间', badge: '下批' },
   { icon: '🏆', title: '资产与荣誉', text: '器材台账、球队里程碑', badge: '二期' },
 ];
 
@@ -36,16 +36,19 @@ const canEnterAdmin = computed(
 const adminEntryUrl = computed(() => adminUrl({ path: '/' }));
 /** 动态入口：仅登录的正式球员与管理员可见，待审核与外挂不展示（P-142）。 */
 const canViewContent = computed(() => contentVisible(session.user, session.permissions));
+/** 投票入口：与动态同口径，仅登录的正式球员与管理员可见（P-175 转正，06 §198）。 */
+const canViewVotes = computed(() => voteVisible(session.user, session.permissions));
 /** 账本入口与 MP06 同口径：仅具备 ledger:view:any 且非待审核的账号显示。 */
 const canViewLedger = computed(
   () => !isPending(session.user?.status ?? 1) && hasPermission(session.permissions, LEDGER_VIEW_ANY),
 );
 
-/** 最近比赛之后依次为活动、账本、动态入口（P-166：动态移至账本下方）。 */
+/** 最近比赛之后依次为活动、账本、动态、投票入口（P-166；投票转正追加在动态之后）。 */
 const homeEntries = computed(() => [
   { to: '/activities', icon: '🎉', title: '活动' },
   ...(canViewLedger.value ? [{ to: '/ledger', icon: '💰', title: '账本' }] : []),
   ...(canViewContent.value ? [{ to: '/posts', icon: '📸', title: '动态' }] : []),
+  ...(canViewVotes.value ? [{ to: '/votes', icon: '🗳️', title: '投票' }] : []),
 ]);
 
 function onAdminEntry(event: MouseEvent): void {
@@ -355,7 +358,7 @@ onUnmounted(() => {
         <div class="section-head">
           <div>
             <h2>二期能力</h2>
-            <p>球队数据与运营能力将分批上线。</p>
+            <p>球队数据与运营能力将在二期上线。</p>
           </div>
         </div>
 

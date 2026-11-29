@@ -16,7 +16,9 @@
     "pages/posts/index",
     "pages/album-detail/index",
     "pages/terms/index",
-    "pages/privacy/index"
+    "pages/privacy/index",
+    "pages/votes/index",
+    "pages/vote-detail/index"
   ],
   "window": {
     "navigationBarTitleText": "云河FC",

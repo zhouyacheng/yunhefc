@@ -78,6 +78,12 @@ export const router = createRouter({
           name: 'album-detail',
           component: () => import('../pages/AlbumDetailPage.vue'),
         },
+        { path: 'votes', name: 'votes', component: () => import('../pages/VotesPage.vue') },
+        {
+          path: 'votes/:id',
+          name: 'vote-detail',
+          component: () => import('../pages/VoteDetailPage.vue'),
+        },
         {
           path: 'profile',
           name: 'profile',

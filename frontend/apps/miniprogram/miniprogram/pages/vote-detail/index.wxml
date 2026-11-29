@@ -1,0 +1,106 @@
+<view class="container vote-detail-page">
+  <view wx:if="{{access === 'loading'}}" class="state">
+    <van-loading size="20px">加载中…</van-loading>
+  </view>
+
+  <view wx:elif="{{access === 'guest'}}" class="state card">
+    <van-empty description="登录后查看队内投票" />
+    <text class="muted">投票仅对球队成员开放。</text>
+    <view class="btn btn--primary btn--small" bindtap="goLogin" hover-class="btn--pressed">去登录</view>
+  </view>
+
+  <view wx:elif="{{access === 'pending'}}" class="state card">
+    <van-empty description="账号待审核，暂不能查看投票" />
+    <text class="muted">通过审核后即可查看投票。</text>
+  </view>
+
+  <view wx:elif="{{access === 'blocked'}}" class="state card">
+    <van-empty description="投票仅正式球员与管理员可见" />
+  </view>
+
+  <block wx:else>
+    <view wx:if="{{notFound}}" class="state card">
+      <van-empty description="投票不存在或已删除" />
+      <view class="btn btn--small btn--outline" bindtap="goBack" hover-class="btn--pressed">返回</view>
+    </view>
+
+    <view wx:elif="{{detailLoading && !detail}}" class="state">
+      <van-loading size="20px">加载中…</van-loading>
+    </view>
+
+    <view wx:elif="{{detailError && !detail}}" class="state">
+      <text class="muted">{{detailError}}</text>
+      <view class="btn btn--primary btn--small" bindtap="retryDetail" hover-class="btn--pressed">重试</view>
+    </view>
+
+    <block wx:else>
+      <view class="card vote-hero">
+        <view class="vote-hero__head">
+          <text class="vote-hero__title">{{detail.title}}</text>
+          <text class="status-pill status-pill--{{statusTone}}">{{statusText}}</text>
+        </view>
+        <text wx:if="{{detail.description}}" class="vote-hero__desc">{{detail.description}}</text>
+        <view class="vote-hero__meta">
+          <text class="muted small">截止 {{deadlineText}}</text>
+          <text wx:if="{{countdownText}}" class="vote-hero__countdown">{{countdownText}}</text>
+        </view>
+        <text class="muted small">{{choiceText}} · {{progressText}}（应投为当前正式球员数，纯展示）</text>
+        <text class="muted small">实名投票 · 分级可见：你只能看到各选项票数与自己的选择</text>
+      </view>
+
+      <view class="card vote-options">
+        <view
+          wx:for="{{options}}"
+          wx:key="id"
+          class="vote-option {{item.selected ? 'vote-option--selected' : ''}}"
+          data-id="{{item.id}}"
+          bindtap="selectOption"
+          hover-class="{{actable ? 'vote-option--pressed' : ''}}"
+        >
+          <view class="vote-option__head">
+            <view class="vote-option__label-wrap">
+              <view class="vote-option__mark {{item.selected ? 'vote-option__mark--on' : ''}} {{detail.maxChoices === 1 ? 'vote-option__mark--radio' : ''}}">
+                <text wx:if="{{item.selected}}">✓</text>
+              </view>
+              <text class="vote-option__label">{{item.label}}</text>
+            </view>
+            <text class="vote-option__votes">{{item.votes}} 票 · {{item.shareText}}</text>
+          </view>
+          <image
+            wx:if="{{item.imageUrl && !brokenImages[item.imageUrl]}}"
+            class="vote-option__image"
+            src="{{item.imageUrl}}"
+            mode="widthFix"
+            data-url="{{item.imageUrl}}"
+            binderror="onImageError"
+          />
+          <view wx:elif="{{item.imageUrl}}" class="vote-option__image-placeholder">图片加载失败</view>
+          <view class="vote-option__bar">
+            <view class="vote-option__bar-fill" style="width: {{item.share}}%"></view>
+          </view>
+          <text wx:if="{{item.selected}}" class="vote-option__mine">我的选择</text>
+        </view>
+      </view>
+
+      <view wx:if="{{actable}}" class="vote-actions">
+        <view
+          class="btn btn--primary btn--block {{submitting || selectedIds.length === 0 ? 'btn--disabled' : ''}}"
+          bindtap="submit"
+          hover-class="btn--pressed"
+        >{{submitting ? '提交中…' : submitLabel}}</view>
+        <view
+          wx:if="{{canWithdraw}}"
+          class="btn btn--block btn--danger-plain {{withdrawing ? 'btn--disabled' : ''}}"
+          bindtap="withdraw"
+          hover-class="btn--pressed"
+        >{{withdrawing ? '撤回中…' : '撤回投票'}}</view>
+        <text class="muted small">发布后选项与选项图不可增删、不可换；投票截止前可改票与撤票。</text>
+      </view>
+
+      <view wx:else class="card vote-closed">
+        <text class="muted">{{closedText}}，不可再投票、改票或撤票</text>
+        <text wx:if="{{tieHint}}" class="muted small">并列结果由管理员裁定</text>
+      </view>
+    </block>
+  </block>
+</view>

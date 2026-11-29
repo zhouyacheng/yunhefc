@@ -20,6 +20,8 @@ export type WriteConflictDomain =
 
 export interface WriteConflict {
   kind: WriteConflictKind;
+  /** 命中的业务码：域内多码同 kind 时页面据此分支，避免再判 caught。 */
+  code: number;
   /** 仅 40901 payload data.currentVersion 存在时为数字（05 §2.3）。 */
   currentVersion?: number;
 }
@@ -73,8 +75,13 @@ export function writeConflict(
     return null;
   }
   const data = caught.data as { currentVersion?: unknown } | null | undefined;
-  const currentVersion = typeof data?.currentVersion === 'number' ? data.currentVersion : undefined;
-  return currentVersion === undefined ? { kind } : { kind, currentVersion };
+  const currentVersion =
+    caught.code === ERROR_CODES.VERSION_CONFLICT && typeof data?.currentVersion === 'number'
+      ? data.currentVersion
+      : undefined;
+  return currentVersion === undefined
+    ? { kind, code: caught.code }
+    : { kind, code: caught.code, currentVersion };
 }
 
 /** 分类 + 恰好一次 await refresh；refresh 由页面注入（feed 刷新/picker 重载/详情 load）。 */

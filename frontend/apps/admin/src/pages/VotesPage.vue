@@ -149,22 +149,13 @@ function revokeLocalPreviews(): void {
 
 // ---------------------------------------------------------------- list
 
-/** 写后刷新：默认重取当前页；fromFirstPage 回第 1 页（新建投票按创建时间倒序排首位）。 */
-async function reloadList(fromFirstPage = false): Promise<void> {
-  if (fromFirstPage && listFeed.page.value !== 1) {
-    await listFeed.setPage(1);
-    return;
-  }
-  await listFeed.reload();
-}
-
 function onFilterChange(): void {
-  listFeed.setKey(statusFilter.value);
+  void listFeed.refreshKey(statusFilter.value);
 }
 
 function resetFilters(): void {
   statusFilter.value = '';
-  listFeed.setKey('');
+  void listFeed.refreshKey('');
 }
 
 function onPageChange(next: number): void {
@@ -337,7 +328,7 @@ async function reportWriteError(
   caught: unknown,
   dialog: 'vote' | 'deadline' | null = null,
 ): Promise<void> {
-  const conflict = await resolveWriteConflict(caught, 'vote', reloadList);
+  const conflict = await resolveWriteConflict(caught, 'vote', () => listFeed.reload());
   if (conflict) {
     voteDialog.visible = false;
     deadlineDialog.visible = false;
@@ -386,7 +377,7 @@ async function submitVote(): Promise<void> {
       voteDialog.visible = false;
       revokeLocalPreviews();
       ElMessage.success('投票已创建，已通知全体可见成员');
-      await reloadList(true);
+      await listFeed.reloadFromFirst();
       return;
     }
     const target = voteDialog.vote;
@@ -397,7 +388,7 @@ async function submitVote(): Promise<void> {
     voteDialog.visible = false;
     revokeLocalPreviews();
     ElMessage.success('文字已更新');
-    await reloadList();
+    await listFeed.reload();
   } catch (caught) {
     await reportWriteError(caught, 'vote');
   } finally {
@@ -431,7 +422,7 @@ async function submitDeadline(): Promise<void> {
     });
     deadlineDialog.visible = false;
     ElMessage.success('截止时间已更新');
-    await reloadList();
+    await listFeed.reload();
   } catch (caught) {
     await reportWriteError(caught, 'deadline');
   } finally {
@@ -456,7 +447,7 @@ async function cancelVoteRow(row: VoteAdminSummary): Promise<void> {
   try {
     await cancelVote(row.id, { version: row.version });
     ElMessage.success('投票已取消，已发送取消通知');
-    await reloadList();
+    await listFeed.reload();
   } catch (caught) {
     await reportWriteError(caught);
   } finally {
@@ -484,7 +475,7 @@ async function deleteVoteRow(row: VoteAdminSummary): Promise<void> {
     if (rows.value.length === 1 && page.value > 1) {
       await listFeed.setPage(page.value - 1);
     } else {
-      await reloadList();
+      await listFeed.reload();
     }
   } catch (caught) {
     await reportWriteError(caught);
@@ -498,17 +489,8 @@ async function deleteVoteRow(row: VoteAdminSummary): Promise<void> {
 function openBallots(row: VoteAdminSummary): void {
   ballotsDrawer.vote = row;
   ballotsDrawer.visible = true;
-  const key = String(row.id);
-  if (ballotsFeed.key.value !== key) {
-    ballotsFeed.setKey(key);
-    return;
-  }
-  // 同投票重开：回第 1 页刷新，与旧重置口径一致（setKey 同 key no-op）。
-  if (ballotsFeed.page.value === 1) {
-    void ballotsFeed.reload();
-  } else {
-    void ballotsFeed.setPage(1);
-  }
+  // 换投票清空重取；同投票重开回第 1 页强制刷新（与旧重置口径一致）。
+  void ballotsFeed.refreshKey(String(row.id));
 }
 
 function onBallotsPageChange(next: number): void {

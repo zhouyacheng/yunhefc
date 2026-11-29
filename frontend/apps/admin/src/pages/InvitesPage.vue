@@ -73,15 +73,6 @@ const createdDialog = reactive({
 });
 const urlInput = ref<InputInstance | null>(null);
 
-/** 写后刷新：默认重取当前页；fromFirstPage 回第 1 页（新邀请按 id 倒序排首位）。 */
-async function reloadList(fromFirstPage = false): Promise<void> {
-  if (fromFirstPage && listFeed.page.value !== 1) {
-    await listFeed.setPage(1);
-    return;
-  }
-  await listFeed.reload();
-}
-
 function onPageChange(next: number): void {
   void listFeed.setPage(next);
 }
@@ -199,7 +190,7 @@ async function submitCreate(): Promise<void> {
     createdDialog.copyFailed = false;
     createdDialog.visible = true;
     // 新邀请按 id 倒序排在第一页；停留在后续页时看不到新增行。
-    void reloadList(true);
+    void listFeed.reloadFromFirst();
   } catch (caught) {
     if (isUncertainCreateFailure(caught)) {
       createDialog.retryable = true;
@@ -282,11 +273,11 @@ async function revokeInvite(invite: Invite): Promise<void> {
       idempotencyKey: newIdempotencyKey(),
     });
     ElMessage.success('邀请已撤销');
-    void reloadList();
+    void listFeed.reload();
   } catch (caught) {
     if (isApiError(caught) && caught.code === ERROR_CODES.NOT_FOUND) {
       ElMessage.warning('邀请不存在，已刷新列表');
-      void reloadList();
+      void listFeed.reload();
       return;
     }
     ElMessage.error(describeError(caught, '撤销失败，请稍后重试'));

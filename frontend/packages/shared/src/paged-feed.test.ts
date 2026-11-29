@@ -145,7 +145,7 @@ describe('createPagedFeed', () => {
     expect(fetchPage.mock.calls.length).toBe(callsBefore + 1);
   });
 
-  it('setPage 夹到 [1,totalPages]，页码未变不请求', async () => {
+  it('setPage 上界夹到 totalPages，非法与未变页码 no-op', async () => {
     const fetchPage = vi
       .fn()
       .mockImplementation(async ({ page }: PagedFeedFetchInput) =>
@@ -190,6 +190,45 @@ describe('createPagedFeed', () => {
 
     await feed.setPageSize(20);
     expect(fetchPage.mock.calls.length).toBe(callsBefore + 1);
+  });
+
+  it('reloadFromFirst 从第 2 页回第 1 页；当前即第 1 页也强制重取', async () => {
+    const fetchPage = vi
+      .fn()
+      .mockImplementation(async ({ page }: PagedFeedFetchInput) =>
+        pageOf([{ id: page }], 25, page),
+      );
+    const { feed } = setup(fetchPage);
+
+    await feed.setPage(2);
+    await feed.reloadFromFirst();
+    expect(feed.state.page).toBe(1);
+
+    const callsBefore = fetchPage.mock.calls.length;
+    await feed.reloadFromFirst();
+    expect(fetchPage.mock.calls.length).toBe(callsBefore + 1);
+    expect(fetchPage).toHaveBeenLastCalledWith({ key: '', page: 1, pageSize: 10 });
+  });
+
+  it('refreshKey：key 变更清空重取；同 key 回第 1 页强制刷新', async () => {
+    const fetchPage = vi
+      .fn()
+      .mockImplementation(async ({ key, page }: PagedFeedFetchInput) =>
+        pageOf([{ id: Number(key) || page }], 30, page),
+      );
+    const { feed } = setup(fetchPage, { initialKey: 'a' });
+
+    await feed.reload();
+    await feed.setPage(2);
+    feed.setKey('b');
+    await vi.waitFor(() => expect(feed.state.loaded).toBe(true));
+    expect(feed.state.key).toBe('b');
+    expect(feed.state.page).toBe(1);
+
+    const callsBefore = fetchPage.mock.calls.length;
+    await feed.refreshKey('b');
+    expect(fetchPage.mock.calls.length).toBe(callsBefore + 1);
+    expect(fetchPage).toHaveBeenLastCalledWith({ key: 'b', page: 1, pageSize: 10 });
   });
 
   it('update 以 transform 换新 items，totalDelta 重算 totalPages', async () => {

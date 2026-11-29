@@ -9,41 +9,41 @@ function apiError(code: number, data?: unknown): ApiError {
 
 describe('writeConflict 分类矩阵', () => {
   it('match 域：40901 version、40902/40903 refresh、40905 state', () => {
-    expect(writeConflict(apiError(40901), 'match')).toEqual({ kind: 'version' });
-    expect(writeConflict(apiError(40902), 'match')).toEqual({ kind: 'refresh' });
-    expect(writeConflict(apiError(40903), 'match')).toEqual({ kind: 'refresh' });
-    expect(writeConflict(apiError(40905), 'match')).toEqual({ kind: 'state' });
+    expect(writeConflict(apiError(40901), 'match')).toEqual({ kind: 'version', code: 40901 });
+    expect(writeConflict(apiError(40902), 'match')).toEqual({ kind: 'refresh', code: 40902 });
+    expect(writeConflict(apiError(40903), 'match')).toEqual({ kind: 'refresh', code: 40903 });
+    expect(writeConflict(apiError(40905), 'match')).toEqual({ kind: 'state', code: 40905 });
   });
 
   it('activity 域：40901 version、40916/40917/40918 state、40919 不入集合返回 null', () => {
-    expect(writeConflict(apiError(40901), 'activity')).toEqual({ kind: 'version' });
-    expect(writeConflict(apiError(40916), 'activity')).toEqual({ kind: 'state' });
-    expect(writeConflict(apiError(40917), 'activity')).toEqual({ kind: 'state' });
-    expect(writeConflict(apiError(40918), 'activity')).toEqual({ kind: 'state' });
+    expect(writeConflict(apiError(40901), 'activity')).toEqual({ kind: 'version', code: 40901 });
+    expect(writeConflict(apiError(40916), 'activity')).toEqual({ kind: 'state', code: 40916 });
+    expect(writeConflict(apiError(40917), 'activity')).toEqual({ kind: 'state', code: 40917 });
+    expect(writeConflict(apiError(40918), 'activity')).toEqual({ kind: 'state', code: 40918 });
     // 40919 报名忙：刷新无意义，web/MP 现口径均不入集合。
     expect(writeConflict(apiError(40919), 'activity')).toBeNull();
   });
 
   it('vote 域：40901 version、40921 state（统一 MP 防御集）', () => {
-    expect(writeConflict(apiError(40901), 'vote')).toEqual({ kind: 'version' });
-    expect(writeConflict(apiError(40921), 'vote')).toEqual({ kind: 'state' });
+    expect(writeConflict(apiError(40901), 'vote')).toEqual({ kind: 'version', code: 40901 });
+    expect(writeConflict(apiError(40921), 'vote')).toEqual({ kind: 'state', code: 40921 });
   });
 
   it('event 与 lineup 域：40901 version、40905 state', () => {
-    expect(writeConflict(apiError(40901), 'event')).toEqual({ kind: 'version' });
-    expect(writeConflict(apiError(40905), 'event')).toEqual({ kind: 'state' });
-    expect(writeConflict(apiError(40901), 'lineup')).toEqual({ kind: 'version' });
-    expect(writeConflict(apiError(40905), 'lineup')).toEqual({ kind: 'state' });
+    expect(writeConflict(apiError(40901), 'event')).toEqual({ kind: 'version', code: 40901 });
+    expect(writeConflict(apiError(40905), 'event')).toEqual({ kind: 'state', code: 40905 });
+    expect(writeConflict(apiError(40901), 'lineup')).toEqual({ kind: 'version', code: 40901 });
+    expect(writeConflict(apiError(40905), 'lineup')).toEqual({ kind: 'state', code: 40905 });
   });
 
   it('grouping 域：40905/40911 state、40901 不入集合返回 null', () => {
-    expect(writeConflict(apiError(40905), 'grouping')).toEqual({ kind: 'state' });
-    expect(writeConflict(apiError(40911), 'grouping')).toEqual({ kind: 'state' });
+    expect(writeConflict(apiError(40905), 'grouping')).toEqual({ kind: 'state', code: 40905 });
+    expect(writeConflict(apiError(40911), 'grouping')).toEqual({ kind: 'state', code: 40911 });
     expect(writeConflict(apiError(40901), 'grouping')).toBeNull();
   });
 
   it('ledger 域：仅 40901 version', () => {
-    expect(writeConflict(apiError(40901), 'ledger')).toEqual({ kind: 'version' });
+    expect(writeConflict(apiError(40901), 'ledger')).toEqual({ kind: 'version', code: 40901 });
     expect(writeConflict(apiError(40921), 'ledger')).toBeNull();
   });
 
@@ -70,14 +70,21 @@ describe('writeConflict 分类矩阵', () => {
     }
   });
 
-  it('currentVersion：payload 有数字则提取，缺失或畸形则不带', () => {
+  it('currentVersion：仅 40901 payload 有数字时提取，缺失或畸形不带', () => {
     expect(writeConflict(apiError(40901, { currentVersion: 7 }), 'match')).toEqual({
       kind: 'version',
+      code: 40901,
       currentVersion: 7,
     });
-    expect(writeConflict(apiError(40901, null), 'match')).toEqual({ kind: 'version' });
+    expect(writeConflict(apiError(40901, null), 'match')).toEqual({ kind: 'version', code: 40901 });
     expect(writeConflict(apiError(40901, { currentVersion: '7' }), 'match')).toEqual({
       kind: 'version',
+      code: 40901,
+    });
+    // 非 40901 的域内码即使带 payload 也不提取（05 §2.3 契约仅 40901 携带）。
+    expect(writeConflict(apiError(40921, { currentVersion: 7 }), 'vote')).toEqual({
+      kind: 'state',
+      code: 40921,
     });
   });
 });
@@ -85,9 +92,13 @@ describe('writeConflict 分类矩阵', () => {
 describe('resolveWriteConflict 刷新编排', () => {
   it('冲突：恰好刷新一次并返回分类结果', async () => {
     const refresh = vi.fn().mockResolvedValue(undefined);
-    const result = await resolveWriteConflict(apiError(40901, { currentVersion: 3 }), 'vote', refresh);
+    const result = await resolveWriteConflict(
+      apiError(40901, { currentVersion: 3 }),
+      'vote',
+      refresh,
+    );
     expect(refresh).toHaveBeenCalledTimes(1);
-    expect(result).toEqual({ kind: 'version', currentVersion: 3 });
+    expect(result).toEqual({ kind: 'version', code: 40901, currentVersion: 3 });
   });
 
   it('非冲突：不刷新并返回 null', async () => {

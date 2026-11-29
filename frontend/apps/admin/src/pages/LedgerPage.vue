@@ -226,10 +226,7 @@ async function loadSummary(): Promise<void> {
 
 /** 汇总与流水并行刷新；fromFirstPage 时流水回第 1 页（筛选变更口径）。 */
 async function refreshAll(fromFirstPage = false): Promise<void> {
-  const entries =
-    fromFirstPage && entriesFeed.page.value !== 1
-      ? entriesFeed.setPage(1)
-      : entriesFeed.reload();
+  const entries = fromFirstPage ? entriesFeed.reloadFromFirst() : entriesFeed.reload();
   await Promise.all([entries, loadSummary()]);
 }
 
@@ -457,12 +454,9 @@ async function submitEntry(): Promise<void> {
   } catch (caught) {
     const conflict = await resolveWriteConflict(caught, 'ledger', refreshAll);
     if (conflict) {
+      // ledger 域仅 40901→version，无需按 kind 分叉；分类保存的名称重复 40901 不在此路径。
       entryDialog.visible = false;
-      ElMessage.error(
-        conflict.kind === 'version'
-          ? '已被他人修改，请刷新后重试'
-          : describeError(caught, '保存失败，请稍后重试'),
-      );
+      ElMessage.error('已被他人修改，请刷新后重试');
       return;
     }
     entryDialog.error = describeError(caught, '保存失败，请稍后重试');
@@ -501,11 +495,7 @@ async function deleteEntry(row: LedgerEntry): Promise<void> {
   } catch (caught) {
     const conflict = await resolveWriteConflict(caught, 'ledger', refreshAll);
     if (conflict) {
-      ElMessage.error(
-        conflict.kind === 'version'
-          ? '已被他人修改，请刷新后重试'
-          : describeError(caught, '删除失败，请稍后重试'),
-      );
+      ElMessage.error('已被他人修改，请刷新后重试');
       return;
     }
     ElMessage.error(describeError(caught, '删除失败，请稍后重试'));

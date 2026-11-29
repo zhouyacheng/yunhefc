@@ -198,39 +198,24 @@ function markAvatarFailed(id: number): void {
   failedAvatars.add(id);
 }
 
-/** 写后刷新：默认重取当前页；fromFirstPage 回第 1 页。 */
-async function reloadList(fromFirstPage = false): Promise<void> {
-  if (fromFirstPage && listFeed.page.value !== 1) {
-    await listFeed.setPage(1);
-    return;
-  }
-  await listFeed.reload();
-}
-
-/** 筛选/排序变更：key 变更清空重取第 1 页；同 key 仍回第 1 页刷新（与旧口径一致）。 */
-async function applyFiltersKey(): Promise<void> {
-  const key = filtersKey();
-  if (listFeed.key.value !== key) {
-    listFeed.setKey(key);
-    return;
-  }
-  await reloadList(true);
-}
-
 function search(): void {
-  void applyFiltersKey();
+  void listFeed.refreshKey(filtersKey());
 }
 
 /** 审核/转正/注销会改变账号状态；在状态筛选下回到第 1 页，避免请求越界页。 */
 async function reloadAfterStatusChange(): Promise<void> {
-  await reloadList(filters.status !== undefined && filters.status !== '');
+  if (filters.status !== undefined && filters.status !== '') {
+    await listFeed.reloadFromFirst();
+    return;
+  }
+  await listFeed.reload();
 }
 
 function resetFilters(): void {
   Object.assign(filters, emptyFilters());
   sort.value = 'jersey:asc';
   tableRef.value?.clearSort();
-  void applyFiltersKey();
+  void listFeed.refreshKey(filtersKey());
 }
 
 function onSortChange({
@@ -241,7 +226,7 @@ function onSortChange({
   order: 'ascending' | 'descending' | null;
 }): void {
   sort.value = playerSort(prop, order);
-  void applyFiltersKey();
+  void listFeed.refreshKey(filtersKey());
 }
 
 function onPageChange(next: number): void {
@@ -396,12 +381,12 @@ async function submitEdit(): Promise<void> {
     }
     await api.patch<PlayerAdmin>(`/players/${player.id}`, payload);
     if (seq !== editDialogSeq) {
-      void reloadList();
+      void listFeed.reload();
       return;
     }
     editDialog.visible = false;
     ElMessage.success('球员已更新');
-    await reloadList();
+    await listFeed.reload();
   } catch (caught) {
     if (seq !== editDialogSeq) {
       return;
@@ -524,12 +509,12 @@ async function submitPhone(): Promise<void> {
   try {
     await api.patch(`/users/${player.userId}/phone`, { phone });
     if (seq !== phoneDialogSeq) {
-      void reloadList();
+      void listFeed.reload();
       return;
     }
     phoneDialog.visible = false;
     ElMessage.success('手机号已换绑');
-    await reloadList();
+    await listFeed.reload();
   } catch (caught) {
     if (seq !== phoneDialogSeq) {
       return;
@@ -560,7 +545,7 @@ async function unbindWechat(row: PlayerAdmin): Promise<void> {
   try {
     await api.delete(`/users/${row.userId}/wechat-binding`);
     ElMessage.success('微信已解绑');
-    await reloadList();
+    await listFeed.reload();
   } catch (caught) {
     ElMessage.error(describeError(caught, '解绑失败，请稍后重试'));
   } finally {
@@ -639,7 +624,7 @@ async function submitDisable(): Promise<void> {
       { idempotencyKey: newIdempotencyKey() },
     );
     if (seq !== disableDialogSeq) {
-      void reloadList();
+      void listFeed.reload();
       return;
     }
     disableDialog.visible = false;

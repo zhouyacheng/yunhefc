@@ -84,32 +84,13 @@ function buildQuery(page: number, pageSize: number): QueryParams {
   return query;
 }
 
-/** 写后刷新：默认重取当前页；fromFirstPage 回第 1 页。 */
-async function reloadList(fromFirstPage = false): Promise<void> {
-  if (fromFirstPage && listFeed.page.value !== 1) {
-    await listFeed.setPage(1);
-    return;
-  }
-  await listFeed.reload();
-}
-
-/** 筛选变更：key 变更清空重取第 1 页；同 key 仍回第 1 页刷新（与旧口径一致）。 */
-async function applyFiltersKey(): Promise<void> {
-  const key = filtersKey();
-  if (listFeed.key.value !== key) {
-    listFeed.setKey(key);
-    return;
-  }
-  await reloadList(true);
-}
-
 function search(): void {
-  void applyFiltersKey();
+  void listFeed.refreshKey(filtersKey());
 }
 
 function resetFilters(): void {
   Object.assign(filters, emptyFilters());
-  void applyFiltersKey();
+  void listFeed.refreshKey(filtersKey());
 }
 
 function onPageChange(next: number): void {

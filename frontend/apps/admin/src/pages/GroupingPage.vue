@@ -481,18 +481,18 @@ async function postSave(matchId: number, view: GroupingAdmin, confirm: boolean):
   }
 }
 
-/** 分组域冲突（writeConflict 分类）：两分支刷新原语不同，各自 await 原调用，不走统一 resolver。 */
+/** 分组域冲突（writeConflict 分类）：两码同 kind，按 conflict.code 分支；刷新原语不同，各自 await，不走统一 resolver。 */
 async function handleGroupingError(caught: unknown): Promise<void> {
   const conflict = writeConflict(caught, 'grouping');
-  if (conflict && isApiError(caught)) {
-    if (caught.code === ERROR_CODES.GROUPING_FINGERPRINT_CONFLICT) {
+  if (conflict) {
+    if (conflict.code === ERROR_CODES.GROUPING_FINGERPRINT_CONFLICT) {
       actionError.value = '本场确认名单已变化，请重新生成分组后再调整或保存。';
       if (selectedMatchId.value !== null) {
         await loadGrouping(selectedMatchId.value);
       }
       return;
     }
-    const message = caught.message;
+    const message = isApiError(caught) ? caught.message : '操作失败，请稍后重试';
     await pickerRef.value?.reload();
     // reload 经 refreshSelected 清空提示，因此在刷新后回填。
     actionError.value = message;

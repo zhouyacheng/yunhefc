@@ -233,24 +233,15 @@ function fillForm(activity: ActivityAdmin): void {
   imagePreviews.value = activity.locationImageUrls.map(displayableImageUrl);
 }
 
-/** 写后刷新：默认重取当前页；fromFirstPage 回第 1 页（新建活动排首位）。 */
-async function reloadList(fromFirstPage = false): Promise<void> {
-  if (fromFirstPage && listFeed.page.value !== 1) {
-    await listFeed.setPage(1);
-    return;
-  }
-  await listFeed.reload();
-}
-
 function onFilterChange(): void {
-  listFeed.setKey(filtersKey());
+  void listFeed.refreshKey(filtersKey());
 }
 
 function resetFilters(): void {
   typeFilter.value = '';
   statusFilter.value = '';
   dateRange.value = null;
-  listFeed.setKey(filtersKey());
+  void listFeed.refreshKey(filtersKey());
 }
 
 function onPageChange(next: number): void {
@@ -434,7 +425,7 @@ async function reportWriteError(
   caught: unknown,
   inlineError?: (message: string) => void,
 ): Promise<void> {
-  const conflict = await resolveWriteConflict(caught, 'activity', reloadList);
+  const conflict = await resolveWriteConflict(caught, 'activity', () => listFeed.reload());
   if (conflict) {
     activityDialog.visible = false;
     cancelDialog.visible = false;
@@ -501,7 +492,7 @@ async function submitActivity(): Promise<void> {
       activityDialog.visible = false;
       revokeLocalPreviews();
       ElMessage.success('活动已创建');
-      await reloadList(true);
+      await listFeed.reloadFromFirst();
       return;
     }
 
@@ -516,7 +507,7 @@ async function submitActivity(): Promise<void> {
     activityDialog.visible = false;
     revokeLocalPreviews();
     ElMessage.success('活动已更新');
-    await reloadList();
+    await listFeed.reload();
   } catch (caught) {
     // 编辑态乐观锁冲突先尝试载入最新版本回填表单（writeConflict 只分类、不自动刷新）。
     const conflict = writeConflict(caught, 'activity');
@@ -527,7 +518,7 @@ async function submitActivity(): Promise<void> {
           const latest = await fetchAuthoritative(target.id);
           activityDialog.activity = latest;
           activityDialog.error = '已被他人修改，已载入最新版本，请确认后再次保存。';
-          await reloadList();
+          await listFeed.reload();
           return;
         } catch {
           // 拉取失败时按通用冲突处理。
@@ -578,7 +569,7 @@ async function changeStatus(row: ActivityAdmin, target: ActivityStatus): Promise
       { idempotencyKey: newIdempotencyKey() },
     );
     ElMessage.success('活动状态已更新');
-    await reloadList();
+    await listFeed.reload();
   } catch (caught) {
     await reportWriteError(caught);
   } finally {
@@ -639,7 +630,7 @@ async function submitCancel(): Promise<void> {
     );
     cancelDialog.visible = false;
     ElMessage.success('活动已取消');
-    await reloadList();
+    await listFeed.reload();
   } catch (caught) {
     await reportWriteError(caught, (message) => {
       cancelDialog.error = message;
@@ -654,17 +645,8 @@ async function submitCancel(): Promise<void> {
 function openRoster(row: ActivityAdmin): void {
   rosterDrawer.activity = row;
   rosterDrawer.visible = true;
-  const key = String(row.id);
-  if (rosterFeed.key.value !== key) {
-    rosterFeed.setKey(key);
-    return;
-  }
-  // 同活动重开：回第 1 页刷新，与旧重置口径一致（setKey 同 key no-op）。
-  if (rosterFeed.page.value === 1) {
-    void rosterFeed.reload();
-  } else {
-    void rosterFeed.setPage(1);
-  }
+  // 换活动清空重取；同活动重开回第 1 页强制刷新（与旧重置口径一致）。
+  void rosterFeed.refreshKey(String(row.id));
 }
 
 function onRosterPageChange(next: number): void {
@@ -702,7 +684,7 @@ async function removeSignup(row: ActivitySignupRow): Promise<void> {
     } else {
       await rosterFeed.reload();
     }
-    await reloadList();
+    await listFeed.reload();
     try {
       rosterDrawer.activity = await fetchAuthoritative(activity.id);
     } catch {

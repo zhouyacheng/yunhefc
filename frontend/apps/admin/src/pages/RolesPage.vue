@@ -49,6 +49,7 @@ const checkedPermissions = ref<string[]>([]);
 const loading = ref(false);
 const error = ref('');
 const saving = ref(false);
+/** 非分页 roles+permissions 并行加载守卫：属分页 Feed 豁免，保留手写。 */
 let requestSeq = 0;
 
 const keyword = ref('');
@@ -57,6 +58,8 @@ const selectedUserId = ref<number | null>(null);
 const checkedRoleIds = ref<number[]>([]);
 const savingUserRoles = ref(false);
 
+// users 面板仅 canManage 渲染（模板 v-if）且 onMounted 已 gate——门禁按入口判定，
+// feed 加载路径不再重复守卫（等价原 loadUsers 内 if (!canManage) return）。
 /** 筛选 token：key 变更触发清空重取；fetchPage 读 live 筛选。 */
 function usersKey(): string {
   return `${keyword.value.trim()}|${statusFilter.value ?? ''}`;
@@ -347,17 +350,8 @@ function roleIdsFor(codes: readonly string[]): number[] {
 }
 
 function searchUsers(): void {
-  const key = usersKey();
-  if (usersFeed.key.value !== key) {
-    usersFeed.setKey(key);
-    return;
-  }
-  // 同条件重搜：回第 1 页刷新（setKey 同 key no-op）。
-  if (usersFeed.page.value === 1) {
-    void usersFeed.reload();
-  } else {
-    void usersFeed.setPage(1);
-  }
+  // key 变更清空重取；同条件重搜回第 1 页强制刷新。
+  void usersFeed.refreshKey(usersKey());
 }
 
 function onUserPageChange(next: number): void {

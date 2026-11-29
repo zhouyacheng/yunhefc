@@ -51,12 +51,16 @@ export interface PagedFeed<T> {
   readonly state: PagedFeedState<T>;
   /** 重取当前页（写后刷新/重试口径）；保留旧 items，失败保留并写 error。 */
   reload(): Promise<void>;
-  /** 页码替换；夹到 [1,totalPages]，非法页码与未变页码 no-op。 */
+  /** 回第 1 页强制取数（当前即第 1 页也刷新）；创建后新行排首位的刷新口径。 */
+  reloadFromFirst(): Promise<void>;
+  /** 上界夹到 totalPages；非法（<1）与未变页码 no-op；页码乐观提交，失败不回滚。 */
   setPage(page: number): Promise<void>;
   /** 白名单外与同值 no-op；变更回第 1 页并按新尺寸取数。 */
   setPageSize(pageSize: number): Promise<void>;
   /** key 变化时清空并自动加载第 1 页；同 key no-op。 */
   setKey(key: string): void;
+  /** 筛选 token 重置口径：key 变更走 setKey；同 key 回第 1 页强制刷新。 */
+  refreshKey(key: string): Promise<void>;
   /** 以 transform 换新 items；page/pageSize/totalPages 仍归 module。 */
   update(transform: (items: T[]) => T[], options?: PagedFeedUpdateOptions): void;
   /** 静默跨页查找；命中时整体替换 state，未命中返回 null 且 items/cursor 不变。 */
@@ -72,7 +76,11 @@ function totalPagesOf(total: number, pageSize: number): number {
   return total === 0 ? 0 : Math.ceil(total / pageSize);
 }
 
-/** 与 api-client describeError 同口径：业务错误（带数字 code）展示 message，其余用兜底文案。 */
+/**
+ * 与 api-client describeError 同口径：业务错误展示 message，其余用兜底文案。
+ * 结构判定（带数字 code 的对象）而非 instanceof ApiError——依赖方向 api-client→shared
+ * 不可反转；结构化入参（如测试 fixture）因此也能透出 message。
+ */
 function describeFailure(caught: unknown, fallback: string): string {
   if (caught !== null && typeof caught === 'object') {
     const candidate = caught as { code?: unknown; message?: unknown };
@@ -158,6 +166,21 @@ export function createPagedFeed<T>(options: PagedFeedOptions<T>): PagedFeed<T> {
 
   async function reload(): Promise<void> {
     await fetchPageAt(state.page);
+  }
+
+  async function reloadFromFirst(): Promise<void> {
+    await fetchPageAt(1);
+  }
+
+  async function refreshKey(key: string): Promise<void> {
+    if (disposed) {
+      return;
+    }
+    if (key !== state.key) {
+      setKey(key);
+      return;
+    }
+    await reloadFromFirst();
   }
 
   async function setPage(next: number): Promise<void> {
@@ -262,9 +285,11 @@ export function createPagedFeed<T>(options: PagedFeedOptions<T>): PagedFeed<T> {
       return state;
     },
     reload,
+    reloadFromFirst,
     setPage,
     setPageSize,
     setKey,
+    refreshKey,
     update,
     locate,
     dispose,

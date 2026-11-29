@@ -234,25 +234,6 @@ function resetMatchForm(source?: MatchFormState): void {
   Object.assign(matchForm, source ?? defaultMatchForm());
 }
 
-/** 写后刷新：默认重取当前页；fromFirstPage 回第 1 页。 */
-async function reloadList(fromFirstPage = false): Promise<void> {
-  if (fromFirstPage && listFeed.page.value !== 1) {
-    await listFeed.setPage(1);
-    return;
-  }
-  await listFeed.reload();
-}
-
-/** 筛选/排序变更：key 变更清空重取第 1 页；同 key 仍回第 1 页刷新（与旧口径一致）。 */
-async function applyFiltersKey(): Promise<void> {
-  const key = filtersKey();
-  if (listFeed.key.value !== key) {
-    listFeed.setKey(key);
-    return;
-  }
-  await reloadList(true);
-}
-
 async function loadSeasons(): Promise<void> {
   try {
     const result = await api.get<ItemsResponse<string>>('/matches/seasons');
@@ -277,7 +258,7 @@ async function reportWriteError(
   caught: unknown,
   inlineError?: (message: string) => void,
 ): Promise<void> {
-  const conflict = await resolveWriteConflict(caught, 'match', reloadList);
+  const conflict = await resolveWriteConflict(caught, 'match', () => listFeed.reload());
   if (conflict) {
     closeAllDialogs();
     ElMessage.error(
@@ -296,7 +277,7 @@ async function reportWriteError(
 }
 
 function onFilterChange(): void {
-  void applyFiltersKey();
+  void listFeed.refreshKey(filtersKey());
 }
 
 function onSortChange({ prop, order }: { prop: string; order: string | null }): void {
@@ -305,7 +286,7 @@ function onSortChange({ prop, order }: { prop: string; order: string | null }): 
     order && fields.includes(prop)
       ? `${prop}:${order === 'ascending' ? 'asc' : 'desc'}`
       : 'startAt:desc';
-  void applyFiltersKey();
+  void listFeed.refreshKey(filtersKey());
 }
 
 function resetFilters(): void {
@@ -315,7 +296,7 @@ function resetFilters(): void {
   dateRange.value = null;
   sort.value = 'startAt:desc';
   tableRef.value?.clearSort();
-  void applyFiltersKey();
+  void listFeed.refreshKey(filtersKey());
 }
 
 function onPageChange(next: number): void {
@@ -398,12 +379,12 @@ async function openSchedule(row: MatchAdmin, mode: ScheduleDialogMode): Promise<
     const detail = await fetchAuthoritative(row.id);
     if (mode === 'postpone' && !matchPostponable(detail.status)) {
       ElMessage.warning('当前状态不可延期。');
-      await reloadList();
+      await listFeed.reload();
       return;
     }
     if (mode === 'reschedule' && !matchReschedulable(detail.status)) {
       ElMessage.warning('仅已延期比赛可重新排期。');
-      await reloadList();
+      await listFeed.reload();
       return;
     }
     scheduleDialog.match = detail;
@@ -562,7 +543,7 @@ async function submitMatch(): Promise<void> {
       season.value = '';
       dateRange.value = null;
       ElMessage.success('比赛已创建');
-      await applyFiltersKey();
+      await listFeed.refreshKey(filtersKey());
       void loadSeasons();
       return;
     }
@@ -591,7 +572,7 @@ async function submitMatch(): Promise<void> {
     );
     matchDialog.visible = false;
     ElMessage.success('比赛已更新');
-    await reloadList();
+    await listFeed.reload();
   } catch (caught) {
     await reportWriteError(caught, (message) => {
       matchDialog.error = message;
@@ -649,7 +630,7 @@ async function changeStatus(row: MatchAdmin, targetStatus: number): Promise<void
       { idempotencyKey: newIdempotencyKey() },
     );
     ElMessage.success('比赛状态已更新');
-    await reloadList();
+    await listFeed.reload();
   } catch (caught) {
     await reportWriteError(caught);
   } finally {
@@ -683,12 +664,12 @@ async function submitSchedule(): Promise<void> {
     const mode = scheduleDialog.mode;
     if (mode === 'postpone' && !matchPostponable(detail.status)) {
       scheduleDialog.error = '当前状态不可延期。';
-      await reloadList();
+      await listFeed.reload();
       return;
     }
     if (mode === 'reschedule' && !matchReschedulable(detail.status)) {
       scheduleDialog.error = '仅已延期比赛可重新排期。';
-      await reloadList();
+      await listFeed.reload();
       return;
     }
     await api.post<MatchAdmin>(
@@ -702,7 +683,7 @@ async function submitSchedule(): Promise<void> {
     );
     scheduleDialog.visible = false;
     ElMessage.success(mode === 'postpone' ? '比赛已延期' : '比赛已重新排期');
-    await reloadList();
+    await listFeed.reload();
   } catch (caught) {
     await reportWriteError(caught, (message) => {
       scheduleDialog.error = message;
@@ -746,7 +727,7 @@ async function submitCancel(): Promise<void> {
     const detail = await fetchAuthoritative(target.id);
     if (!matchCancellable(detail.status)) {
       cancelDialog.error = '当前状态不可取消。';
-      await reloadList();
+      await listFeed.reload();
       return;
     }
     await api.post<MatchAdmin>(
@@ -756,7 +737,7 @@ async function submitCancel(): Promise<void> {
     );
     cancelDialog.visible = false;
     ElMessage.success('比赛已取消');
-    await reloadList();
+    await listFeed.reload();
   } catch (caught) {
     await reportWriteError(caught, (message) => {
       cancelDialog.error = message;

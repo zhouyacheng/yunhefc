@@ -3,6 +3,10 @@
  * 经子路径 `@yunhefc/shared/use-paged-feed` 引用：不进 barrel，
  * 避免依赖 shared barrel 的 api-client 传递解析 vue。
  * 页面消费只读 refs + actions；URL query 同步、boot 门禁留在页面。
+ *
+ * 只读约定：refs 顶层只读（.value 重赋值运行时告警）；items 条目按可变 T 暴露，
+ * 以兼容既有 features 纯函数签名（deep readonly 会产出 readonly[]）。
+ * 数据变更一律走 update() 与各 set/reload action——就地改条目虽可写但绕过 core 状态机，属违规用法。
  */
 import { onScopeDispose, reactive, shallowReadonly, toRefs } from 'vue';
 
@@ -41,9 +45,11 @@ export function usePagedFeed<T>(options: UsePagedFeedOptions<T>) {
   return {
     ...toRefs(shallowReadonly(state)),
     reload: feed.reload,
+    reloadFromFirst: feed.reloadFromFirst,
     setPage: feed.setPage,
     setPageSize: feed.setPageSize,
     setKey: feed.setKey,
+    refreshKey: feed.refreshKey,
     update: feed.update,
     locate: feed.locate,
     dispose: feed.dispose,

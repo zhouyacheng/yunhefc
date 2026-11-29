@@ -49,6 +49,18 @@ class OutboxEventDispatcherTest {
     }
 
     @Test
+    void voteEventsRouteToNotificationHandler() {
+        dispatcher.dispatch(event(8L, EventTypes.VOTE_CREATED,
+                "{\"voteId\":501,\"voteTitle\":\"球衣配色\",\"deadlineAt\":\"2026-12-01T18:00:00+08:00\"}")).join();
+        dispatcher.dispatch(event(9L, EventTypes.VOTE_CANCELLED,
+                "{\"voteId\":501,\"voteTitle\":\"球衣配色\"}")).join();
+
+        verify(notificationEventSink).apply(anyString(), eq("outbox.notification"), eq(0), eq(8L));
+        verify(notificationEventSink).apply(anyString(), eq("outbox.notification"), eq(0), eq(9L));
+        verifyNoInteractions(auditEventSink);
+    }
+
+    @Test
     void unknownEventTypeIsRejected() {
         OutboxEvent event = event(1L, "UNKNOWN_EVENT", "{}");
 

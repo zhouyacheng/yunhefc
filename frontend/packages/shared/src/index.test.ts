@@ -404,24 +404,28 @@ describe('role permissions', () => {
     'settings:manage:any',
     'settings:view:any',
     'user:approve:any',
+    'vote:create:any',
+    'vote:manage:any',
+    'vote:view:any',
   ];
 
   function permission(code: string, resource = code.split(':')[0] ?? ''): PermissionView {
     return { id: CODES.indexOf(code) + 1, code, name: code, resource, action: '', scope: '' };
   }
 
-  it('maps the 37 permission codes into the 10 B08 groups', () => {
-    expect(CODES).toHaveLength(37);
+  it('maps the 40 permission codes into the 11 B08 groups', () => {
+    expect(CODES).toHaveLength(40);
 
     const groups = groupPermissions(CODES.map((code) => permission(code)));
 
     expect(groups.map((group) => group.label)).toEqual([...PERMISSION_GROUP_LABELS]);
-    expect(groups.reduce((count, group) => count + group.items.length, 0)).toBe(37);
+    expect(groups.reduce((count, group) => count + group.items.length, 0)).toBe(40);
     expect(groups.find((group) => group.label === '比赛')?.items).toHaveLength(4);
     expect(groups.find((group) => group.label === '球员/权限')?.items).toHaveLength(9);
     expect(groups.find((group) => group.label === '活动')?.items).toHaveLength(3);
     expect(groups.find((group) => group.label === '账本')?.items).toHaveLength(2);
     expect(groups.find((group) => group.label === '内容')?.items).toHaveLength(4);
+    expect(groups.find((group) => group.label === '投票')?.items).toHaveLength(3);
   });
 
   it('falls back to the resource for unknown permission codes and keeps it last', () => {

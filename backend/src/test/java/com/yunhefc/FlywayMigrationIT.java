@@ -46,7 +46,7 @@ class FlywayMigrationIT {
 
     @Test
     void migratesEmptyDatabaseAndSeedsReferenceData() {
-        assertThat(count("SELECT COUNT(*) FROM flyway_schema_history WHERE success = 1")).isEqualTo(20);
+        assertThat(count("SELECT COUNT(*) FROM flyway_schema_history WHERE success = 1")).isEqualTo(22);
         assertThat(count("""
                 SELECT COUNT(*) FROM team
                 WHERE id = 1 AND ABS(TIMESTAMPDIFF(MINUTE, created_at, NOW())) <= 5
@@ -56,7 +56,7 @@ class FlywayMigrationIT {
                 WHERE table_schema = DATABASE()
                   AND table_name <> 'flyway_schema_history'
                   AND table_name NOT LIKE 'QRTZ\\_%'
-                """)).isEqualTo(36);
+                """)).isEqualTo(39);
         assertThat(count("""
                 SELECT COUNT(*) FROM information_schema.tables
                 WHERE table_schema = DATABASE() AND table_name LIKE 'QRTZ_%'
@@ -92,7 +92,7 @@ class FlywayMigrationIT {
                   AND index_name <> 'PRIMARY'
                   AND table_name <> 'flyway_schema_history'
                   AND table_name NOT LIKE 'QRTZ\\_%'
-                """)).isEqualTo(80);
+                """)).isEqualTo(85);
 
         assertThat(count("""
                 SELECT COUNT(*) FROM information_schema.tables
@@ -132,8 +132,19 @@ class FlywayMigrationIT {
 
         assertThat(count("SELECT COUNT(*) FROM team")).isEqualTo(1);
         assertThat(count("SELECT COUNT(*) FROM app_role")).isEqualTo(3);
-        assertThat(count("SELECT COUNT(*) FROM permission")).isEqualTo(37);
-        assertThat(count("SELECT COUNT(*) FROM role_permission")).isEqualTo(54);
+        assertThat(count("SELECT COUNT(*) FROM permission")).isEqualTo(40);
+        assertThat(count("SELECT COUNT(*) FROM role_permission")).isEqualTo(58);
+        assertThat(count("SELECT COUNT(*) FROM permission WHERE code LIKE 'vote:%'")).isEqualTo(3);
+        assertThat(count("""
+                SELECT COUNT(*) FROM role_permission rp
+                JOIN permission p ON p.id = rp.permission_id
+                WHERE p.code LIKE 'vote:%' AND rp.role_id = (SELECT id FROM app_role WHERE code = 'PLAYER')
+                """)).isEqualTo(1);
+        assertThat(count("""
+                SELECT COUNT(*) FROM role_permission rp
+                JOIN permission p ON p.id = rp.permission_id
+                WHERE p.code LIKE 'vote:%' AND rp.role_id = (SELECT id FROM app_role WHERE code = 'GUEST')
+                """)).isZero();
         assertThat(count("SELECT COUNT(*) FROM ledger_category WHERE is_deleted = 0")).isEqualTo(7);
         assertThat(count("""
                 SELECT COUNT(*) FROM ledger_category
@@ -144,7 +155,17 @@ class FlywayMigrationIT {
                 WHERE table_schema = DATABASE() AND table_name = 'notification'
                   AND column_name = 'type'
                   AND column_comment LIKE '%12-活动创建%' AND column_comment LIKE '%13-活动取消%'
+                  AND column_comment LIKE '%15-投票发布%' AND column_comment LIKE '%16-投票取消%'
                 """)).isEqualTo(1);
+        assertThat(count("""
+                SELECT COUNT(*) FROM information_schema.tables
+                WHERE table_schema = DATABASE() AND table_name IN ('vote', 'vote_option', 'vote_selection')
+                """)).isEqualTo(3);
+        assertThat(count("""
+                SELECT COUNT(DISTINCT index_name) FROM information_schema.statistics
+                WHERE table_schema = DATABASE() AND table_name LIKE 'vote%'
+                  AND index_name <> 'PRIMARY'
+                """)).isEqualTo(5);
         assertThat(count("SELECT COUNT(*) FROM system_setting WHERE is_deleted = 0")).isEqualTo(3);
         assertThat(count("SELECT COUNT(*) FROM formation_template WHERE is_preset = 1")).isEqualTo(8);
         assertThat(count("SELECT COUNT(*) FROM formation_slot")).isEqualTo(64);

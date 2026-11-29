@@ -25,6 +25,7 @@ import com.yunhefc.auth.infrastructure.PrincipalRow;
 import com.yunhefc.auth.infrastructure.UserRoleMapper;
 import com.yunhefc.audit.application.AuditRecorder;
 import com.yunhefc.common.security.BackendPermissions;
+import com.yunhefc.common.security.VotePermissions;
 import com.yunhefc.common.util.LikePattern;
 import com.yunhefc.common.util.MaskUtils;
 import com.yunhefc.common.api.PageResponse;
@@ -330,6 +331,7 @@ public class AuthService implements UserAccessPort {
         addSection(sections, permissions, "invites", "invite:manage:any");
         addSection(sections, permissions, "activities", "activity:manage:any");
         addSection(sections, permissions, "ledger", "ledger:view:any");
+        addSection(sections, permissions, "votes", VotePermissions.MANAGE_ANY);
         return sections;
     }
 

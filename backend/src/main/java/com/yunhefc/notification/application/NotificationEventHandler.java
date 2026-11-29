@@ -1,13 +1,17 @@
 package com.yunhefc.notification.application;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.yunhefc.common.security.ContentPermissions;
+import com.yunhefc.common.security.VotePermissions;
 import com.yunhefc.common.time.ShanghaiTime;
 import com.yunhefc.contracts.activity.ActivitySignupReadPort;
 import com.yunhefc.contracts.content.ContentRefTypes;
 import com.yunhefc.contracts.messaging.EventTypes;
 import com.yunhefc.contracts.messaging.NotificationEventSink;
+import com.yunhefc.contracts.messaging.VoteCancelledEvent;
+import com.yunhefc.contracts.messaging.VoteCreatedEvent;
 import com.yunhefc.contracts.registration.RegistrationReadPort;
 import com.yunhefc.contracts.security.UserAccountReadPort;
 import com.yunhefc.infra.outbox.ConsumedEventMapper;
@@ -21,7 +25,9 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -64,6 +70,9 @@ public class NotificationEventHandler implements NotificationEventSink {
                 insertForActiveAccounts(payload);
             } else if (EventTypes.CONTENT_REPORTED.equals(event.eventType())) {
                 insertForContentModerators(event, payload);
+            } else if (EventTypes.VOTE_CREATED.equals(event.eventType())
+                    || EventTypes.VOTE_CANCELLED.equals(event.eventType())) {
+                insertForVoteViewers(event);
             } else {
                 notificationMapper.insert(build(event.eventType(), payload));
             }
@@ -133,6 +142,52 @@ public class NotificationEventHandler implements NotificationEventSink {
         if (!notifications.isEmpty()) {
             notificationMapper.insertBatch(notifications);
         }
+    }
+
+    /**
+     * 投票发布/取消向全体持 vote:view:any 的正常账号广播 15/16；ref_type=VOTE 落投票详情（06 §199）。
+     */
+    private void insertForVoteViewers(OutboxMessage event) throws JsonProcessingException {
+        List<Long> userIds = new ArrayList<>(userAccountReadPort
+                .findActiveUserIdsByPermission(event.teamId(), VotePermissions.VIEW_ANY));
+        List<Notification> notifications;
+        if (EventTypes.VOTE_CREATED.equals(event.eventType())) {
+            VoteCreatedEvent payload = objectMapper.readValue(event.payload(), VoteCreatedEvent.class);
+            notifications = userIds.stream().map(userId -> buildVoteCreated(payload, userId)).toList();
+        } else {
+            VoteCancelledEvent payload = objectMapper.readValue(event.payload(), VoteCancelledEvent.class);
+            notifications = userIds.stream().map(userId -> buildVoteCancelled(payload, userId)).toList();
+        }
+        if (!notifications.isEmpty()) {
+            notificationMapper.insertBatch(notifications);
+        }
+    }
+
+    private Notification buildVoteCreated(VoteCreatedEvent payload, Long userId) {
+        Notification notification = new Notification();
+        notification.setUserId(userId);
+        notification.setType(NotificationType.VOTE_CREATED);
+        notification.setTitle("新投票");
+        notification.setBody("「" + payload.voteTitle() + "」已发起投票，截止 "
+                + formatDeadline(payload.deadlineAt()) + "，欢迎投上一票。");
+        notification.setRefType("VOTE");
+        notification.setRefId(payload.voteId());
+        return notification;
+    }
+
+    private Notification buildVoteCancelled(VoteCancelledEvent payload, Long userId) {
+        Notification notification = new Notification();
+        notification.setUserId(userId);
+        notification.setType(NotificationType.VOTE_CANCELLED);
+        notification.setTitle("投票取消");
+        notification.setBody("「" + payload.voteTitle() + "」已取消");
+        notification.setRefType("VOTE");
+        notification.setRefId(payload.voteId());
+        return notification;
+    }
+
+    private static String formatDeadline(LocalDateTime deadlineAt) {
+        return START_AT_FORMAT.format(deadlineAt);
     }
 
     /**

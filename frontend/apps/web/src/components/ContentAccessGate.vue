@@ -3,16 +3,23 @@ import { Button, Empty, Loading } from 'vant';
 import { computed } from 'vue';
 import { useRoute } from 'vue-router';
 
-import type { ContentAccess } from '../features/content/useContentAccess';
 import { toBrowserPath } from '../router';
 
-/** C14/相册详情的访问态占位：加载、失败重试、未登录引导、待审核/外挂不可见。 */
-const props = defineProps<{
-  state: ContentAccess;
-  /** 用于「登录后查看…」「暂不能查看…」文案，如「动态与相册」「相册」。 */
-  noun: string;
-  testIdPrefix: string;
-}>();
+/** 门禁访问态中立 union：C14（ContentAccess）与 C15（VoteAccess）结构相同，均可传入。 */
+type AccessState = 'loading' | 'error' | 'guest' | 'pending' | 'blocked' | 'ok';
+
+/** C14/相册详情/C15 的访问态占位：加载、失败重试、未登录引导、待审核/外挂不可见。 */
+const props = withDefaults(
+  defineProps<{
+    state: AccessState;
+    /** 用于「登录后查看…」「暂不能查看…」文案，如「动态与相册」「相册」「投票」。 */
+    noun: string;
+    testIdPrefix: string;
+    /** 门禁说明主语，默认「动态与相册」；C15 传「投票」。 */
+    scopeText?: string;
+  }>(),
+  { scopeText: '动态与相册' },
+);
 const emit = defineEmits<{ retry: [] }>();
 
 const route = useRoute();
@@ -42,7 +49,7 @@ const loginTarget = computed(() => ({
     :data-testid="`${props.testIdPrefix}-guest`"
   >
     <Empty :description="`登录后查看${props.noun}`" />
-    <p class="muted small">动态与相册仅对球队成员开放。</p>
+    <p class="muted small">{{ props.scopeText }}仅对球队成员开放。</p>
     <RouterLink :to="loginTarget">
       <Button type="primary" size="small">去登录</Button>
     </RouterLink>
@@ -62,6 +69,6 @@ const loginTarget = computed(() => ({
     class="state card"
     :data-testid="`${props.testIdPrefix}-blocked`"
   >
-    <Empty description="动态与相册仅正式球员与管理员可见" />
+    <Empty :description="`${props.scopeText}仅正式球员与管理员可见`" />
   </section>
 </template>

@@ -29,7 +29,8 @@
     const next = byStartDesc[0] || null;
     const finished = Y.state.matches.filter((match) => match.status === 'FINISHED');
     const recent = byStartDesc.slice(1, 4);
-    // P-142：动态入口仅正式球员与管理员可见；P-134：活动入口常驻；P-166：动态入口移到账本下方。
+    // P-142：动态入口仅正式球员与管理员可见；P-134：活动入口常驻；P-166：动态入口移到账本下方；
+    // P-175 转正（实施票 05）：投票入口追加在动态下方，可见性与动态同口径。
     const homeUser = Y.currentUser();
     const homeEntryLinks = [
       { icon: '🎉', title: '活动', href: 'activity.html' },
@@ -38,6 +39,9 @@
         : []),
       ...(Y.hasPermission('content:view:any')
         ? [{ icon: '📸', title: '动态与相册', href: 'content.html' }]
+        : []),
+      ...(Y.hasPermission('vote:view:any')
+        ? [{ icon: '🗳️', title: '投票', href: 'vote.html' }]
         : []),
     ];
     const homeEntries = `<section class="container section"><div style="display:flex;flex-direction:column;gap:12px">${homeEntryLinks.map(({ icon, title, href }) => `<a class="card between" href="${href}" style="text-decoration:none;color:inherit"><span>${icon} ${title}</span><span class="link">查看 →</span></a>`).join('')}</div></section>`;
@@ -118,16 +122,13 @@
       <div class="card"><div class="empty-inline">球队火力将在二期上线。</div></div>
     </section>
     <section class="container section">
-      <div class="section-head"><div><h2>二期能力</h2><p class="muted">首版先把比赛和报名跑通</p></div><span class="badge badge-soon">规划中</span></div>
+      <div class="section-head"><div><h2>二期能力</h2><p class="muted">球队数据与运营能力将在二期上线</p></div><span class="badge badge-soon">规划中</span></div>
       <div class="feature-grid">
         ${[
-          ['🗳️', '投票', '标题、图片选项、多选、截止时间', '下批', 'vote.html'],
           ['🏆', '资产与荣誉', '器材台账、球队里程碑', '二期']
-        ].map(([icon, title, text, badge, href]) => {
+        ].map(([icon, title, text, badge]) => {
           const inner = `<span class="feature-icon">${icon}</span><h3>${title}</h3><p>${text}</p><span class="badge badge-soon">${badge}</span>`;
-          return href
-            ? `<a class="feature-card card" href="${href}" style="text-decoration:none;color:inherit">${inner}<span class="muted small">原型演示入口；正式入口卡上线时转正（06 §198）</span></a>`
-            : `<div class="feature-card card">${inner}</div>`;
+          return `<div class="feature-card card">${inner}</div>`;
         }).join('')}
       </div>
     </section>`;

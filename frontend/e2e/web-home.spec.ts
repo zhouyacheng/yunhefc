@@ -38,10 +38,14 @@ test('C01 首页：访客看到 Hero 并引导登录', async ({ page }) => {
   await expect(page.locator('.feature-card').filter({ hasText: '公众号提醒' })).toHaveCount(0);
   // P-173：C01 首页不再展示「AI 身价」占位卡（永久不做）。
   await expect(page.locator('.feature-card').filter({ hasText: 'AI 身价' })).toHaveCount(0);
-  await expect(page.locator('.feature-card').filter({ hasText: '投票' })).toBeVisible();
+  // P-175 转正（实施票 05）：投票占位卡移除，二期网格仅剩资产与荣誉。
+  await expect(page.locator('.feature-card').filter({ hasText: '投票' })).toHaveCount(0);
+  await expect(page.locator('.feature-card').filter({ hasText: '资产与荣誉' })).toBeVisible();
   // P-134：活动入口访客可见；P-132：访客无 ledger:view:any，不展示账本入口。
   await expect(page.locator('.home-entry[href="/activities"]')).toBeVisible();
   await expect(page.locator('.home-entry[href="/ledger"]')).toHaveCount(0);
+  // 投票入口卡仅登录的正式球员与管理员可见，访客不展示。
+  await expect(page.locator('.home-entry[href="/votes"]')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: '最近比赛' })).toBeVisible();
   await expect(page.locator('.home-section .match-card')).toHaveCount(3);
   await expect(page.locator('.home-section .match-card-link[href="/matches/1006"]')).toHaveCount(0);
@@ -79,10 +83,10 @@ test('C01 首页：登录球员看到最近一场与报名队列', async ({ page
   // 1002 已在 1006 场报名，CTA 直接进入详情。
   await expect(page.getByRole('button', { name: '查看详情' })).toBeVisible();
   await expect(page.locator('.hint').filter({ hasText: '已报名' })).toBeVisible();
-  // P-166 入口顺序为活动、账本、动态；P-134 活动入口；P-132 正式球员持 ledger:view:any。
+  // P-166 入口顺序为活动、账本、动态；P-175 转正后追加投票（实施票 05）。
   expect(
     await page.locator('.home-entry').evaluateAll((els) => els.map((el) => el.getAttribute('href'))),
-  ).toEqual(['/activities', '/ledger', '/posts']);
+  ).toEqual(['/activities', '/ledger', '/posts', '/votes']);
 
   expect(errors).toEqual([]);
 });

@@ -20,6 +20,7 @@ import com.yunhefc.vote.domain.VoteOption;
 import com.yunhefc.vote.domain.BallotState;
 import com.yunhefc.vote.domain.VoteRules;
 import com.yunhefc.vote.domain.VoteStatus;
+import com.yunhefc.vote.dto.VoteDtos.VoteAdminOptionView;
 import com.yunhefc.vote.dto.VoteDtos.VoteAdminSummary;
 import com.yunhefc.vote.dto.VoteDtos.VoteBallotRow;
 import com.yunhefc.vote.dto.VoteDtos.VoteDetail;
@@ -170,6 +171,7 @@ public class VoteQueryService {
                 .map(vote -> new VoteAdminSummary(
                         vote.getId(),
                         vote.getTitle(),
+                        vote.getDescription(),
                         vote.getStatus().code(),
                         vote.getStatus().label(),
                         vote.getDeadlineAt(),
@@ -181,7 +183,14 @@ public class VoteQueryService {
                         vote.getCreatedBy(),
                         names.get(vote.getCreatedBy()),
                         vote.getCreatedAt(),
-                        vote.getVersion()))
+                        vote.getVersion(),
+                        agg.optionsByVote.getOrDefault(vote.getId(), List.of()).stream()
+                                .map(option -> new VoteAdminOptionView(
+                                        option.getId(),
+                                        option.getLabel(),
+                                        option.getImageObjectKey() == null
+                                                ? null : ossGateway.signedUrl(option.getImageObjectKey())))
+                                .toList()))
                 .toList();
         return PageResponse.of(items, result.getTotal(), pageQuery.page(), pageQuery.pageSize());
     }

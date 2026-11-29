@@ -47,6 +47,9 @@ function sectionComponent(section: AdminSection) {
   if (section === 'ledger') {
     return () => import('../pages/LedgerPage.vue');
   }
+  if (section === 'votes') {
+    return () => import('../pages/VotesPage.vue');
+  }
   return () => import('../pages/SectionPage.vue');
 }
 

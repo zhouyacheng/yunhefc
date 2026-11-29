@@ -17,3 +17,4 @@ export * from './notification';
 export * from './player';
 export * from './role';
 export * from './settings';
+export * from './vote';

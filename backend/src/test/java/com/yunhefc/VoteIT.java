@@ -92,6 +92,16 @@ class VoteIT extends ActivityITSupport {
                 .andExpect(jsonPath("$.data.items[0].description").doesNotExist())
                 .andExpect(jsonPath("$.data.items[0].options").doesNotExist());
 
+        // B 端列表行附改文字取数源（P-177）：description 与 options 的 id/label/imageUrl，不含票数。
+        mockMvc.perform(get("/api/v1/b/votes").cookie(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items[0].description").value("选一件作为春季队服"))
+                .andExpect(jsonPath("$.data.items[0].options.length()").value(3))
+                .andExpect(jsonPath("$.data.items[0].options[0].id").value(optionIds.get(0)))
+                .andExpect(jsonPath("$.data.items[0].options[0].label").value("甲"))
+                .andExpect(jsonPath("$.data.items[0].options[0].imageUrl").doesNotExist())
+                .andExpect(jsonPath("$.data.items[0].options[0].votes").doesNotExist());
+
         // 投票（VOT-03）：不要求 Idempotency-Key。
         mockMvc.perform(put("/api/v1/c/votes/" + voteId + "/ballot")
                         .cookie(player).with(csrf())

@@ -119,8 +119,8 @@ is_deleted TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '0-未删除;1-伪删除'
    - `V19__activity_capacity_required.sql`：`team_activity.capacity` 存量 NULL 回填 50，改为 `NOT NULL DEFAULT 50`（P-121）。
    - `V20__content_album_post.sql`（P-142）：新增 `content_album`、`content_album_photo`、`content_post`、`content_post_like` 四表与 7 条索引，并补 `notification.type` 列注释 14-内容举报。
    - `V21__seed_content_permissions.sql`（P-142）：新增 4 个内容权限码与角色授权（ADMIN 全授、PLAYER 授 `content:view:any`/`content:create:own`、GUEST 不授）。
-   - `V22__vote.sql`（P-175，已实施）：新增 `vote`、`vote_option`、`vote_selection` 三表与 5 条索引，并补 `notification.type` 列注释 15-投票发布/16-投票取消；DDL 与 04 §5.37–§5.39 逐字一致（见 06 §199）。生产库待发布窗口执行。
-   - `V23__seed_vote_permissions.sql`（P-175，已实施）：新增 3 个投票权限码与角色授权（ADMIN 全授、PLAYER 授 `vote:view:any`、GUEST 不授）。生产库待发布窗口执行。
+   - `V22__vote.sql`（P-175，已实施）：新增 `vote`、`vote_option`、`vote_selection` 三表与 5 条索引，并补 `notification.type` 列注释 15-投票发布/16-投票取消；DDL 与 04 §5.37–§5.39 逐字一致（见 06 §199）。已于 2026-11-29 在生产执行。
+   - `V23__seed_vote_permissions.sql`（P-175，已实施）：新增 3 个投票权限码与角色授权（ADMIN 全授、PLAYER 授 `vote:view:any`、GUEST 不授）。已于 2026-11-29 在生产执行。
 3. 迁移保持小步、向后兼容；采用 expand/contract：先加兼容字段，再切读写，最后清理旧字段。单部署单元不存在新旧版本并行的滚动窗口时，允许在同一迁移完成加列/建表/回填/删列，但必须在 04 §9 记录该例外（如 V18）。
 4. 不做逆向迁移；回滚优先回滚代码，不兼容变更人工修复或从手工 `mysqldump` 恢复（生产无自动备份、无 PITR，P-168）。
 5. 启动健康检查覆盖迁移结果；迁移失败阻断启动。
@@ -173,5 +173,5 @@ is_deleted TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '0-未删除;1-伪删除'
 - [ ] 索引覆盖查询，无重复/可覆盖索引；`is_deleted` 不单独建索引
 - [ ] 时间存 Asia/Shanghai 墙钟、`DATETIME(3)`；业务边界直接在 Asia/Shanghai 推导
 - [ ] 唯一约束、`version` 乐观锁、批量写入正确
-- [ ] Flyway V1–V23 顺序正确、可重复、无环境硬编码（V15 为空号；V22/V23 随投票批实施票 02 创建，生产待发布窗口执行）
+- [ ] Flyway V1–V23 顺序正确、可重复、无环境硬编码（V15 为空号；V22/V23 随投票批实施票 02 创建，已于 2026-11-29 在生产执行）
 - [ ] 未执行生产 DDL、未手工改表

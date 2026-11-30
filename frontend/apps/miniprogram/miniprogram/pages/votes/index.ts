@@ -1,7 +1,8 @@
 import { listVotes } from '../../utils/api-client';
+import { createGuardedLoads, type GuardedLoads } from '../../utils/guarded-load';
 import { subscribe } from '../../utils/invalidation';
 import { createPagedFeed, emptyPagedFeedState, type PagedFeed } from '../../utils/paged-feed';
-import { getPermissions, getUser, sessionReady } from '../../utils/session';
+import { getPermissions, getUser } from '../../utils/session';
 import {
   buildVoteCard,
   DEFAULT_VOTE_SCOPE,
@@ -20,8 +21,7 @@ const PAGE_SIZE = 10;
 const votes = subscribe('votes');
 
 let feed: PagedFeed<VoteCardView> | null = null;
-let requestSeq = 0;
-let lastError = '';
+let loads: GuardedLoads | null = null;
 
 function emptyTextOf(scope: VoteScopeKey): string {
   if (scope === 'ongoing') {
@@ -39,25 +39,37 @@ Page({
     emptyText: emptyTextOf(DEFAULT_VOTE_SCOPE),
   },
 
-  booted: false,
-
   onLoad() {
     // 投票不对外公开，不提供右上角转发入口（02 MP17）。
     wx.hideShareMenu();
+    loads = createGuardedLoads((patch) => this.setData(patch));
     this.createFeed();
-    void this.boot(false);
+    void loads.boot({
+      pending: { access: 'loading' },
+      resolve: () => ({ access: voteAccessState(getUser(), getPermissions()) }),
+      after: async (patch) => {
+        if (patch.access !== 'ok') {
+          return;
+        }
+        if (!feed) {
+          this.createFeed();
+        }
+        // 已加载的列表保留分页位置；详情页写操作失效或首次进入时才重载。
+        if (votes.consume() || !feed?.state.loaded) {
+          await feed?.load();
+        }
+      },
+    });
   },
 
   onShow() {
     // 登录态可能在其它页变化；首帧由 onLoad 负责，避免重复请求。
-    if (this.booted) {
-      void this.boot(true);
-    }
+    void loads?.refresh();
   },
 
   onPullDownRefresh() {
-    const job = this.data.access === 'ok' && feed ? feed.load() : this.boot(true);
-    void job.then(() => wx.stopPullDownRefresh());
+    const job = this.data.access === 'ok' && feed ? feed.load() : loads?.refresh();
+    void Promise.resolve(job).then(() => wx.stopPullDownRefresh());
   },
 
   onReachBottom() {
@@ -67,8 +79,8 @@ Page({
   },
 
   onUnload() {
-    requestSeq += 1;
-    feed?.dispose();
+    loads?.dispose();
+    loads = null;
     feed = null;
   },
 
@@ -85,38 +97,9 @@ Page({
         });
         return { ...result, items: result.items.map(buildVoteCard) };
       },
-      onChange: (state) => {
-        this.setData({ feed: state });
-        if (state.error && state.error !== lastError && state.items.length > 0) {
-          wx.showToast({ title: state.error, icon: 'none' });
-        }
-        lastError = state.error;
-      },
+      onChange: (state) => this.setData({ feed: state }),
     });
-  },
-
-  async boot(silent: boolean): Promise<void> {
-    const seq = ++requestSeq;
-    if (!silent) {
-      this.setData({ access: 'loading' });
-    }
-    await sessionReady();
-    if (seq !== requestSeq) {
-      return;
-    }
-    const access = voteAccessState(getUser(), getPermissions());
-    this.setData({ access });
-    this.booted = true;
-    if (access !== 'ok') {
-      return;
-    }
-    if (!feed) {
-      this.createFeed();
-    }
-    // 已加载的列表保留分页位置；详情页写操作失效或首次进入时才重载。
-    if (votes.consume() || !feed?.state.loaded) {
-      await feed?.load();
-    }
+    loads?.manage(feed);
   },
 
   goLogin() {

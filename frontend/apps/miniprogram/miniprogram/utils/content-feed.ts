@@ -28,20 +28,13 @@ export interface ContentFeed<T> {
 }
 
 export function createContentFeed<T>(options: ContentFeedOptions<T>): ContentFeed<T> {
-  let lastError = '';
   const feed = createPagedFeed<T>({
     pageSize: options.pageSize,
     initialKey: 'content',
     errorText: options.errorText,
     fetchPage: ({ page, pageSize }) => options.fetchPage({ page, pageSize }),
-    onChange: (state) => {
-      options.onChange(state);
-      // 已有内容时的刷新失败只 toast 一次，避免每次 onChange 重复提示。
-      if (state.error && state.error !== lastError && state.items.length > 0) {
-        wx.showToast({ title: state.error, icon: 'none' });
-      }
-      lastError = state.error;
-    },
+    // toast 去重在 paged-feed 内统一保证，这里只做 state 透传。
+    onChange: options.onChange,
   });
   return {
     get state() {

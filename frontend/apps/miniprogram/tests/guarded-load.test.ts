@@ -1,6 +1,13 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { createGuardedLoads, type GuardedLoadSpec } from '../miniprogram/utils/guarded-load';
+import {
+  createGuardedLoads,
+  type GuardedLoads,
+  type GuardedLoadSpec,
+} from '../miniprogram/utils/guarded-load';
+
+const sessionReady = vi.hoisted(() => vi.fn());
+vi.mock('../miniprogram/utils/session', () => ({ sessionReady }));
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -255,5 +262,299 @@ describe('guarded load', () => {
     await stale;
 
     expect(events).toEqual(['fresh']);
+  });
+});
+
+describe('guarded load 字段约定', () => {
+  it('空 key 写页面级 loading/error 字段', async () => {
+    const calls = recorder();
+    const loads = createGuardedLoads(calls.setData);
+
+    await loads.run(
+      spec({
+        key: '',
+        fetch: async () => 'ok',
+        map: () => ({ rows: [1] }),
+      }),
+    );
+
+    expect(calls.patches).toEqual([
+      { loading: true, error: '' },
+      { rows: [1] },
+      { loading: false },
+    ]);
+  });
+
+  it('begin 函数覆盖自动 loading（静默刷新保留旧内容不闪骨架）', async () => {
+    const calls = recorder();
+    const loads = createGuardedLoads(calls.setData);
+    const data = { loading: false, error: '' };
+
+    await loads.run(
+      spec({
+        key: '',
+        begin: () => ({ loading: data.loading, error: data.error }),
+        fetch: async () => 'ok',
+        map: () => ({}),
+      }),
+    );
+
+    expect(calls.patches[0]).toEqual({ loading: false, error: '' });
+  });
+
+  it('fallback 函数可顺带清理缓存变量', async () => {
+    const calls = recorder();
+    const loads = createGuardedLoads(calls.setData);
+    const holder = { entries: [1, 2] };
+
+    await loads.run(
+      spec({
+        key: '',
+        fallback: () => {
+          holder.entries = [];
+          return { rows: [] };
+        },
+        fetch: () => Promise.reject(new Error('网络异常')),
+        map: () => ({}),
+      }),
+    );
+
+    expect(holder.entries).toEqual([]);
+    expect(calls.patches[1]).toEqual({ rows: [], error: '网络异常' });
+  });
+
+  it('fail 返回补丁时原样写入，返回 null 走默认 fallback+error', async () => {
+    const calls = recorder();
+    const loads = createGuardedLoads(calls.setData);
+
+    await loads.run(
+      spec({
+        key: 'detail',
+        fallback: { detail: null },
+        fetch: () => Promise.reject(new Error('未找到')),
+        map: () => ({}),
+        fail: (error) =>
+          error instanceof Error && error.message === '未找到' ? { notFound: true } : null,
+      }),
+    );
+
+    expect(calls.patches[1]).toEqual({ notFound: true });
+
+    await loads.run(
+      spec({
+        key: 'detail',
+        fallback: { detail: null },
+        fetch: () => Promise.reject(new Error('网络异常')),
+        map: () => ({}),
+        fail: () => null,
+      }),
+    );
+
+    expect(calls.patches[4]).toEqual({ detail: null, detailError: '网络异常' });
+  });
+
+  it('then 延迟合并不阻塞 loading 复位且受代次守卫', async () => {
+    const calls = recorder();
+    const loads = createGuardedLoads(calls.setData);
+    const stats = deferred<Record<string, unknown> | null>();
+
+    const running = loads.run(
+      spec({
+        key: 'players',
+        fetch: async () => 'players',
+        map: () => ({ players: 'players' }),
+        then: () => stats.promise,
+      }),
+    );
+    await running;
+    expect(calls.patches).toEqual([
+      { playersLoading: true, playersError: '' },
+      { players: 'players' },
+      { playersLoading: false },
+    ]);
+
+    // 新一轮启动后代次过期：旧的延迟合并不得覆盖。
+    await loads.run(
+      spec({ key: 'players', fetch: async () => 'fresh', map: () => ({ players: 'fresh' }) }),
+    );
+    stats.resolve({ players: 'stale-merge' });
+    await Promise.resolve();
+    expect(calls.patches.some((patch) => patch.players === 'stale-merge')).toBe(false);
+  });
+
+  it('then 命中最新代次时写入合并补丁', async () => {
+    const calls = recorder();
+    const loads = createGuardedLoads(calls.setData);
+
+    await loads.run(
+      spec({
+        key: 'players',
+        fetch: async () => 4,
+        map: (value) => ({ players: value }),
+        then: async (value) => ({ players: value * 2 }),
+      }),
+    );
+    await vi.waitFor(() => expect(calls.patches.some((patch) => patch.players === 8)).toBe(true));
+  });
+});
+
+describe('boot 门禁', () => {
+  beforeEach(() => {
+    sessionReady.mockReset();
+    sessionReady.mockResolvedValue(null);
+  });
+
+  function accessSpec(afterCalls: string[] = []) {
+    return {
+      pending: { access: 'loading' },
+      resolve: () => ({ access: 'ok' }),
+      after: async () => {
+        afterCalls.push('after');
+      },
+    } satisfies Parameters<GuardedLoads['boot']>[0];
+  }
+
+  it('pending → sessionReady → resolve', async () => {
+    const calls = recorder();
+    const loads = createGuardedLoads(calls.setData);
+
+    await loads.boot(accessSpec());
+
+    expect(calls.patches).toEqual([{ access: 'loading' }, { access: 'ok' }]);
+    expect(sessionReady).toHaveBeenCalledTimes(1);
+  });
+
+  it('refresh 在首帧就绪前 no-op，就绪后静默重跑（不写 pending）', async () => {
+    const calls = recorder();
+    const loads = createGuardedLoads(calls.setData);
+
+    await loads.refresh();
+    expect(calls.patches).toEqual([]);
+
+    await loads.boot(accessSpec());
+    const before = calls.patches.length;
+    await loads.refresh();
+
+    expect(sessionReady).toHaveBeenCalledTimes(2);
+    expect(calls.patches.slice(before)).toEqual([{ access: 'ok' }]);
+  });
+
+  it('after 收到 resolve 补丁且 boot 等待其完成', async () => {
+    const calls = recorder();
+    const loads = createGuardedLoads(calls.setData);
+    const late = deferred<void>();
+    let done = false;
+
+    const running = loads.boot({
+      resolve: () => ({ access: 'ok' }),
+      after: async (patch) => {
+        expect(patch).toEqual({ access: 'ok' });
+        await late.promise;
+        done = true;
+      },
+    });
+    expect(done).toBe(false);
+    late.resolve();
+    await running;
+    expect(done).toBe(true);
+  });
+
+  it('迟到的 boot 结果被更新的 boot 丢弃', async () => {
+    const calls = recorder();
+    const loads = createGuardedLoads(calls.setData);
+    const slow = deferred<string>();
+    sessionReady.mockImplementationOnce(() => slow.promise);
+
+    const first = loads.boot({ resolve: () => ({ access: 'pending' }) });
+    const second = loads.boot({ resolve: () => ({ access: 'ok' }) });
+    await second;
+    slow.resolve('late');
+    await first;
+
+    expect(calls.patches.filter((patch) => patch.access !== undefined)).toEqual([{ access: 'ok' }]);
+  });
+});
+
+describe('周期与卸载', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('every 的 tick 仅在 show 后运行，hide 暂停、show 重启', () => {
+    const loads = createGuardedLoads(() => undefined);
+    const tick = vi.fn();
+
+    loads.every(30_000, tick);
+    vi.advanceTimersByTime(60_000);
+    expect(tick).not.toHaveBeenCalled();
+
+    loads.show();
+    vi.advanceTimersByTime(30_000);
+    expect(tick).toHaveBeenCalledTimes(1);
+
+    loads.hide();
+    vi.advanceTimersByTime(60_000);
+    expect(tick).toHaveBeenCalledTimes(1);
+
+    loads.show();
+    vi.advanceTimersByTime(30_000);
+    expect(tick).toHaveBeenCalledTimes(2);
+  });
+
+  it('连续 show 只保留一个定时器（重启而非叠加）', () => {
+    const loads = createGuardedLoads(() => undefined);
+    const tick = vi.fn();
+    loads.every(30_000, tick);
+
+    loads.show();
+    loads.show();
+    vi.advanceTimersByTime(30_000);
+
+    expect(tick).toHaveBeenCalledTimes(1);
+  });
+
+  it('dispose 停止 tick、释放登记资源并丢弃在途', async () => {
+    const calls = recorder();
+    const loads = createGuardedLoads(calls.setData);
+    const tick = vi.fn();
+    const feed = { dispose: vi.fn() };
+    const pending = deferred<number>();
+
+    loads.every(30_000, tick);
+    loads.manage(feed);
+    loads.show();
+    const running = loads.run(
+      spec({ key: 'roster', fetch: () => pending.promise, map: () => ({ roster: 1 }) }),
+    );
+
+    loads.dispose();
+    vi.advanceTimersByTime(60_000);
+    pending.resolve(1);
+    await running;
+
+    expect(tick).not.toHaveBeenCalled();
+    expect(feed.dispose).toHaveBeenCalledTimes(1);
+    expect(calls.patches).toEqual([{ rosterLoading: true, rosterError: '' }]);
+  });
+
+  it('dispose 后 run/boot/show 均为 no-op，manage 即时释放', async () => {
+    const calls = recorder();
+    const loads = createGuardedLoads(calls.setData);
+    sessionReady.mockReset();
+    loads.dispose();
+    const feed = { dispose: vi.fn() };
+
+    loads.manage(feed);
+    loads.every(30_000, () => undefined);
+    loads.show();
+    await loads.run(spec({ key: 'roster', fetch: async () => 1, map: () => ({ roster: 1 }) }));
+    await loads.boot({ resolve: () => ({ access: 'ok' }) });
+
+    expect(feed.dispose).toHaveBeenCalledTimes(1);
+    expect(calls.patches).toEqual([]);
+    expect(sessionReady).not.toHaveBeenCalled();
   });
 });

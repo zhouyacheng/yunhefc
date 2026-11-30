@@ -93,10 +93,8 @@ interface TestPage {
     withdrawing: boolean;
     brokenImages: Record<string, true>;
   };
-  booted: boolean;
   setData(patch: Record<string, unknown>): void;
   onLoad(options: Record<string, string | undefined>): void;
-  boot(silent: boolean): Promise<void>;
   loadDetail(silent?: boolean): Promise<void>;
   retryDetail(): void;
   applyDetail(detail: VoteDetail): void;
@@ -160,30 +158,41 @@ function pageInstance(): TestPage {
   return page;
 }
 
+/** boot/loadDetail 全链均为微任务；微任务冲刷不推进假时钟，倒计时不漂移。 */
+async function flush(): Promise<void> {
+  for (let index = 0; index < 60; index += 1) {
+    await Promise.resolve();
+  }
+}
+
 async function loadedPage(overrides: Partial<VoteDetail> = {}): Promise<TestPage> {
   mocks.fetchVote.mockResolvedValue(detail(overrides));
   const page = pageInstance();
-  page.setData({ id: 5 });
-  // 直接 await boot，避免 waitFor 推进假时钟导致倒计时漂移。
-  await page.boot(false);
+  page.onLoad({ id: '5' });
+  await flush();
   return page;
 }
 
 describe('MP17 详情门禁与加载', () => {
   it('未登录/待审核/外挂不请求详情', async () => {
-    const page = pageInstance();
+    const guest = pageInstance();
     mocks.getUser.mockReturnValue(null);
-    await page.boot(false);
-    expect(page.data.access).toBe('guest');
+    guest.onLoad({ id: '5' });
+    await flush();
+    expect(guest.data.access).toBe('guest');
 
     mocks.getUser.mockReturnValue({ ...user, status: 0 });
-    await page.boot(false);
-    expect(page.data.access).toBe('pending');
+    const pending = pageInstance();
+    pending.onLoad({ id: '5' });
+    await flush();
+    expect(pending.data.access).toBe('pending');
 
     mocks.getUser.mockReturnValue(user);
     mocks.getPermissions.mockReturnValue([]);
-    await page.boot(false);
-    expect(page.data.access).toBe('blocked');
+    const blocked = pageInstance();
+    blocked.onLoad({ id: '5' });
+    await flush();
+    expect(blocked.data.access).toBe('blocked');
 
     expect(mocks.fetchVote).not.toHaveBeenCalled();
   });

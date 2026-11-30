@@ -6,6 +6,7 @@ import {
   type LeaderboardBoardKey,
   type LeaderboardRowView,
 } from '../../utils/leaderboard-view';
+import { createGuardedLoads, type GuardedLoads } from '../../utils/guarded-load';
 import { currentSeason, mergeSeasonOptions } from '../../utils/season';
 
 interface PickerEvent {
@@ -37,13 +38,14 @@ Page({
   },
 
   initialSeason: '',
-  requestSeq: 0,
+  loads: null as GuardedLoads | null,
   entries: [] as LeaderboardEntry[],
   failedAvatars: [] as number[],
 
   onLoad(query: Record<string, string | undefined>) {
     const raw = query?.season;
     this.initialSeason = typeof raw === 'string' && /^\d{4}$/.test(raw) ? raw : currentSeason();
+    this.loads = createGuardedLoads((patch) => this.setData(patch));
   },
 
   onShow() {
@@ -76,38 +78,29 @@ Page({
 
   /** 每个窗口只请求一次 STA-03；榜单切换仅在前端重排。 */
   async loadBoards() {
-    const seq = ++this.requestSeq;
     const windowKey = this.data.windowKey;
     this.failedAvatars = [];
-    this.setData({ loading: true, error: '' });
-
-    try {
-      const data = await fetchLeaderboards({
-        season: windowKey,
-        scope: 'season',
-      });
-      if (seq !== this.requestSeq) {
-        return;
-      }
-      this.entries = Array.isArray(data.items) ? data.items : [];
-      this.setData({
-        rows: this.renderRows(this.data.boardKey),
-        summary: `${this.entries.length} 名正式球员 · ${windowKey} 赛季 · 最多延迟 1 分钟`,
-        mainLabel: mainLabel(windowKey),
-        loading: false,
-      });
-    } catch (error) {
-      if (seq !== this.requestSeq) {
-        return;
-      }
-      this.entries = [];
-      this.setData({
-        rows: [],
-        summary: '',
-        loading: false,
-        error: (error as Error).message || '加载失败，请稍后重试',
-      });
-    }
+    await this.loads?.run({
+      key: '',
+      errorText: '加载失败，请稍后重试',
+      fetch: () =>
+        fetchLeaderboards({
+          season: windowKey,
+          scope: 'season',
+        }),
+      map: (data) => {
+        this.entries = Array.isArray(data.items) ? data.items : [];
+        return {
+          rows: this.renderRows(this.data.boardKey),
+          summary: `${this.entries.length} 名正式球员 · ${windowKey} 赛季 · 最多延迟 1 分钟`,
+          mainLabel: mainLabel(windowKey),
+        };
+      },
+      fallback: () => {
+        this.entries = [];
+        return { rows: [], summary: '' };
+      },
+    });
   },
 
   /** 重排当前窗口缓存；头像加载失败的球员继续回落姓名首字。 */

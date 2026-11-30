@@ -79,15 +79,6 @@ interface RosterLoad {
 
 const EMPTY_ROSTER_VIEW = buildRosterView(buildRoster([], [], []));
 
-let nowTimer: ReturnType<typeof setInterval> | null = null;
-
-function stopTimer(): void {
-  if (nowTimer !== null) {
-    clearInterval(nowTimer);
-    nowTimer = null;
-  }
-}
-
 function toast(title: string): void {
   wx.showToast({ title, icon: 'none' });
 }
@@ -247,10 +238,10 @@ Page({
     statusError: '',
   },
 
-  /** 四个 loader 共用的代次登记表；懒创建，卸载后连同页面实例一起回收。 */
+  /** 四个 loader + 30 秒窗口周期共用的代次登记表；懒创建，卸载后连同页面实例一起回收。 */
   loadRegistry: null as GuardedLoads | null,
 
-  /** 分享封面生成代次；连续创建邀请时丢弃旧图。 */
+  /** 分享封面生成代次；连续创建邀请时丢弃旧图。与主加载的 reload 语义解耦，不进登记表。 */
   shareCoverSeq: 0,
 
   guardedLoads(): GuardedLoads {
@@ -263,6 +254,8 @@ Page({
   onLoad(query: Record<string, string | undefined>) {
     const id = Number(query.id || 0);
     this.setData({ id });
+    // 30 秒窗口状态同步；生命周期（onShow/onHide/onUnload）由 guarded-load 统一管。
+    this.guardedLoads().every(30_000, () => this.syncWindowState());
     if (!id) {
       this.setData({ loading: false, notFound: true });
       return;
@@ -273,23 +266,21 @@ Page({
   },
 
   onShow() {
-    stopTimer();
-    nowTimer = setInterval(() => this.syncWindowState(), 30_000);
+    this.guardedLoads().show();
     if (this.data.detail) {
       this.syncWindowState();
     }
   },
 
   onHide() {
-    stopTimer();
+    this.guardedLoads().hide();
   },
 
   onUnload() {
-    stopTimer();
-    // 递增后迟到的详情响应会被丢弃；loader 的在途请求同时过期，页面已卸载，无需 setData。
+    // 递增后迟到的详情/封面响应会被丢弃；loader 与周期在 dispose 一并过期，页面已卸载，无需 setData。
     this.data.seq += 1;
     this.shareCoverSeq += 1;
-    this.guardedLoads().invalidateAll();
+    this.guardedLoads().dispose();
   },
 
   onPullDownRefresh() {

@@ -31,9 +31,10 @@ import {
 } from '../../utils/content';
 import { createContentFeed, type ContentFeed } from '../../utils/content-feed';
 import { formatDayStartTime } from '../../utils/datetime';
+import { createGuardedLoads, type GuardedLoads } from '../../utils/guarded-load';
 import { emptyPagedFeedState } from '../../utils/paged-feed';
 import { CONTENT_DELETE_ANY, CONTENT_MANAGE_ANY, hasPermission } from '../../utils/permissions';
-import { getPermissions, getUser, sessionReady } from '../../utils/session';
+import { getPermissions, getUser } from '../../utils/session';
 
 type TabKey = 'timeline' | 'albums';
 
@@ -45,7 +46,7 @@ interface PickerOption {
 const LIST_PAGE_SIZE = 10;
 const FOCUS_MS = 4000;
 
-let requestSeq = 0;
+let loads: GuardedLoads | null = null;
 
 function scopeFallback(matchId: number, activityId: number): string {
   if (matchId) {
@@ -113,10 +114,11 @@ Page({
     postMaxLength: CONTENT_POST_MAX_LENGTH,
   },
 
-  booted: false,
   timelineFeed: null as ContentFeed<ContentPostRow> | null,
   albumFeed: null as ContentFeed<AlbumCardView> | null,
   focusTimer: null as ReturnType<typeof setTimeout> | null,
+  /** 首帧成功后消费一次（通知定位滚动），后续静默刷新不再定位。 */
+  locateFocus: false,
 
   onLoad(options: Record<string, string | undefined>) {
     // 内容不对外公开，不提供右上角转发入口（02 MP14）。
@@ -133,21 +135,21 @@ Page({
       focusPostId,
       scopeText: scopeFallback(matchId, activityId),
     });
+    loads = createGuardedLoads((patch) => this.setData(patch));
+    this.locateFocus = focusPostId > 0;
     this.createFeeds();
-    void this.boot(false, focusPostId > 0);
+    void this.boot(false);
   },
 
   onShow() {
     // 登录状态与相册内容可能在其它页变化；首帧由 onLoad 负责，避免重复请求。
-    if (this.booted) {
-      void this.boot(true, false);
-    }
+    void this.boot(true);
   },
 
   onPullDownRefresh() {
     const feed = this.data.activeTab === 'timeline' ? this.timelineFeed : this.albumFeed;
-    const job = this.data.access === 'ok' && feed ? feed.load() : this.boot(true, false);
-    void job.then(() => wx.stopPullDownRefresh());
+    const job = this.data.access === 'ok' && feed ? feed.load() : this.boot(true);
+    void Promise.resolve(job).then(() => wx.stopPullDownRefresh());
   },
 
   onReachBottom() {
@@ -159,9 +161,8 @@ Page({
   },
 
   onUnload() {
-    requestSeq += 1;
-    this.timelineFeed?.dispose();
-    this.albumFeed?.dispose();
+    loads?.dispose();
+    loads = null;
     this.timelineFeed = null;
     this.albumFeed = null;
     if (this.focusTimer) {
@@ -206,47 +207,57 @@ Page({
         });
       },
     });
+
+    loads?.manage(this.timelineFeed);
+    loads?.manage(this.albumFeed);
   },
 
-  async boot(silent: boolean, locateFocus: boolean): Promise<void> {
-    const seq = ++requestSeq;
-    if (!silent) {
-      this.setData({ access: 'loading' });
+  /** 门禁走 guarded-load boot：静默刷新由 refresh 承担，首帧定位标志在 after 中消费一次。 */
+  boot(silent: boolean): Promise<void> {
+    if (silent) {
+      return loads?.refresh() ?? Promise.resolve();
     }
-    await sessionReady();
-    if (seq !== requestSeq) {
-      return;
-    }
-    const user = getUser();
-    const permissions = getPermissions();
-    const access = contentAccessState(user, permissions);
-    this.setData({
-      access,
-      userId: user?.id ?? 0,
-      canDeleteAny: hasPermission(permissions, CONTENT_DELETE_ANY),
-      canManageAlbums: hasPermission(permissions, CONTENT_MANAGE_ANY),
-    });
-    this.booted = true;
-    if (access !== 'ok') {
-      return;
-    }
-    if (!this.timelineFeed) {
-      this.albumFeed?.dispose();
-      this.createFeeds();
-    }
-    if (this.data.activeTab === 'timeline') {
-      await Promise.all([this.timelineFeed?.load() ?? Promise.resolve(), this.loadAlbumChoices()]);
-      if (locateFocus && this.data.focusPostId) {
-        await this.locatePost(this.data.focusPostId);
-      }
-    } else {
-      await (this.albumFeed?.load() ?? Promise.resolve());
-    }
+    return (
+      loads?.boot({
+        pending: { access: 'loading' },
+        resolve: () => {
+          const user = getUser();
+          const permissions = getPermissions();
+          return {
+            access: contentAccessState(user, permissions),
+            userId: user?.id ?? 0,
+            canDeleteAny: hasPermission(permissions, CONTENT_DELETE_ANY),
+            canManageAlbums: hasPermission(permissions, CONTENT_MANAGE_ANY),
+          };
+        },
+        after: async (patch) => {
+          const locate = this.locateFocus;
+          this.locateFocus = false;
+          if (patch.access !== 'ok') {
+            return;
+          }
+          if (!this.timelineFeed) {
+            this.albumFeed?.dispose();
+            this.createFeeds();
+          }
+          if (this.data.activeTab === 'timeline') {
+            await Promise.all([
+              this.timelineFeed?.load() ?? Promise.resolve(),
+              this.loadAlbumChoices(),
+            ]);
+            if (locate && this.data.focusPostId) {
+              await this.locatePost(this.data.focusPostId);
+            }
+          } else {
+            await (this.albumFeed?.load() ?? Promise.resolve());
+          }
+        },
+      }) ?? Promise.resolve()
+    );
   },
 
   retryAccess() {
-    this.booted = false;
-    void this.boot(false, false);
+    void this.boot(false);
   },
 
   goLogin() {

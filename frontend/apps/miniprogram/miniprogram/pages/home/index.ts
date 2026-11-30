@@ -1,41 +1,25 @@
-import type { MatchDetail } from '../../types/api';
+import type { MatchDetail, MatchSummary } from '../../types/api';
 import { adminEntryUrl } from '../../utils/admin-entry';
 import { fetchMatchDetail, issueAdminTicket, listRecentMatches } from '../../utils/api-client';
+import { createGuardedLoads, type GuardedLoads } from '../../utils/guarded-load';
 import { buildHero, type HeroView } from '../../utils/home-view';
 import { buildMatchCard, type MatchCardView } from '../../utils/match-view';
 import { hasBackendPermission } from '../../utils/permissions';
 import { signup } from '../../utils/registration-writes';
 import { getPermissions, getPlayer, getUser, sessionReady } from '../../utils/session';
 
-let requestSeq = 0;
+let loads: GuardedLoads | null = null;
 let heroDetail: MatchDetail | null = null;
 let hasLoaded = false;
-let ctaTimer: ReturnType<typeof setInterval> | undefined;
 
 function heroView(detail: MatchDetail, now: number): HeroView {
   return buildHero(detail, getUser(), getPlayer(), getPermissions(), now);
-}
-
-interface TimerPage {
-  syncCta: () => void;
 }
 
 interface QuickEntryView {
   icon: string;
   title: string;
   url: string;
-}
-
-function stopTimer(): void {
-  if (ctaTimer !== undefined) {
-    clearInterval(ctaTimer);
-    ctaTimer = undefined;
-  }
-}
-
-function startTimer(page: TimerPage): void {
-  stopTimer();
-  ctaTimer = setInterval(() => page.syncCta(), 30_000);
 }
 
 Page({
@@ -51,17 +35,22 @@ Page({
   },
 
   onShow() {
+    if (!loads) {
+      loads = createGuardedLoads((patch) => this.setData(patch));
+      // CTA 截止随时间漂移：30 秒同步一次,由 show/hide/dispose 统一管生命周期。
+      loads.every(30_000, () => this.syncCta());
+    }
     void this.bootstrap();
-    startTimer(this);
+    loads.show();
   },
 
   onHide() {
-    stopTimer();
+    loads?.hide();
   },
 
   onUnload() {
-    stopTimer();
-    requestSeq += 1;
+    loads?.dispose();
+    loads = null;
     heroDetail = null;
     hasLoaded = false;
   },
@@ -84,49 +73,40 @@ Page({
   },
 
   async load(silent: boolean) {
-    const seq = ++requestSeq;
-    if (!silent) {
-      this.setData({ loading: true, error: '' });
-    }
-    try {
-      const page = await listRecentMatches();
-      if (seq !== requestSeq) {
-        return;
-      }
-      const [first] = page.items;
-      const recent = page.items.filter((match) => match.id !== first?.id).slice(0, 3);
-      if (!first) {
-        heroDetail = null;
+    await loads?.run({
+      key: '',
+      errorText: '加载失败，请稍后重试',
+      // 静默刷新保留旧内容,不把整页打回 loading 骨架。
+      begin: () => (silent ? { loading: this.data.loading, error: this.data.error } : {}),
+      fetch: async () => {
+        const page = await listRecentMatches();
+        const [first] = page.items;
+        const recent = page.items.filter((match) => match.id !== first?.id).slice(0, 3);
+        if (!first) {
+          return { hero: null as MatchDetail | null, recent: [] as MatchSummary[] };
+        }
+        const detail = await fetchMatchDetail(first.id);
+        return { hero: detail, recent };
+      },
+      map: (result) => {
+        heroDetail = result.hero;
         hasLoaded = true;
-        this.setData({ hero: null, recent: [], loading: false, error: '' });
-        return;
-      }
-
-      const detail = await fetchMatchDetail(first.id);
-      if (seq !== requestSeq) {
-        return;
-      }
-      heroDetail = detail;
-      hasLoaded = true;
-      this.setData({
-        hero: heroView(detail, Date.now()),
-        recent: recent.map(buildMatchCard),
-        loading: false,
-        error: '',
-      });
-    } catch (error) {
-      if (seq !== requestSeq) {
-        return;
-      }
-      const message = (error as Error).message || '加载失败，请稍后重试';
-      if (silent && hasLoaded) {
-        wx.showToast({ title: message, icon: 'none' });
-        this.setData({ loading: false });
-        return;
-      }
-      heroDetail = null;
-      this.setData({ loading: false, error: message, hero: null, recent: [] });
-    }
+        const now = Date.now();
+        return {
+          hero: result.hero ? heroView(result.hero, now) : null,
+          recent: result.recent.map(buildMatchCard),
+          error: '',
+        };
+      },
+      fail: (_error, message) => {
+        if (silent && hasLoaded) {
+          wx.showToast({ title: message, icon: 'none' });
+          return {};
+        }
+        heroDetail = null;
+        return { error: message, hero: null, recent: [] };
+      },
+    });
   },
 
   syncCta() {

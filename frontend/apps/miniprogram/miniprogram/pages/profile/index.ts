@@ -8,6 +8,7 @@ import {
 import { openPrivacy, openTerms } from '../../utils/agreement';
 import { errorMessage } from '../../utils/api-errors';
 import { cancel, confirmCancel } from '../../utils/registration-writes';
+import { createGuardedLoads, type GuardedLoads } from '../../utils/guarded-load';
 import { clearUnreadBadge, refreshUnreadBadge } from '../../utils/notifications';
 import { createPagedFeed, emptyPagedFeedState, type PagedFeed } from '../../utils/paged-feed';
 import { invalidate, subscribe } from '../../utils/invalidation';
@@ -35,6 +36,7 @@ const myRegistrations = subscribe('my-registrations');
 
 let notificationFeed: PagedFeed<NotificationRow> | null = null;
 let registrationFeed: PagedFeed<RegistrationRowView> | null = null;
+let loads: GuardedLoads | null = null;
 
 function loggedOutState() {
   return {
@@ -68,7 +70,8 @@ Page({
   },
 
   onLoad() {
-    let notificationError = '';
+    // toast 去重由 paged-feed 内聚;feed 的释放由 loads.manage/dispose 统一保证。
+    loads = createGuardedLoads((patch) => this.setData(patch));
     notificationFeed = createPagedFeed<NotificationRow>({
       pageSize: PAGE_SIZE,
       initialKey: 'all',
@@ -76,16 +79,10 @@ Page({
         const result = await listNotifications({ page, pageSize, unread: key === 'unread' });
         return { ...result, items: result.items.map(decorateNotification) };
       },
-      onChange: (state) => {
-        this.setData({ notifications: state });
-        if (state.error && state.error !== notificationError && state.items.length > 0) {
-          wx.showToast({ title: state.error, icon: 'none' });
-        }
-        notificationError = state.error;
-      },
+      onChange: (state) => this.setData({ notifications: state }),
     });
+    loads.manage(notificationFeed);
 
-    let registrationError = '';
     registrationFeed = createPagedFeed<RegistrationRowView>({
       pageSize: PAGE_SIZE,
       initialKey: 'active',
@@ -94,14 +91,9 @@ Page({
         const result = await listMyRegistrations({ scope, page, pageSize });
         return { ...result, items: result.items.map(decorateRegistration) };
       },
-      onChange: (state) => {
-        this.setData({ registrations: state });
-        if (state.error && state.error !== registrationError && state.items.length > 0) {
-          wx.showToast({ title: state.error, icon: 'none' });
-        }
-        registrationError = state.error;
-      },
+      onChange: (state) => this.setData({ registrations: state }),
     });
+    loads.manage(registrationFeed);
   },
 
   onShow() {
@@ -113,6 +105,9 @@ Page({
   },
 
   onUnload() {
+    // 此前只置空未 dispose,在途分页响应会继续 setData(约定失守实例)。
+    loads?.dispose();
+    loads = null;
     notificationFeed = null;
     registrationFeed = null;
   },

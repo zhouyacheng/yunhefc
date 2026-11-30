@@ -90,11 +90,18 @@ interface TestPage {
   timelineFeed: ContentFeed<ContentPostRow>;
   setData(patch: Record<string, unknown>): void;
   createFeeds(): void;
-  boot(silent: boolean, locateFocus: boolean): Promise<void>;
+  onLoad(options: Record<string, string | undefined>): void;
   publish(): Promise<void>;
   toggleLike(event: { currentTarget: { dataset: { id: number } } }): Promise<void>;
   removePost(event: { currentTarget: { dataset: { id: number } } }): Promise<void>;
   onAvatarError(event: { currentTarget: { dataset: { id: number } } }): void;
+}
+
+/** boot 链全为微任务；微任务冲刷不推进假时钟。 */
+async function flush(): Promise<void> {
+  for (let index = 0; index < 80; index += 1) {
+    await Promise.resolve();
+  }
 }
 
 let pageConfig!: Record<string, unknown> & { data: Record<string, unknown> };
@@ -156,10 +163,8 @@ describe('MP14 时间线 feed', () => {
       ),
     );
     const page = pageInstance();
-    page.setData({ activeTab: 'timeline', focusPostId: 9 });
-    page.createFeeds();
-
-    await page.boot(false, true);
+    page.onLoad({ post: '9' });
+    await flush();
 
     expect(page.data.timeline.items.map((item) => item.id)).toEqual([9]);
   });
@@ -172,9 +177,8 @@ describe('MP14 时间线 feed', () => {
     mocks.setPostLike.mockResolvedValue({ liked: true, likeCount: 5 });
     mocks.deletePost.mockResolvedValue({ deleted: true });
     const page = pageInstance();
-    page.setData({ activeTab: 'timeline' });
-    page.createFeeds();
-    await page.boot(false, false);
+    page.onLoad({});
+    await flush();
 
     page.onAvatarError({ currentTarget: { dataset: { id: 1 } } });
     const avatarFailed = page.data.timeline.items.find((item) => item.id === 1);

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import type { Page } from '../miniprogram/types/api';
 import {
@@ -6,6 +6,15 @@ import {
   emptyPagedFeedState,
   type PagedFeedFetchInput,
 } from '../miniprogram/utils/paged-feed';
+
+const showToast = vi.fn();
+
+beforeAll(() => {
+  vi.stubGlobal('wx', { showToast });
+});
+afterAll(() => {
+  vi.unstubAllGlobals();
+});
 
 function page<T>(items: T[], pageNo = 1, totalPages = 1, total = items.length): Page<T> {
   return { items, page: pageNo, pageSize: 10, totalPages, total };
@@ -92,7 +101,10 @@ describe('paged feed', () => {
   });
 
   it('clears a changed key and discards the stale response', async () => {
-    const calls: Array<{ input: PagedFeedFetchInput; result: ReturnType<typeof deferred<Page<number>>> }> = [];
+    const calls: Array<{
+      input: PagedFeedFetchInput;
+      result: ReturnType<typeof deferred<Page<number>>>;
+    }> = [];
     const feed = createPagedFeed<number>({
       pageSize: 10,
       initialKey: 'upcoming',
@@ -200,7 +212,8 @@ describe('paged feed', () => {
       pageSize: 10,
       initialKey: 'all',
       fetchPage: async () => page([1]),
-      onChange: (state) => states.push(`${state.loading ? 'loading' : 'idle'}:${state.items.length}`),
+      onChange: (state) =>
+        states.push(`${state.loading ? 'loading' : 'idle'}:${state.items.length}`),
     });
     expect(states).toEqual([]);
     await feed.load();
@@ -313,6 +326,47 @@ describe('paged feed', () => {
 
     await feed.load();
     expect(feed.state.error).toBe('自定义失败');
+  });
+
+  it('toasts kept-list failures once per error change', async () => {
+    showToast.mockClear();
+    let fail: unknown = null;
+    const feed = createPagedFeed<number>({
+      pageSize: 10,
+      initialKey: 'all',
+      errorText: '加载失败，请稍后重试',
+      fetchPage: async () => {
+        if (fail) {
+          throw fail;
+        }
+        return page([1, 2]);
+      },
+      onChange: () => undefined,
+    });
+    await feed.load();
+
+    fail = new Error('网络异常');
+    await feed.load();
+    expect(showToast).toHaveBeenCalledTimes(1);
+    expect(showToast).toHaveBeenLastCalledWith({ title: '网络异常', icon: 'none' });
+
+    // update 清错后再次失败算新一轮提示。
+    feed.update((items) => items);
+    fail = new Error('网络异常');
+    await feed.load();
+    expect(showToast).toHaveBeenCalledTimes(2);
+
+    // 空列表失败走内联错误态，不 toast。
+    const emptyFeed = createPagedFeed<number>({
+      pageSize: 10,
+      initialKey: 'all',
+      fetchPage: async () => {
+        throw new Error('网络异常');
+      },
+      onChange: () => undefined,
+    });
+    await emptyFeed.load();
+    expect(showToast).toHaveBeenCalledTimes(2);
   });
 
   it('mutes fetching, updates and locate after dispose', async () => {

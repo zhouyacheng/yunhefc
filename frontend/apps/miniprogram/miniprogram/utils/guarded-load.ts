@@ -1,32 +1,71 @@
-// 受代次守卫的加载：迟到响应丢弃、loading/error/finally 收进一处。
-// 页面只提供 fetcher、成功映射与空态回退；重载或卸载通过 invalidateAll 使在途请求过期。
+// 受代次守卫的加载与页面生命周期脚手架：迟到响应丢弃、loading/error/finally、boot 门禁、
+// 30 秒周期、feed 释放收进一处。页面只提供 fetcher、成功映射与空态回退；
+// onShow/onHide/onUnload 走 refresh/show/hide/dispose，不再逐页手写 requestSeq、stopTimer 与 dispose 顺序。
 import { errorMessage } from './api-errors';
+import { sessionReady } from './session';
 
 export interface GuardedLoadSpec<T> {
-  /** loader 标识：loading/error 分别写入 `${key}Loading`、`${key}Error`。 */
+  /** loader 标识：loading/error 分别写入 `${key}Loading`、`${key}Error`；空 key 为页面级唯一加载，写 `loading`、`error`。 */
   key: string;
   /** 请求。 */
   fetch: () => Promise<T>;
   /** 成功映射：返回要写入 data 的字段；仅在响应仍为最新时调用。 */
   map: (value: T) => Record<string, unknown>;
-  /** 失败时额外写入的字段（空态回退）；error 字段由 module 写入。 */
-  fallback?: Record<string, unknown>;
-  /** 请求前与 loading/error 一起写入的字段（如阵容主客）。 */
-  begin?: Record<string, unknown>;
+  /** 失败时额外写入的字段（空态回退）；可为函数以顺带清理缓存变量；fail 返回补丁时不生效。 */
+  fallback?: Record<string, unknown> | (() => Record<string, unknown>);
+  /** 请求前与 loading/error 一起写入的字段（后写，可覆盖自动 loading 以保持静默刷新）；可为函数。 */
+  begin?: Record<string, unknown> | (() => Record<string, unknown>);
   /** 默认错误文案。 */
   errorText: string;
-  /** 成功写入后、仍为最新时执行（如重算窗口状态）。 */
+  /** 成功写入后、仍为最新时执行（如重算窗口状态、触发次级加载）。 */
   after?: () => void;
+  /** 定制失败写入（404 空态、静默刷新保旧内容并 toast）；返回补丁则原样写入，返回 null 走默认 fallback+error。 */
+  fail?: (error: unknown, message: string) => Record<string, unknown> | null;
+  /** 成功渲染后的延迟合并（如统计后到）：不阻塞 loading 复位，结果仍受代次守卫。 */
+  then?: (value: T) => Promise<Record<string, unknown> | null>;
+}
+
+export interface BootSpec {
+  /** 非静默时在 sessionReady 之前写入的字段（如 { access: 'loading' }）。 */
+  pending?: Record<string, unknown>;
+  /** sessionReady 之后计算并写入（access 与派生权限字段）；写入即视为首帧就绪（booted）。 */
+  resolve: () => Record<string, unknown>;
+  /** resolve 写入后继续加载主内容；boot/refresh 会等待其完成。 */
+  after?: (patch: Record<string, unknown>) => Promise<void> | void;
+}
+
+export interface Disposable {
+  dispose(): void;
 }
 
 export interface GuardedLoads {
   /** 运行一次；同一 key 的旧运行随后返回的响应被丢弃。 */
   run<T>(spec: GuardedLoadSpec<T>): Promise<void>;
-  /**
-   * 使所有在途运行过期，不触发请求，也不写 loading。
-   * 重载时会重新跑 loader；卸载时页面不应再 setData，调用方按需自行复位 loading。
-   */
+  /** 记录 boot 门禁 spec 并非静默执行一次（onLoad）；sessionReady 等待受代次守卫。 */
+  boot(spec: BootSpec): Promise<void>;
+  /** 首帧就绪后静默重跑 boot（onShow、下拉刷新）；尚未就绪时 no-op。 */
+  refresh(): Promise<void>;
+  /** 注册周期 tick：show 时启动、hide 时暂停、dispose 永久停止。 */
+  every(ms: number, tick: () => void): void;
+  /** 页面 onShow：重启已注册的周期 tick。 */
+  show(): void;
+  /** 页面 onHide：停止周期 tick。 */
+  hide(): void;
+  /** 注册与页面同生命周期的资源（分页 feed 等）；dispose 时统一释放。 */
+  manage(disposable: Disposable): void;
+  /** 仅使在途运行过期，不触发请求，也不动周期与登记资源。 */
   invalidateAll(): void;
+  /** 页面 onUnload：使在途运行过期、停止周期 tick 并 dispose 登记资源。 */
+  dispose(): void;
+}
+
+/** boot 门禁的 loader 标识；与业务 loader 共用代次登记表。 */
+const BOOT_KEY = '@boot';
+
+function patchOf(
+  value: Record<string, unknown> | (() => Record<string, unknown>) | undefined,
+): Record<string, unknown> {
+  return typeof value === 'function' ? value() : (value ?? {});
 }
 
 /** 按页面共享代次；每个 key 独立计数，互不影响。 */
@@ -34,18 +73,31 @@ export function createGuardedLoads(
   setData: (patch: Record<string, unknown>) => void,
 ): GuardedLoads {
   const generations = new Map<string, number>();
+  const ticks: Array<{
+    ms: number;
+    fn: () => void;
+    handle: ReturnType<typeof setInterval> | null;
+  }> = [];
+  const owned: Disposable[] = [];
+  let bootSpec: BootSpec | null = null;
+  let hasBooted = false;
+  let visible = false;
+  let disposed = false;
 
   function isCurrent(key: string, generation: number): boolean {
     return generations.get(key) === generation;
   }
 
   async function run<T>(spec: GuardedLoadSpec<T>): Promise<void> {
+    if (disposed) {
+      return;
+    }
     const { key } = spec;
     const generation = (generations.get(key) ?? 0) + 1;
-    const loadingField = `${key}Loading`;
-    const errorField = `${key}Error`;
+    const loadingField = key ? `${key}Loading` : 'loading';
+    const errorField = key ? `${key}Error` : 'error';
     generations.set(key, generation);
-    setData({ ...spec.begin, [loadingField]: true, [errorField]: '' });
+    setData({ [loadingField]: true, [errorField]: '', ...patchOf(spec.begin) });
     try {
       const value = await spec.fetch();
       if (!isCurrent(key, generation)) {
@@ -53,16 +105,105 @@ export function createGuardedLoads(
       }
       setData(spec.map(value));
       spec.after?.();
+      if (spec.then) {
+        void Promise.resolve(spec.then(value))
+          .then((patch) => {
+            if (patch && isCurrent(key, generation)) {
+              setData(patch);
+            }
+          })
+          .catch(() => undefined);
+      }
     } catch (error) {
       if (!isCurrent(key, generation)) {
         return;
       }
-      setData({ ...spec.fallback, [errorField]: errorMessage(error, spec.errorText) });
+      const message = errorMessage(error, spec.errorText);
+      const custom = spec.fail ? spec.fail(error, message) : null;
+      setData(custom ?? { ...patchOf(spec.fallback), [errorField]: message });
     } finally {
       if (isCurrent(key, generation)) {
         setData({ [loadingField]: false });
       }
     }
+  }
+
+  async function runBoot(silent: boolean): Promise<void> {
+    if (disposed || !bootSpec) {
+      return;
+    }
+    const spec = bootSpec;
+    const generation = (generations.get(BOOT_KEY) ?? 0) + 1;
+    generations.set(BOOT_KEY, generation);
+    if (!silent && spec.pending) {
+      setData(spec.pending);
+    }
+    await sessionReady();
+    if (!isCurrent(BOOT_KEY, generation)) {
+      return;
+    }
+    const patch = spec.resolve();
+    setData(patch);
+    hasBooted = true;
+    await spec.after?.(patch);
+  }
+
+  async function boot(spec: BootSpec): Promise<void> {
+    bootSpec = spec;
+    await runBoot(false);
+  }
+
+  async function refresh(): Promise<void> {
+    if (hasBooted) {
+      await runBoot(true);
+    }
+  }
+
+  function stopAllTicks(): void {
+    for (const tick of ticks) {
+      if (tick.handle !== null) {
+        clearInterval(tick.handle);
+        tick.handle = null;
+      }
+    }
+  }
+
+  function every(ms: number, tick: () => void): void {
+    if (disposed) {
+      return;
+    }
+    ticks.push({ ms, fn: tick, handle: null });
+    if (visible) {
+      restartTicks();
+    }
+  }
+
+  function restartTicks(): void {
+    stopAllTicks();
+    for (const tick of ticks) {
+      tick.handle = setInterval(() => tick.fn(), tick.ms);
+    }
+  }
+
+  function show(): void {
+    if (disposed) {
+      return;
+    }
+    visible = true;
+    restartTicks();
+  }
+
+  function hide(): void {
+    visible = false;
+    stopAllTicks();
+  }
+
+  function manage(disposable: Disposable): void {
+    if (disposed) {
+      disposable.dispose();
+      return;
+    }
+    owned.push(disposable);
   }
 
   function invalidateAll(): void {
@@ -71,5 +212,29 @@ export function createGuardedLoads(
     }
   }
 
-  return { run, invalidateAll };
+  function dispose(): void {
+    if (disposed) {
+      return;
+    }
+    disposed = true;
+    invalidateAll();
+    visible = false;
+    stopAllTicks();
+    ticks.length = 0;
+    for (const disposable of owned.splice(0, owned.length)) {
+      disposable.dispose();
+    }
+  }
+
+  return {
+    run,
+    boot,
+    refresh,
+    every,
+    show,
+    hide,
+    manage,
+    invalidateAll,
+    dispose,
+  };
 }

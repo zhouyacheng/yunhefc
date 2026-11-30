@@ -29,7 +29,7 @@ api-client `conflict.ts`（barrel 导出）：写冲突的域→码集注册表 
 
 ## guarded-load module
 
-小程序 `utils/guarded-load.ts`：按 key 维护代次的加载 module，负责迟到响应丢弃、loading/error 复位与失败空态回退；页面只提供 fetcher、成功映射与回退字段。
+小程序 `utils/guarded-load.ts`：页面加载与生命周期的单一 module，`createGuardedLoads(setData)` 返回一份按 key 共享代次的登记表。`run`（loading/error 复位、迟到响应丢弃、失败空态回退、`fail` 定制失败补丁、`then` 成功后的延迟合并、`begin` 静默刷新保形）负责主加载；`boot`/`refresh` 收拢门禁四连（pending→sessionReady→resolve→after，首帧未就绪时 refresh no-op）；`every`/`show`/`hide` 管 30 秒倒计时周期（onShow 重启、onHide 暂停、dispose 永久停）；`manage` 登记 feed，`dispose` 统一作废在途、停周期并释放 feed（onUnload 只调一次，杜绝漏 dispose）。页面只提供 fetcher、映射与回退字段。`paged-feed.ts` 已内聚「保内容时刷新失败按错误文案变化 toast 一次」的去重（票 08），页面 onChange 只做 setData。受 ADR 0003 约束保持小程序本地实现，不经共享包；`match-detail` 主加载与分享封面保留页内手写 `seq`/`shareCoverSeq`（多段并行提交、封面与主加载 reload 解耦，非 run 形状）。
 
 ## 跨页 invalidation module
 

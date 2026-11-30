@@ -1,4 +1,4 @@
-import type { ActivityDetail, ActivitySignup, ActivityStatus } from '../../types/api';
+import type { ActivityDetail, ActivitySignup, ActivityStatus, Page } from '../../types/api';
 import {
   cancelActivitySignup,
   changeActivityStatus,
@@ -33,6 +33,7 @@ import {
   type ActivityStatusTone,
 } from '../../utils/activity-view';
 import { formatDayStartTime } from '../../utils/datetime';
+import { createGuardedLoads, type GuardedLoads } from '../../utils/guarded-load';
 import { invalidate } from '../../utils/invalidation';
 import {
   ACTIVITY_MANAGE_ANY,
@@ -50,7 +51,6 @@ interface ActivitySignupRowView extends ActivitySignup {
   isMine: boolean;
 }
 
-let requestSeq = 0;
 let hasLoaded = false;
 
 const RESTRICTED_SIGNUP_HINT = '仅正式球员可报名';
@@ -114,8 +114,15 @@ Page({
     shareCoverStyle: `width:${SHARE_COVER_WIDTH}px;height:${SHARE_COVER_HEIGHT}px;`,
   },
 
-  /** 分享封面生成代次；连续生成时丢弃旧图。 */
-  shareCoverSeq: 0,
+  /** 页面全部 loader（详情、报名队列、分享封面）共用的代次登记表；懒创建。 */
+  loadRegistry: null as GuardedLoads | null,
+
+  guardedLoads(): GuardedLoads {
+    if (!this.loadRegistry) {
+      this.loadRegistry = createGuardedLoads((patch) => this.setData(patch));
+    }
+    return this.loadRegistry;
+  },
 
   onLoad(options: Record<string, string | undefined>) {
     const id = Number(options.id);
@@ -135,12 +142,12 @@ Page({
   },
 
   onUnload() {
-    requestSeq += 1;
-    this.shareCoverSeq += 1;
+    this.guardedLoads().dispose();
+    this.loadRegistry = null;
     hasLoaded = false;
   },
 
-  onShareAppMessage() {
+  onShareAppMessage(): WechatMiniprogram.Page.ICustomShareContent {
     const activity = this.data.activity;
     return {
       title: activity ? `${activity.title} · 活动邀请` : '云河FC 活动',
@@ -156,39 +163,37 @@ Page({
     if (!id) {
       return;
     }
-    const seq = ++requestSeq;
-    if (!silent) {
-      this.setData({ loading: true, error: '' });
-    }
-    try {
-      await sessionReady();
-      if (seq !== requestSeq) {
-        return;
-      }
-      const activity = await fetchActivity(id);
-      if (seq !== requestSeq) {
-        return;
-      }
-      hasLoaded = true;
-      this.applyActivity(activity);
-      if (this.data.canViewSignups) {
-        void this.loadSignups(seq);
-      }
-    } catch (error) {
-      if (seq !== requestSeq) {
-        return;
-      }
-      const message = errorMessage(error, '加载失败，请稍后重试');
-      if (silent && this.data.activity) {
-        wx.showToast({ title: message, icon: 'none' });
-        this.setData({ loading: false });
-        return;
-      }
-      this.setData({ loading: false, error: message });
-    }
+    await this.guardedLoads().run<ActivityDetail>({
+      key: '',
+      errorText: '加载失败，请稍后重试',
+      // 静默刷新保留旧详情，不把整页打回骨架。
+      begin: () => (silent ? { loading: this.data.loading, error: this.data.error } : {}),
+      fetch: async () => {
+        await sessionReady();
+        return fetchActivity(id);
+      },
+      map: (activity) => {
+        hasLoaded = true;
+        return this.activityPatch(activity);
+      },
+      fail: (_error, message) => {
+        if (silent && this.data.activity) {
+          wx.showToast({ title: message, icon: 'none' });
+          return {};
+        }
+        return { error: message };
+      },
+      after: () => {
+        void this.prepareShareCover();
+        if (this.data.canViewSignups) {
+          void this.loadSignups();
+        }
+      },
+    });
   },
 
-  applyActivity(activity: ActivityDetail) {
+  /** 详情 → 展示字段补丁；登录态、权限与派生文案集中在此计算。 */
+  activityPatch(activity: ActivityDetail): Record<string, unknown> {
     const now = Date.now();
     const user = getUser();
     const authenticated = !!user;
@@ -196,14 +201,12 @@ Page({
     const mySignup = activity.mySignup && activity.mySignup.status === 0 ? activity.mySignup : null;
     const action = activityAction(activity, now);
     const canSignupPerm = authenticated && hasPermission(getPermissions(), ACTIVITY_SIGNUP_OWN);
-    const canChangeStatus =
-      authenticated && hasPermission(getPermissions(), ACTIVITY_MANAGE_ANY);
+    const canChangeStatus = authenticated && hasPermission(getPermissions(), ACTIVITY_MANAGE_ANY);
     const canViewContent = contentVisible(user, getPermissions());
-    const canViewSignups =
-      authenticated && hasPermission(getPermissions(), ACTIVITY_VIEW_ANY);
+    const canViewSignups = authenticated && hasPermission(getPermissions(), ACTIVITY_VIEW_ANY);
     const hint =
       action.reason || (authenticated && !pending && !canSignupPerm ? RESTRICTED_SIGNUP_HINT : '');
-    this.setData({
+    return {
       activity,
       typeText: activityTypeText(activity.type),
       statusText: activityStatusText(activity.status),
@@ -234,70 +237,60 @@ Page({
       loading: false,
       error: '',
       actionError: '',
-    });
-    void this.prepareShareCover();
+    };
   },
 
-  /** 按当前活动生成 5:4 分享封面；失败回退包内静态品牌图，分享按钮随后恢复可用。 */
+  /** 按当前活动生成 5:4 分享封面；失败回退包内静态品牌图，分享按钮随后恢复可用；代次守卫丢弃旧图。 */
   async prepareShareCover(): Promise<void> {
     const activity = this.data.activity;
     if (!activity) {
       return;
     }
-    const seq = this.shareCoverSeq + 1;
-    this.shareCoverSeq = seq;
-    const path = await generateShareCover(
-      '#activity-share-cover',
-      (canvas) => renderActivityShareCover(canvas, buildActivityShareCoverData(activity)),
-      ACTIVITY_SHARE_COVER_FALLBACK,
-    );
-    if (seq !== this.shareCoverSeq) {
-      return;
-    }
-    this.setData({ shareCoverPath: path, shareCoverReady: true });
+    await this.guardedLoads().run<string>({
+      key: 'cover',
+      errorText: '分享封面生成失败',
+      fetch: () =>
+        generateShareCover(
+          '#activity-share-cover',
+          (canvas) => renderActivityShareCover(canvas, buildActivityShareCoverData(activity)),
+          ACTIVITY_SHARE_COVER_FALLBACK,
+        ),
+      map: (path) => ({ shareCoverPath: path, shareCoverReady: true }),
+    });
   },
 
   /** ACT-05 报名队列；详情接口不内联名单，登录且持 activity:view:any 时单独加载。 */
-  async loadSignups(seq: number) {
+  async loadSignups() {
     if (!this.data.canViewSignups) {
       return;
     }
-    this.setData({
-      signupsLoading: this.data.signups.length === 0,
-      signupsError: '',
+    await this.guardedLoads().run<Page<ActivitySignup>>({
+      key: 'signups',
+      errorText: '报名队列加载失败，请稍后重试',
+      // 已有队列时静默重载，不闪队列骨架。
+      begin: () => ({ signupsLoading: this.data.signups.length === 0 }),
+      fetch: () =>
+        listActivitySignups(this.data.id, {
+          page: 1,
+          pageSize: SIGNUP_PAGE_SIZE,
+        }),
+      map: (page) => {
+        const myPlayerId = getPlayer()?.id ?? this.data.mySignup?.playerId ?? null;
+        return {
+          signups: page.items.map((item) => ({
+            ...item,
+            initial: item.playerName.slice(0, 1),
+            familyText: item.withFamily ? familySummary(item) : '',
+            isMine: myPlayerId !== null && item.playerId === myPlayerId,
+          })),
+          signupTotal: page.total,
+        };
+      },
     });
-    try {
-      const page = await listActivitySignups(this.data.id, {
-        page: 1,
-        pageSize: SIGNUP_PAGE_SIZE,
-      });
-      if (seq !== requestSeq) {
-        return;
-      }
-      const myPlayerId = getPlayer()?.id ?? this.data.mySignup?.playerId ?? null;
-      this.setData({
-        signups: page.items.map((item) => ({
-          ...item,
-          initial: item.playerName.slice(0, 1),
-          familyText: item.withFamily ? familySummary(item) : '',
-          isMine: myPlayerId !== null && item.playerId === myPlayerId,
-        })),
-        signupTotal: page.total,
-        signupsLoading: false,
-      });
-    } catch (error) {
-      if (seq !== requestSeq) {
-        return;
-      }
-      this.setData({
-        signupsLoading: false,
-        signupsError: errorMessage(error, '报名队列加载失败，请稍后重试'),
-      });
-    }
   },
 
   retrySignups() {
-    void this.loadSignups(requestSeq);
+    void this.loadSignups();
   },
 
   goLogin() {

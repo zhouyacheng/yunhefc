@@ -67,12 +67,10 @@ interface TestPage {
     emptyText: string;
     feed: PagedFeedState<VoteCardView>;
   };
-  booted: boolean;
   setData(patch: Record<string, unknown>): void;
   onLoad(): void;
   onShow(): void;
   onReachBottom(): void;
-  boot(silent: boolean): Promise<void>;
   selectScope(event: { currentTarget: { dataset: { scope: unknown } } }): void;
   retry(): void;
   goDetail(event: { currentTarget: { dataset: { id: number } } }): void;
@@ -123,7 +121,7 @@ function pageInstance(): TestPage {
 async function bootedPage(): Promise<TestPage> {
   const page = pageInstance();
   page.onLoad();
-  await vi.waitFor(() => expect(page.booted).toBe(true));
+  await vi.waitFor(() => expect(page.data.feed.loaded).toBe(true));
   return page;
 }
 

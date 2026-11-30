@@ -7,6 +7,7 @@ import com.yunhefc.vote.application.VoteQueryService;
 import com.yunhefc.vote.dto.VoteDtos.BallotRequest;
 import com.yunhefc.vote.dto.VoteDtos.BallotWithdrawResult;
 import com.yunhefc.vote.dto.VoteDtos.VoteDetail;
+import com.yunhefc.vote.dto.VoteDtos.VoteListQuery;
 import com.yunhefc.vote.dto.VoteDtos.VoteSummary;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -35,9 +36,14 @@ public class VoteController {
     @PreAuthorize("hasAuthority('vote:view:any')")
     public ApiResponse<PageResponse<VoteSummary>> list(
             @RequestParam(defaultValue = "0") Integer scope,
+            @RequestParam(required = false) Integer status,
+            @RequestParam(required = false) String month,
+            @RequestParam(required = false) String startDate,
+            @RequestParam(required = false) String endDate,
             @RequestParam(defaultValue = "1") long page,
             @RequestParam(defaultValue = "10") long pageSize) {
-        return ApiResponse.ok(queryService.list(scope, page, pageSize));
+        return ApiResponse.ok(queryService.list(
+                new VoteListQuery(scope, status, month, startDate, endDate), page, pageSize));
     }
 
     @GetMapping("/{id}")

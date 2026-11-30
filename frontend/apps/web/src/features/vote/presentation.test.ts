@@ -14,6 +14,7 @@ import {
   voteChoiceText,
   voteCountdownText,
   voteScopeFromQuery,
+  voteStatusFilterOf,
 } from './presentation';
 
 const DEADLINE = '2026-12-02T20:00:00+08:00';
@@ -32,6 +33,15 @@ describe('vote scope', () => {
   it('exposes the segmented options and pagination whitelist', () => {
     expect(VOTE_SCOPE_OPTIONS.map((option) => option.label)).toEqual(['进行中', '已结束', '全部']);
     expect([...VOTE_PAGE_SIZE_OPTIONS]).toEqual([10, 20, 50, 100]);
+  });
+
+  it('status filter treats empty string as 全部, not 进行中 (P-178)', () => {
+    expect(voteStatusFilterOf('')).toBe('');
+    expect(voteStatusFilterOf(undefined)).toBe('');
+    expect(voteStatusFilterOf('0')).toBe(0);
+    expect(voteStatusFilterOf('1')).toBe(1);
+    expect(voteStatusFilterOf(['2'])).toBe(2);
+    expect(voteStatusFilterOf('9')).toBe('');
   });
 });
 

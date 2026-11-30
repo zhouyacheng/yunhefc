@@ -21,13 +21,11 @@ import {
   type RegistrationRowView,
 } from '../../utils/profile-view';
 import {
-  getPermissions,
   getPlayer,
   getUser,
   logout as logoutSession,
   restoreIfAgreed,
 } from '../../utils/session';
-import { voteVisible } from '../../utils/vote';
 
 const PAGE_SIZE = 10;
 
@@ -43,7 +41,6 @@ function loggedOutState() {
     player: null,
     identity: null,
     pending: false,
-    canViewVotes: false,
     unreadCount: null,
     actionError: '',
     actionMessage: '',
@@ -57,7 +54,6 @@ Page({
     player: null as PlayerView | null,
     identity: null as IdentityView | null,
     pending: false,
-    canViewVotes: false,
     notifications: emptyPagedFeedState<NotificationRow>('all'),
     registrations: emptyPagedFeedState<RegistrationRowView>('active'),
     markingAll: false,
@@ -149,7 +145,6 @@ Page({
       player,
       identity: identityOf(user, player),
       pending,
-      canViewVotes: voteVisible(user, getPermissions()),
       actionError: '',
     });
     void refreshUnreadBadge().then((unreadCount) => {
@@ -292,10 +287,6 @@ Page({
 
   goLogin() {
     void wx.navigateTo({ url: '/pages/login/index' });
-  },
-
-  goVotes() {
-    void wx.navigateTo({ url: '/pages/votes/index' });
   },
 
   goTerms() {

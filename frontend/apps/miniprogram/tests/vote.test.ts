@@ -4,10 +4,7 @@ import type { AuthUser, VoteDetail, VoteOptionView, VoteSummary } from '../minip
 import {
   buildVoteCard,
   buildVoteOptionRows,
-  DEFAULT_VOTE_SCOPE,
-  isVoteScopeKey,
   toggleVoteSelection,
-  VOTE_SCOPES,
   voteAccessState,
   voteActable,
   voteBallotStateText,
@@ -15,7 +12,6 @@ import {
   voteClosedText,
   voteCountdownText,
   voteIdFromQuery,
-  voteScopeParam,
   voteStatusLabel,
   voteStatusText,
   voteStatusTone,
@@ -50,6 +46,7 @@ function summary(overrides: Partial<VoteSummary> = {}): VoteSummary {
     balloted: false,
     ballotState: 0,
     ballotStateLabel: 'NOT_VOTED',
+    createdAt: '2026-11-26T21:00:00+08:00',
     ...overrides,
   };
 }
@@ -110,23 +107,6 @@ describe('状态与三态文案（服务端 label 是英文枚举名）', () => 
     expect(voteStatusTone(0)).toBe('open');
     expect(voteStatusTone(1)).toBe('finished');
     expect(voteStatusTone(2)).toBe('cancelled');
-  });
-});
-
-describe('范围分段（PQ-15：进行中/已结束/全部，默认进行中）', () => {
-  it('三个分段映射 VOT-01 scope 0/1/2', () => {
-    expect(DEFAULT_VOTE_SCOPE).toBe('ongoing');
-    expect(VOTE_SCOPES.map((item) => item.key)).toEqual(['ongoing', 'finished', 'all']);
-    expect(VOTE_SCOPES.map((item) => item.label)).toEqual(['进行中', '已结束', '全部']);
-    expect(voteScopeParam('ongoing')).toBe(0);
-    expect(voteScopeParam('finished')).toBe(1);
-    expect(voteScopeParam('all')).toBe(2);
-  });
-
-  it('非法分段码回落默认值', () => {
-    expect(isVoteScopeKey('ongoing')).toBe(true);
-    expect(isVoteScopeKey('history')).toBe(false);
-    expect(isVoteScopeKey(undefined)).toBe(false);
   });
 });
 

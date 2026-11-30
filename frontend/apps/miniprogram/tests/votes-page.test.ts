@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   showToast: vi.fn(),
   navigateTo: vi.fn(),
   stopPullDownRefresh: vi.fn(),
+  pageScrollTo: vi.fn(),
 }));
 
 vi.mock('../miniprogram/utils/api-client', () => ({
@@ -52,6 +53,7 @@ function summary(id: number, overrides: Partial<VoteSummary> = {}): VoteSummary 
     balloted: false,
     ballotState: 0,
     ballotStateLabel: 'NOT_VOTED',
+    createdAt: '2026-11-26T21:00:00+08:00',
     ...overrides,
   };
 }
@@ -63,7 +65,12 @@ function pageOf(items: VoteSummary[], total = items.length): Page<VoteSummary> {
 interface TestPage {
   data: {
     access: string;
-    scope: string;
+    statusIndex: number;
+    month: string;
+    startDate: string;
+    endDate: string;
+    rangeDraftStart: string;
+    rangeDraftEnd: string;
     emptyText: string;
     feed: PagedFeedState<VoteCardView>;
   };
@@ -71,7 +78,11 @@ interface TestPage {
   onLoad(): void;
   onShow(): void;
   onReachBottom(): void;
-  selectScope(event: { currentTarget: { dataset: { scope: unknown } } }): void;
+  onStatusChange(event: { detail: { value: string } }): void;
+  onMonthChange(event: { detail: { value: string } }): void;
+  resetFilters(): void;
+  confirmRange(): void;
+  clearRange(): void;
   retry(): void;
   goDetail(event: { currentTarget: { dataset: { id: number } } }): void;
 }
@@ -100,6 +111,7 @@ beforeEach(() => {
     showToast: mocks.showToast,
     navigateTo: mocks.navigateTo,
     stopPullDownRefresh: mocks.stopPullDownRefresh,
+    pageScrollTo: mocks.pageScrollTo,
   });
 });
 
@@ -164,38 +176,115 @@ describe('MP17 列表门禁（02 §2.3）', () => {
   });
 });
 
-describe('MP17 范围分段（PQ-15）', () => {
-  it('切换已结束/全部映射 scope 1/2 并回到第 1 页', async () => {
+describe('MP17 状态筛选（P-180）', () => {
+  it('默认进行中；切换已结束/已取消/全部映射 VOT-01 参数', async () => {
     const page = await bootedPage();
-    expect(mocks.listVotes).toHaveBeenCalledTimes(1);
+    expect(page.data.statusIndex).toBe(1);
+    expect(page.data.emptyText).toBe('暂无进行中投票');
 
-    page.selectScope({ currentTarget: { dataset: { scope: 'finished' } } });
+    // 状态下拉下标：0-全部、1-进行中、2-已结束、3-已取消。
+    page.onStatusChange({ detail: { value: '2' } });
     await vi.waitFor(() => expect(mocks.listVotes).toHaveBeenCalledTimes(2));
-    expect(mocks.listVotes).toHaveBeenLastCalledWith({ scope: 1, page: 1, pageSize: 10 });
-    expect(page.data.scope).toBe('finished');
+    expect(mocks.listVotes).toHaveBeenLastCalledWith({
+      scope: 2,
+      status: 1,
+      page: 1,
+      pageSize: 10,
+    });
     expect(page.data.emptyText).toBe('暂无已结束投票');
 
-    page.selectScope({ currentTarget: { dataset: { scope: 'all' } } });
+    page.onStatusChange({ detail: { value: '3' } });
     await vi.waitFor(() => expect(mocks.listVotes).toHaveBeenCalledTimes(3));
+    expect(mocks.listVotes).toHaveBeenLastCalledWith({
+      scope: 2,
+      status: 2,
+      page: 1,
+      pageSize: 10,
+    });
+    expect(page.data.emptyText).toBe('暂无已取消投票');
+
+    page.onStatusChange({ detail: { value: '0' } });
+    await vi.waitFor(() => expect(mocks.listVotes).toHaveBeenCalledTimes(4));
     expect(mocks.listVotes).toHaveBeenLastCalledWith({ scope: 2, page: 1, pageSize: 10 });
+    expect(page.data.emptyText).toBe('暂无投票');
   });
 
-  it('非法分段码忽略；当前范围失败时重复点击即重试', async () => {
+  it('进行中加载失败可重试', async () => {
     const page = await bootedPage();
-
-    page.selectScope({ currentTarget: { dataset: { scope: 'history' } } });
-    expect(page.data.scope).toBe('ongoing');
-    expect(mocks.listVotes).toHaveBeenCalledTimes(1);
-
-    page.selectScope({ currentTarget: { dataset: { scope: 'ongoing' } } });
-    expect(mocks.listVotes).toHaveBeenCalledTimes(1);
 
     mocks.listVotes.mockRejectedValueOnce(new Error('网络异常'));
     page.retry();
     await vi.waitFor(() => expect(page.data.feed.error).not.toBe(''));
     mocks.listVotes.mockResolvedValue(pageOf([summary(3)]));
-    page.selectScope({ currentTarget: { dataset: { scope: 'ongoing' } } });
+    page.retry();
     await vi.waitFor(() => expect(page.data.feed.items.length).toBe(1));
+  });
+});
+
+describe('MP17 筛选抽屉（P-178）', () => {
+  it('状态/月份/自定义时间映射 VOT-01 参数并回到第 1 页', async () => {
+    const page = await bootedPage();
+
+    page.onStatusChange({ detail: { value: '2' } });
+    await vi.waitFor(() => expect(mocks.listVotes).toHaveBeenCalledTimes(2));
+    expect(mocks.listVotes).toHaveBeenLastCalledWith({
+      scope: 2,
+      status: 1,
+      page: 1,
+      pageSize: 10,
+    });
+    expect(page.data.feed.key).toContain('status=1');
+
+    page.onMonthChange({ detail: { value: '2099-03' } });
+    await vi.waitFor(() => expect(mocks.listVotes).toHaveBeenCalledTimes(3));
+    expect(mocks.listVotes).toHaveBeenLastCalledWith({
+      scope: 2,
+      status: 1,
+      month: '2099-03',
+      page: 1,
+      pageSize: 10,
+    });
+    expect(page.data.month).toBe('2099-03');
+    expect(page.data.startDate).toBe('');
+
+    page.setData({ rangeDraftStart: '2099-03-01', rangeDraftEnd: '2099-03-10' });
+    page.confirmRange();
+    await vi.waitFor(() => expect(mocks.listVotes).toHaveBeenCalledTimes(4));
+    expect(mocks.listVotes).toHaveBeenLastCalledWith({
+      scope: 2,
+      status: 1,
+      startDate: '2099-03-01',
+      endDate: '2099-03-10',
+      page: 1,
+      pageSize: 10,
+    });
+    expect(page.data.month).toBe('');
+    expect(page.data.startDate).toBe('2099-03-01');
+  });
+
+  it('非法范围拦截并提示；重置恢复默认进行中', async () => {
+    const page = await bootedPage();
+    page.onStatusChange({ detail: { value: '3' } });
+    await vi.waitFor(() => expect(mocks.listVotes).toHaveBeenCalledTimes(2));
+    expect(mocks.listVotes).toHaveBeenLastCalledWith({
+      scope: 2,
+      status: 2,
+      page: 1,
+      pageSize: 10,
+    });
+
+    page.setData({ rangeDraftStart: '2099-03-10', rangeDraftEnd: '2099-03-01' });
+    page.confirmRange();
+    expect(mocks.showToast).toHaveBeenCalledWith({
+      title: '开始日期不能晚于结束日期',
+      icon: 'none',
+    });
+
+    page.resetFilters();
+    await vi.waitFor(() => expect(mocks.listVotes).toHaveBeenCalledTimes(3));
+    expect(mocks.listVotes).toHaveBeenLastCalledWith({ scope: 0, page: 1, pageSize: 10 });
+    expect(page.data.statusIndex).toBe(1);
+    expect(page.data.emptyText).toBe('暂无进行中投票');
   });
 });
 

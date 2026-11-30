@@ -57,6 +57,7 @@ import type {
   RegistrationRow,
   TeamStats,
   VoteDetail,
+  VoteStatus,
   VoteSummary,
 } from '../types/api';
 import { errorMessage } from './api-errors';
@@ -714,6 +715,12 @@ export function reportContent(
 export interface VoteListQuery {
   /** 0-进行中（默认）；1-已结束（含已取消）；2-全部。 */
   scope?: number;
+  /** P-178 有效状态：0-进行中、1-已结束（含已过截止）、2-已取消；与 scope 取交集。 */
+  status?: VoteStatus;
+  /** P-178 按截止时间筛选；month 与 startDate/endDate 互斥。 */
+  month?: string;
+  startDate?: string;
+  endDate?: string;
   page: number;
   pageSize: number;
 }
@@ -722,7 +729,15 @@ export interface VoteListQuery {
 export function listVotes(query: VoteListQuery): Promise<Page<VoteSummary>> {
   return request<Page<VoteSummary>>(
     'GET',
-    `/votes${queryString({ scope: query.scope, page: query.page, pageSize: query.pageSize })}`,
+    `/votes${queryString({
+      scope: query.scope,
+      status: query.status,
+      month: query.month,
+      startDate: query.startDate,
+      endDate: query.endDate,
+      page: query.page,
+      pageSize: query.pageSize,
+    })}`,
   );
 }
 

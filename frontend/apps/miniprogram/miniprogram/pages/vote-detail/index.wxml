@@ -44,8 +44,7 @@
           <text class="muted small">截止 {{deadlineText}}</text>
           <text wx:if="{{countdownText}}" class="vote-hero__countdown">{{countdownText}}</text>
         </view>
-        <text class="muted small">{{choiceText}} · {{progressText}}（应投为当前正式球员数，纯展示）</text>
-        <text class="muted small">实名投票 · 分级可见：你只能看到各选项票数与自己的选择</text>
+        <text class="muted small">{{choiceText}} · {{progressText}}</text>
       </view>
 
       <view class="card vote-options">

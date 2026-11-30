@@ -7,6 +7,7 @@ import { buildMatchCard, type MatchCardView } from '../../utils/match-view';
 import { hasBackendPermission } from '../../utils/permissions';
 import { signup } from '../../utils/registration-writes';
 import { getPermissions, getPlayer, getUser, sessionReady } from '../../utils/session';
+import { voteVisible } from '../../utils/vote';
 
 let heroDetail: MatchDetail | null = null;
 let hasLoaded = false;
@@ -72,10 +73,16 @@ Page({
     // 等启动静默登录结束再加载，保证 myRegistration 与 CTA 使用当前身份。
     await sessionReady();
     const permissions = getPermissions();
-    // P-169：小程序首页只保留活动入口，账本与动态入口不在此展示。
+    // P-169：账本与动态入口不在此展示；P-181：投票入口从「我的」迁到活动下方。
+    const quickEntries: QuickEntryView[] = [
+      { icon: '🎉', title: '活动', url: '/pages/activity/index' },
+    ];
+    if (voteVisible(getUser(), permissions)) {
+      quickEntries.push({ icon: '🗳️', title: '投票', url: '/pages/votes/index' });
+    }
     this.setData({
       canEnterAdmin: hasBackendPermission(permissions),
-      quickEntries: [{ icon: '🎉', title: '活动', url: '/pages/activity/index' }],
+      quickEntries,
     });
     await this.load(true);
   },

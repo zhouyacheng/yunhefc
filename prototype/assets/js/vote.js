@@ -131,6 +131,11 @@
     const host = $('#vote-content');
     if (!host) return;
     let scope = 'ongoing';
+    // P-178：状态按有效状态筛选；月份与自定义时间按截止时间，二者互斥。
+    let statusFilter = 'ALL';
+    let monthFilter = '';
+    let startDateFilter = '';
+    let endDateFilter = '';
     let openId = Number(new URLSearchParams(location.search).get('id') || 0);
 
     function voteById(id) { return votes.find((v) => v.id === id) || null; }
@@ -139,6 +144,12 @@
       let list = votes.slice();
       if (scope === 'ongoing') list = list.filter((v) => effStatus(v) === 'ONGOING');
       if (scope === 'finished') list = list.filter((v) => effStatus(v) !== 'ONGOING');
+      if (statusFilter !== 'ALL') list = list.filter((v) => effStatus(v) === statusFilter);
+      if (monthFilter) list = list.filter((v) => v.deadline.slice(0, 7) === monthFilter);
+      if (startDateFilter && endDateFilter) {
+        list = list.filter((v) => v.deadline.slice(0, 10) >= startDateFilter
+          && v.deadline.slice(0, 10) <= endDateFilter);
+      }
       list.sort((a, b) => scope === 'ongoing'
         ? (a.deadline > b.deadline ? 1 : -1)
         : (a.createdAt < b.createdAt ? 1 : -1));
@@ -146,7 +157,7 @@
       return list.map((vote) => `
         <article class="card" style="padding:14px;margin-bottom:12px">
           <div class="between"><b>${esc(vote.title)}</b>${statusBadge(vote)}</div>
-          <p class="muted small" style="margin:6px 0">截止 ${esc(vote.deadline)} · ${vote.options.length} 个选项</p>
+          <p class="muted small" style="margin:6px 0">截止 ${esc(vote.deadline)} · 创建 ${esc(vote.createdAt)} · ${vote.options.length} 个选项</p>
           <div class="between">
             <span class="muted small">已投 ${votedCount(vote)} / 应投 ${eligibleCount()}${canView() ? ` · 我的投票：${myStateLabel(vote)}` : ''}</span>
             <button class="btn btn-primary btn-sm" data-open="${vote.id}">${effStatus(vote) === 'ONGOING' ? '去投票' : '看结果'}</button>
@@ -181,8 +192,7 @@
         <div class="card" style="padding:16px">
           <div class="between"><h2 style="margin:0">${esc(vote.title)}</h2>${statusBadge(vote)}</div>
           <p class="muted small" style="margin:8px 0">${esc(vote.description)}</p>
-          <p class="muted small">截止 ${esc(vote.deadline)} · ${vote.maxChoices === 1 ? '单选' : `最多选 ${vote.maxChoices} 项`} · 已投 ${votedCount(vote)} / 应投 ${eligibleCount()}（应投为当前正式球员数，纯展示）</p>
-          <p class="muted small">实名投票 · 分级可见：你只能看到各选项票数与自己的选择</p>
+          <p class="muted small">截止 ${esc(vote.deadline)} · ${vote.maxChoices === 1 ? '单选' : `最多选 ${vote.maxChoices} 项`} · 已投 ${votedCount(vote)} / 应投 ${eligibleCount()}</p>
           ${options}
           ${actions}
           ${isAdmin() ? '<div style="margin-top:12px"><a class="btn btn-ghost btn-sm" href="admin.html?section=votes">管理投票（B14）</a></div>' : ''}
@@ -294,10 +304,19 @@
     function render() {
       const vote = openId ? voteById(openId) : null;
       const isDetail = Boolean(vote);
-      const tabs = `
-        <div style="display:flex;gap:8px;margin-bottom:12px">
-          ${[['ongoing', '进行中'], ['finished', '已结束'], ['all', '全部']].map(([key, label]) =>
-            `<button class="tab ${scope === key ? 'active' : ''}" data-scope="${key}">${label}</button>`).join('')}
+      const filters = `
+        <div class="schedule-filters" style="margin-bottom:12px">
+          <label class="filter-field"><span>范围</span><select class="input input-sm" data-vote-filter="scope">
+            ${[['ongoing', '进行中'], ['finished', '已结束'], ['all', '全部']].map(([key, label]) =>
+              `<option value="${key}"${scope === key ? ' selected' : ''}>${label}</option>`).join('')}
+          </select></label>
+          <label class="filter-field"><span>状态</span><select class="input input-sm" data-vote-filter="status">
+            ${[['ALL', '全部'], ['ONGOING', '进行中'], ['CLOSED', '已结束'], ['CANCELLED', '已取消']].map(([key, label]) =>
+              `<option value="${key}"${statusFilter === key ? ' selected' : ''}>${label}</option>`).join('')}
+          </select></label>
+          <label class="filter-field"><span>月份</span><input class="input input-sm" type="month" data-vote-filter="month" value="${monthFilter}"></label>
+          <label class="filter-field"><span>自定义时间（起）</span><input class="input input-sm" type="date" data-vote-filter="startDate" value="${startDateFilter}"></label>
+          <label class="filter-field"><span>自定义时间（止）</span><input class="input input-sm" type="date" data-vote-filter="endDate" value="${endDateFilter}"></label>
         </div>`;
       host.innerHTML = `
         <div class="container section">
@@ -305,13 +324,53 @@
             ${isAdmin() ? '<button class="btn btn-primary btn-sm" data-create>发起投票</button>' : ''}</div>
         </div>
         <div class="container section">
-          ${canView() ? (isDetail ? detailHtml(vote) : tabs + listHtml()) : gateHtml()}
+          ${canView() ? (isDetail ? detailHtml(vote) : filters + listHtml()) : gateHtml()}
         </div>`;
-      $$('[data-scope]', host).forEach((button) => button.addEventListener('click', () => {
-        scope = button.dataset.scope;
-        openId = 0;
-        render();
-      }));
+      const scopeFilter = $('[data-vote-filter="scope"]', host);
+      if (scopeFilter) {
+        scopeFilter.addEventListener('change', () => {
+          scope = scopeFilter.value;
+          openId = 0;
+          render();
+        });
+      }
+      const statusSelect = $('[data-vote-filter="status"]', host);
+      if (statusSelect) {
+        statusSelect.addEventListener('change', () => {
+          statusFilter = statusSelect.value;
+          openId = 0;
+          render();
+        });
+      }
+      const monthInput = $('[data-vote-filter="month"]', host);
+      if (monthInput) {
+        monthInput.addEventListener('change', () => {
+          monthFilter = monthInput.value;
+          // 月份与自定义时间互斥：选择月份即清空日期范围。
+          startDateFilter = '';
+          endDateFilter = '';
+          openId = 0;
+          render();
+        });
+      }
+      const startInput = $('[data-vote-filter="startDate"]', host);
+      if (startInput) {
+        startInput.addEventListener('change', () => {
+          startDateFilter = startInput.value;
+          monthFilter = '';
+          openId = 0;
+          render();
+        });
+      }
+      const endInput = $('[data-vote-filter="endDate"]', host);
+      if (endInput) {
+        endInput.addEventListener('change', () => {
+          endDateFilter = endInput.value;
+          monthFilter = '';
+          openId = 0;
+          render();
+        });
+      }
       $$('[data-open]', host).forEach((button) => button.addEventListener('click', () => {
         openId = Number(button.dataset.open);
         render();

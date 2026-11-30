@@ -2,11 +2,17 @@
 import type { Page, VoteDetail, VoteSummary } from '@yunhefc/shared';
 
 import { api } from '../../api/client';
-import type { VoteScope } from './presentation';
+import type { VoteScope, VoteStatusFilter } from './presentation';
 
 export interface VoteListQuery {
   /** 0-进行中（默认）、1-已结束（含已取消）、2-全部。 */
   scope?: VoteScope;
+  /** P-178 有效状态：0-进行中、1-已结束（含已过截止）、2-已取消；与 scope 取交集。 */
+  status?: VoteStatusFilter;
+  /** P-178 按截止时间筛选；month 与 startDate/endDate 互斥。 */
+  month?: string;
+  startDate?: string;
+  endDate?: string;
   page?: number;
   pageSize?: number;
 }

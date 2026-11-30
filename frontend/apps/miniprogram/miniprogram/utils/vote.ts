@@ -1,6 +1,6 @@
 // M18 投票：权限门禁、状态文案与列表/详情派生态（05 §3.19、02 MP17）。
 // 三态文案镜像 frontend/packages/shared/src/vote.ts；徽标按 C 端三态口径（同 Web presentation.voteBadgeText），
-// 不用 B14 的「已结束（自动）」标注；范围分段为小程序本地口径。
+// 不用 B14 的「已结束（自动）」标注；筛选口径见 utils/vote-query.ts。
 // 小程序不依赖 workspace 包，保持同值。服务端仍是权威校验，这里只服务展示与入口可见性。
 import type { AuthUser, VoteDetail, VoteOptionView, VoteStatus, VoteSummary } from '../types/api';
 import { formatDateTime } from './datetime';
@@ -22,7 +22,7 @@ export function voteAccessState(
   return hasPermission(permissions, VOTE_VIEW_ANY) ? 'ok' : 'blocked';
 }
 
-/** MP07 入口可见性：仅登录的正式球员与管理员（P-175）。 */
+/** MP06 首页入口可见性：仅登录的正式球员与管理员（P-175、P-181）。 */
 export function voteVisible(
   user: AuthUser | null | undefined,
   permissions: readonly string[] | null | undefined,
@@ -72,30 +72,6 @@ export function voteBallotStateText(state: number): string {
   return VOTE_BALLOT_STATE_TEXT[state] ?? '—';
 }
 
-// ---- 范围分段（PQ-15） ----
-
-export type VoteScopeKey = 'ongoing' | 'finished' | 'all';
-
-export const VOTE_SCOPES: ReadonlyArray<{ key: VoteScopeKey; label: string }> = [
-  { key: 'ongoing', label: '进行中' },
-  { key: 'finished', label: '已结束' },
-  { key: 'all', label: '全部' },
-];
-
-export const DEFAULT_VOTE_SCOPE: VoteScopeKey = 'ongoing';
-
-export function isVoteScopeKey(value: unknown): value is VoteScopeKey {
-  return value === 'ongoing' || value === 'finished' || value === 'all';
-}
-
-/** VOT-01 scope：0-进行中（默认）、1-已结束（含已取消）、2-全部。 */
-export function voteScopeParam(key: VoteScopeKey): number {
-  if (key === 'finished') {
-    return 1;
-  }
-  return key === 'all' ? 2 : 0;
-}
-
 // ---- 列表卡 ----
 
 export interface VoteCardView {
@@ -104,6 +80,7 @@ export interface VoteCardView {
   statusText: string;
   statusTone: VoteStatusTone;
   deadlineText: string;
+  createdText: string;
   progressText: string;
   optionCountText: string;
   ballotState: number;
@@ -122,6 +99,7 @@ export function buildVoteCard(vote: VoteSummary): VoteCardView {
     statusText: voteStatusLabel(vote.status, vote.closed),
     statusTone: voteDisplayTone(vote.status, vote.closed),
     deadlineText: `截止 ${formatDateTime(vote.deadlineAt) || '—'}`,
+    createdText: `创建 ${formatDateTime(vote.createdAt) || '—'}`,
     progressText: `已投 ${vote.votedCount} / 应投 ${vote.eligibleCount}`,
     optionCountText: `${vote.optionCount} 个选项`,
     ballotState: vote.ballotState,

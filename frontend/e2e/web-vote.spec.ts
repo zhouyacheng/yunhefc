@@ -86,6 +86,7 @@ function voteSummary(overrides: Record<string, unknown> = {}) {
     balloted: false,
     ballotState: 0,
     ballotStateLabel: 'NOT_VOTED',
+    createdAt: '2026-11-26T21:00:00+08:00',
     ...overrides,
   };
 }
@@ -409,7 +410,7 @@ test('C15 外挂（无 vote:view:any）：仅正式球员与管理员可见', as
   expect(errors).toEqual([]);
 });
 
-test('C15 列表：范围分段、卡片三态与分页参数', async ({ page }) => {
+test('C15 列表：筛选栏、卡片三态与分页参数', async ({ page }) => {
   const errors = collectConsoleErrors(page);
   await mockSession(page);
   const state = defaultState();
@@ -437,7 +438,8 @@ test('C15 列表：范围分段、卡片三态与分页参数', async ({ page })
   await expect(autoClosed.getByRole('button', { name: '看结果' })).toBeVisible();
 
   // 已结束范围含已取消；本人投票三态展示。
-  await page.locator('.segmented button[data-scope="1"]').click();
+  const scopeSelect = page.getByLabel('投票范围');
+  await scopeSelect.selectOption('1');
   await expect(page).toHaveURL(/\/votes\?scope=1$/);
   await expect(page.locator('.vote-card')).toHaveCount(2);
   await expect(page.locator('.vote-card[data-vote-id="303"]')).toContainText('我的投票：已投');
@@ -446,11 +448,17 @@ test('C15 列表：范围分段、卡片三态与分页参数', async ({ page })
   await expect(page.locator('.vote-card[data-vote-id="304"] .status-tag')).toHaveText('已取消');
 
   // 全部范围；默认 scope=0 不写 URL。
-  await page.locator('.segmented button[data-scope="2"]').click();
+  await scopeSelect.selectOption('2');
   await expect(page).toHaveURL(/\/votes\?scope=2$/);
   await expect(page.locator('.vote-card')).toHaveCount(4);
-  await page.locator('.segmented button[data-scope="0"]').click();
+  await scopeSelect.selectOption('0');
   await expect(page).toHaveURL(/\/votes$/);
+
+  // P-178：状态筛选即改即生效（mock 只按范围切分，断言请求参数）；「全部」不携带 status。
+  await page.getByLabel('投票状态').selectOption('1');
+  await expect.poll(() => listQueries.at(-1)?.get('status')).toBe('1');
+  await page.getByLabel('投票状态').selectOption('');
+  await expect.poll(() => listQueries.at(-1)?.get('status')).toBeNull();
 
   // 分页白名单参数即改即生效。
   await page.getByLabel('投票每页条数').selectOption('20');
@@ -469,7 +477,7 @@ test('C15 详情：单选投票 → 改票 → 撤票全链路', async ({ page }
   await expect(page.getByTestId('vote-detail')).toContainText('下赛季球衣主色选哪个？');
   await expect(page.getByTestId('vote-countdown')).toContainText('距截止');
   await expect(page.getByTestId('vote-detail')).toContainText('已投 4 / 应投 12');
-  await expect(page.getByTestId('vote-detail')).toContainText('分级可见');
+  await expect(page.locator('.vote-option')).toHaveCount(3);
   await expect(page.locator('.vote-option[data-option-id="13"] img')).toBeVisible();
 
   // 投票：弹窗单选点选，提交经 VOT-03 整批替换。
@@ -733,6 +741,7 @@ test('C15 普通投票人：无管理入口，只见票数与本人选择', asyn
   await page.goto('/votes/301');
   await expect(page.getByTestId('vote-admin-entry')).toHaveCount(0);
   await expect(page.getByTestId('vote-detail')).not.toContainText('投票人明细');
-  await expect(page.getByTestId('vote-detail')).toContainText('你只能看到各选项票数与自己的选择');
+  await expect(page.locator('.vote-option')).toHaveCount(3);
+  await expect(page.locator('.vote-option').first()).toContainText('票');
   expect(errors).toEqual([]);
 });

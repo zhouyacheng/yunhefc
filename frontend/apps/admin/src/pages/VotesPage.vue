@@ -572,6 +572,9 @@ onBeforeUnmount(() => {
       <el-table-column label="截止时间" min-width="160">
         <template #default="{ row }">{{ formatDateTime(row.deadlineAt) }}</template>
       </el-table-column>
+      <el-table-column label="创建时间" min-width="160">
+        <template #default="{ row }">{{ formatDateTime(row.createdAt) }}</template>
+      </el-table-column>
       <el-table-column label="创建人" prop="createdByName" width="110" />
       <el-table-column label="操作" width="280" fixed="right">
         <template #default="{ row }">

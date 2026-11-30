@@ -682,6 +682,8 @@ export interface VoteSummary {
   /** P-176 三态：0-未投；1-已投；2-已撤。 */
   ballotState: number;
   ballotStateLabel: string;
+  /** P-179 创建时间：列表卡展示。 */
+  createdAt: string;
 }
 
 export interface VoteOptionView {

@@ -7,6 +7,7 @@ import com.yunhefc.common.api.PageResponse;
 import com.yunhefc.common.optimisticlock.VersionedWrite;
 import com.yunhefc.common.security.CurrentUser;
 import com.yunhefc.common.time.ShanghaiTime;
+import com.yunhefc.common.util.DateRanges;
 import com.yunhefc.contracts.player.PlayerReadPort;
 import com.yunhefc.contracts.player.PlayerSnapshot;
 import com.yunhefc.contracts.security.AuthPrincipal;
@@ -23,6 +24,7 @@ import com.yunhefc.vote.dto.VoteDtos.VoteAdminOptionView;
 import com.yunhefc.vote.dto.VoteDtos.VoteAdminSummary;
 import com.yunhefc.vote.dto.VoteDtos.VoteBallotRow;
 import com.yunhefc.vote.dto.VoteDtos.VoteDetail;
+import com.yunhefc.vote.dto.VoteDtos.VoteListQuery;
 import com.yunhefc.vote.dto.VoteDtos.VoteOptionView;
 import com.yunhefc.vote.dto.VoteDtos.VoteSummary;
 import com.yunhefc.vote.infrastructure.VoteBallotAggregateRow;
@@ -38,6 +40,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDateTime;
+import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -68,13 +71,15 @@ public class VoteQueryService {
     private final UserAccountReadPort userAccountReadPort;
 
     @Transactional(readOnly = true)
-    public PageResponse<VoteSummary> list(Integer scope, long page, long pageSize) {
-        VoteRules.requireScope(scope);
+    public PageResponse<VoteSummary> list(VoteListQuery query, long page, long pageSize) {
+        VoteRules.requireScope(query.scope());
+        VoteRules.requireStatusFilter(query.status());
         PageQuery pageQuery = PageQuery.of(page, pageSize);
         AuthPrincipal principal = CurrentUser.principal();
         LocalDateTime now = ShanghaiTime.now();
         Page<Vote> result = voteMapper.selectPage(
-                new Page<>(pageQuery.page(), pageQuery.pageSize()), pageWrapper(principal.teamId(), scope, now));
+                new Page<>(pageQuery.page(), pageQuery.pageSize()),
+                pageWrapper(principal.teamId(), query, now));
         List<Vote> votes = result.getRecords();
         if (votes.isEmpty()) {
             return PageResponse.of(List.of(), result.getTotal(), pageQuery.page(), pageQuery.pageSize());
@@ -101,7 +106,8 @@ public class VoteQueryService {
                             VoteRules.isClosed(vote, now),
                             state == BallotState.VOTED,
                             state.code(),
-                            state.label());
+                            state.label(),
+                            vote.getCreatedAt());
                 })
                 .toList();
         return PageResponse.of(items, result.getTotal(), pageQuery.page(), pageQuery.pageSize());
@@ -275,24 +281,65 @@ public class VoteQueryService {
                 row.getLastVotedAt());
     }
 
-    private LambdaQueryWrapper<Vote> pageWrapper(Long teamId, int scope, LocalDateTime now) {
+    private LambdaQueryWrapper<Vote> pageWrapper(Long teamId, VoteListQuery query, LocalDateTime now) {
         LambdaQueryWrapper<Vote> wrapper = new LambdaQueryWrapper<Vote>().eq(Vote::getTeamId, teamId);
-        if (scope == 0) {
-            wrapper.eq(Vote::getStatus, VoteStatus.ONGOING)
-                    .gt(Vote::getDeadlineAt, now)
-                    .orderByAsc(Vote::getDeadlineAt)
-                    .orderByAsc(Vote::getId);
+        applyScopeFilter(wrapper, query.scope(), now);
+        applyStatusFilter(wrapper, query.status(), now);
+        applyDeadlineFilter(wrapper, query.month(), query.startDate(), query.endDate());
+        if (query.scope() == 0) {
+            wrapper.orderByAsc(Vote::getDeadlineAt).orderByAsc(Vote::getId);
         } else {
-            if (scope == 1) {
-                // 已结束含已取消，以及定时任务尚未落库但已过截止时间的进行中。
-                wrapper.and(nested -> nested
-                        .ne(Vote::getStatus, VoteStatus.ONGOING)
-                        .or()
-                        .le(Vote::getDeadlineAt, now));
-            }
             wrapper.orderByDesc(Vote::getCreatedAt).orderByDesc(Vote::getId);
         }
         return wrapper;
+    }
+
+    /** scope：0-进行中（未过截止）；1-已结束含已取消，以及定时任务尚未落库但已过截止的进行中。 */
+    private static void applyScopeFilter(LambdaQueryWrapper<Vote> wrapper, int scope,
+                                         LocalDateTime now) {
+        if (scope == 0) {
+            wrapper.eq(Vote::getStatus, VoteStatus.ONGOING)
+                    .gt(Vote::getDeadlineAt, now);
+        } else if (scope == 1) {
+            wrapper.and(nested -> nested
+                    .ne(Vote::getStatus, VoteStatus.ONGOING)
+                    .or(overdue -> overdue
+                            .eq(Vote::getStatus, VoteStatus.ONGOING)
+                            .le(Vote::getDeadlineAt, now)));
+        }
+    }
+
+    /** P-178：状态按有效状态筛选，与 scope 取交集（读侧 closed 兜底同口径）。 */
+    private static void applyStatusFilter(LambdaQueryWrapper<Vote> wrapper, Integer status,
+                                          LocalDateTime now) {
+        if (status == null) {
+            return;
+        }
+        switch (VoteStatus.of(status)) {
+            case ONGOING -> wrapper.eq(Vote::getStatus, VoteStatus.ONGOING)
+                    .gt(Vote::getDeadlineAt, now);
+            case CLOSED -> wrapper.and(nested -> nested
+                    .eq(Vote::getStatus, VoteStatus.CLOSED)
+                    .or(overdue -> overdue
+                            .eq(Vote::getStatus, VoteStatus.ONGOING)
+                            .le(Vote::getDeadlineAt, now)));
+            case CANCELLED -> wrapper.eq(Vote::getStatus, VoteStatus.CANCELLED);
+        }
+    }
+
+    /** P-178：月份与自定义时间按截止时间过滤；前端互斥，同时提供时按交集处理。 */
+    private static void applyDeadlineFilter(LambdaQueryWrapper<Vote> wrapper, String month,
+                                            String startDate, String endDate) {
+        YearMonth monthRange = DateRanges.parseMonth(month);
+        if (monthRange != null) {
+            wrapper.ge(Vote::getDeadlineAt, monthRange.atDay(1).atStartOfDay())
+                    .lt(Vote::getDeadlineAt, monthRange.plusMonths(1).atDay(1).atStartOfDay());
+        }
+        DateRanges.Range dateRange = DateRanges.parse(startDate, endDate);
+        if (dateRange != null) {
+            wrapper.ge(Vote::getDeadlineAt, dateRange.startAt())
+                    .lt(Vote::getDeadlineAt, dateRange.endExclusiveAt());
+        }
     }
 
     /**

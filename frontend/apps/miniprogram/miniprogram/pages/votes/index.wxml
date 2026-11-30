@@ -1,3 +1,5 @@
+<import src="../../templates/filter-drawer.wxml" />
+
 <view class="container votes-page">
   <view wx:if="{{access === 'loading'}}" class="state">
     <van-loading size="20px">加载中…</van-loading>
@@ -19,14 +21,8 @@
   </view>
 
   <block wx:else>
-    <view class="segmented votes-scopes">
-      <view
-        wx:for="{{scopeOptions}}"
-        wx:key="key"
-        class="segmented__item {{scope === item.key ? 'segmented__item--active' : ''}}"
-        data-scope="{{item.key}}"
-        bindtap="selectScope"
-      >{{item.label}}</view>
+    <view class="votes-toolbar">
+      <template is="filter-trigger" />
     </view>
 
     <view wx:if="{{feed.loading && feed.items.length === 0}}" class="state">
@@ -56,7 +52,9 @@
             <text class="vote-card__title">{{item.title}}</text>
             <text class="status-pill status-pill--{{item.statusTone}}">{{item.statusText}}</text>
           </view>
-          <text class="muted small">{{item.deadlineText}} · {{item.optionCountText}}</text>
+          <text class="muted small">{{item.deadlineText}}</text>
+          <text class="muted small">{{item.createdText}}</text>
+          <text class="muted small">{{item.optionCountText}}</text>
           <view class="vote-card__foot">
             <text class="muted small">{{item.progressText}}</text>
             <text class="status-pill status-pill--{{item.ballotTone}}">{{item.ballotStateText}}</text>
@@ -76,3 +74,12 @@
     </block>
   </block>
 </view>
+<template
+  is="filter-drawer-popup"
+  data="{{filtersOpen: filtersOpen, statusVisible: true, statusOptions: statusOptions, statusIndex: statusIndex, month: month, monthDraft: monthPickerDraft, startDate: startDate, endDate: endDate, timeFilterMin: timeFilterMin, timeFilterMax: timeFilterMax}}"
+/>
+
+<template
+  is="time-range-popup"
+  data="{{rangeOpen: rangeOpen, rangeDraftStart: rangeDraftStart, rangeDraftEnd: rangeDraftEnd, timeFilterMin: timeFilterMin, timeFilterMax: timeFilterMax}}"
+/>

@@ -628,11 +628,11 @@ class VoteIT extends ActivityITSupport {
                 .andExpect(status().isOk()).andReturn(), "$.data.id");
         Long near = jsonLong(createVote(admin, voteJson("排序-近", 1))
                 .andExpect(status().isOk()).andReturn(), "$.data.id");
-        // 进行中的两张改为不同 deadline 验证升序。
+        // 进行中的两张改为固定 deadline，既验证升序也验证月份/自定义时间筛选（P-178）。
         jdbc.update("UPDATE vote SET deadline_at = ? WHERE id = ?",
-                ShanghaiTime.now().plusDays(2), near);
+                LocalDateTime.of(2099, 3, 25, 20, 0), far);
         jdbc.update("UPDATE vote SET deadline_at = ? WHERE id = ?",
-                ShanghaiTime.now().plusDays(20), far);
+                LocalDateTime.of(2099, 3, 5, 20, 0), near);
         Long cancelled = jsonLong(createVote(admin, voteJson("排序-取消", 1))
                 .andExpect(status().isOk()).andReturn(), "$.data.id");
         mockMvc.perform(post("/api/v1/b/votes/" + cancelled + "/cancel")
@@ -641,17 +641,66 @@ class VoteIT extends ActivityITSupport {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"version\":0}"))
                 .andExpect(status().isOk());
+        // 进行中但已过截止：读侧按有效状态归入「已结束」。
+        Long overdue = jsonLong(createVote(admin, voteJson("排序-过期", 1))
+                .andExpect(status().isOk()).andReturn(), "$.data.id");
+        jdbc.update("UPDATE vote SET deadline_at = ? WHERE id = ?",
+                ShanghaiTime.now().minusDays(1), overdue);
 
         mockMvc.perform(get("/api/v1/c/votes").cookie(player))
                 .andExpect(jsonPath("$.data.items.length()").value(2))
                 .andExpect(jsonPath("$.data.items[0].id").value(near))
-                .andExpect(jsonPath("$.data.items[1].id").value(far));
+                .andExpect(jsonPath("$.data.items[1].id").value(far))
+                .andExpect(jsonPath("$.data.items[0].createdAt").exists());
         mockMvc.perform(get("/api/v1/c/votes").param("scope", "1").cookie(player))
+                .andExpect(jsonPath("$.data.total").value(2))
+                .andExpect(jsonPath("$.data.items[0].id").value(overdue))
+                .andExpect(jsonPath("$.data.items[1].id").value(cancelled))
+                .andExpect(jsonPath("$.data.items[0].closed").value(true));
+        mockMvc.perform(get("/api/v1/c/votes").param("scope", "2").cookie(player))
+                .andExpect(jsonPath("$.data.total").value(4));
+
+        // P-178：状态按有效状态筛选，与范围取交集。
+        mockMvc.perform(get("/api/v1/c/votes").param("scope", "2").param("status", "0")
+                        .cookie(player))
+                .andExpect(jsonPath("$.data.total").value(2))
+                .andExpect(jsonPath("$.data.items[0].id").value(near));
+        mockMvc.perform(get("/api/v1/c/votes").param("scope", "2").param("status", "1")
+                        .cookie(player))
+                .andExpect(jsonPath("$.data.total").value(1))
+                .andExpect(jsonPath("$.data.items[0].id").value(overdue));
+        mockMvc.perform(get("/api/v1/c/votes").param("scope", "2").param("status", "2")
+                        .cookie(player))
                 .andExpect(jsonPath("$.data.total").value(1))
                 .andExpect(jsonPath("$.data.items[0].id").value(cancelled));
-        mockMvc.perform(get("/api/v1/c/votes").param("scope", "2").cookie(player))
-                .andExpect(jsonPath("$.data.total").value(3));
+        mockMvc.perform(get("/api/v1/c/votes").param("scope", "1").param("status", "1")
+                        .cookie(player))
+                .andExpect(jsonPath("$.data.total").value(1))
+                .andExpect(jsonPath("$.data.items[0].id").value(overdue));
+
+        // P-178：月份与自定义时间按截止时间过滤。
+        mockMvc.perform(get("/api/v1/c/votes").param("scope", "2").param("month", "2099-03")
+                        .cookie(player))
+                .andExpect(jsonPath("$.data.total").value(2));
+        mockMvc.perform(get("/api/v1/c/votes").param("scope", "2").param("month", "2099-04")
+                        .cookie(player))
+                .andExpect(jsonPath("$.data.total").value(0));
+        mockMvc.perform(get("/api/v1/c/votes").param("scope", "2")
+                        .param("startDate", "2099-03-01").param("endDate", "2099-03-10")
+                        .cookie(player))
+                .andExpect(jsonPath("$.data.total").value(1))
+                .andExpect(jsonPath("$.data.items[0].id").value(near));
+
         mockMvc.perform(get("/api/v1/c/votes").param("scope", "9").cookie(player))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(40001));
+        mockMvc.perform(get("/api/v1/c/votes").param("status", "9").cookie(player))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(40001));
+        mockMvc.perform(get("/api/v1/c/votes").param("month", "2026-13").cookie(player))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(40001));
+        mockMvc.perform(get("/api/v1/c/votes").param("startDate", "2099-03-01").cookie(player))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value(40001));
         mockMvc.perform(get("/api/v1/c/votes").param("pageSize", "7").cookie(player))

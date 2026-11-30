@@ -22,6 +22,15 @@ public final class VoteDtos {
     }
 
     /** VOT-01 列表卡：不含 description 与 options 明细（05 §4）。 */
+    /** VOT-01 C 端筛选（P-178）：状态与时间条件与 scope 取交集。 */
+    public record VoteListQuery(
+            Integer scope,
+            Integer status,
+            String month,
+            String startDate,
+            String endDate) {
+    }
+
     public record VoteSummary(
             Long id,
             String title,
@@ -35,7 +44,8 @@ public final class VoteDtos {
             boolean closed,
             boolean balloted,
             int ballotState,
-            String ballotStateLabel) {
+            String ballotStateLabel,
+            LocalDateTime createdAt) {
     }
 
     /** VOT-05 行选项（P-177）：B14 改文字按 id 全量回传 VOT-07 的取数源；不含票数与 share。 */

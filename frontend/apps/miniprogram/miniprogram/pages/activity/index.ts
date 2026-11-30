@@ -34,7 +34,6 @@ const PAGE_SIZE = 10;
 
 let feed: PagedFeed<ActivityCardView> | null = null;
 let unloading = false;
-let lastError = '';
 const activities = subscribe('activities');
 
 function emptyTextOf(scope: ActivityFilters['scope']): string {
@@ -90,15 +89,12 @@ Page({
           items: result.items.map((item) => buildActivityCard(item, Date.now())),
         };
       },
+      // 已有列表时刷新失败的 toast 去重由 paged-feed 统一保证；首屏失败由空态展示 error。
       onChange: (state) => {
         if (unloading) {
           return;
         }
         this.setData({ feed: state });
-        if (state.error && state.error !== lastError && state.items.length > 0) {
-          wx.showToast({ title: state.error, icon: 'none' });
-        }
-        lastError = state.error;
       },
     });
     void feed.load();

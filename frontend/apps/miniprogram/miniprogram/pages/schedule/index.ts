@@ -43,7 +43,6 @@ type ScheduleFormExtras = Partial<{
 let feed: PagedFeed<MatchCardView> | null = null;
 let unloading = false;
 let autoTimer: ReturnType<typeof setTimeout> | undefined;
-let lastError = '';
 /** 最近一次失败请求的语义，决定页脚重试是重载第 1 页还是续拉下一页。 */
 let lastAction: 'reload' | 'more' = 'reload';
 
@@ -97,16 +96,12 @@ Page({
         });
         return { ...result, items: result.items.map(buildMatchCard) };
       },
+      // 已有列表时刷新失败的 toast 去重由 paged-feed 统一保证；首屏失败由空态展示 error。
       onChange: (state) => {
         if (unloading) {
           return;
         }
         this.setData({ feed: state });
-        // 已有列表时刷新失败只 toast；首屏失败由空态展示 error。
-        if (state.error && state.error !== lastError && state.items.length > 0) {
-          wx.showToast({ title: state.error, icon: 'none' });
-        }
-        lastError = state.error;
       },
     });
     void feed.load();

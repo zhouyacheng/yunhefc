@@ -294,13 +294,11 @@ onUnmounted(() => {
         </p>
         <p class="muted small">
           截止 {{ formatDateTime(detail.deadlineAt) }} · {{ voteChoiceText(detail.maxChoices) }} ·
-          已投 {{ detail.votedCount }} / 应投
-          {{ detail.eligibleCount }}（应投为当前正式球员数，纯展示）
+          已投 {{ detail.votedCount }} / 应投 {{ detail.eligibleCount }}
         </p>
         <p v-if="countdown" class="vote-countdown" data-testid="vote-countdown">
           距截止 {{ countdown }}
         </p>
-        <p class="muted small">实名投票 · 分级可见：你只能看到各选项票数与自己的选择</p>
 
         <div
           v-for="(option, index) in detail.options"

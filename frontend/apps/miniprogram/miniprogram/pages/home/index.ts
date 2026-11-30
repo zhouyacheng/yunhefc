@@ -1,41 +1,25 @@
-import type { MatchDetail } from '../../types/api';
+import type { MatchDetail, MatchSummary } from '../../types/api';
 import { adminEntryUrl } from '../../utils/admin-entry';
 import { fetchMatchDetail, issueAdminTicket, listRecentMatches } from '../../utils/api-client';
+import { createGuardedLoads, type GuardedLoads } from '../../utils/guarded-load';
 import { buildHero, type HeroView } from '../../utils/home-view';
 import { buildMatchCard, type MatchCardView } from '../../utils/match-view';
 import { hasBackendPermission } from '../../utils/permissions';
 import { signup } from '../../utils/registration-writes';
 import { getPermissions, getPlayer, getUser, sessionReady } from '../../utils/session';
+import { voteVisible } from '../../utils/vote';
 
-let requestSeq = 0;
 let heroDetail: MatchDetail | null = null;
 let hasLoaded = false;
-let ctaTimer: ReturnType<typeof setInterval> | undefined;
 
 function heroView(detail: MatchDetail, now: number): HeroView {
   return buildHero(detail, getUser(), getPlayer(), getPermissions(), now);
-}
-
-interface TimerPage {
-  syncCta: () => void;
 }
 
 interface QuickEntryView {
   icon: string;
   title: string;
   url: string;
-}
-
-function stopTimer(): void {
-  if (ctaTimer !== undefined) {
-    clearInterval(ctaTimer);
-    ctaTimer = undefined;
-  }
-}
-
-function startTimer(page: TimerPage): void {
-  stopTimer();
-  ctaTimer = setInterval(() => page.syncCta(), 30_000);
 }
 
 Page({
@@ -50,18 +34,32 @@ Page({
     adminBusy: false,
   },
 
+  /** 主加载 + 30 秒 CTA 周期共用的代次登记表；随页面实例回收。 */
+  loadRegistry: null as GuardedLoads | null,
+
+  guardedLoads(): GuardedLoads {
+    if (!this.loadRegistry) {
+      this.loadRegistry = createGuardedLoads((patch) => this.setData(patch));
+    }
+    return this.loadRegistry;
+  },
+
+  onLoad() {
+    // CTA 截止随时间漂移：30 秒同步一次，由 show/hide/dispose 统一管生命周期。
+    this.guardedLoads().every(30_000, () => this.syncCta());
+  },
+
   onShow() {
     void this.bootstrap();
-    startTimer(this);
+    this.guardedLoads().show();
   },
 
   onHide() {
-    stopTimer();
+    this.guardedLoads().hide();
   },
 
   onUnload() {
-    stopTimer();
-    requestSeq += 1;
+    this.guardedLoads().dispose();
     heroDetail = null;
     hasLoaded = false;
   },
@@ -75,58 +73,55 @@ Page({
     // 等启动静默登录结束再加载，保证 myRegistration 与 CTA 使用当前身份。
     await sessionReady();
     const permissions = getPermissions();
-    // P-169：小程序首页只保留活动入口，账本与动态入口不在此展示。
+    // P-169：账本与动态入口不在此展示；P-181：投票入口从「我的」迁到活动下方。
+    const quickEntries: QuickEntryView[] = [
+      { icon: '🎉', title: '活动', url: '/pages/activity/index' },
+    ];
+    if (voteVisible(getUser(), permissions)) {
+      quickEntries.push({ icon: '🗳️', title: '投票', url: '/pages/votes/index' });
+    }
     this.setData({
       canEnterAdmin: hasBackendPermission(permissions),
-      quickEntries: [{ icon: '🎉', title: '活动', url: '/pages/activity/index' }],
+      quickEntries,
     });
     await this.load(true);
   },
 
   async load(silent: boolean) {
-    const seq = ++requestSeq;
-    if (!silent) {
-      this.setData({ loading: true, error: '' });
-    }
-    try {
-      const page = await listRecentMatches();
-      if (seq !== requestSeq) {
-        return;
-      }
-      const [first] = page.items;
-      const recent = page.items.filter((match) => match.id !== first?.id).slice(0, 3);
-      if (!first) {
-        heroDetail = null;
+    await this.guardedLoads().run({
+      key: '',
+      errorText: '加载失败，请稍后重试',
+      // 静默刷新保留旧内容,不把整页打回 loading 骨架。
+      begin: () => (silent ? { loading: this.data.loading, error: this.data.error } : {}),
+      fetch: async () => {
+        const page = await listRecentMatches();
+        const [first] = page.items;
+        const recent = page.items.filter((match) => match.id !== first?.id).slice(0, 3);
+        if (!first) {
+          return { hero: null as MatchDetail | null, recent: [] as MatchSummary[] };
+        }
+        const detail = await fetchMatchDetail(first.id);
+        return { hero: detail, recent };
+      },
+      map: (result) => {
+        heroDetail = result.hero;
         hasLoaded = true;
-        this.setData({ hero: null, recent: [], loading: false, error: '' });
-        return;
-      }
-
-      const detail = await fetchMatchDetail(first.id);
-      if (seq !== requestSeq) {
-        return;
-      }
-      heroDetail = detail;
-      hasLoaded = true;
-      this.setData({
-        hero: heroView(detail, Date.now()),
-        recent: recent.map(buildMatchCard),
-        loading: false,
-        error: '',
-      });
-    } catch (error) {
-      if (seq !== requestSeq) {
-        return;
-      }
-      const message = (error as Error).message || '加载失败，请稍后重试';
-      if (silent && hasLoaded) {
-        wx.showToast({ title: message, icon: 'none' });
-        this.setData({ loading: false });
-        return;
-      }
-      heroDetail = null;
-      this.setData({ loading: false, error: message, hero: null, recent: [] });
-    }
+        const now = Date.now();
+        return {
+          hero: result.hero ? heroView(result.hero, now) : null,
+          recent: result.recent.map(buildMatchCard),
+          error: '',
+        };
+      },
+      fail: (_error, message) => {
+        if (silent && hasLoaded) {
+          wx.showToast({ title: message, icon: 'none' });
+          return {};
+        }
+        heroDetail = null;
+        return { error: message, hero: null, recent: [] };
+      },
+    });
   },
 
   syncCta() {

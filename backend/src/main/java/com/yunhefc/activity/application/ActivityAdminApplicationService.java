@@ -26,10 +26,13 @@ import com.yunhefc.audit.application.AuditRecorder;
 import com.yunhefc.common.api.PageResponse;
 import com.yunhefc.common.error.BusinessException;
 import com.yunhefc.common.error.ErrorCode;
+import com.yunhefc.common.optimisticlock.VersionedWrite;
 import com.yunhefc.common.security.CurrentUser;
 import com.yunhefc.common.time.ShanghaiTime;
 import com.yunhefc.common.util.DateRanges;
 import com.yunhefc.common.util.LikePattern;
+import com.yunhefc.contracts.messaging.ActivityCancelledEvent;
+import com.yunhefc.contracts.messaging.ActivityCreatedEvent;
 import com.yunhefc.contracts.messaging.EventTypes;
 import com.yunhefc.contracts.security.AuthPrincipal;
 import com.yunhefc.infra.outbox.OutboxService;
@@ -48,6 +51,7 @@ import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 /**
@@ -60,6 +64,8 @@ public class ActivityAdminApplicationService {
     private static final Logger log = LoggerFactory.getLogger(ActivityAdminApplicationService.class);
     private static final ImagePolicy ACTIVITY_IMAGE_POLICY =
             new ImagePolicy("activity", 5_242_880L, "图片不能超过 5MB");
+    private static final VersionedWrite<TeamActivity> ACTIVITIES =
+            VersionedWrite.of("活动", TeamActivity::getVersion);
 
     private final TeamActivityMapper teamActivityMapper;
     private final ActivitySignupMapper activitySignupMapper;
@@ -141,11 +147,9 @@ public class ActivityAdminApplicationService {
         auditRecorder.recordCurrent("ACTIVITY_CREATE", "ACTIVITY", activity.getId(),
                 null, ActivityAuditSnapshot.of(activity, imageRepository.keys(activity.getId())));
         outboxService.append(activity.getTeamId(), "ACTIVITY", activity.getId(),
-                EventTypes.ACTIVITY_CREATED, Map.of(
-                        "activityId", activity.getId(),
-                        "activityTitle", activity.getTitle(),
-                        "startAt", activity.getStartAt(),
-                        "location", activity.getLocation()));
+                EventTypes.ACTIVITY_CREATED,
+                new ActivityCreatedEvent(activity.getId(), activity.getTitle(),
+                        activity.getStartAt(), activity.getLocation()));
         log.info("activity created, activityId={}, teamId={}", activity.getId(), activity.getTeamId());
         return toAdmin(activity, 0, imageRepository.keys(activity.getId()));
     }
@@ -154,10 +158,8 @@ public class ActivityAdminApplicationService {
     public ActivityAdmin update(Long activityId, ActivityUpdateRequest request) {
         rejectUnknownFields(request);
         Long teamId = CurrentUser.principal().teamId();
-        TeamActivity activity = requireActivityForUpdate(teamId, activityId);
-        if (!request.getVersion().equals(activity.getVersion())) {
-            throw versionConflict(activity.getVersion());
-        }
+        TeamActivity activity = ACTIVITIES.locked(
+                requireActivityForUpdate(teamId, activityId), request.getVersion());
         // 只有调低上限需要与报名「计数+写入」串行；调高不可能违反 count<=capacity。
         boolean capacityShrink = request.hasCapacity() && request.getCapacity() != null
                 && (activity.getCapacity() == null
@@ -173,10 +175,10 @@ public class ActivityAdminApplicationService {
         Map<String, Object> before = ActivityAuditSnapshot.of(activity, imageRepository.keys(activityId));
         applyChanges(activity, request);
 
-        int updated = teamActivityMapper.update(null, new LambdaUpdateWrapper<TeamActivity>()
+        int updated = teamActivityMapper.update(null,
+                VersionedWrite.bumpVersion(TeamActivity::getVersion, request.getVersion())
                 .eq(TeamActivity::getId, activityId)
                 .eq(TeamActivity::getTeamId, teamId)
-                .eq(TeamActivity::getVersion, request.getVersion())
                 .set(TeamActivity::getTitle, activity.getTitle())
                 .set(TeamActivity::getType, activity.getType())
                 .set(TeamActivity::getStartAt, activity.getStartAt())
@@ -186,8 +188,7 @@ public class ActivityAdminApplicationService {
                 .set(TeamActivity::isFamilyAllowed, activity.isFamilyAllowed())
                 .set(TeamActivity::getCostPerPerson, activity.getCostPerPerson())
                 .set(TeamActivity::getLocation, activity.getLocation())
-                .set(TeamActivity::getDescription, activity.getDescription())
-                .set(TeamActivity::getVersion, activity.getVersion() + 1));
+                .set(TeamActivity::getDescription, activity.getDescription()));
         TeamActivity saved = reloadAfterWrite(updated, teamId, activityId, null);
         if (request.hasLocationImageKeys()) {
             imageRepository.replace(activityId, request.getLocationImageKeys());
@@ -206,11 +207,9 @@ public class ActivityAdminApplicationService {
         String reason = target == ActivityStatus.CANCELLED
                 ? optionalText(request.reason())
                 : null;
-        TeamActivity activity = requireActivityForUpdate(principal.teamId(), activityId);
-        ActivityStatusMachine.requireTransition(activity.getStatus(), target);
-        if (!request.version().equals(activity.getVersion())) {
-            throw versionConflict(activity.getVersion());
-        }
+        TeamActivity activity = ACTIVITIES.locked(
+                requireActivityForUpdate(principal.teamId(), activityId), request.version(),
+                current -> ActivityStatusMachine.requireTransition(current.getStatus(), target));
         // 取消与报名串行化：取消提交后不得再写入有效报名，避免漏发取消通知。
         if (target == ActivityStatus.CANCELLED) {
             signupLock.acquire(activityId);
@@ -218,13 +217,12 @@ public class ActivityAdminApplicationService {
         List<String> imageKeys = imageRepository.keys(activityId);
         Map<String, Object> before = ActivityAuditSnapshot.of(activity, imageKeys);
 
-        LambdaUpdateWrapper<TeamActivity> update = new LambdaUpdateWrapper<TeamActivity>()
+        LambdaUpdateWrapper<TeamActivity> update =
+                VersionedWrite.bumpVersion(TeamActivity::getVersion, request.version())
                 .eq(TeamActivity::getId, activityId)
                 .eq(TeamActivity::getTeamId, principal.teamId())
-                .eq(TeamActivity::getVersion, request.version())
                 .eq(TeamActivity::getStatus, activity.getStatus())
-                .set(TeamActivity::getStatus, target)
-                .set(TeamActivity::getVersion, activity.getVersion() + 1);
+                .set(TeamActivity::getStatus, target);
         if (target == ActivityStatus.CANCELLED) {
             update.set(TeamActivity::getCancelReason, reason);
         }
@@ -233,14 +231,9 @@ public class ActivityAdminApplicationService {
         auditRecorder.recordCurrent("ACTIVITY_STATUS_CHANGE", "ACTIVITY", activityId,
                 before, ActivityAuditSnapshot.of(saved, imageKeys));
         if (target == ActivityStatus.CANCELLED) {
-            Map<String, Object> payload = new LinkedHashMap<>();
-            payload.put("activityId", activityId);
-            payload.put("activityTitle", saved.getTitle());
-            if (saved.getCancelReason() != null) {
-                payload.put("reason", saved.getCancelReason());
-            }
             outboxService.append(saved.getTeamId(), "ACTIVITY", activityId,
-                    EventTypes.ACTIVITY_CANCELLED, payload);
+                    EventTypes.ACTIVITY_CANCELLED,
+                    new ActivityCancelledEvent(activityId, saved.getTitle(), saved.getCancelReason()));
         }
         log.info("activity status changed, activityId={}, from={}, to={}",
                 activityId, before.get("status"), target.code());
@@ -354,17 +347,13 @@ public class ActivityAdminApplicationService {
      */
     private TeamActivity reloadAfterWrite(int updated, Long teamId, Long activityId,
                                           ActivityStatus target) {
-        TeamActivity current = teamActivityMapper.selectByIdForUpdate(activityId, teamId);
-        if (current == null) {
-            throw new BusinessException(ErrorCode.NOT_FOUND, "活动不存在");
+        Supplier<TeamActivity> reload =
+                () -> teamActivityMapper.selectByIdForUpdate(activityId, teamId);
+        if (target == null) {
+            return ACTIVITIES.afterUpdate(updated, reload);
         }
-        if (updated == 0) {
-            if (target != null) {
-                ActivityStatusMachine.requireTransition(current.getStatus(), target);
-            }
-            throw versionConflict(current.getVersion());
-        }
-        return current;
+        return ACTIVITIES.afterUpdate(updated, reload,
+                current -> ActivityStatusMachine.requireTransition(current.getStatus(), target));
     }
 
     private TeamActivity requireActivity(Long teamId, Long activityId) {
@@ -457,10 +446,5 @@ public class ActivityAdminApplicationService {
 
     private String optionalText(String value) {
         return ActivityQueryParsing.normalize(value);
-    }
-
-    private BusinessException versionConflict(int currentVersion) {
-        return new BusinessException(ErrorCode.VERSION_CONFLICT, "活动已被他人修改，请刷新后重试",
-                Map.of("currentVersion", currentVersion));
     }
 }

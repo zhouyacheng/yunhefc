@@ -1,10 +1,8 @@
 package com.yunhefc.ledger.application;
 
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.yunhefc.audit.application.AuditRecorder;
 import com.yunhefc.common.api.PageResponse;
-import com.yunhefc.common.error.BusinessException;
-import com.yunhefc.common.error.ErrorCode;
+import com.yunhefc.common.optimisticlock.VersionedWrite;
 import com.yunhefc.common.security.CurrentUser;
 import com.yunhefc.contracts.security.AuthPrincipal;
 import com.yunhefc.ledger.domain.LedgerCategory;
@@ -36,6 +34,9 @@ import java.util.Map;
 @Service
 @RequiredArgsConstructor
 public class LedgerAdminApplicationService {
+
+    private static final VersionedWrite<LedgerEntry> ENTRIES =
+            VersionedWrite.of("流水", LedgerEntry::getVersion);
 
     private final LedgerApplicationService ledgerService;
     private final TeamLedgerEntryMapper entryMapper;
@@ -92,13 +93,7 @@ public class LedgerAdminApplicationService {
         request.rejectUnknownFields();
         Long teamId = CurrentUser.principal().teamId();
         LedgerEntryKey key = new LedgerEntryKey(entryId, teamId);
-        LedgerEntry entry = entryMapper.selectByIdForUpdate(key);
-        if (entry == null) {
-            throw new BusinessException(ErrorCode.NOT_FOUND, "流水不存在");
-        }
-        if (!request.getVersion().equals(entry.getVersion())) {
-            throw guards.versionConflict(entry.getVersion());
-        }
+        LedgerEntry entry = ENTRIES.locked(entryMapper.selectByIdForUpdate(key), request.getVersion());
 
         LedgerType type = request.getType() == null ? entry.getType() : requireType(request.getType());
         Long categoryId = request.getCategoryId() == null
@@ -146,21 +141,17 @@ public class LedgerAdminApplicationService {
         entry.setPlayerId(playerId);
         entry.setActivityId(activityId);
 
-        int updated = entryMapper.update(null, new LambdaUpdateWrapper<LedgerEntry>()
+        int updated = entryMapper.update(null, VersionedWrite.bumpVersion(LedgerEntry::getVersion, currentVersion)
                 .eq(LedgerEntry::getId, entryId)
                 .eq(LedgerEntry::getTeamId, teamId)
-                .eq(LedgerEntry::getVersion, currentVersion)
                 .set(LedgerEntry::getType, type)
                 .set(LedgerEntry::getCategoryId, categoryId)
                 .set(LedgerEntry::getAmount, amount)
                 .set(LedgerEntry::getDescription, description)
                 .set(LedgerEntry::getOccurredAt, occurredAt)
                 .set(LedgerEntry::getPlayerId, playerId)
-                .set(LedgerEntry::getActivityId, activityId)
-                .set(LedgerEntry::getVersion, currentVersion + 1));
-        if (updated == 0) {
-            throwNotFoundOrVersionConflict(key);
-        }
+                .set(LedgerEntry::getActivityId, activityId));
+        ENTRIES.requireUpdated(updated, () -> entryMapper.selectByIdForUpdate(key));
         entry.setVersion(currentVersion + 1);
         auditRecorder.recordCurrent("LEDGER_UPDATE", "LEDGER_ENTRY", entryId,
                 before, LedgerAuditSnapshot.of(entry));
@@ -171,17 +162,10 @@ public class LedgerAdminApplicationService {
     public LedgerDeletedResult delete(Long entryId, LedgerDeleteRequest request) {
         Long teamId = CurrentUser.principal().teamId();
         LedgerEntryKey key = new LedgerEntryKey(entryId, teamId);
-        LedgerEntry entry = entryMapper.selectByIdForUpdate(key);
-        if (entry == null) {
-            throw new BusinessException(ErrorCode.NOT_FOUND, "流水不存在");
-        }
-        if (!request.version().equals(entry.getVersion())) {
-            throw guards.versionConflict(entry.getVersion());
-        }
+        LedgerEntry entry = ENTRIES.locked(entryMapper.selectByIdForUpdate(key), request.version());
         Map<String, Object> before = LedgerAuditSnapshot.of(entry);
-        if (entryMapper.logicalDelete(key, request.version()) == 0) {
-            throwNotFoundOrVersionConflict(key);
-        }
+        ENTRIES.requireUpdated(entryMapper.logicalDelete(key, request.version()),
+                () -> entryMapper.selectByIdForUpdate(key));
         auditRecorder.recordCurrent("LEDGER_DELETE", "LEDGER_ENTRY", entryId, before, null);
         return new LedgerDeletedResult(true);
     }
@@ -192,16 +176,5 @@ public class LedgerAdminApplicationService {
             throw LedgerRules.invalid("type", "收支方向不能为空");
         }
         return type;
-    }
-
-    /**
-     * 0 行更新后重新读取当前版本；行已消失时返回 404，否则返回 40901。
-     */
-    private void throwNotFoundOrVersionConflict(LedgerEntryKey key) {
-        LedgerEntry current = entryMapper.selectByIdForUpdate(key);
-        if (current == null) {
-            throw new BusinessException(ErrorCode.NOT_FOUND, "流水不存在");
-        }
-        throw guards.versionConflict(current.getVersion());
     }
 }

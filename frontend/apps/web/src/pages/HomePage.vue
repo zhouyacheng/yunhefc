@@ -214,7 +214,6 @@ onUnmounted(() => {
           <div class="home-hero__copy">
             <p class="eyebrow">YUNHE FC · 2026</p>
             <h1>云河FC</h1>
-            <p>一支球队的运营台，也是一群人的比赛日记</p>
             <div class="home-hero__actions">
               <RouterLink to="/matches">
                 <Button type="primary">查看比赛</Button>

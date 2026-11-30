@@ -85,4 +85,33 @@ describe('MP06 首页入口', () => {
       { icon: '🎉', title: '活动', url: '/pages/activity/index' },
     ]);
   });
+
+  it('正式球员在活动下方追加投票入口；待审核不展示（P-181）', async () => {
+    const user = {
+      id: 7,
+      name: '张三',
+      phoneMasked: '139****0000',
+      status: 1,
+      statusLabel: 'ACTIVE',
+      roles: ['PLAYER'],
+      createdAt: '2026-11-01T10:00:00+08:00',
+      wechatBound: true,
+    };
+    mocks.getUser.mockReturnValue(user);
+    mocks.getPermissions.mockReturnValue(['vote:view:any']);
+
+    const page = pageInstance();
+    await page.bootstrap();
+    expect(page.data.quickEntries).toEqual([
+      { icon: '🎉', title: '活动', url: '/pages/activity/index' },
+      { icon: '🗳️', title: '投票', url: '/pages/votes/index' },
+    ]);
+
+    mocks.getUser.mockReturnValue({ ...user, status: 0 });
+    const pending = pageInstance();
+    await pending.bootstrap();
+    expect(pending.data.quickEntries).toEqual([
+      { icon: '🎉', title: '活动', url: '/pages/activity/index' },
+    ]);
+  });
 });

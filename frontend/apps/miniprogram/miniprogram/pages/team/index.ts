@@ -1,12 +1,11 @@
 import { fetchTeamStats, listMatchSeasons, listTeamPlayers } from '../../utils/api-client';
+import { createGuardedLoads, type GuardedLoads } from '../../utils/guarded-load';
 import { currentSeason, mergeSeasonOptions } from '../../utils/season';
 import { buildTeamGroups, type TeamGroupView } from '../../utils/team-view';
 
 interface PickerEvent {
   detail: { value: string };
 }
-
-let requestSeq = 0;
 
 Page({
   data: {
@@ -15,6 +14,16 @@ Page({
     groups: [] as TeamGroupView[],
     loading: true,
     error: '',
+  },
+
+  /** 名单/统计主加载的代次登记表；随页面实例回收。 */
+  loadRegistry: null as GuardedLoads | null,
+
+  guardedLoads(): GuardedLoads {
+    if (!this.loadRegistry) {
+      this.loadRegistry = createGuardedLoads((patch) => this.setData(patch));
+    }
+    return this.loadRegistry;
   },
 
   onShow() {
@@ -59,34 +68,26 @@ Page({
   },
 
   async loadPlayers() {
-    const seq = ++requestSeq;
     const season = this.data.seasons[this.data.seasonIndex] || undefined;
-    this.setData({ loading: true, error: '' });
-
-    // 统计允许延迟：先渲染 PLR-01 名单，统计返回后再合并；缺失时降级为「—」。
-    const statsRequest = fetchTeamStats(season).catch(() => null);
-
-    try {
-      const players = await listTeamPlayers({ all: true, season });
-      if (seq !== requestSeq) {
-        return;
-      }
-      this.setData({ groups: buildTeamGroups(players, []), loading: false });
-      const stats = await statsRequest;
-      if (seq !== requestSeq || !stats) {
-        return;
-      }
-      this.setData({ groups: buildTeamGroups(players, stats.items || []) });
-    } catch (error) {
-      if (seq !== requestSeq) {
-        return;
-      }
-      this.setData({
-        groups: [],
-        loading: false,
-        error: (error as Error).message || '加载失败，请稍后重试',
-      });
-    }
+    // 统计允许延迟：先渲染 PLR-01 名单，统计经 then 延迟合并；缺失时降级为「—」。
+    await this.guardedLoads().run({
+      key: '',
+      errorText: '加载失败，请稍后重试',
+      fetch: async () => {
+        const statsRequest = fetchTeamStats(season).catch(() => null);
+        const players = await listTeamPlayers({ all: true, season });
+        return { players, statsRequest };
+      },
+      map: ({ players }) => ({ groups: buildTeamGroups(players, []) }),
+      then: async ({ players, statsRequest }) => {
+        const stats = await statsRequest;
+        if (!stats) {
+          return null;
+        }
+        return { groups: buildTeamGroups(players, stats.items || []) };
+      },
+      fallback: { groups: [] },
+    });
   },
 
   onAvatarError(event: WechatMiniprogram.BaseEvent) {

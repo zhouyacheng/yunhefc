@@ -29,7 +29,7 @@ api-client `conflict.ts`（barrel 导出）：写冲突的域→码集注册表 
 
 ## guarded-load module
 
-小程序 `utils/guarded-load.ts`：按 key 维护代次的加载 module，负责迟到响应丢弃、loading/error 复位与失败空态回退；页面只提供 fetcher、成功映射与回退字段。
+小程序 `utils/guarded-load.ts`：页面加载与生命周期的单一 module，`createGuardedLoads(setData)` 返回一份按 key 共享代次的登记表。页面持有方式为单一约定：`loadRegistry: GuardedLoads | null` 页面字段 + 懒建 `guardedLoads()` 访问器（跨页面实例隔离，卸载随实例回收；10 个消费页统一此写法，不再有 module `let loads`）。`run`（loading/error 复位、迟到响应丢弃、失败空态回退、`begin` 静默刷新保形、`ready` 请求前置门禁 + 取代即中止、`fail` 定制失败补丁、`then` 成功后延迟合并）负责主加载；`boot`/`refresh` 收拢门禁四连（pending→sessionReady→resolve→after，首帧未就绪时 refresh no-op）；`every`/`show`/`hide` 管 30 秒倒计时周期（onShow 重启、onHide 暂停、dispose 永久停）；`manage` 登记 feed，`invalidate(key)` 只作废单键（主加载 reload 保留无关在途 loader），`dispose` 统一作废在途、停周期并释放 feed（onUnload 只调一次，杜绝漏 dispose）。页面只提供 fetcher、映射与回退字段。`paged-feed.ts` 已内聚「保内容时刷新失败按错误文案变化 toast 一次」的去重（票 08）；所有 feed 消费页（votes/profile/posts/album-detail/content-feed 与 schedule/activity/ledger）的 onChange 不再各自去重，只做 setData（本页派生聚合如 ledger 的 `groups` 另计）。受 ADR 0003 约束保持小程序本地实现，不经共享包；`match-detail` 分享封面走登记表单键 `key: 'cover'`（主加载 `load()` 只 `invalidate` 四个 loader 键，封面跨 reload 保留，onUnload `dispose` 才作废）；`match-detail` 主加载本身仍保留页内手写 `this.data.seq`（多段并行提交，非 run 形状）。
 
 ## 跨页 invalidation module
 

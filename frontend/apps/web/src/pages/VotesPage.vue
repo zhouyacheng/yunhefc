@@ -7,15 +7,20 @@ import { onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
 import AccessGate from '../components/AccessGate.vue';
+import MonthRangeFilter from '../components/MonthRangeFilter.vue';
+import type { TimeForm } from '../features/common/time-filter';
 import { listVotes } from '../features/vote/api';
 import {
   VOTE_PAGE_SIZE_OPTIONS,
   VOTE_SCOPE_OPTIONS,
+  VOTE_STATUS_FILTER_OPTIONS,
   ballotStateText,
   voteBadgeText,
   voteBadgeTone,
   voteScopeFromQuery,
+  voteStatusFilterOf,
   type VoteScope,
+  type VoteStatusFilter,
 } from '../features/vote/presentation';
 import { useVoteAccess } from '../features/vote/useVoteAccess';
 
@@ -24,15 +29,38 @@ const router = useRouter();
 const { state: access, ensureLoaded } = useVoteAccess();
 
 const scope = ref<VoteScope>(voteScopeFromQuery(route.query.scope));
+const statusFilter = ref<VoteStatusFilter>('');
+const timeFilter = ref<TimeForm>({ month: '', startDate: '', endDate: '' });
+
+/** P-178：范围 + 有效状态 + 截止时间（月份与自定义时间互斥由 MonthRangeFilter 保证）。 */
+function currentFilters() {
+  return {
+    scope: scope.value,
+    ...(statusFilter.value === '' ? {} : { status: statusFilter.value }),
+    ...(timeFilter.value.month ? { month: timeFilter.value.month } : {}),
+    ...(timeFilter.value.startDate && timeFilter.value.endDate
+      ? { startDate: timeFilter.value.startDate, endDate: timeFilter.value.endDate }
+      : {}),
+  };
+}
+
+/** 筛选 token：key 变更触发清空重取；fetchPage 读 live 筛选。 */
+function filtersKey(): string {
+  return JSON.stringify([scope.value, statusFilter.value, timeFilter.value]);
+}
+
 const feed = usePagedFeed<VoteSummary>({
-  fetchPage: ({ key, page, pageSize }) =>
-    listVotes({ scope: Number(key) as VoteScope, page, pageSize }),
-  initialKey: String(scope.value),
+  fetchPage: ({ page, pageSize }) => listVotes({ ...currentFilters(), page, pageSize }),
+  initialKey: filtersKey(),
   pageSize: VOTE_PAGE_SIZE_OPTIONS[0],
   pageSizes: [...VOTE_PAGE_SIZE_OPTIONS],
   errorText: '投票加载失败，请稍后重试',
 });
 const { items, page, pageSize, total, loading, error } = feed;
+
+function reload(): void {
+  feed.setKey(filtersKey());
+}
 
 /** 范围写回 URL（默认进行中省略），刷新与前进后退保持一致。 */
 function syncQuery(): void {
@@ -51,7 +79,7 @@ function applyRouteState(): void {
   }
   scope.value = next;
   if (access.value === 'ok') {
-    feed.setKey(String(next));
+    feed.setKey(filtersKey());
   }
 }
 
@@ -66,7 +94,16 @@ function selectScope(next: VoteScope): void {
   }
   scope.value = next;
   syncQuery();
-  feed.setKey(String(next));
+  feed.setKey(filtersKey());
+}
+
+function onScopeChange(event: Event): void {
+  selectScope(voteScopeFromQuery((event.target as HTMLSelectElement).value));
+}
+
+function onStatusChange(event: Event): void {
+  statusFilter.value = voteStatusFilterOf((event.target as HTMLSelectElement).value);
+  reload();
 }
 
 function onPageChange(next: number): void {
@@ -108,18 +145,33 @@ onMounted(boot);
     />
 
     <template v-if="access === 'ok'">
-      <nav class="segmented" role="group" aria-label="投票范围">
-        <button
-          v-for="option in VOTE_SCOPE_OPTIONS"
-          :key="option.value"
-          type="button"
-          :class="{ 'segmented__item--active': scope === option.value }"
-          :data-scope="option.value"
-          @click="selectScope(option.value)"
-        >
-          {{ option.label }}
-        </button>
-      </nav>
+      <section class="schedule-filters">
+        <label class="schedule-filter">
+          <span>范围</span>
+          <select :value="scope" aria-label="投票范围" @change="onScopeChange">
+            <option
+              v-for="option in VOTE_SCOPE_OPTIONS"
+              :key="option.value"
+              :value="option.value"
+            >
+              {{ option.label }}
+            </option>
+          </select>
+        </label>
+        <label class="schedule-filter">
+          <span>状态</span>
+          <select :value="statusFilter" aria-label="投票状态" @change="onStatusChange">
+            <option
+              v-for="option in VOTE_STATUS_FILTER_OPTIONS"
+              :key="option.label"
+              :value="option.value"
+            >
+              {{ option.label }}
+            </option>
+          </select>
+        </label>
+        <MonthRangeFilter v-model="timeFilter" @change="reload" />
+      </section>
 
       <div v-if="loading" class="state"><Loading size="24">加载中…</Loading></div>
 
@@ -147,7 +199,8 @@ onMounted(boot);
             </Tag>
           </div>
           <p class="muted small vote-card__meta">
-            截止 {{ formatDateTime(vote.deadlineAt) }} · {{ vote.optionCount }} 个选项
+            截止 {{ formatDateTime(vote.deadlineAt) }} · 创建
+            {{ formatDateTime(vote.createdAt) }} · {{ vote.optionCount }} 个选项
           </p>
           <div class="vote-card__foot">
             <span class="muted small">

@@ -8,6 +8,7 @@ import {
 import { openPrivacy, openTerms } from '../../utils/agreement';
 import { errorMessage } from '../../utils/api-errors';
 import { cancel, confirmCancel } from '../../utils/registration-writes';
+import { createGuardedLoads, type GuardedLoads } from '../../utils/guarded-load';
 import { clearUnreadBadge, refreshUnreadBadge } from '../../utils/notifications';
 import { createPagedFeed, emptyPagedFeedState, type PagedFeed } from '../../utils/paged-feed';
 import { invalidate, subscribe } from '../../utils/invalidation';
@@ -20,13 +21,11 @@ import {
   type RegistrationRowView,
 } from '../../utils/profile-view';
 import {
-  getPermissions,
   getPlayer,
   getUser,
   logout as logoutSession,
   restoreIfAgreed,
 } from '../../utils/session';
-import { voteVisible } from '../../utils/vote';
 
 const PAGE_SIZE = 10;
 
@@ -42,7 +41,6 @@ function loggedOutState() {
     player: null,
     identity: null,
     pending: false,
-    canViewVotes: false,
     unreadCount: null,
     actionError: '',
     actionMessage: '',
@@ -56,7 +54,6 @@ Page({
     player: null as PlayerView | null,
     identity: null as IdentityView | null,
     pending: false,
-    canViewVotes: false,
     notifications: emptyPagedFeedState<NotificationRow>('all'),
     registrations: emptyPagedFeedState<RegistrationRowView>('active'),
     markingAll: false,
@@ -67,8 +64,18 @@ Page({
     actionMessage: '',
   },
 
+  /** 两个 feed 的释放登记表；随页面实例回收。 */
+  loadRegistry: null as GuardedLoads | null,
+
+  guardedLoads(): GuardedLoads {
+    if (!this.loadRegistry) {
+      this.loadRegistry = createGuardedLoads((patch) => this.setData(patch));
+    }
+    return this.loadRegistry;
+  },
+
   onLoad() {
-    let notificationError = '';
+    // toast 去重由 paged-feed 内聚;feed 的释放由 guardedLoads manage/dispose 统一保证。
     notificationFeed = createPagedFeed<NotificationRow>({
       pageSize: PAGE_SIZE,
       initialKey: 'all',
@@ -76,16 +83,10 @@ Page({
         const result = await listNotifications({ page, pageSize, unread: key === 'unread' });
         return { ...result, items: result.items.map(decorateNotification) };
       },
-      onChange: (state) => {
-        this.setData({ notifications: state });
-        if (state.error && state.error !== notificationError && state.items.length > 0) {
-          wx.showToast({ title: state.error, icon: 'none' });
-        }
-        notificationError = state.error;
-      },
+      onChange: (state) => this.setData({ notifications: state }),
     });
+    this.guardedLoads().manage(notificationFeed);
 
-    let registrationError = '';
     registrationFeed = createPagedFeed<RegistrationRowView>({
       pageSize: PAGE_SIZE,
       initialKey: 'active',
@@ -94,14 +95,9 @@ Page({
         const result = await listMyRegistrations({ scope, page, pageSize });
         return { ...result, items: result.items.map(decorateRegistration) };
       },
-      onChange: (state) => {
-        this.setData({ registrations: state });
-        if (state.error && state.error !== registrationError && state.items.length > 0) {
-          wx.showToast({ title: state.error, icon: 'none' });
-        }
-        registrationError = state.error;
-      },
+      onChange: (state) => this.setData({ registrations: state }),
     });
+    this.guardedLoads().manage(registrationFeed);
   },
 
   onShow() {
@@ -113,6 +109,8 @@ Page({
   },
 
   onUnload() {
+    // 此前只置空未 dispose,在途分页响应会继续 setData(约定失守实例);现由 dispose 统一释放。
+    this.guardedLoads().dispose();
     notificationFeed = null;
     registrationFeed = null;
   },
@@ -147,7 +145,6 @@ Page({
       player,
       identity: identityOf(user, player),
       pending,
-      canViewVotes: voteVisible(user, getPermissions()),
       actionError: '',
     });
     void refreshUnreadBadge().then((unreadCount) => {
@@ -290,10 +287,6 @@ Page({
 
   goLogin() {
     void wx.navigateTo({ url: '/pages/login/index' });
-  },
-
-  goVotes() {
-    void wx.navigateTo({ url: '/pages/votes/index' });
   },
 
   goTerms() {

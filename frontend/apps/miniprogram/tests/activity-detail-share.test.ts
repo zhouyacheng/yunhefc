@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ACTIVITY_SHARE_COVER_FALLBACK } from '../miniprogram/utils/activity-share-cover';
+import type { GuardedLoads } from '../miniprogram/utils/guarded-load';
 
 const mocks = vi.hoisted(() => ({ generate: vi.fn() }));
 
@@ -8,6 +9,14 @@ vi.mock('../miniprogram/utils/share-cover', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../miniprogram/utils/share-cover')>();
   return { ...actual, generateShareCover: mocks.generate };
 });
+
+const sessionReady = vi.hoisted(() => vi.fn(async () => null));
+vi.mock('../miniprogram/utils/session', () => ({
+  sessionReady,
+  getUser: vi.fn(() => null),
+  getPlayer: vi.fn(() => null),
+  getPermissions: vi.fn(() => []),
+}));
 
 const BASE_ACTIVITY = {
   id: 1,
@@ -24,13 +33,15 @@ const BASE_ACTIVITY = {
 
 interface TestPage {
   data: Record<string, unknown>;
-  shareCoverSeq: number;
+  loadRegistry: GuardedLoads | null;
   setData(patch: Record<string, unknown>): void;
+  guardedLoads(): GuardedLoads;
   prepareShareCover(): Promise<void>;
 }
 
 let pageConfig!: {
   data: Record<string, unknown>;
+  guardedLoads: (this: TestPage) => GuardedLoads;
   prepareShareCover: (this: TestPage) => Promise<void>;
 };
 
@@ -50,7 +61,7 @@ beforeEach(() => {
 });
 
 function makePage(overrides: Record<string, unknown> = {}): TestPage {
-  return {
+  const page: TestPage = {
     data: {
       ...pageConfig.data,
       activity: BASE_ACTIVITY,
@@ -58,12 +69,14 @@ function makePage(overrides: Record<string, unknown> = {}): TestPage {
       shareCoverReady: false,
       ...overrides,
     },
-    shareCoverSeq: 0,
+    loadRegistry: null,
     setData(patch) {
       Object.assign(this.data, patch);
     },
+    guardedLoads: pageConfig.guardedLoads,
     prepareShareCover: pageConfig.prepareShareCover,
   };
+  return page;
 }
 
 function deferred<T>(): { promise: Promise<T>; resolve: (value: T) => void } {

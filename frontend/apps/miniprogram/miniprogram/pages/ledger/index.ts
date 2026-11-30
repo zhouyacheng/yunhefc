@@ -117,7 +117,6 @@ let dailySeq = 0;
 let statsSeq = 0;
 let rawStats: LedgerStatistics | null = null;
 let unloading = false;
-let lastFeedError = '';
 let lastSummaryKey: string | null = null;
 let keywordTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -180,6 +179,7 @@ Page({
         const result = await listLedgerEntries({ ...filter, page, pageSize });
         return { ...result, items: result.items.map(decorateLedgerEntry) };
       },
+      // 已有列表时刷新失败的 toast 去重由 paged-feed 统一保证；groups 为本页派生聚合，保留在此计算。
       onChange: (state) => {
         if (unloading) {
           return;
@@ -188,10 +188,6 @@ Page({
           feed: state,
           groups: groupLedgerDays(state.items, this.data.dailyTotals),
         });
-        if (state.error && state.error !== lastFeedError && state.items.length > 0) {
-          wx.showToast({ title: state.error, icon: 'none' });
-        }
-        lastFeedError = state.error;
       },
     });
   },
@@ -215,7 +211,6 @@ Page({
     feed?.reset();
     feed = null;
     rawStats = null;
-    lastFeedError = '';
     lastSummaryKey = null;
   },
 

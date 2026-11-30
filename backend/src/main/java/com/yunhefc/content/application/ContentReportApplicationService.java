@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.yunhefc.common.error.BusinessException;
 import com.yunhefc.common.error.ErrorCode;
 import com.yunhefc.common.security.CurrentUser;
+import com.yunhefc.contracts.messaging.ContentReportedEvent;
 import com.yunhefc.contracts.messaging.EventTypes;
 import com.yunhefc.content.domain.ContentPost;
 import com.yunhefc.content.domain.ContentReportTarget;
@@ -18,9 +19,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.util.LinkedHashMap;
-import java.util.Map;
 
 /**
  * CNT-13 内容举报：不建举报表，经 Outbox 通知持 content:delete:any 的正常账号（01 M17）。
@@ -42,16 +40,10 @@ public class ContentReportApplicationService {
         String reason = ContentRules.normalizeReportReason(request.reason());
         Long refId = requireVisibleTarget(teamId, target, request.targetId());
 
-        Map<String, Object> payload = new LinkedHashMap<>();
-        payload.put("targetType", target.code());
-        payload.put("targetId", request.targetId());
         // 通知落点：动态 ID，或照片所属相册 ID。
-        payload.put("refId", refId);
-        if (reason != null) {
-            payload.put("reason", reason);
-        }
         outboxService.append(teamId, target.refType(), request.targetId(),
-                EventTypes.CONTENT_REPORTED, payload);
+                EventTypes.CONTENT_REPORTED,
+                new ContentReportedEvent(target.code(), request.targetId(), refId, reason));
         log.info("content reported, targetType={}, targetId={}, teamId={}",
                 target.code(), request.targetId(), teamId);
         return new ContentReportResult(true);

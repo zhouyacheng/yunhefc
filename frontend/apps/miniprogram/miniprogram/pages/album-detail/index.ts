@@ -28,6 +28,7 @@ import {
 import { createContentFeed, type ContentFeed } from '../../utils/content-feed';
 import { contentPhotoSizeError, prepareContentPhoto } from '../../utils/content-photo';
 import { formatDateTime } from '../../utils/datetime';
+import { createGuardedLoads, type GuardedLoads } from '../../utils/guarded-load';
 import { emptyPagedFeedState } from '../../utils/paged-feed';
 import {
   CONTENT_CREATE_OWN,
@@ -36,7 +37,7 @@ import {
   hasPermission,
 } from '../../utils/permissions';
 import { ApiError } from '../../utils/request';
-import { getPermissions, getUser, sessionReady } from '../../utils/session';
+import { getPermissions, getUser } from '../../utils/session';
 
 interface UploadTask {
   key: number;
@@ -49,8 +50,6 @@ interface UploadTask {
 const PHOTO_PAGE_SIZE = 30;
 /** 单次 chooseMedia 上限。 */
 const PHOTO_UPLOAD_LIMIT = 9;
-
-let requestSeq = 0;
 
 function isNotFound(error: unknown): boolean {
   return error instanceof ApiError && (error.code === NOT_FOUND || error.statusCode === 404);
@@ -90,9 +89,17 @@ Page({
     albumMaxPhotos: CONTENT_ALBUM_MAX_PHOTOS,
   },
 
-  booted: false,
   taskSeq: 0,
   photoFeed: null as ContentFeed<ContentPhotoRow> | null,
+  /** 门禁 + 详情加载 + photo feed 释放共用的代次登记表；随页面实例回收。 */
+  loadRegistry: null as GuardedLoads | null,
+
+  guardedLoads(): GuardedLoads {
+    if (!this.loadRegistry) {
+      this.loadRegistry = createGuardedLoads((patch) => this.setData(patch));
+    }
+    return this.loadRegistry;
+  },
 
   onLoad(options: Record<string, string | undefined>) {
     // 内容不对外公开，不提供右上角转发入口（02 MP14）。
@@ -108,9 +115,7 @@ Page({
   },
 
   onShow() {
-    if (this.booted) {
-      void this.boot(true);
-    }
+    void this.boot(true);
   },
 
   onPullDownRefresh() {
@@ -130,8 +135,7 @@ Page({
   },
 
   onUnload() {
-    requestSeq += 1;
-    this.photoFeed?.dispose();
+    this.guardedLoads().dispose();
     this.photoFeed = null;
   },
 
@@ -148,43 +152,43 @@ Page({
       },
       onChange: (state) => this.setData({ photos: state }),
     });
+    this.guardedLoads().manage(this.photoFeed);
   },
 
   viewer(): ContentViewer {
     return { userId: this.data.userId || null, canDeleteAny: this.data.canDeleteAny };
   },
 
-  async boot(silent: boolean): Promise<void> {
-    const seq = ++requestSeq;
-    if (!silent) {
-      this.setData({ access: 'loading' });
+  boot(silent: boolean): Promise<void> {
+    if (silent) {
+      return this.guardedLoads().refresh();
     }
-    await sessionReady();
-    if (seq !== requestSeq) {
-      return;
-    }
-    const user = getUser();
-    const permissions = getPermissions();
-    const access = contentAccessState(user, permissions);
-    this.setData({
-      access,
-      userId: user?.id ?? 0,
-      canManage: hasPermission(permissions, CONTENT_MANAGE_ANY),
-      canUpload: hasPermission(permissions, CONTENT_CREATE_OWN),
-      canDeleteAny: hasPermission(permissions, CONTENT_DELETE_ANY),
+    return this.guardedLoads().boot({
+      pending: { access: 'loading' },
+      resolve: () => {
+        const user = getUser();
+        const permissions = getPermissions();
+        return {
+          access: contentAccessState(user, permissions),
+          userId: user?.id ?? 0,
+          canManage: hasPermission(permissions, CONTENT_MANAGE_ANY),
+          canUpload: hasPermission(permissions, CONTENT_CREATE_OWN),
+          canDeleteAny: hasPermission(permissions, CONTENT_DELETE_ANY),
+        };
+      },
+      after: async (patch) => {
+        if (patch.access !== 'ok') {
+          return;
+        }
+        if (!this.photoFeed) {
+          this.createPhotoFeed();
+        }
+        await Promise.all([this.loadDetail(), this.photoFeed?.load() ?? Promise.resolve()]);
+      },
     });
-    this.booted = true;
-    if (access !== 'ok' || !this.data.id) {
-      return;
-    }
-    if (!this.photoFeed) {
-      this.createPhotoFeed();
-    }
-    await Promise.all([this.loadDetail(), this.photoFeed?.load() ?? Promise.resolve()]);
   },
 
   retryAccess() {
-    this.booted = false;
     void this.boot(false);
   },
 
@@ -192,8 +196,8 @@ Page({
     void wx.navigateTo({ url: '/pages/login/index' });
   },
 
-  applyAlbum(album: AlbumDetail): void {
-    this.setData({
+  albumPatch(album: AlbumDetail): Record<string, unknown> {
+    return {
       album,
       albumOwnerText: contentOwnerText(album),
       albumTimeText: formatDateTime(album.createdAt),
@@ -201,30 +205,35 @@ Page({
       detailLoading: false,
       detailError: '',
       notFound: false,
-    });
+    };
+  },
+
+  applyAlbum(album: AlbumDetail): void {
+    this.setData(this.albumPatch(album));
   },
 
   async loadDetail(): Promise<void> {
     if (!this.data.id) {
       return;
     }
-    if (!this.data.album) {
-      this.setData({ detailLoading: true, detailError: '' });
-    }
-    try {
-      const album = await fetchAlbum(this.data.id);
-      this.applyAlbum(album);
-    } catch (error) {
-      if (isNotFound(error)) {
-        this.setData({ notFound: true, detailLoading: false, album: null });
-        return;
-      }
-      const message = errorMessage(error, '相册加载失败，请稍后重试');
-      this.setData({ detailLoading: false, detailError: message });
-      if (this.data.album) {
-        wx.showToast({ title: message, icon: 'none' });
-      }
-    }
+    await this.guardedLoads().run({
+      key: 'detail',
+      errorText: '相册加载失败，请稍后重试',
+      begin: () =>
+        this.data.album ? { detailLoading: false, detailError: this.data.detailError } : {},
+      fetch: () => fetchAlbum(this.data.id),
+      map: (album) => this.albumPatch(album),
+      fail: (error, message) => {
+        if (isNotFound(error)) {
+          return { notFound: true, album: null };
+        }
+        const hadAlbum = !!this.data.album;
+        if (hadAlbum) {
+          wx.showToast({ title: message, icon: 'none' });
+        }
+        return { detailError: message };
+      },
+    });
   },
 
   retryDetail() {

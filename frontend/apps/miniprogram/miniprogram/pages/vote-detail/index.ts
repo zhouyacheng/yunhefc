@@ -8,9 +8,10 @@ import {
 } from '../../utils/api-errors';
 import { confirmDialog } from '../../utils/confirm';
 import { formatDateTime } from '../../utils/datetime';
+import { createGuardedLoads, type GuardedLoads } from '../../utils/guarded-load';
 import { invalidate } from '../../utils/invalidation';
 import { ApiError } from '../../utils/request';
-import { getPermissions, getUser, sessionReady } from '../../utils/session';
+import { getPermissions, getUser } from '../../utils/session';
 import {
   buildVoteOptionRows,
   toggleVoteSelection,
@@ -27,16 +28,6 @@ import {
   type VoteAccessState,
   type VoteOptionRow,
 } from '../../utils/vote';
-
-let requestSeq = 0;
-let nowTimer: ReturnType<typeof setInterval> | null = null;
-
-function stopTimer(): void {
-  if (nowTimer) {
-    clearInterval(nowTimer);
-    nowTimer = null;
-  }
-}
 
 function isNotFound(error: unknown): boolean {
   return error instanceof ApiError && (error.code === NOT_FOUND || error.statusCode === 404);
@@ -68,36 +59,52 @@ Page({
     brokenImages: {} as Record<string, true>,
   },
 
-  booted: false,
+  /** 门禁、详情加载与 30 秒周期共用的代次登记表；随页面实例回收。 */
+  loadRegistry: null as GuardedLoads | null,
+
+  guardedLoads(): GuardedLoads {
+    if (!this.loadRegistry) {
+      this.loadRegistry = createGuardedLoads((patch) => this.setData(patch));
+    }
+    return this.loadRegistry;
+  },
 
   onLoad(options: Record<string, string | undefined>) {
     // 投票不对外公开，不提供右上角转发入口（02 MP17）。
     wx.hideShareMenu();
+    const loads = this.guardedLoads();
+    loads.every(30_000, () => this.syncCountdown());
     const id = voteIdFromQuery(options.id) ?? 0;
     this.setData({ id });
     if (!id) {
       this.setData({ access: 'ok', notFound: true, detailLoading: false });
       return;
     }
-    void this.boot(false);
+    void loads.boot({
+      pending: { access: 'loading' },
+      resolve: () => ({ access: voteAccessState(getUser(), getPermissions()) }),
+      after: async (patch) => {
+        if (patch.access !== 'ok') {
+          return;
+        }
+        await this.loadDetail();
+      },
+    });
   },
 
   onShow() {
-    stopTimer();
-    nowTimer = setInterval(() => this.syncCountdown(), 30_000);
     // 首帧由 onLoad 负责，避免重复请求。
-    if (this.booted) {
-      void this.boot(true);
-    }
+    const loads = this.guardedLoads();
+    loads.show();
+    void loads.refresh();
   },
 
   onHide() {
-    stopTimer();
+    this.guardedLoads().hide();
   },
 
   onUnload() {
-    stopTimer();
-    requestSeq += 1;
+    this.guardedLoads().dispose();
   },
 
   onPullDownRefresh() {
@@ -106,24 +113,6 @@ Page({
       return;
     }
     void this.loadDetail(true).then(() => wx.stopPullDownRefresh());
-  },
-
-  async boot(silent: boolean): Promise<void> {
-    const seq = ++requestSeq;
-    if (!silent) {
-      this.setData({ access: 'loading' });
-    }
-    await sessionReady();
-    if (seq !== requestSeq) {
-      return;
-    }
-    const access = voteAccessState(getUser(), getPermissions());
-    this.setData({ access });
-    this.booted = true;
-    if (access !== 'ok' || !this.data.id) {
-      return;
-    }
-    await this.loadDetail();
   },
 
   goLogin() {
@@ -136,11 +125,11 @@ Page({
     });
   },
 
-  applyDetail(detail: VoteDetail): void {
+  /** 详情 → 展示字段补丁；客户端截止兜底：过截止即按终态展示徽标（同 Web effectiveClosed），不必等服务端落库。 */
+  detailPatch(detail: VoteDetail): Record<string, unknown> {
     const now = Date.now();
-    // 客户端截止兜底：过截止即按终态展示徽标（同 Web effectiveClosed），不必等服务端落库。
     const closed = detail.closed || now >= Date.parse(detail.deadlineAt);
-    this.setData({
+    return {
       detail,
       detailLoading: false,
       detailError: '',
@@ -158,7 +147,11 @@ Page({
       tieHint: voteTieHintVisible(detail, now),
       submitLabel: voteSubmitLabel(detail),
       canWithdraw: detail.myChoiceOptionIds.length > 0,
-    });
+    };
+  },
+
+  applyDetail(detail: VoteDetail): void {
+    this.setData(this.detailPatch(detail));
   },
 
   /** silent=true（下拉刷新）失败保留旧详情仅提示；写后刷新失败进入可重试错误态（同 Web C15）。 */
@@ -166,26 +159,25 @@ Page({
     if (!this.data.id) {
       return;
     }
-    if (!this.data.detail) {
-      this.setData({ detailLoading: true, detailError: '' });
-    }
-    try {
-      const detail = await fetchVote(this.data.id);
-      this.applyDetail(detail);
-    } catch (error) {
-      if (isNotFound(error)) {
-        this.setData({ notFound: true, detailLoading: false, detail: null });
-        return;
-      }
-      const message = errorMessage(error, '投票加载失败，请稍后重试');
-      if (silent && this.data.detail) {
-        this.setData({ detailLoading: false, detailError: message });
-        wx.showToast({ title: message, icon: 'none' });
-        return;
-      }
-      // 撤票/冲突后刷新失败不能停留旧「已投」态：清空详情进入错误态，提供重试入口。
-      this.setData({ detailLoading: false, detailError: message, detail: null });
-    }
+    await this.guardedLoads().run({
+      key: 'detail',
+      errorText: '投票加载失败，请稍后重试',
+      begin: () =>
+        this.data.detail ? { detailLoading: false, detailError: this.data.detailError } : {},
+      fetch: () => fetchVote(this.data.id),
+      map: (detail) => this.detailPatch(detail),
+      fail: (error, message) => {
+        if (isNotFound(error)) {
+          return { notFound: true, detail: null };
+        }
+        if (silent && this.data.detail) {
+          wx.showToast({ title: message, icon: 'none' });
+          return { detailError: message };
+        }
+        // 撤票/冲突后刷新失败不能停留旧「已投」态：清空详情进入错误态，提供重试入口。
+        return { detailError: message, detail: null };
+      },
+    });
   },
 
   retryDetail() {

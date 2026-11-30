@@ -19,6 +19,29 @@ export function voteScopeFromQuery(value: unknown): VoteScope {
   return parsed === 1 || parsed === 2 ? parsed : 0;
 }
 
+/** P-178 状态筛选（按有效状态）；空字符串表示不筛选。 */
+export type VoteStatusFilter = '' | VoteStatus;
+
+export const VOTE_STATUS_FILTER_OPTIONS: ReadonlyArray<{
+  value: VoteStatusFilter;
+  label: string;
+}> = [
+  { value: '', label: '全部' },
+  { value: 0, label: '进行中' },
+  { value: 1, label: '已结束' },
+  { value: 2, label: '已取消' },
+];
+
+export function voteStatusFilterOf(value: unknown): VoteStatusFilter {
+  const raw = Array.isArray(value) ? value[0] : value;
+  // 空串表示「全部」；不能直接 Number('')（结果为 0，会被误判为进行中）。
+  if (raw === '' || raw === undefined || raw === null) {
+    return '';
+  }
+  const parsed = Number(raw);
+  return parsed === 0 || parsed === 1 || parsed === 2 ? (parsed as VoteStatus) : '';
+}
+
 /** 读侧 closed 兜底：进行中但已过截止按已结束展示（自动终态任务可能未落库）。 */
 export function effectiveVoteStatus(status: VoteStatus, closed: boolean): VoteStatus {
   return status === 0 && closed ? 1 : status;

@@ -82,7 +82,11 @@ export function emptyPagedFeedState<T>(
   };
 }
 
-/** 分页列表 module：页面只消费 state 快照，代次与分页守卫留在 implementation。 */
+/**
+ * 分页列表 module：页面只消费 state 快照，代次与分页守卫留在 implementation；
+ * 刷新失败的 toast 去重也在 module 内，页面 onChange 只做 setData。
+ * 页面卸载必须 dispose（guarded-load 的 manage/dispose 可代为保证）。
+ */
 export function createPagedFeed<T>(options: PagedFeedOptions<T>): PagedFeed<T> {
   const {
     pageSize: initialPageSize,
@@ -96,10 +100,16 @@ export function createPagedFeed<T>(options: PagedFeedOptions<T>): PagedFeed<T> {
   let disposed = false;
 
   function setState(next: PagedFeedState<T>): void {
+    const previous = state;
     state = next;
-    if (!disposed) {
-      onChange(state);
+    if (disposed) {
+      return;
     }
+    // 已有内容时的刷新失败只 toast 一次（错误文案变化才提示），避免每次 onChange 重复打扰。
+    if (next.error && next.error !== previous.error && next.items.length > 0) {
+      wx.showToast({ title: next.error, icon: 'none' });
+    }
+    onChange(state);
   }
 
   function patch(partial: Partial<PagedFeedState<T>>): void {

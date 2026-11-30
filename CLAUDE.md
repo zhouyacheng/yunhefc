@@ -107,7 +107,7 @@ deploy/            Docker Compose、Nginx、Dockerfile、RUNBOOK
 - `quartz.sql` = 11 表、5 框架外键。
 - 基础设施术语收口：`grep -rn 'RDS PITR\|阿里云 RDS\|yunhefc_migrator\|yunhefc_app' docs/ deploy/ scripts/ CLAUDE.md` 仅允许出现在 cutover、历史记录或「已被 P-168 取代」注记中。
 - 受版本控制文件不含明文口令：`DB_PASSWORD`/`MYSQL_ROOT_PASSWORD` 只写服务器 `.env`（600），示例一律用 `__CHANGE_ME__` 或占位符。
-- 05 = 149 接口、40 权限码；需求 = 170 ID（112 MVP + 1 二期 + 1 不做（NOTIFY-04，P-173）+ 10 排行榜批次 + 22 活动与账本批次 + 12 内容批次 + 12 下批投票）。
+- 05 = 149 接口、40 权限码；需求 = 170 ID（112 MVP + 1 二期 + 1 不做（NOTIFY-04，P-173）+ 10 排行榜批次 + 22 活动与账本批次 + 12 内容批次 + 12 投票批次）。
 - Markdown 表格列数检查通过；10 个原型 JS `node --check` 通过；Playwright 冒烟无 console error。
 - DB 改动：04 与 `schema.sql` 逐表核对字段/类型/默认/约束/表注释/字段注释。
 - 后端建立后：`mvn test` 通过；空库 Flyway 迁移幂等；接口契约与 05 一致。

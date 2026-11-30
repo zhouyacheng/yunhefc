@@ -11,6 +11,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * 通知路由端到端：每种通知事件经 OutboxEventDispatcher → NotificationEventHandler →
@@ -57,6 +58,10 @@ class NotificationRoutingIT extends IntegrationTestSupport {
                                 + "\"deadlineAt\":\"2026-12-01T18:00:00\"}"),
                 new Event(EventTypes.VOTE_CANCELLED, "VOTE",
                         "{\"voteId\":906,\"voteTitle\":\"球衣配色\"}"));
+
+        assertThat(events.stream().map(Event::eventType).collect(Collectors.toSet()))
+                .as("每种通知事件都必须在此端到端覆盖")
+                .isEqualTo(EventTypes.NOTIFICATION_EVENTS);
 
         long outboxId = 1;
         for (Event event : events) {

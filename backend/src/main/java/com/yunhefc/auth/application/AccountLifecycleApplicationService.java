@@ -15,7 +15,10 @@ import com.yunhefc.common.error.BusinessException;
 import com.yunhefc.common.error.ErrorCode;
 import com.yunhefc.common.security.CurrentUser;
 import com.yunhefc.contracts.activity.ActivitySignupLifecyclePort;
+import com.yunhefc.contracts.messaging.AccountApprovedEvent;
+import com.yunhefc.contracts.messaging.AccountDisabledEvent;
 import com.yunhefc.contracts.messaging.EventTypes;
+import com.yunhefc.contracts.messaging.RoleChangedEvent;
 import com.yunhefc.contracts.player.PlayerReadPort;
 import com.yunhefc.contracts.player.PlayerSnapshot;
 import com.yunhefc.contracts.player.PlayerType;
@@ -74,7 +77,7 @@ public class AccountLifecycleApplicationService {
                     Map.of("status", UserStatus.PENDING.code()),
                     Map.of("status", UserStatus.ACTIVE.code()));
             outboxService.append(actor.teamId(), "USER", user.getId(), EventTypes.ACCOUNT_APPROVED,
-                    Map.of("userId", user.getId(), "actorUserId", actor.userId()));
+                    new AccountApprovedEvent(user.getId(), actor.userId()));
         }
         return playerAdminService.adminView(actor.teamId(), playerId);
     }
@@ -105,7 +108,7 @@ public class AccountLifecycleApplicationService {
         Map<String, Object> after = snapshot(converted.get(), roles);
         auditRecorder.recordCurrent("PLAYER_CONVERT", "PLAYER", playerId, before, after);
         outboxService.append(actor.teamId(), "USER", user.getId(), EventTypes.ROLE_CHANGED,
-                Map.of("userId", user.getId(), "roles", roles, "actorUserId", actor.userId()));
+                new RoleChangedEvent(user.getId(), roles, actor.userId()));
         return playerAdminService.adminView(actor.teamId(), playerId);
     }
 
@@ -144,7 +147,7 @@ public class AccountLifecycleApplicationService {
         auditRecorder.recordCurrent("USER_DISABLE", "USER", user.getId(),
                 Map.of("status", user.getStatus().code()), after);
         outboxService.append(actor.teamId(), "USER", user.getId(), EventTypes.ACCOUNT_DISABLED,
-                Map.of("userId", user.getId(), "actorUserId", actor.userId()));
+                new AccountDisabledEvent(user.getId(), actor.userId()));
         return playerAdminService.adminView(actor.teamId(), playerId);
     }
 

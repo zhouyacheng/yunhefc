@@ -20,6 +20,7 @@ import com.yunhefc.auth.infrastructure.UserRoleMapper;
 import com.yunhefc.audit.application.AuditRecorder;
 import com.yunhefc.common.security.CurrentUser;
 import com.yunhefc.contracts.messaging.EventTypes;
+import com.yunhefc.contracts.messaging.RoleChangedEvent;
 import com.yunhefc.infra.outbox.OutboxEvent;
 import com.yunhefc.infra.outbox.OutboxService;
 import com.yunhefc.common.error.BusinessException;
@@ -167,7 +168,7 @@ public class RoleService {
         List<String> after = userRoleMapper.findRoleCodes(userId);
         audit("USER", "USER_ROLES_UPDATE", userId, before, after);
         outboxService.append(null, "USER", userId, EventTypes.ROLE_CHANGED,
-                Map.of("userId", userId, "roles", after, "actorUserId", CurrentUser.principal().userId()));
+                new RoleChangedEvent(userId, after, CurrentUser.principal().userId()));
         return new UserRolesView(userId, after);
     }
 
@@ -183,7 +184,7 @@ public class RoleService {
         Long actorId = CurrentUser.principal().userId();
         List<OutboxEvent> events = userRoleMapper.findActiveUserIdsByRole(roleId).stream()
                 .map(userId -> outboxService.newEvent(null, "USER", userId, EventTypes.ROLE_CHANGED,
-                        Map.of("userId", userId, "roles", List.of(roleCode), "actorUserId", actorId)))
+                        new RoleChangedEvent(userId, List.of(roleCode), actorId)))
                 .toList();
         outboxService.appendBatch(events);
     }

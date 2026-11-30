@@ -1,4 +1,4 @@
-package com.yunhefc.notification.adapter;
+package com.yunhefc.notification.application;
 
 import com.yunhefc.common.security.ContentPermissions;
 import com.yunhefc.contracts.content.ContentRefTypes;

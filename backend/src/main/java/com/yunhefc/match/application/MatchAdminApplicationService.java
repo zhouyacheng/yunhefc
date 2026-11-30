@@ -13,6 +13,8 @@ import com.yunhefc.common.util.DateRanges;
 import com.yunhefc.contracts.event.DerivedScoreSnapshot;
 import com.yunhefc.contracts.event.EventScoreReadPort;
 import com.yunhefc.contracts.messaging.EventTypes;
+import com.yunhefc.contracts.messaging.MatchCancelledEvent;
+import com.yunhefc.contracts.messaging.MatchPostponedEvent;
 import com.yunhefc.contracts.registration.RegistrationQueueCounts;
 import com.yunhefc.contracts.registration.RegistrationReadPort;
 import com.yunhefc.contracts.settings.RegistrationDefaults;
@@ -378,7 +380,7 @@ public class MatchAdminApplicationService {
         after.put("reason", reason);
         auditRecorder.recordCurrent("MATCH_CANCEL", "MATCH", matchId, before, after);
         outboxService.append(saved.getTeamId(), "MATCH", matchId, EventTypes.MATCH_CANCELLED,
-                Map.of("matchId", matchId, "matchTitle", saved.getTitle(), "reason", reason));
+                new MatchCancelledEvent(matchId, saved.getTitle(), reason));
         return toView(saved, counts(matchId), derivedScore(matchId));
     }
 
@@ -387,10 +389,7 @@ public class MatchAdminApplicationService {
      */
     private void appendScheduleChangedEvent(TeamMatch match, boolean rescheduled) {
         outboxService.append(match.getTeamId(), "MATCH", match.getId(), EventTypes.MATCH_POSTPONED,
-                Map.of("matchId", match.getId(),
-                        "matchTitle", match.getTitle(),
-                        "startAt", match.getStartAt(),
-                        "rescheduled", rescheduled));
+                new MatchPostponedEvent(match.getId(), match.getTitle(), match.getStartAt(), rescheduled));
     }
 
     private TeamMatch lockForTransition(Long matchId, Long teamId, Integer version,

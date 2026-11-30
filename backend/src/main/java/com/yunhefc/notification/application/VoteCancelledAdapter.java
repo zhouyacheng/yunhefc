@@ -1,4 +1,4 @@
-package com.yunhefc.notification.adapter;
+package com.yunhefc.notification.application;
 
 import com.yunhefc.common.security.VotePermissions;
 import com.yunhefc.contracts.messaging.EventTypes;

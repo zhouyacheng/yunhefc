@@ -31,6 +31,8 @@ import com.yunhefc.common.security.CurrentUser;
 import com.yunhefc.common.time.ShanghaiTime;
 import com.yunhefc.common.util.DateRanges;
 import com.yunhefc.common.util.LikePattern;
+import com.yunhefc.contracts.messaging.ActivityCancelledEvent;
+import com.yunhefc.contracts.messaging.ActivityCreatedEvent;
 import com.yunhefc.contracts.messaging.EventTypes;
 import com.yunhefc.contracts.security.AuthPrincipal;
 import com.yunhefc.infra.outbox.OutboxService;
@@ -145,11 +147,9 @@ public class ActivityAdminApplicationService {
         auditRecorder.recordCurrent("ACTIVITY_CREATE", "ACTIVITY", activity.getId(),
                 null, ActivityAuditSnapshot.of(activity, imageRepository.keys(activity.getId())));
         outboxService.append(activity.getTeamId(), "ACTIVITY", activity.getId(),
-                EventTypes.ACTIVITY_CREATED, Map.of(
-                        "activityId", activity.getId(),
-                        "activityTitle", activity.getTitle(),
-                        "startAt", activity.getStartAt(),
-                        "location", activity.getLocation()));
+                EventTypes.ACTIVITY_CREATED,
+                new ActivityCreatedEvent(activity.getId(), activity.getTitle(),
+                        activity.getStartAt(), activity.getLocation()));
         log.info("activity created, activityId={}, teamId={}", activity.getId(), activity.getTeamId());
         return toAdmin(activity, 0, imageRepository.keys(activity.getId()));
     }
@@ -231,14 +231,9 @@ public class ActivityAdminApplicationService {
         auditRecorder.recordCurrent("ACTIVITY_STATUS_CHANGE", "ACTIVITY", activityId,
                 before, ActivityAuditSnapshot.of(saved, imageKeys));
         if (target == ActivityStatus.CANCELLED) {
-            Map<String, Object> payload = new LinkedHashMap<>();
-            payload.put("activityId", activityId);
-            payload.put("activityTitle", saved.getTitle());
-            if (saved.getCancelReason() != null) {
-                payload.put("reason", saved.getCancelReason());
-            }
             outboxService.append(saved.getTeamId(), "ACTIVITY", activityId,
-                    EventTypes.ACTIVITY_CANCELLED, payload);
+                    EventTypes.ACTIVITY_CANCELLED,
+                    new ActivityCancelledEvent(activityId, saved.getTitle(), saved.getCancelReason()));
         }
         log.info("activity status changed, activityId={}, from={}, to={}",
                 activityId, before.get("status"), target.code());

@@ -5,7 +5,6 @@ import com.yunhefc.contracts.messaging.EventTypes;
 import com.yunhefc.contracts.messaging.NotificationEventSink;
 import com.yunhefc.infra.outbox.ConsumedEventMapper;
 import com.yunhefc.infra.outbox.OutboxMessage;
-import com.yunhefc.notification.adapter.NotificationEvent;
 import com.yunhefc.notification.domain.Notification;
 import com.yunhefc.notification.infrastructure.NotificationMapper;
 import lombok.RequiredArgsConstructor;

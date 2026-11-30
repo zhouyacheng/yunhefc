@@ -27,6 +27,10 @@ class NotificationRoutingIT extends IntegrationTestSupport {
     void dispatchesEveryNotificationEventTypeThroughItsAdapter() throws Exception {
         Long player = seedUser("13978000001", "PLAYER");
         Long admin = seedUser("13978000002", "ADMIN");
+        Long playerId = seedPlayer(player, "路由通知球员");
+        seedRegistration(902L, playerId);
+        seedRegistration(903L, playerId);
+        seedActivitySignup(905L, playerId);
 
         List<Event> events = List.of(
                 new Event(EventTypes.ACCOUNT_APPROVED, "USER",
@@ -76,19 +80,21 @@ class NotificationRoutingIT extends IntegrationTestSupport {
         for (int type : new int[]{0, 1, 9, 10, 11}) {
             assertThat(notificationCount(player, type)).as("本人通知 type=%d", type).isEqualTo(1);
         }
+        // 赛程变更/取消与活动取消只通知有效报名者。
+        assertNotification(player, 7, "MATCH", 902L, "比赛延期", "延期比赛", "12月20日 19:00");
+        assertNotification(player, 8, "MATCH", 903L, "比赛取消", "取消比赛", "场地临时封闭");
+        assertNotification(player, 13, "ACTIVITY", 905L, "活动取消", "取消活动", "餐厅停业");
         // 活动创建广播全部正常账号。
-        assertThat(notificationCount(player, 12)).isEqualTo(1);
-        assertThat(notificationCount(admin, 12)).isEqualTo(1);
+        assertNotification(player, 12, "ACTIVITY", 904L, "新活动", "球场");
+        assertNotification(admin, 12, "ACTIVITY", 904L, "新活动", "球场");
         // 举报只给持 content:delete:any 的管理员。
-        assertThat(notificationCount(admin, 14)).isEqualTo(1);
+        assertNotification(admin, 14, "CONTENT_POST", 55L, "内容举报", "动态", "含攻击性内容");
         assertThat(notificationCount(player, 14)).isZero();
         // 投票广播全体持 vote:view:any 的正常账号（正式球员与管理员）。
-        for (int type : new int[]{15, 16}) {
-            assertThat(notificationCount(player, type)).isEqualTo(1);
-            assertThat(notificationCount(admin, type)).isEqualTo(1);
+        for (Long userId : new Long[]{player, admin}) {
+            assertNotification(userId, 15, "VOTE", 906L, "新投票", "球衣配色");
+            assertNotification(userId, 16, "VOTE", 906L, "投票取消", "球衣配色");
         }
-        // 无有效报名/报名者的事件不落库。
-        assertThat(count("SELECT COUNT(*) FROM notification WHERE type IN (7, 8, 13)")).isZero();
 
         // 旧载荷缺赛季字段时仍生成原文案，且落点类型不变。
         Map<String, Object> legacy = jdbc.queryForMap("""
@@ -98,6 +104,44 @@ class NotificationRoutingIT extends IntegrationTestSupport {
         assertThat(legacy.get("body")).isEqualTo("你已成功报名「旧载荷比赛」，请留意赛前通知。");
         assertThat(legacy.get("ref_type")).isEqualTo("MATCH");
         assertThat(((Number) legacy.get("ref_id")).longValue()).isEqualTo(900L);
+    }
+
+    private void assertNotification(Long userId, int type, String refType, long refId,
+                                    String title, String... bodyParts) {
+        Map<String, Object> row = jdbc.queryForMap("""
+                SELECT title, body, ref_type, ref_id FROM notification
+                WHERE user_id = ? AND type = ?
+                """, userId, type);
+        assertThat(row.get("title")).as("type=%d 标题", type).isEqualTo(title);
+        assertThat(row.get("ref_type")).as("type=%d 落点类型", type).isEqualTo(refType);
+        assertThat(((Number) row.get("ref_id")).longValue()).as("type=%d 落点 ID", type)
+                .isEqualTo(refId);
+        for (String bodyPart : bodyParts) {
+            assertThat((String) row.get("body")).as("type=%d 正文", type).contains(bodyPart);
+        }
+    }
+
+    private Long seedPlayer(Long userId, String name) {
+        jdbc.update("""
+                INSERT INTO player (team_id, user_id, name, type, position, secondary_positions, skill)
+                VALUES (1, ?, ?, 1, 1, '[]', 3)
+                """, userId, name);
+        return jdbc.queryForObject(
+                "SELECT id FROM player WHERE user_id = ?", Long.class, userId);
+    }
+
+    private void seedRegistration(Long matchId, Long playerId) {
+        jdbc.update("""
+                INSERT INTO registration (match_id, player_id, type, status, registered_at)
+                VALUES (?, ?, 1, 0, NOW(3))
+                """, matchId, playerId);
+    }
+
+    private void seedActivitySignup(Long activityId, Long playerId) {
+        jdbc.update("""
+                INSERT INTO activity_signup (activity_id, player_id, status)
+                VALUES (?, ?, 0)
+                """, activityId, playerId);
     }
 
     private int consumedOffsetRows() {

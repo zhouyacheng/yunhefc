@@ -1,7 +1,6 @@
 package com.yunhefc.notification.application;
 
 import com.yunhefc.contracts.messaging.EventTypes;
-import com.yunhefc.notification.adapter.NotificationAdapter;
 import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;

@@ -1,13 +1,13 @@
-package com.yunhefc.notification.adapter;
+package com.yunhefc.notification.application;
 
 import com.yunhefc.contracts.messaging.EventTypes;
+import com.yunhefc.contracts.messaging.MatchPostponedEvent;
 import com.yunhefc.contracts.registration.RegistrationReadPort;
 import com.yunhefc.notification.domain.Notification;
 import com.yunhefc.notification.domain.NotificationType;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
-import java.time.LocalDateTime;
 import java.util.List;
 
 /**
@@ -16,7 +16,7 @@ import java.util.List;
  */
 @Component
 @RequiredArgsConstructor
-public class MatchPostponedAdapter extends NotificationAdapter<MatchPostponedAdapter.Payload> {
+public class MatchPostponedAdapter extends NotificationAdapter<MatchPostponedEvent> {
 
     private final RegistrationReadPort registrationReadPort;
 
@@ -26,29 +26,23 @@ public class MatchPostponedAdapter extends NotificationAdapter<MatchPostponedAda
     }
 
     @Override
-    protected Class<Payload> payloadType() {
-        return Payload.class;
+    protected Class<MatchPostponedEvent> payloadType() {
+        return MatchPostponedEvent.class;
     }
 
     @Override
-    protected List<Long> recipients(NotificationEvent event, Payload payload) {
+    protected List<Long> recipients(NotificationEvent event, MatchPostponedEvent payload) {
         return registrationReadPort.findActiveUserIds(event.teamId(), payload.matchId());
     }
 
     @Override
-    protected Notification build(NotificationEvent event, Payload payload, Long userId) {
-        boolean rescheduled = Boolean.TRUE.equals(payload.rescheduled());
+    protected Notification build(NotificationEvent event, MatchPostponedEvent payload,
+                                 Long userId) {
+        boolean rescheduled = payload.rescheduled();
         return notification(userId, NotificationType.MATCH_POSTPONED,
                 rescheduled ? "比赛恢复报名" : "比赛延期",
                 "「" + payload.matchTitle() + "」已" + (rescheduled ? "重新排期" : "延期")
                         + "至 " + formatTime(payload.startAt()) + "，请留意最新安排。",
                 "MATCH", payload.matchId());
-    }
-
-    public record Payload(
-            Long matchId,
-            String matchTitle,
-            LocalDateTime startAt,
-            Boolean rescheduled) {
     }
 }

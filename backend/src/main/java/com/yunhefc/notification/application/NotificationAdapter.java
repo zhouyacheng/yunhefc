@@ -1,4 +1,4 @@
-package com.yunhefc.notification.adapter;
+package com.yunhefc.notification.application;
 
 import com.yunhefc.notification.domain.Notification;
 import com.yunhefc.notification.domain.NotificationType;

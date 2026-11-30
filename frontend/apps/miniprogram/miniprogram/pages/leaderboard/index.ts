@@ -38,14 +38,21 @@ Page({
   },
 
   initialSeason: '',
-  loads: null as GuardedLoads | null,
+  /** 榜单主加载的代次登记表；随页面实例回收。 */
+  loadRegistry: null as GuardedLoads | null,
   entries: [] as LeaderboardEntry[],
   failedAvatars: [] as number[],
+
+  guardedLoads(): GuardedLoads {
+    if (!this.loadRegistry) {
+      this.loadRegistry = createGuardedLoads((patch) => this.setData(patch));
+    }
+    return this.loadRegistry;
+  },
 
   onLoad(query: Record<string, string | undefined>) {
     const raw = query?.season;
     this.initialSeason = typeof raw === 'string' && /^\d{4}$/.test(raw) ? raw : currentSeason();
-    this.loads = createGuardedLoads((patch) => this.setData(patch));
   },
 
   onShow() {
@@ -80,7 +87,7 @@ Page({
   async loadBoards() {
     const windowKey = this.data.windowKey;
     this.failedAvatars = [];
-    await this.loads?.run({
+    await this.guardedLoads().run({
       key: '',
       errorText: '加载失败，请稍后重试',
       fetch: () =>

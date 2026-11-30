@@ -29,8 +29,6 @@ import {
   type VoteOptionRow,
 } from '../../utils/vote';
 
-let loads: GuardedLoads | null = null;
-
 function isNotFound(error: unknown): boolean {
   return error instanceof ApiError && (error.code === NOT_FOUND || error.statusCode === 404);
 }
@@ -61,10 +59,20 @@ Page({
     brokenImages: {} as Record<string, true>,
   },
 
+  /** 门禁、详情加载与 30 秒周期共用的代次登记表；随页面实例回收。 */
+  loadRegistry: null as GuardedLoads | null,
+
+  guardedLoads(): GuardedLoads {
+    if (!this.loadRegistry) {
+      this.loadRegistry = createGuardedLoads((patch) => this.setData(patch));
+    }
+    return this.loadRegistry;
+  },
+
   onLoad(options: Record<string, string | undefined>) {
     // 投票不对外公开，不提供右上角转发入口（02 MP17）。
     wx.hideShareMenu();
-    loads = createGuardedLoads((patch) => this.setData(patch));
+    const loads = this.guardedLoads();
     loads.every(30_000, () => this.syncCountdown());
     const id = voteIdFromQuery(options.id) ?? 0;
     this.setData({ id });
@@ -86,17 +94,17 @@ Page({
 
   onShow() {
     // 首帧由 onLoad 负责，避免重复请求。
-    loads?.show();
-    void loads?.refresh();
+    const loads = this.guardedLoads();
+    loads.show();
+    void loads.refresh();
   },
 
   onHide() {
-    loads?.hide();
+    this.guardedLoads().hide();
   },
 
   onUnload() {
-    loads?.dispose();
-    loads = null;
+    this.guardedLoads().dispose();
   },
 
   onPullDownRefresh() {
@@ -151,7 +159,7 @@ Page({
     if (!this.data.id) {
       return;
     }
-    await loads?.run({
+    await this.guardedLoads().run({
       key: 'detail',
       errorText: '投票加载失败，请稍后重试',
       begin: () =>

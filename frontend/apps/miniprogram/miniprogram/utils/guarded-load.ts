@@ -19,6 +19,8 @@ export interface GuardedLoadSpec<T> {
   errorText: string;
   /** 成功写入后、仍为最新时执行（如重算窗口状态、触发次级加载）。 */
   after?: () => void;
+  /** 发请求前等待的前置门禁（如 sessionReady）；门禁后若已被取代则中止，不发多余请求。 */
+  ready?: () => Promise<unknown>;
   /** 定制失败写入（404 空态、静默刷新保旧内容并 toast）；返回补丁则原样写入，返回 null 走默认 fallback+error。 */
   fail?: (error: unknown, message: string) => Record<string, unknown> | null;
   /** 成功渲染后的延迟合并（如统计后到）：不阻塞 loading 复位，结果仍受代次守卫。 */
@@ -55,6 +57,8 @@ export interface GuardedLoads {
   manage(disposable: Disposable): void;
   /** 仅使在途运行过期，不触发请求，也不动周期与登记资源。 */
   invalidateAll(): void;
+  /** 使单个 key 的在途运行过期（主加载重载时保留封面等无关 loader 的在途结果）。 */
+  invalidate(key: string): void;
   /** 页面 onUnload：使在途运行过期、停止周期 tick 并 dispose 登记资源。 */
   dispose(): void;
 }
@@ -99,6 +103,12 @@ export function createGuardedLoads(
     generations.set(key, generation);
     setData({ [loadingField]: true, [errorField]: '', ...patchOf(spec.begin) });
     try {
+      if (spec.ready) {
+        await spec.ready();
+        if (!isCurrent(key, generation)) {
+          return;
+        }
+      }
       const value = await spec.fetch();
       if (!isCurrent(key, generation)) {
         return;
@@ -212,6 +222,10 @@ export function createGuardedLoads(
     }
   }
 
+  function invalidate(key: string): void {
+    generations.set(key, (generations.get(key) ?? 0) + 1);
+  }
+
   function dispose(): void {
     if (disposed) {
       return;
@@ -235,6 +249,7 @@ export function createGuardedLoads(
     hide,
     manage,
     invalidateAll,
+    invalidate,
     dispose,
   };
 }

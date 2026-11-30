@@ -168,10 +168,9 @@ Page({
       errorText: '加载失败，请稍后重试',
       // 静默刷新保留旧详情，不把整页打回骨架。
       begin: () => (silent ? { loading: this.data.loading, error: this.data.error } : {}),
-      fetch: async () => {
-        await sessionReady();
-        return fetchActivity(id);
-      },
+      // 等启动静默登录结束再取详情；被取代的运行在发请求前即中止（旧版 seq 检查等价）。
+      ready: () => sessionReady(),
+      fetch: () => fetchActivity(id),
       map: (activity) => {
         hasLoaded = true;
         return this.activityPatch(activity);

@@ -51,8 +51,6 @@ const PHOTO_PAGE_SIZE = 30;
 /** 单次 chooseMedia 上限。 */
 const PHOTO_UPLOAD_LIMIT = 9;
 
-let loads: GuardedLoads | null = null;
-
 function isNotFound(error: unknown): boolean {
   return error instanceof ApiError && (error.code === NOT_FOUND || error.statusCode === 404);
 }
@@ -93,6 +91,15 @@ Page({
 
   taskSeq: 0,
   photoFeed: null as ContentFeed<ContentPhotoRow> | null,
+  /** 门禁 + 详情加载 + photo feed 释放共用的代次登记表；随页面实例回收。 */
+  loadRegistry: null as GuardedLoads | null,
+
+  guardedLoads(): GuardedLoads {
+    if (!this.loadRegistry) {
+      this.loadRegistry = createGuardedLoads((patch) => this.setData(patch));
+    }
+    return this.loadRegistry;
+  },
 
   onLoad(options: Record<string, string | undefined>) {
     // 内容不对外公开，不提供右上角转发入口（02 MP14）。
@@ -103,7 +110,6 @@ Page({
       this.setData({ access: 'ok', notFound: true, detailLoading: false });
       return;
     }
-    loads = createGuardedLoads((patch) => this.setData(patch));
     this.createPhotoFeed();
     void this.boot(false);
   },
@@ -129,8 +135,7 @@ Page({
   },
 
   onUnload() {
-    loads?.dispose();
-    loads = null;
+    this.guardedLoads().dispose();
     this.photoFeed = null;
   },
 
@@ -147,7 +152,7 @@ Page({
       },
       onChange: (state) => this.setData({ photos: state }),
     });
-    loads?.manage(this.photoFeed);
+    this.guardedLoads().manage(this.photoFeed);
   },
 
   viewer(): ContentViewer {
@@ -156,33 +161,31 @@ Page({
 
   boot(silent: boolean): Promise<void> {
     if (silent) {
-      return loads?.refresh() ?? Promise.resolve();
+      return this.guardedLoads().refresh();
     }
-    return (
-      loads?.boot({
-        pending: { access: 'loading' },
-        resolve: () => {
-          const user = getUser();
-          const permissions = getPermissions();
-          return {
-            access: contentAccessState(user, permissions),
-            userId: user?.id ?? 0,
-            canManage: hasPermission(permissions, CONTENT_MANAGE_ANY),
-            canUpload: hasPermission(permissions, CONTENT_CREATE_OWN),
-            canDeleteAny: hasPermission(permissions, CONTENT_DELETE_ANY),
-          };
-        },
-        after: async (patch) => {
-          if (patch.access !== 'ok') {
-            return;
-          }
-          if (!this.photoFeed) {
-            this.createPhotoFeed();
-          }
-          await Promise.all([this.loadDetail(), this.photoFeed?.load() ?? Promise.resolve()]);
-        },
-      }) ?? Promise.resolve()
-    );
+    return this.guardedLoads().boot({
+      pending: { access: 'loading' },
+      resolve: () => {
+        const user = getUser();
+        const permissions = getPermissions();
+        return {
+          access: contentAccessState(user, permissions),
+          userId: user?.id ?? 0,
+          canManage: hasPermission(permissions, CONTENT_MANAGE_ANY),
+          canUpload: hasPermission(permissions, CONTENT_CREATE_OWN),
+          canDeleteAny: hasPermission(permissions, CONTENT_DELETE_ANY),
+        };
+      },
+      after: async (patch) => {
+        if (patch.access !== 'ok') {
+          return;
+        }
+        if (!this.photoFeed) {
+          this.createPhotoFeed();
+        }
+        await Promise.all([this.loadDetail(), this.photoFeed?.load() ?? Promise.resolve()]);
+      },
+    });
   },
 
   retryAccess() {
@@ -213,7 +216,7 @@ Page({
     if (!this.data.id) {
       return;
     }
-    await loads?.run({
+    await this.guardedLoads().run({
       key: 'detail',
       errorText: '相册加载失败，请稍后重试',
       begin: () =>

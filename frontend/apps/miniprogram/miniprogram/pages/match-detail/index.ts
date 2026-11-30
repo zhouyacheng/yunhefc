@@ -238,11 +238,8 @@ Page({
     statusError: '',
   },
 
-  /** 四个 loader + 30 秒窗口周期共用的代次登记表；懒创建，卸载后连同页面实例一起回收。 */
+  /** 四个 loader + 封面 + 30 秒窗口周期共用的代次登记表；懒创建，卸载后连同页面实例一起回收。 */
   loadRegistry: null as GuardedLoads | null,
-
-  /** 分享封面生成代次；连续创建邀请时丢弃旧图。与主加载的 reload 语义解耦，不进登记表。 */
-  shareCoverSeq: 0,
 
   guardedLoads(): GuardedLoads {
     if (!this.loadRegistry) {
@@ -277,9 +274,8 @@ Page({
   },
 
   onUnload() {
-    // 递增后迟到的详情/封面响应会被丢弃；loader 与周期在 dispose 一并过期，页面已卸载，无需 setData。
+    // 递增 seq 后迟到的主加载响应被丢弃；loader、封面与周期在 dispose 一并过期，页面已卸载，无需 setData。
     this.data.seq += 1;
-    this.shareCoverSeq += 1;
     this.guardedLoads().dispose();
   },
 
@@ -289,7 +285,10 @@ Page({
 
   async load(silent: boolean): Promise<void> {
     const seq = this.data.seq + 1;
-    this.guardedLoads().invalidateAll();
+    // 只作废四个 loader 的在途结果；封面（key 'cover'）跨 reload 保留，与旧版独立代次一致。
+    for (const key of ['roster', 'events', 'lineup', 'grouping']) {
+      this.guardedLoads().invalidate(key);
+    }
     this.setData({
       seq,
       rosterLoading: false,
@@ -866,21 +865,22 @@ Page({
   /** 按当前比赛生成 5:4 分享封面；失败回退包内静态品牌图，分享按钮随后恢复可用。 */
   async prepareShareCover(created: InviteCreated): Promise<void> {
     const detail = this.data.detail;
-    const seq = this.shareCoverSeq + 1;
-    this.shareCoverSeq = seq;
     if (!detail) {
       this.setData({ shareCoverPath: SHARE_COVER_FALLBACK, shareCoverReady: true });
       return;
     }
-    const path = await generateShareCover(
-      '#invite-cover',
-      (canvas) => renderShareCover(canvas, buildShareCoverData(detail, created)),
-      SHARE_COVER_FALLBACK,
-    );
-    if (seq !== this.shareCoverSeq) {
-      return;
-    }
-    this.setData({ shareCoverPath: path, shareCoverReady: true });
+    // 封面用独立 key：主加载 reload 的 invalidate 不波及在途封面（仅 onUnload dispose 才作废）。
+    await this.guardedLoads().run<string>({
+      key: 'cover',
+      errorText: '分享封面生成失败',
+      fetch: () =>
+        generateShareCover(
+          '#invite-cover',
+          (canvas) => renderShareCover(canvas, buildShareCoverData(detail, created)),
+          SHARE_COVER_FALLBACK,
+        ),
+      map: (path) => ({ shareCoverPath: path, shareCoverReady: true }),
+    });
   },
 
   onShareAppMessage(): WechatMiniprogram.Page.ICustomShareContent {

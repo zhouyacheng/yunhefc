@@ -8,7 +8,6 @@ import { hasBackendPermission } from '../../utils/permissions';
 import { signup } from '../../utils/registration-writes';
 import { getPermissions, getPlayer, getUser, sessionReady } from '../../utils/session';
 
-let loads: GuardedLoads | null = null;
 let heroDetail: MatchDetail | null = null;
 let hasLoaded = false;
 
@@ -34,23 +33,32 @@ Page({
     adminBusy: false,
   },
 
-  onShow() {
-    if (!loads) {
-      loads = createGuardedLoads((patch) => this.setData(patch));
-      // CTA 截止随时间漂移：30 秒同步一次,由 show/hide/dispose 统一管生命周期。
-      loads.every(30_000, () => this.syncCta());
+  /** 主加载 + 30 秒 CTA 周期共用的代次登记表；随页面实例回收。 */
+  loadRegistry: null as GuardedLoads | null,
+
+  guardedLoads(): GuardedLoads {
+    if (!this.loadRegistry) {
+      this.loadRegistry = createGuardedLoads((patch) => this.setData(patch));
     }
+    return this.loadRegistry;
+  },
+
+  onLoad() {
+    // CTA 截止随时间漂移：30 秒同步一次，由 show/hide/dispose 统一管生命周期。
+    this.guardedLoads().every(30_000, () => this.syncCta());
+  },
+
+  onShow() {
     void this.bootstrap();
-    loads.show();
+    this.guardedLoads().show();
   },
 
   onHide() {
-    loads?.hide();
+    this.guardedLoads().hide();
   },
 
   onUnload() {
-    loads?.dispose();
-    loads = null;
+    this.guardedLoads().dispose();
     heroDetail = null;
     hasLoaded = false;
   },
@@ -73,7 +81,7 @@ Page({
   },
 
   async load(silent: boolean) {
-    await loads?.run({
+    await this.guardedLoads().run({
       key: '',
       errorText: '加载失败，请稍后重试',
       // 静默刷新保留旧内容,不把整页打回 loading 骨架。

@@ -7,8 +7,6 @@ interface PickerEvent {
   detail: { value: string };
 }
 
-let loads: GuardedLoads | null = null;
-
 Page({
   data: {
     seasons: [] as string[],
@@ -18,10 +16,17 @@ Page({
     error: '',
   },
 
-  onShow() {
-    if (!loads) {
-      loads = createGuardedLoads((patch) => this.setData(patch));
+  /** 名单/统计主加载的代次登记表；随页面实例回收。 */
+  loadRegistry: null as GuardedLoads | null,
+
+  guardedLoads(): GuardedLoads {
+    if (!this.loadRegistry) {
+      this.loadRegistry = createGuardedLoads((patch) => this.setData(patch));
     }
+    return this.loadRegistry;
+  },
+
+  onShow() {
     void this.load();
   },
 
@@ -65,7 +70,7 @@ Page({
   async loadPlayers() {
     const season = this.data.seasons[this.data.seasonIndex] || undefined;
     // 统计允许延迟：先渲染 PLR-01 名单，统计经 then 延迟合并；缺失时降级为「—」。
-    await loads?.run({
+    await this.guardedLoads().run({
       key: '',
       errorText: '加载失败，请稍后重试',
       fetch: async () => {

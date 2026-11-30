@@ -558,3 +558,72 @@ describe('周期与卸载', () => {
     expect(sessionReady).not.toHaveBeenCalled();
   });
 });
+
+describe('ready 前置门禁与 invalidate 单键', () => {
+  it('ready 完成后仍最新才发请求；被取代则不发请求', async () => {
+    const calls = recorder();
+    const loads = createGuardedLoads(calls.setData);
+    const gate = deferred<void>();
+    let fetched = 0;
+
+    const first = loads.run(
+      spec({
+        key: 'detail',
+        ready: () => gate.promise,
+        fetch: () => {
+          fetched += 1;
+          return Promise.resolve('never');
+        },
+        map: () => ({}),
+      }),
+    );
+    // 门禁未落：另起一轮取代它。
+    const second = loads.run(
+      spec({ key: 'detail', fetch: async () => 'fresh', map: (v) => ({ detail: v }) }),
+    );
+    gate.resolve();
+    await first;
+    await second;
+
+    expect(fetched).toBe(0);
+    expect(calls.patches).toContainEqual({ detail: 'fresh' });
+  });
+
+  it('ready 只挡本 key；其它 key 不受影响', async () => {
+    const calls = recorder();
+    const loads = createGuardedLoads(calls.setData);
+
+    await loads.run(
+      spec({
+        key: 'roster',
+        ready: async () => undefined,
+        fetch: async () => 1,
+        map: (v) => ({ roster: v }),
+      }),
+    );
+    expect(calls.patches).toContainEqual({ roster: 1 });
+  });
+
+  it('invalidate 只作废单键在途，其它键仍可写入', async () => {
+    const calls = recorder();
+    const loads = createGuardedLoads(calls.setData);
+    const roster = deferred<number>();
+    const events = deferred<number>();
+
+    const rosterRun = loads.run(
+      spec({ key: 'roster', fetch: () => roster.promise, map: (v) => ({ roster: v }) }),
+    );
+    const eventsRun = loads.run(
+      spec({ key: 'events', fetch: () => events.promise, map: (v) => ({ events: v }) }),
+    );
+
+    loads.invalidate('roster');
+    roster.resolve(1);
+    events.resolve(2);
+    await rosterRun;
+    await eventsRun;
+
+    expect(calls.patches).not.toContainEqual({ roster: 1 });
+    expect(calls.patches).toContainEqual({ events: 2 });
+  });
+});

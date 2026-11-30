@@ -36,7 +36,6 @@ const myRegistrations = subscribe('my-registrations');
 
 let notificationFeed: PagedFeed<NotificationRow> | null = null;
 let registrationFeed: PagedFeed<RegistrationRowView> | null = null;
-let loads: GuardedLoads | null = null;
 
 function loggedOutState() {
   return {
@@ -69,9 +68,18 @@ Page({
     actionMessage: '',
   },
 
+  /** 两个 feed 的释放登记表；随页面实例回收。 */
+  loadRegistry: null as GuardedLoads | null,
+
+  guardedLoads(): GuardedLoads {
+    if (!this.loadRegistry) {
+      this.loadRegistry = createGuardedLoads((patch) => this.setData(patch));
+    }
+    return this.loadRegistry;
+  },
+
   onLoad() {
-    // toast 去重由 paged-feed 内聚;feed 的释放由 loads.manage/dispose 统一保证。
-    loads = createGuardedLoads((patch) => this.setData(patch));
+    // toast 去重由 paged-feed 内聚;feed 的释放由 guardedLoads manage/dispose 统一保证。
     notificationFeed = createPagedFeed<NotificationRow>({
       pageSize: PAGE_SIZE,
       initialKey: 'all',
@@ -81,7 +89,7 @@ Page({
       },
       onChange: (state) => this.setData({ notifications: state }),
     });
-    loads.manage(notificationFeed);
+    this.guardedLoads().manage(notificationFeed);
 
     registrationFeed = createPagedFeed<RegistrationRowView>({
       pageSize: PAGE_SIZE,
@@ -93,7 +101,7 @@ Page({
       },
       onChange: (state) => this.setData({ registrations: state }),
     });
-    loads.manage(registrationFeed);
+    this.guardedLoads().manage(registrationFeed);
   },
 
   onShow() {
@@ -105,9 +113,8 @@ Page({
   },
 
   onUnload() {
-    // 此前只置空未 dispose,在途分页响应会继续 setData(约定失守实例)。
-    loads?.dispose();
-    loads = null;
+    // 此前只置空未 dispose,在途分页响应会继续 setData(约定失守实例);现由 dispose 统一释放。
+    this.guardedLoads().dispose();
     notificationFeed = null;
     registrationFeed = null;
   },

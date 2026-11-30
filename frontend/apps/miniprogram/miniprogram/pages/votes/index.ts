@@ -21,7 +21,6 @@ const PAGE_SIZE = 10;
 const votes = subscribe('votes');
 
 let feed: PagedFeed<VoteCardView> | null = null;
-let loads: GuardedLoads | null = null;
 
 function emptyTextOf(scope: VoteScopeKey): string {
   if (scope === 'ongoing') {
@@ -39,12 +38,21 @@ Page({
     emptyText: emptyTextOf(DEFAULT_VOTE_SCOPE),
   },
 
+  /** boot 门禁 + feed 释放共用的代次登记表；随页面实例回收。 */
+  loadRegistry: null as GuardedLoads | null,
+
+  guardedLoads(): GuardedLoads {
+    if (!this.loadRegistry) {
+      this.loadRegistry = createGuardedLoads((patch) => this.setData(patch));
+    }
+    return this.loadRegistry;
+  },
+
   onLoad() {
     // 投票不对外公开，不提供右上角转发入口（02 MP17）。
     wx.hideShareMenu();
-    loads = createGuardedLoads((patch) => this.setData(patch));
     this.createFeed();
-    void loads.boot({
+    void this.guardedLoads().boot({
       pending: { access: 'loading' },
       resolve: () => ({ access: voteAccessState(getUser(), getPermissions()) }),
       after: async (patch) => {
@@ -64,11 +72,11 @@ Page({
 
   onShow() {
     // 登录态可能在其它页变化；首帧由 onLoad 负责，避免重复请求。
-    void loads?.refresh();
+    void this.guardedLoads().refresh();
   },
 
   onPullDownRefresh() {
-    const job = this.data.access === 'ok' && feed ? feed.load() : loads?.refresh();
+    const job = this.data.access === 'ok' && feed ? feed.load() : this.guardedLoads().refresh();
     void Promise.resolve(job).then(() => wx.stopPullDownRefresh());
   },
 
@@ -79,8 +87,7 @@ Page({
   },
 
   onUnload() {
-    loads?.dispose();
-    loads = null;
+    this.guardedLoads().dispose();
     feed = null;
   },
 
@@ -99,7 +106,7 @@ Page({
       },
       onChange: (state) => this.setData({ feed: state }),
     });
-    loads?.manage(feed);
+    this.guardedLoads().manage(feed);
   },
 
   goLogin() {

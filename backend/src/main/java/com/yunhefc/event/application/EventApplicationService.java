@@ -8,6 +8,7 @@ import com.yunhefc.audit.application.AuditRecorder;
 import com.yunhefc.common.api.RequestContext;
 import com.yunhefc.common.error.BusinessException;
 import com.yunhefc.common.error.ErrorCode;
+import com.yunhefc.common.optimisticlock.VersionedWrite;
 import com.yunhefc.common.security.CurrentUser;
 import com.yunhefc.contracts.grouping.GroupingReadPort;
 import com.yunhefc.contracts.match.MatchReadPort;
@@ -66,6 +67,8 @@ import java.util.stream.Stream;
 public class EventApplicationService {
 
     private static final Logger log = LoggerFactory.getLogger(EventApplicationService.class);
+    private static final VersionedWrite<MatchEvent> EVENTS =
+            VersionedWrite.of("事件", MatchEvent::getVersion);
     private static final String EVENT_EDIT_ANY = "event:edit:any";
     private static final int ACTIVE_ACCOUNT = 1;
     private static final Duration PLAYER_EDIT_WINDOW = Duration.ofHours(24);
@@ -168,9 +171,7 @@ public class EventApplicationService {
         MatchSnapshot match = requireMatchForUpdate(event.getMatchId(), principal.teamId());
         requireMatchActive(match, "修改事件");
 
-        if (!request.getVersion().equals(event.getVersion())) {
-            throw versionConflict(event.getVersion());
-        }
+        EVENTS.requireVersion(request.getVersion(), event);
         EventRules.EventFields merged = merge(event, request);
         boolean admin = isAdmin(principal);
         if (!admin) {
@@ -182,9 +183,9 @@ public class EventApplicationService {
         Map<String, Object> before = auditSnapshot(event);
         LocalDateTime now = ShanghaiTime.now();
         apply(event, merged);
-        int updated = matchEventMapper.update(null, new LambdaUpdateWrapper<MatchEvent>()
+        int updated = matchEventMapper.update(null,
+                VersionedWrite.bumpVersion(MatchEvent::getVersion, request.getVersion())
                 .eq(MatchEvent::getId, eventId)
-                .eq(MatchEvent::getVersion, request.getVersion())
                 .isNull(MatchEvent::getDeletedAt)
                 .set(MatchEvent::getType, merged.type())
                 .set(MatchEvent::getTeam, merged.team())
@@ -196,14 +197,13 @@ public class EventApplicationService {
                 .set(MatchEvent::getHalf, merged.half())
                 .set(MatchEvent::getPenalty, merged.penalty())
                 .set(MatchEvent::getUpdatedBy, principal.userId())
-                .set(MatchEvent::getUpdatedAt, now)
-                .set(MatchEvent::getVersion, request.getVersion() + 1));
+                .set(MatchEvent::getUpdatedAt, now));
         if (updated == 0) {
             MatchEvent current = matchEventMapper.selectById(eventId);
             if (current == null || current.getDeletedAt() != null) {
-                throw new BusinessException(ErrorCode.NOT_FOUND, "事件不存在");
+                throw EVENTS.notFound();
             }
-            throw versionConflict(current.getVersion());
+            throw EVENTS.conflict(current.getVersion());
         }
         event.setVersion(request.getVersion() + 1);
         event.setUpdatedAt(now);
@@ -225,18 +225,16 @@ public class EventApplicationService {
         MatchEvent event = requireEvent(eventId);
         MatchSnapshot match = requireMatchForUpdate(event.getMatchId(), principal.teamId());
         requireMatchActive(match, "删除事件");
-        if (!request.version().equals(event.getVersion())) {
-            throw versionConflict(event.getVersion());
-        }
+        EVENTS.requireVersion(request.version(), event);
 
         LocalDateTime now = ShanghaiTime.now();
         int updated = matchEventMapper.softDelete(eventId, request.version(), principal.userId(), now);
         if (updated == 0) {
             MatchEvent current = matchEventMapper.selectById(eventId);
             if (current == null || current.getDeletedAt() != null) {
-                throw new BusinessException(ErrorCode.NOT_FOUND, "事件不存在");
+                throw EVENTS.notFound();
             }
-            throw versionConflict(current.getVersion());
+            throw EVENTS.conflict(current.getVersion());
         }
 
         Map<String, Object> before = auditSnapshot(event);
@@ -385,11 +383,6 @@ public class EventApplicationService {
     private MatchSnapshot requireMatchForUpdate(Long matchId, Long teamId) {
         return matchReadPort.findByIdForUpdate(matchId, teamId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "比赛不存在"));
-    }
-
-    private static BusinessException versionConflict(int currentVersion) {
-        return new BusinessException(ErrorCode.VERSION_CONFLICT,
-                "事件已被他人修改，请刷新后重试", Map.of("currentVersion", currentVersion));
     }
 
     private EventRules.EventFields toFields(EventCreateRequest request) {

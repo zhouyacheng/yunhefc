@@ -2,8 +2,7 @@ package com.yunhefc.vote.application;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
-import com.yunhefc.common.error.BusinessException;
-import com.yunhefc.common.error.ErrorCode;
+import com.yunhefc.common.optimisticlock.VersionedWrite;
 import com.yunhefc.common.security.CurrentUser;
 import com.yunhefc.common.time.ShanghaiTime;
 import com.yunhefc.contracts.messaging.EventTypes;
@@ -63,6 +62,7 @@ public class VoteAdminApplicationService {
     private static final Logger log = LoggerFactory.getLogger(VoteAdminApplicationService.class);
     private static final ImagePolicy VOTE_IMAGE_POLICY =
             new ImagePolicy("vote", 5_242_880L, "选项图不能超过 5MB");
+    private static final VersionedWrite<Vote> VOTES = VersionedWrite.of("投票", Vote::getVersion);
 
     private final VoteMapper voteMapper;
     private final VoteOptionMapper optionMapper;
@@ -139,14 +139,13 @@ public class VoteAdminApplicationService {
                 ? VoteRules.normalizeDescription(request.getDescription()) : vote.getDescription();
         renameOptions(voteId, request.getOptions());
 
-        int updated = voteMapper.update(null, new LambdaUpdateWrapper<Vote>()
+        int updated = voteMapper.update(null, VersionedWrite.bumpVersion(Vote::getVersion, request.getVersion())
                 .eq(Vote::getId, voteId)
                 .eq(Vote::getTeamId, principal.teamId())
-                .eq(Vote::getVersion, request.getVersion())
                 .set(Vote::getTitle, title)
-                .set(Vote::getDescription, description)
-                .set(Vote::getVersion, request.getVersion() + 1));
-        Vote saved = reloadAfterWrite(updated, principal.teamId(), voteId);
+                .set(Vote::getDescription, description));
+        Vote saved = VOTES.afterUpdate(updated,
+                () -> voteMapper.selectByIdForUpdate(voteId, principal.teamId()));
         auditRecorder.recordCurrent("VOTE_UPDATE", "VOTE", voteId,
                 before, VoteAuditSnapshot.of(saved, queryService.optionsByVote(voteId)));
         log.info("vote text updated, voteId={}", voteId);
@@ -161,13 +160,12 @@ public class VoteAdminApplicationService {
         VoteRules.requireDeadlineFuture(request.deadlineAt(), ShanghaiTime.now());
 
         Map<String, Object> before = VoteAuditSnapshot.of(vote, queryService.optionsByVote(voteId));
-        int updated = voteMapper.update(null, new LambdaUpdateWrapper<Vote>()
+        int updated = voteMapper.update(null, VersionedWrite.bumpVersion(Vote::getVersion, request.version())
                 .eq(Vote::getId, voteId)
                 .eq(Vote::getTeamId, principal.teamId())
-                .eq(Vote::getVersion, request.version())
-                .set(Vote::getDeadlineAt, request.deadlineAt())
-                .set(Vote::getVersion, request.version() + 1));
-        Vote saved = reloadAfterWrite(updated, principal.teamId(), voteId);
+                .set(Vote::getDeadlineAt, request.deadlineAt()));
+        Vote saved = VOTES.afterUpdate(updated,
+                () -> voteMapper.selectByIdForUpdate(voteId, principal.teamId()));
         auditRecorder.recordCurrent("VOTE_DEADLINE", "VOTE", voteId,
                 before, VoteAuditSnapshot.of(saved, queryService.optionsByVote(voteId)));
         log.info("vote deadline updated, voteId={}, to={}", voteId, request.deadlineAt());
@@ -180,14 +178,13 @@ public class VoteAdminApplicationService {
         Vote vote = lockOpenVote(principal, voteId, request.version());
 
         Map<String, Object> before = VoteAuditSnapshot.of(vote, queryService.optionsByVote(voteId));
-        int updated = voteMapper.update(null, new LambdaUpdateWrapper<Vote>()
+        int updated = voteMapper.update(null, VersionedWrite.bumpVersion(Vote::getVersion, request.version())
                 .eq(Vote::getId, voteId)
                 .eq(Vote::getTeamId, principal.teamId())
-                .eq(Vote::getVersion, request.version())
                 .eq(Vote::getStatus, VoteStatus.ONGOING)
-                .set(Vote::getStatus, VoteStatus.CANCELLED)
-                .set(Vote::getVersion, request.version() + 1));
-        Vote saved = reloadAfterWrite(updated, principal.teamId(), voteId);
+                .set(Vote::getStatus, VoteStatus.CANCELLED));
+        Vote saved = VOTES.afterUpdate(updated,
+                () -> voteMapper.selectByIdForUpdate(voteId, principal.teamId()));
         auditRecorder.recordCurrent("VOTE_CANCEL", "VOTE", voteId,
                 before, VoteAuditSnapshot.of(saved, queryService.optionsByVote(voteId)));
         outboxService.append(saved.getTeamId(), "VOTE", voteId, EventTypes.VOTE_CANCELLED,
@@ -200,18 +197,16 @@ public class VoteAdminApplicationService {
     @Transactional
     public VoteDeleteResult delete(Long voteId, VoteDeleteRequest request) {
         AuthPrincipal principal = CurrentUser.principal();
-        Vote vote = lockVote(principal.teamId(), voteId);
-        requireVersion(vote, request.version());
+        Vote vote = VOTES.locked(voteMapper.selectByIdForUpdate(voteId, principal.teamId()),
+                request.version());
         List<VoteOption> options = queryService.optionsByVote(voteId);
 
-        int updated = voteMapper.update(null, new LambdaUpdateWrapper<Vote>()
+        int updated = voteMapper.update(null, VersionedWrite.bumpVersion(Vote::getVersion, request.version())
                 .eq(Vote::getId, voteId)
                 .eq(Vote::getTeamId, principal.teamId())
-                .eq(Vote::getVersion, request.version())
-                .set(Vote::getIsDeleted, 1)
-                .set(Vote::getVersion, request.version() + 1));
+                .set(Vote::getIsDeleted, 1));
         if (updated == 0) {
-            throw versionConflict(vote.getVersion());
+            throw VOTES.conflict(vote.getVersion());
         }
         optionMapper.delete(new LambdaQueryWrapper<VoteOption>().eq(VoteOption::getVoteId, voteId));
         selectionMapper.delete(new LambdaQueryWrapper<VoteSelection>()
@@ -299,42 +294,9 @@ public class VoteAdminApplicationService {
         return value == null || value.isBlank() ? null : value;
     }
 
-    /** 写前奏同形收敛：锁行 → 仅进行中（终态/过期 40921）→ 版本匹配（40901）。 */
+    /** 写前奏同形收敛（协议见 VersionedWrite）：锁行 → 仅进行中（终态/过期 40921）→ 版本匹配（40901）。 */
     private Vote lockOpenVote(AuthPrincipal principal, Long voteId, Integer version) {
-        Vote vote = lockVote(principal.teamId(), voteId);
-        VoteRules.requireOpen(vote, ShanghaiTime.now());
-        requireVersion(vote, version);
-        return vote;
-    }
-
-    private Vote lockVote(Long teamId, Long voteId) {
-        Vote vote = voteMapper.selectByIdForUpdate(voteId, teamId);
-        if (vote == null) {
-            throw new BusinessException(ErrorCode.NOT_FOUND, "投票不存在");
-        }
-        return vote;
-    }
-
-    private void requireVersion(Vote vote, Integer version) {
-        if (version == null || !version.equals(vote.getVersion())) {
-            throw versionConflict(vote.getVersion());
-        }
-    }
-
-    /** 条件更新 0 行只可能是版本冲突（行已锁定），重读返回当前版本供前端刷新。 */
-    private Vote reloadAfterWrite(int updated, Long teamId, Long voteId) {
-        Vote current = voteMapper.selectByIdForUpdate(voteId, teamId);
-        if (current == null) {
-            throw new BusinessException(ErrorCode.NOT_FOUND, "投票不存在");
-        }
-        if (updated == 0) {
-            throw versionConflict(current.getVersion());
-        }
-        return current;
-    }
-
-    private BusinessException versionConflict(int currentVersion) {
-        return new BusinessException(ErrorCode.VERSION_CONFLICT, "投票已被他人修改，请刷新后重试",
-                Map.of("currentVersion", currentVersion));
+        return VOTES.locked(voteMapper.selectByIdForUpdate(voteId, principal.teamId()), version,
+                vote -> VoteRules.requireOpen(vote, ShanghaiTime.now()));
     }
 }

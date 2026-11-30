@@ -1,7 +1,6 @@
 package com.yunhefc.vote.application;
 
-import com.yunhefc.common.error.BusinessException;
-import com.yunhefc.common.error.ErrorCode;
+import com.yunhefc.common.optimisticlock.VersionedWrite;
 import com.yunhefc.common.security.CurrentUser;
 import com.yunhefc.common.time.ShanghaiTime;
 import com.yunhefc.contracts.security.AuthPrincipal;
@@ -33,6 +32,7 @@ import java.util.stream.Collectors;
 public class VoteBallotApplicationService {
 
     private static final Logger log = LoggerFactory.getLogger(VoteBallotApplicationService.class);
+    private static final VersionedWrite<Vote> VOTES = VersionedWrite.of("投票", Vote::getVersion);
 
     private final VoteMapper voteMapper;
     private final VoteSelectionMapper selectionMapper;
@@ -68,7 +68,7 @@ public class VoteBallotApplicationService {
     private Vote lockOpenVote(AuthPrincipal principal, Long voteId) {
         Vote vote = voteMapper.selectByIdForUpdate(voteId, principal.teamId());
         if (vote == null) {
-            throw new BusinessException(ErrorCode.NOT_FOUND, "投票不存在");
+            throw VOTES.notFound();
         }
         LocalDateTime now = ShanghaiTime.now();
         VoteRules.requireOpen(vote, now);

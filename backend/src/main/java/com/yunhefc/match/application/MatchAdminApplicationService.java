@@ -1,13 +1,13 @@
 package com.yunhefc.match.application;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.yunhefc.common.time.ShanghaiTime;
 import com.yunhefc.audit.application.AuditRecorder;
 import com.yunhefc.common.api.PageResponse;
 import com.yunhefc.common.error.BusinessException;
 import com.yunhefc.common.error.ErrorCode;
+import com.yunhefc.common.optimisticlock.VersionedWrite;
 import com.yunhefc.common.security.CurrentUser;
 import com.yunhefc.common.util.DateRanges;
 import com.yunhefc.contracts.event.DerivedScoreSnapshot;
@@ -56,6 +56,8 @@ public class MatchAdminApplicationService {
     private static final String DEFAULT_FORMAT = "8人制";
     private static final String MATCH_EDIT_PERMISSION = "match:edit:any";
     private static final String OUR_TEAM_MARKER = "云河FC";
+    private static final VersionedWrite<TeamMatch> MATCHES =
+            VersionedWrite.of("比赛", TeamMatch::getVersion);
 
     private final TeamMatchMapper teamMatchMapper;
     private final EventScoreReadPort eventScoreReadPort;
@@ -172,23 +174,18 @@ public class MatchAdminApplicationService {
     private MatchAdminView updateOnce(Long matchId, MatchUpdateRequest request) {
         Long teamId = CurrentUser.principal().teamId();
         // 行锁：与报名域名额锁串行化，并保证后续版本/容量判断读到最新已提交数据。
-        TeamMatch match = teamMatchMapper.selectByIdForUpdate(matchId, teamId);
-        if (match == null) {
-            throw new BusinessException(ErrorCode.NOT_FOUND, "比赛不存在");
-        }
-        if (!request.getVersion().equals(match.getVersion())) {
-            throw versionConflict(match.getVersion());
-        }
+        TeamMatch match = MATCHES.locked(
+                teamMatchMapper.selectByIdForUpdate(matchId, teamId), request.getVersion());
 
         Map<String, Object> before = MatchAuditSnapshot.of(match);
         String previousSeason = match.getSeason();
         int previousSeasonMatchNo = match.getSeasonMatchNo();
         applyChanges(teamId, match, request);
 
-        int updated = teamMatchMapper.update(null, new LambdaUpdateWrapper<TeamMatch>()
+        int updated = teamMatchMapper.update(null,
+                VersionedWrite.bumpVersion(TeamMatch::getVersion, request.getVersion())
                 .eq(TeamMatch::getId, matchId)
                 .eq(TeamMatch::getTeamId, teamId)
-                .eq(TeamMatch::getVersion, request.getVersion())
                 .set(TeamMatch::getTitle, match.getTitle())
                 .set(TeamMatch::getStartAt, match.getStartAt())
                 .set(TeamMatch::getEndAt, match.getEndAt())
@@ -204,17 +201,9 @@ public class MatchAdminApplicationService {
                 .set(TeamMatch::getCapacity, match.getCapacity())
                 .set(TeamMatch::getGuestCapacity, match.getGuestCapacity())
                 .set(TeamMatch::getWaitlistCapacity, match.getWaitlistCapacity())
-                .set(TeamMatch::getIncludeGuests, match.getIncludeGuests())
-                .set(TeamMatch::getVersion, match.getVersion() + 1));
-        if (updated == 0) {
-            TeamMatch current = teamMatchMapper.selectByIdForUpdate(matchId, teamId);
-            if (current == null) {
-                throw new BusinessException(ErrorCode.NOT_FOUND, "比赛不存在");
-            }
-            throw versionConflict(current.getVersion());
-        }
-
-        TeamMatch saved = teamMatchMapper.selectByIdForUpdate(matchId, teamId);
+                .set(TeamMatch::getIncludeGuests, match.getIncludeGuests()));
+        TeamMatch saved = MATCHES.afterUpdate(updated,
+                () -> teamMatchMapper.selectByIdForUpdate(matchId, teamId));
         if (!saved.getSeason().equals(previousSeason)) {
             // 已取消比赛不进入 Redis 活跃列表；恢复为普通状态时由 doChangeStatus 回写。
             if (saved.getStatus() != MatchStatus.CANCELLED) {
@@ -236,36 +225,23 @@ public class MatchAdminApplicationService {
         MatchStatusMachine.requireManualTarget(target);
         Long teamId = CurrentUser.principal().teamId();
         Long userId = CurrentUser.principal().userId();
-        TeamMatch match = teamMatchMapper.selectByIdForUpdate(matchId, teamId);
-        if (match == null) {
-            throw new BusinessException(ErrorCode.NOT_FOUND, "比赛不存在");
-        }
-        if (!request.version().equals(match.getVersion())) {
-            throw versionConflict(match.getVersion());
-        }
+        TeamMatch match = MATCHES.locked(
+                teamMatchMapper.selectByIdForUpdate(matchId, teamId), request.version());
 
         MatchStatus previous = match.getStatus();
         Map<String, Object> before = MatchAuditSnapshot.of(match);
         // 未显式恢复自动流转时，手动修改默认停止自动流转。
         boolean manualStatus = request.manualStatus() == null || request.manualStatus();
-        int updated = teamMatchMapper.update(null, new LambdaUpdateWrapper<TeamMatch>()
+        int updated = teamMatchMapper.update(null,
+                VersionedWrite.bumpVersion(TeamMatch::getVersion, request.version())
                 .eq(TeamMatch::getId, matchId)
                 .eq(TeamMatch::getTeamId, teamId)
-                .eq(TeamMatch::getVersion, request.version())
                 .set(TeamMatch::getStatus, target)
                 .set(TeamMatch::getManualStatus, manualStatus)
                 .set(TeamMatch::getStatusUpdatedAt, ShanghaiTime.now())
-                .set(TeamMatch::getStatusUpdatedBy, userId)
-                .set(TeamMatch::getVersion, match.getVersion() + 1));
-        if (updated == 0) {
-            TeamMatch current = teamMatchMapper.selectByIdForUpdate(matchId, teamId);
-            if (current == null) {
-                throw new BusinessException(ErrorCode.NOT_FOUND, "比赛不存在");
-            }
-            throw versionConflict(current.getVersion());
-        }
-
-        TeamMatch saved = teamMatchMapper.selectByIdForUpdate(matchId, teamId);
+                .set(TeamMatch::getStatusUpdatedBy, userId));
+        TeamMatch saved = MATCHES.afterUpdate(updated,
+                () -> teamMatchMapper.selectByIdForUpdate(matchId, teamId));
         if (previous == MatchStatus.CANCELLED) {
             seasonMatchNoStore.recordAfterCommit(teamId, saved.getSeason(), saved.getSeasonMatchNo());
         }
@@ -320,10 +296,10 @@ public class MatchAdminApplicationService {
                 request.startAt(), request.endAt());
 
         Map<String, Object> before = MatchAuditSnapshot.of(match);
-        int updated = teamMatchMapper.update(null, new LambdaUpdateWrapper<TeamMatch>()
+        int updated = teamMatchMapper.update(null,
+                VersionedWrite.bumpVersion(TeamMatch::getVersion, request.version())
                 .eq(TeamMatch::getId, matchId)
                 .eq(TeamMatch::getTeamId, teamId)
-                .eq(TeamMatch::getVersion, request.version())
                 .notIn(TeamMatch::getStatus,
                         MatchStatus.FINISHED, MatchStatus.POSTPONED, MatchStatus.CANCELLED)
                 .set(TeamMatch::getStartAt, schedule.startAt())
@@ -333,8 +309,7 @@ public class MatchAdminApplicationService {
                 .set(TeamMatch::getStatus, MatchStatus.POSTPONED)
                 .set(TeamMatch::getManualStatus, true)
                 .set(TeamMatch::getStatusUpdatedAt, ShanghaiTime.now())
-                .set(TeamMatch::getStatusUpdatedBy, CurrentUser.principal().userId())
-                .set(TeamMatch::getVersion, match.getVersion() + 1));
+                .set(TeamMatch::getStatusUpdatedBy, CurrentUser.principal().userId()));
         TeamMatch saved = reloadAfterTransition(updated, matchId, teamId,
                 current -> MatchStatusMachine.requirePostponable(current.getStatus()));
         auditRecorder.recordCurrent("MATCH_POSTPONE", "MATCH", matchId, before, MatchAuditSnapshot.of(saved));
@@ -355,10 +330,10 @@ public class MatchAdminApplicationService {
                 request.startAt(), request.endAt());
 
         Map<String, Object> before = MatchAuditSnapshot.of(match);
-        int updated = teamMatchMapper.update(null, new LambdaUpdateWrapper<TeamMatch>()
+        int updated = teamMatchMapper.update(null,
+                VersionedWrite.bumpVersion(TeamMatch::getVersion, request.version())
                 .eq(TeamMatch::getId, matchId)
                 .eq(TeamMatch::getTeamId, teamId)
-                .eq(TeamMatch::getVersion, request.version())
                 .eq(TeamMatch::getStatus, MatchStatus.POSTPONED)
                 .set(TeamMatch::getStartAt, schedule.startAt())
                 .set(TeamMatch::getEndAt, schedule.endAt())
@@ -367,8 +342,7 @@ public class MatchAdminApplicationService {
                 .set(TeamMatch::getStatus, MatchStatus.SIGNUP_OPEN)
                 .set(TeamMatch::getManualStatus, false)
                 .set(TeamMatch::getStatusUpdatedAt, ShanghaiTime.now())
-                .set(TeamMatch::getStatusUpdatedBy, CurrentUser.principal().userId())
-                .set(TeamMatch::getVersion, match.getVersion() + 1));
+                .set(TeamMatch::getStatusUpdatedBy, CurrentUser.principal().userId()));
         TeamMatch saved = reloadAfterTransition(updated, matchId, teamId,
                 current -> MatchStatusMachine.requireReschedulable(current.getStatus()));
         auditRecorder.recordCurrent("MATCH_RESCHEDULE", "MATCH", matchId, before, MatchAuditSnapshot.of(saved));
@@ -387,16 +361,15 @@ public class MatchAdminApplicationService {
                 MatchStatusMachine::requireCancellable);
 
         Map<String, Object> before = MatchAuditSnapshot.of(match);
-        int updated = teamMatchMapper.update(null, new LambdaUpdateWrapper<TeamMatch>()
+        int updated = teamMatchMapper.update(null,
+                VersionedWrite.bumpVersion(TeamMatch::getVersion, request.version())
                 .eq(TeamMatch::getId, matchId)
                 .eq(TeamMatch::getTeamId, teamId)
-                .eq(TeamMatch::getVersion, request.version())
                 .notIn(TeamMatch::getStatus, MatchStatus.FINISHED, MatchStatus.CANCELLED)
                 .set(TeamMatch::getStatus, MatchStatus.CANCELLED)
                 .set(TeamMatch::getManualStatus, true)
                 .set(TeamMatch::getStatusUpdatedAt, ShanghaiTime.now())
-                .set(TeamMatch::getStatusUpdatedBy, CurrentUser.principal().userId())
-                .set(TeamMatch::getVersion, match.getVersion() + 1));
+                .set(TeamMatch::getStatusUpdatedBy, CurrentUser.principal().userId()));
         TeamMatch saved = reloadAfterTransition(updated, matchId, teamId,
                 current -> MatchStatusMachine.requireCancellable(current.getStatus()));
         seasonMatchNoStore.forgetAfterCommit(teamId, saved.getSeason(), saved.getSeasonMatchNo());
@@ -422,28 +395,14 @@ public class MatchAdminApplicationService {
 
     private TeamMatch lockForTransition(Long matchId, Long teamId, Integer version,
                                         Consumer<MatchStatus> stateGuard) {
-        TeamMatch match = teamMatchMapper.selectByIdForUpdate(matchId, teamId);
-        if (match == null) {
-            throw new BusinessException(ErrorCode.NOT_FOUND, "比赛不存在");
-        }
-        stateGuard.accept(match.getStatus());
-        if (!version.equals(match.getVersion())) {
-            throw versionConflict(match.getVersion());
-        }
-        return match;
+        return MATCHES.locked(teamMatchMapper.selectByIdForUpdate(matchId, teamId), version,
+                match -> stateGuard.accept(match.getStatus()));
     }
 
     private TeamMatch reloadAfterTransition(int updated, Long matchId, Long teamId,
                                             Consumer<TeamMatch> stateGuard) {
-        TeamMatch current = teamMatchMapper.selectByIdForUpdate(matchId, teamId);
-        if (current == null) {
-            throw new BusinessException(ErrorCode.NOT_FOUND, "比赛不存在");
-        }
-        if (updated == 0) {
-            stateGuard.accept(current);
-            throw versionConflict(current.getVersion());
-        }
-        return current;
+        return MATCHES.afterUpdate(updated,
+                () -> teamMatchMapper.selectByIdForUpdate(matchId, teamId), stateGuard);
     }
 
     private void rejectUnknownFields(MatchUpdateRequest request) {
@@ -544,11 +503,6 @@ public class MatchAdminApplicationService {
                     Map.of("details", Map.of(field, "不能为空")));
         }
         return normalized;
-    }
-
-    private BusinessException versionConflict(int currentVersion) {
-        return new BusinessException(ErrorCode.VERSION_CONFLICT, "比赛已被他人修改，请刷新后重试",
-                Map.of("currentVersion", currentVersion));
     }
 
     private void sleepBeforeRetry() {

@@ -4,8 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.yunhefc.common.api.PageQuery;
 import com.yunhefc.common.api.PageResponse;
-import com.yunhefc.common.error.BusinessException;
-import com.yunhefc.common.error.ErrorCode;
+import com.yunhefc.common.optimisticlock.VersionedWrite;
 import com.yunhefc.common.security.CurrentUser;
 import com.yunhefc.common.time.ShanghaiTime;
 import com.yunhefc.contracts.player.PlayerReadPort;
@@ -58,6 +57,8 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 public class VoteQueryService {
+
+    private static final VersionedWrite<Vote> VOTES = VersionedWrite.of("投票", Vote::getVersion);
 
     private final VoteMapper voteMapper;
     private final VoteOptionMapper optionMapper;
@@ -231,7 +232,7 @@ public class VoteQueryService {
                 .eq(Vote::getId, voteId)
                 .eq(Vote::getTeamId, teamId));
         if (vote == null) {
-            throw new BusinessException(ErrorCode.NOT_FOUND, "投票不存在");
+            throw VOTES.notFound();
         }
         return vote;
     }

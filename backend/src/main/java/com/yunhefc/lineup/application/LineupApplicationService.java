@@ -1,11 +1,11 @@
 package com.yunhefc.lineup.application;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.yunhefc.common.time.ShanghaiTime;
 import com.yunhefc.audit.application.AuditRecorder;
 import com.yunhefc.common.error.BusinessException;
 import com.yunhefc.common.error.ErrorCode;
+import com.yunhefc.common.optimisticlock.VersionedWrite;
 import com.yunhefc.common.security.CurrentUser;
 import com.yunhefc.contracts.grouping.GroupingReadPort;
 import com.yunhefc.contracts.grouping.SavedGroupingSnapshot;
@@ -59,6 +59,7 @@ import java.util.stream.Collectors;
 public class LineupApplicationService {
 
     private static final Logger log = LoggerFactory.getLogger(LineupApplicationService.class);
+    private static final VersionedWrite<Lineup> LINEUPS = VersionedWrite.of("阵容", Lineup::getVersion);
     private static final int PRESET = 1;
     private static final int CUSTOM = 0;
     private static final int ACTIVE_ACCOUNT = 1;
@@ -134,9 +135,7 @@ public class LineupApplicationService {
         List<LineupSlot> beforeSlots = existing == null
                 ? List.of() : lineupSlotMapper.selectByLineupId(existing.getId());
         int currentVersion = existing == null ? 0 : existing.getVersion();
-        if (request.version() != currentVersion) {
-            throw versionConflict(currentVersion);
-        }
+        LINEUPS.requireVersion(request.version(), currentVersion);
 
         LocalDateTime now = ShanghaiTime.now();
         Long lineupId;
@@ -153,17 +152,16 @@ public class LineupApplicationService {
             lineupId = lineup.getId();
         } else {
             lineupId = existing.getId();
-            int updated = lineupMapper.update(null, new LambdaUpdateWrapper<Lineup>()
+            int updated = lineupMapper.update(null,
+                    VersionedWrite.bumpVersion(Lineup::getVersion, currentVersion)
                     .eq(Lineup::getId, existing.getId())
-                    .eq(Lineup::getVersion, currentVersion)
                     .eq(Lineup::getIsDeleted, 0)
                     .set(Lineup::getFormationTemplateId, template.getId())
-                    .set(Lineup::getVersion, newVersion)
                     .set(Lineup::getUpdatedBy, principal.userId())
                     .set(Lineup::getUpdatedAt, now));
             if (updated == 0) {
                 Lineup latest = lineupMapper.selectByMatchAndSide(matchId, resolvedSide);
-                throw versionConflict(latest == null ? 0 : latest.getVersion());
+                throw LINEUPS.conflict(latest == null ? 0 : latest.getVersion());
             }
         }
 
@@ -529,11 +527,6 @@ public class LineupApplicationService {
             throw new BusinessException(ErrorCode.VALIDATION_FAILED, "模板名称不能为空");
         }
         return trimmed;
-    }
-
-    private static BusinessException versionConflict(int currentVersion) {
-        return new BusinessException(ErrorCode.VERSION_CONFLICT,
-                "阵容已被他人修改，请刷新后重试", Map.of("currentVersion", currentVersion));
     }
 
     private record State(Lineup lineup, FormationTemplate template,

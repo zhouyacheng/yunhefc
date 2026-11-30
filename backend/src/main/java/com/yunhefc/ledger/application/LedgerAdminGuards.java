@@ -1,7 +1,5 @@
 package com.yunhefc.ledger.application;
 
-import com.yunhefc.common.error.BusinessException;
-import com.yunhefc.common.error.ErrorCode;
 import com.yunhefc.contracts.activity.ActivityReadPort;
 import com.yunhefc.contracts.player.PlayerReadPort;
 import com.yunhefc.ledger.domain.LedgerCategory;
@@ -9,8 +7,6 @@ import com.yunhefc.ledger.domain.LedgerRules;
 import com.yunhefc.ledger.infrastructure.LedgerCategoryMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-
-import java.util.Map;
 
 /**
  * 账本写操作的共享守卫：分类、球员、活动归属与通用错误。
@@ -49,10 +45,4 @@ class LedgerAdminGuards {
         activityReadPort.findById(teamId, activityId)
                 .orElseThrow(() -> LedgerRules.invalid("activityId", "关联活动不存在或不属于本队"));
     }
-
-    BusinessException versionConflict(int currentVersion) {
-        return new BusinessException(ErrorCode.VERSION_CONFLICT, "流水已被他人修改，请刷新后重试",
-                Map.of("currentVersion", currentVersion));
-    }
-
 }

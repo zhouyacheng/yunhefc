@@ -13,6 +13,7 @@ import com.yunhefc.contracts.security.AuthPrincipal;
 import com.yunhefc.infra.outbox.OutboxService;
 import com.yunhefc.infra.storage.ImagePolicy;
 import com.yunhefc.infra.storage.ImageStore;
+import com.yunhefc.infra.storage.ObjectRemoval;
 import com.yunhefc.infra.storage.OssGateway;
 import com.yunhefc.infra.storage.StoredImage;
 import com.yunhefc.vote.domain.Vote;
@@ -31,7 +32,6 @@ import com.yunhefc.vote.dto.VoteDtos.VoteOptionInput;
 import com.yunhefc.vote.dto.VoteDtos.VoteOptionLabel;
 import com.yunhefc.vote.dto.VoteDtos.VoteTextUpdateRequest;
 import com.yunhefc.vote.infrastructure.VoteMapper;
-import com.yunhefc.vote.infrastructure.VoteObjectDeletion;
 import com.yunhefc.vote.infrastructure.VoteOptionMapper;
 import com.yunhefc.vote.infrastructure.VoteSelectionMapper;
 import com.yunhefc.audit.application.AuditRecorder;
@@ -68,7 +68,7 @@ public class VoteAdminApplicationService {
     private final VoteOptionMapper optionMapper;
     private final VoteSelectionMapper selectionMapper;
     private final VoteQueryService queryService;
-    private final VoteObjectDeletion objectDeletion;
+    private final ObjectRemoval objectRemoval;
     private final AuditRecorder auditRecorder;
     private final OutboxService outboxService;
     private final ImageStore imageStore;
@@ -216,7 +216,7 @@ public class VoteAdminApplicationService {
         optionMapper.delete(new LambdaQueryWrapper<VoteOption>().eq(VoteOption::getVoteId, voteId));
         selectionMapper.delete(new LambdaQueryWrapper<VoteSelection>()
                 .eq(VoteSelection::getVoteId, voteId));
-        objectDeletion.deleteAll(options.stream()
+        objectRemoval.deleteAfterCommit(options.stream()
                 .map(VoteOption::getImageObjectKey)
                 .filter(Objects::nonNull)
                 .toList());
@@ -271,7 +271,8 @@ public class VoteAdminApplicationService {
             if (key == null) {
                 continue;
             }
-            VoteRules.requireImageObjectKey(key, userId);
+            VoteRules.requireImageObjectKey(key,
+                    uploaded -> ImageStore.issuedTo(uploaded, VOTE_IMAGE_POLICY, userId));
             if (!seen.add(key)) {
                 throw VoteRules.validationError("imageObjectKey", "同一对象键不能绑定多个选项");
             }

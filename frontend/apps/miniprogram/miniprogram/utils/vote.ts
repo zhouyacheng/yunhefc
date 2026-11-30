@@ -1,5 +1,6 @@
 // M18 投票：权限门禁、状态文案与列表/详情派生态（05 §3.19、02 MP17）。
-// 状态文案镜像 frontend/packages/shared/src/vote.ts（三态与范围分段为小程序本地口径）；
+// 三态文案镜像 frontend/packages/shared/src/vote.ts；徽标按 C 端三态口径（同 Web presentation.voteBadgeText），
+// 不用 B14 的「已结束（自动）」标注；范围分段为小程序本地口径。
 // 小程序不依赖 workspace 包，保持同值。服务端仍是权威校验，这里只服务展示与入口可见性。
 import type { AuthUser, VoteDetail, VoteOptionView, VoteStatus, VoteSummary } from '../types/api';
 import { formatDateTime } from './datetime';
@@ -40,12 +41,9 @@ export function voteStatusText(status: VoteStatus): string {
   return VOTE_STATUS_TEXT[status] ?? '—';
 }
 
-/** 进行中但已过截止（读侧 closed 兜底、自动终态任务未落库）时的标注文案。 */
+/** C 端徽标只用三态文案（02 §5.16/§5.8 与 C15 同口径）；「已结束（自动）」仅 B14 列表使用。 */
 export function voteStatusLabel(status: VoteStatus, closed: boolean): string {
-  if (status === 0 && closed) {
-    return '已结束（自动）';
-  }
-  return voteStatusText(status);
+  return voteStatusText(status === 0 && closed ? 1 : status);
 }
 
 export type VoteStatusTone = 'open' | 'finished' | 'cancelled';

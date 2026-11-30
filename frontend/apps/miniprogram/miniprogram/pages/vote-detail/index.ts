@@ -105,7 +105,7 @@ Page({
       wx.stopPullDownRefresh();
       return;
     }
-    void this.loadDetail().then(() => wx.stopPullDownRefresh());
+    void this.loadDetail(true).then(() => wx.stopPullDownRefresh());
   },
 
   async boot(silent: boolean): Promise<void> {
@@ -138,6 +138,8 @@ Page({
 
   applyDetail(detail: VoteDetail): void {
     const now = Date.now();
+    // 客户端截止兜底：过截止即按终态展示徽标（同 Web effectiveClosed），不必等服务端落库。
+    const closed = detail.closed || now >= Date.parse(detail.deadlineAt);
     this.setData({
       detail,
       detailLoading: false,
@@ -145,8 +147,8 @@ Page({
       notFound: false,
       selectedIds: detail.myChoiceOptionIds,
       options: buildVoteOptionRows(detail.options, detail.myChoiceOptionIds),
-      statusText: voteStatusLabel(detail.status, detail.closed),
-      statusTone: voteDisplayTone(detail.status, detail.closed),
+      statusText: voteStatusLabel(detail.status, closed),
+      statusTone: voteDisplayTone(detail.status, closed),
       deadlineText: formatDateTime(detail.deadlineAt) || '—',
       choiceText: voteChoiceText(detail.maxChoices),
       progressText: `已投 ${detail.votedCount} / 应投 ${detail.eligibleCount}`,
@@ -159,7 +161,8 @@ Page({
     });
   },
 
-  async loadDetail(): Promise<void> {
+  /** silent=true（下拉刷新）失败保留旧详情仅提示；写后刷新失败进入可重试错误态（同 Web C15）。 */
+  async loadDetail(silent = false): Promise<void> {
     if (!this.data.id) {
       return;
     }
@@ -175,10 +178,13 @@ Page({
         return;
       }
       const message = errorMessage(error, '投票加载失败，请稍后重试');
-      this.setData({ detailLoading: false, detailError: message });
-      if (this.data.detail) {
+      if (silent && this.data.detail) {
+        this.setData({ detailLoading: false, detailError: message });
         wx.showToast({ title: message, icon: 'none' });
+        return;
       }
+      // 撤票/冲突后刷新失败不能停留旧「已投」态：清空详情进入错误态，提供重试入口。
+      this.setData({ detailLoading: false, detailError: message, detail: null });
     }
   },
 
@@ -186,24 +192,29 @@ Page({
     void this.loadDetail();
   },
 
-  /** 30 秒同步倒计时与本地截止门禁；过截止即隐藏操作，写操作仍由服务端兜底。 */
+  /** 30 秒同步倒计时、徽标与本地截止门禁；过截止即隐藏操作，写操作仍由服务端兜底。 */
   syncCountdown(): void {
     const detail = this.data.detail;
     if (!detail) {
       return;
     }
     const now = Date.now();
+    const closed = detail.closed || now >= Date.parse(detail.deadlineAt);
+    const statusText = voteStatusLabel(detail.status, closed);
+    const statusTone = voteDisplayTone(detail.status, closed);
     const countdownText = detail.status === 0 ? voteCountdownText(detail.deadlineAt, now) : '';
     const actable = voteActable(detail, now);
     const closedText = voteClosedText(detail, now);
     const tieHint = voteTieHintVisible(detail, now);
     if (
+      statusText !== this.data.statusText ||
+      statusTone !== this.data.statusTone ||
       countdownText !== this.data.countdownText ||
       actable !== this.data.actable ||
       closedText !== this.data.closedText ||
       tieHint !== this.data.tieHint
     ) {
-      this.setData({ countdownText, actable, closedText, tieHint });
+      this.setData({ statusText, statusTone, countdownText, actable, closedText, tieHint });
     }
   },
 

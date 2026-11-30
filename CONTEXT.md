@@ -15,6 +15,14 @@
 
 小程序 `utils/paged-feed.ts`：统一 reset/append、key 切换、generation 丢弃与 load-more 守卫的列表 module；页面只消费 state 快照。
 
+## Web/Admin 分页 Feed module
+
+shared `paged-feed.ts`（纯 core，内部 seam，不经 barrel）+ `use-paged-feed.ts`（`usePagedFeed` composable，对外 interface，经子路径 `@yunhefc/shared/use-paged-feed` 引用，vue 为 peerDependency）：web/admin 页码替换分页的加载 module，拥有代次丢弃、key 切换清空并自动 load、失败保留旧 items 写 error、setPage/setPageSize（改 pageSize 回第 1 页）、reload（重取当前页）、reloadFromFirst（回第 1 页强制刷新）、refreshKey（筛选 token：变更 setKey、同值回第 1 页刷新）、locate（跨页定位，作废在途）与 update（条目变换 + totalDelta）；页面消费扁平 refs + actions（refs 顶层只读，items 条目按可变 T 暴露以兼容 features 签名，数据变更一律走 update/set/reload action），URL query 同步留在页面。不含 append/loadMore、silent 刷新与非分页详情加载（详情属后续 guarded-load 兄弟 module）；保留手写并豁免代次收拢：NotificationList（append+双列表联动）、web useLedgerDetail（单 seq 守 3 路并行）、admin useMatchCatalog（onLoaded 提交时回调与 force 刷新非 feed 形状）、signups 与非分页 load()（Roles/Ledger summary）。小程序不引（ADR 0003），与「分页 Feed module」为两端独立实现，失败口径统一到小程序已验证口径（2026-11-29 评审确认）。
+
+## 写冲突协议 module
+
+api-client `conflict.ts`（barrel 导出）：写冲突的域→码集注册表 + `writeConflict(caught, domain)` 纯分类器（`{kind: version|state|refresh, code, currentVersion?}`——code 供同 kind 多码分支免再判 caught；currentVersion 仅 40901 payload 有数字时提取）+ `resolveWriteConflict(caught, domain, refresh)` 分类并恰好一次 await 注入的刷新。域集：match（40901/40902/40903/40905）、activity（40901/40916/40917/40918，40919 报名忙不入）、vote（40901/40921，与小程序防御集对齐）、event/lineup（40901/40905）、grouping（40905/40911）、ledger（40901）。UX 意图（关对话框 / 重取权威版本回填 / inline+手动刷新）与文案、version 取数协议（写前 fetchAuthoritative vs 列表行快照）均留页面。语义例外不入域集：LED-10 分类保存的 40901（名称重复复用码）、40915 结果未知重试编排。小程序 `utils/api-errors.ts` 的三个谓词为本地移植，不引本 module（ADR 0003），口径以注册表为准。
+
 ## Content feed module
 
 小程序 `utils/content-feed.ts`：动态/相册/照片列表的 feed module，建立在「分页 Feed module」之上，拥有 content 列表的 pageSize、跨页定位（通知定位 5 页 ×100）与条目更新；页面只消费 state 快照，不持有 cursor、total 或分页守卫。
@@ -29,11 +37,11 @@
 
 ## ImageStore
 
-`infra/storage` 的图片上传 module：接收 `MultipartFile`、`ImagePolicy(prefix, maxBytes, tooLargeMessage)` 与 owner 用户 ID，implementation 内完成读取、体积校验、格式嗅探、对象键 `{prefix}/{ownerUserId}/{ULID}.{ext}`、OSS 写入与 15 分钟签名 URL。callers（头像、活动图片、相册照片）只声明 policy 与后续领域动作；落库失败时调用 `StoredImage.discard()` 经 `ObjectRemoval` best-effort 回收，module 不感知事务。
+`infra/storage` 的图片上传 module：接收 `MultipartFile`、`ImagePolicy(prefix, maxBytes, tooLargeMessage)` 与 owner 用户 ID，implementation 内完成读取、体积校验、格式嗅探、对象键 `{prefix}/{ownerUserId}/{ULID}.{ext}`、OSS 写入与 15 分钟签名 URL。键布局只在此一处定义，写入口经 `ImageStore.issuedTo`（是否签发给该 owner）/ `issuedUnder` 判定，各域不再持反向正则。callers（头像、活动图片、相册照片、投票选项图）只声明 policy 与后续领域动作；删除时机同样收在 module：落库失败补偿走 `StoredImage.discard()` → `ObjectRemoval.remove`（立即），记录删除路径走 `ObjectRemoval.deleteAfterCommit`（存在活动事务时推迟到提交后），均为 best-effort 失败只记 WARN。
 
 ## 写操作 outcome
 
-小程序写操作只接收领域输入，返回 `WriteOutcome`（patch/toast/error/reload/refreshEventId）；setData、忙闲标记、确认弹窗与弹层开关由页面负责。报名/取消当前仍由首页、我的、比赛详情三页各自调用；批次 2 票 04 将收拢到 `utils/registration-writes.ts` 供三页共用。签到、状态修改与事件录入仍在 `pages/match-detail/actions.ts`，复用同一类型。
+小程序写操作只接收领域输入，返回 `WriteOutcome`（patch/toast/error/reload/refreshEventId）；setData、忙闲标记、确认弹窗时机与弹层开关由页面负责。报名/取消已收拢到 `utils/registration-writes.ts`，首页、我的、比赛详情三页共用，取消确认弹窗文案由该 module 的 `confirmCancel` 单源；签到、状态修改与事件录入在 `pages/match-detail/actions.ts`，复用同一协议类型。我的页取消不重取比赛详情：行视图 `canCancel` 作入口门禁，时间窗漂移由服务端 REG-02 校验与冲突重载兜底。
 
 ## 排行榜
 
@@ -61,7 +69,7 @@
 
 ## 派生状态装配
 
-目标态（批次 2 票 05）：小程序 `utils/match-detail-state.ts` 把比赛详情、本人报名、会话与当前时间派生为页面 patch 与报名/取消决策，页面只应用结果、不重算规则。当前派生逻辑仍在 `pages/match-detail/index.ts` 的 `syncWindowState()`。
+小程序 `utils/match-detail-state.ts`：`deriveMatchDetailState` 把比赛详情、本人报名、考勤、会话（登录/待审核/权限/用户/球员类型）与注入时钟 `now`（纯函数不读时钟）派生为 MP04 页面 patch——报名/取消决策、签到窗口与提示、邀请与内容入口、事件录入门禁、报名状态文案与色调；页面 `syncWindowState()` 只应用结果，不在 `load()` 重算窗口派生。`createEventEditGate` 单份装配逐事件可编辑门禁，事件行渲染与编辑入口共用。
 
 ## 队内活动
 

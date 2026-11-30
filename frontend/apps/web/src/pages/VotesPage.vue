@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { describeError } from '@yunhefc/api-client';
 import type { VoteSummary } from '@yunhefc/shared';
 import { formatDateTime } from '@yunhefc/shared';
+import { usePagedFeed } from '@yunhefc/shared/use-paged-feed';
 import { Button, Empty, Loading, Pagination, Tag } from 'vant';
 import { onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
-import ContentAccessGate from '../components/ContentAccessGate.vue';
+import AccessGate from '../components/AccessGate.vue';
 import { listVotes } from '../features/vote/api';
 import {
   VOTE_PAGE_SIZE_OPTIONS,
@@ -14,7 +14,6 @@ import {
   ballotStateText,
   voteBadgeText,
   voteBadgeTone,
-  voteChoiceText,
   voteScopeFromQuery,
   type VoteScope,
 } from '../features/vote/presentation';
@@ -25,13 +24,15 @@ const router = useRouter();
 const { state: access, ensureLoaded } = useVoteAccess();
 
 const scope = ref<VoteScope>(voteScopeFromQuery(route.query.scope));
-const items = ref<VoteSummary[]>([]);
-const page = ref(1);
-const pageSize = ref<number>(VOTE_PAGE_SIZE_OPTIONS[0]);
-const total = ref(0);
-const loading = ref(false);
-const error = ref('');
-let requestSeq = 0;
+const feed = usePagedFeed<VoteSummary>({
+  fetchPage: ({ key, page, pageSize }) =>
+    listVotes({ scope: Number(key) as VoteScope, page, pageSize }),
+  initialKey: String(scope.value),
+  pageSize: VOTE_PAGE_SIZE_OPTIONS[0],
+  pageSizes: [...VOTE_PAGE_SIZE_OPTIONS],
+  errorText: '投票加载失败，请稍后重试',
+});
+const { items, page, pageSize, total, loading, error } = feed;
 
 /** 范围写回 URL（默认进行中省略），刷新与前进后退保持一致。 */
 function syncQuery(): void {
@@ -49,9 +50,8 @@ function applyRouteState(): void {
     return;
   }
   scope.value = next;
-  page.value = 1;
   if (access.value === 'ok') {
-    void load();
+    feed.setKey(String(next));
   }
 }
 
@@ -60,55 +60,21 @@ watch(
   () => applyRouteState(),
 );
 
-async function load(): Promise<void> {
-  const seq = ++requestSeq;
-  loading.value = true;
-  error.value = '';
-  try {
-    const result = await listVotes({
-      scope: scope.value,
-      page: page.value,
-      pageSize: pageSize.value,
-    });
-    if (seq !== requestSeq) {
-      return;
-    }
-    items.value = result.items;
-    total.value = result.total;
-    page.value = result.page;
-  } catch (caught) {
-    if (seq !== requestSeq) {
-      return;
-    }
-    items.value = [];
-    total.value = 0;
-    error.value = describeError(caught, '投票加载失败，请稍后重试');
-  } finally {
-    if (seq === requestSeq) {
-      loading.value = false;
-    }
-  }
-}
-
 function selectScope(next: VoteScope): void {
   if (scope.value === next) {
     return;
   }
   scope.value = next;
-  page.value = 1;
   syncQuery();
-  void load();
+  feed.setKey(String(next));
 }
 
 function onPageChange(next: number): void {
-  page.value = next;
-  void load();
+  void feed.setPage(next);
 }
 
 function onPageSizeChange(event: Event): void {
-  pageSize.value = Number((event.target as HTMLSelectElement).value);
-  page.value = 1;
-  void load();
+  void feed.setPageSize(Number((event.target as HTMLSelectElement).value));
 }
 
 function openVote(vote: VoteSummary): void {
@@ -118,7 +84,7 @@ function openVote(vote: VoteSummary): void {
 async function boot(): Promise<void> {
   await ensureLoaded();
   if (access.value === 'ok') {
-    await load();
+    await feed.reload();
   }
 }
 
@@ -133,7 +99,7 @@ onMounted(boot);
       <p class="muted">队内征集与评选 · 实名投票 · 截止即终态</p>
     </header>
 
-    <ContentAccessGate
+    <AccessGate
       :state="access"
       noun="投票"
       scope-text="投票"
@@ -159,7 +125,7 @@ onMounted(boot);
 
       <div v-else-if="error" class="state">
         <p class="muted">{{ error }}</p>
-        <Button size="small" type="primary" @click="load()">重试</Button>
+        <Button size="small" type="primary" @click="feed.reload()">重试</Button>
       </div>
 
       <Empty v-else-if="!items.length" description="暂无投票" />
@@ -173,13 +139,15 @@ onMounted(boot);
         >
           <div class="vote-card__head">
             <b>{{ vote.title }}</b>
-            <Tag class="status-tag" :class="`status-tag--${voteBadgeTone(vote.status, vote.closed)}`">
+            <Tag
+              class="status-tag"
+              :class="`status-tag--${voteBadgeTone(vote.status, vote.closed)}`"
+            >
               {{ voteBadgeText(vote.status, vote.closed) }}
             </Tag>
           </div>
           <p class="muted small vote-card__meta">
-            截止 {{ formatDateTime(vote.deadlineAt) }} · {{ vote.optionCount }} 个选项 ·
-            {{ voteChoiceText(vote.maxChoices) }}
+            截止 {{ formatDateTime(vote.deadlineAt) }} · {{ vote.optionCount }} 个选项
           </p>
           <div class="vote-card__foot">
             <span class="muted small">

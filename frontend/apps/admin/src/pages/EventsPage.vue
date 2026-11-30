@@ -1,5 +1,11 @@
 <script setup lang="ts">
-import { ERROR_CODES, isApiError, isVersionConflict, newIdempotencyKey } from '@yunhefc/api-client';
+import {
+  ERROR_CODES,
+  describeError,
+  isApiError,
+  newIdempotencyKey,
+  resolveWriteConflict,
+} from '@yunhefc/api-client';
 import {
   EVENT_DELETE_ANY,
   EVENT_EDIT_ANY,
@@ -195,11 +201,9 @@ function teamName(team: EventTeam): string {
   return team === 0 ? match.homeTeamName : match.awayTeamName;
 }
 
-function needsRefresh(caught: unknown): boolean {
-  return (
-    isVersionConflict(caught) ||
-    (isApiError(caught) && caught.code === ERROR_CODES.MATCH_STATE_CONFLICT)
-  );
+/** 事件页冲突刷新原语：重载比赛选择器（各消费点保持 picker reload 现行为）。 */
+async function reloadPicker(): Promise<void> {
+  await pickerRef.value?.reload();
 }
 
 function syncScoreInputs(): void {
@@ -362,8 +366,8 @@ async function saveScore(): Promise<void> {
     ElMessage.error(isApiError(caught) ? caught.message : '比分保存失败');
     if (isApiError(caught) && caught.code === ERROR_CODES.BUSINESS_RULE_VIOLATION) {
       await Promise.all([refreshSelectedMatchSummary(), loadTimeline()]);
-    } else if (needsRefresh(caught)) {
-      await pickerRef.value?.reload();
+    } else {
+      await resolveWriteConflict(caught, 'event', reloadPicker);
     }
   } finally {
     scoreSaving.value = false;
@@ -488,13 +492,15 @@ async function submitEvent(): Promise<void> {
     if (isApiError(caught) && caught.code === ERROR_CODES.GROUPING_MISMATCH) {
       // 行内提示违规字段与球员，并引导到 B06 重新生成分组。
       selectorError.value = caught.message;
-    } else if (needsRefresh(caught)) {
-      dialogVisible.value = false;
-      ElMessage.error(isApiError(caught) ? caught.message : '状态或版本已变更，请重试');
-      await pickerRef.value?.reload();
-    } else {
-      eventFormError.value = isApiError(caught) ? caught.message : '事件保存失败，请稍后重试';
+      return;
     }
+    const conflict = await resolveWriteConflict(caught, 'event', reloadPicker);
+    if (conflict) {
+      dialogVisible.value = false;
+      ElMessage.error(describeError(caught, '状态或版本已变更，请重试'));
+      return;
+    }
+    eventFormError.value = isApiError(caught) ? caught.message : '事件保存失败，请稍后重试';
   } finally {
     eventSubmitting.value = false;
   }
@@ -527,9 +533,7 @@ async function deleteEvent(event: MatchEvent): Promise<void> {
     await Promise.all([loadTimeline(), refreshSelectedMatchSummary()]);
   } catch (caught) {
     ElMessage.error(isApiError(caught) ? caught.message : '删除失败');
-    if (needsRefresh(caught)) {
-      await pickerRef.value?.reload();
-    }
+    await resolveWriteConflict(caught, 'event', reloadPicker);
   } finally {
     if (actionBusy.value === key) {
       actionBusy.value = null;

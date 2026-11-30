@@ -1,12 +1,6 @@
 <script setup lang="ts">
 import type { QueryParams } from '@yunhefc/api-client';
-import {
-  ERROR_CODES,
-  describeError,
-  isApiError,
-  isVersionConflict,
-  newIdempotencyKey,
-} from '@yunhefc/api-client';
+import { describeError, newIdempotencyKey, resolveWriteConflict } from '@yunhefc/api-client';
 import {
   MATCH_CREATE_ANY,
   MATCH_EDIT_ANY,
@@ -46,6 +40,7 @@ import {
   matchStatusTone,
   matchTypeText,
 } from '@yunhefc/shared';
+import { usePagedFeed } from '@yunhefc/shared/use-paged-feed';
 import type { TableInstance } from 'element-plus';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { computed, onMounted, reactive, ref } from 'vue';
@@ -117,10 +112,6 @@ const matchTypeOptions = Object.entries(MATCH_TYPE_TEXT).map(([value, text]) => 
   text,
 }));
 
-const rows = ref<MatchAdmin[]>([]);
-const total = ref(0);
-const page = ref(1);
-const pageSize = ref(10);
 const status = ref<string>('');
 const type = ref<string>('');
 const season = ref('');
@@ -128,9 +119,39 @@ const seasons = ref<string[]>([]);
 const dateRange = ref<[string, string] | null>(null);
 const sort = ref('startAt:desc');
 const tableRef = ref<TableInstance>();
-const loading = ref(false);
-const error = ref('');
-let requestSeq = 0;
+
+/** 筛选 token：key 变更触发清空重取；fetchPage 读 live 筛选。 */
+function filtersKey(): string {
+  return `${status.value}|${type.value}|${season.value}|${dateRange.value ? dateRange.value.join('~') : ''}|${sort.value}`;
+}
+
+const listFeed = usePagedFeed<MatchAdmin>({
+  fetchPage: ({ page, pageSize }) => {
+    const query: QueryParams = {
+      scope: 'all',
+      sort: sort.value,
+      page,
+      pageSize,
+    };
+    if (status.value !== '') {
+      query.status = Number(status.value);
+    }
+    if (type.value !== '') {
+      query.type = Number(type.value);
+    }
+    if (season.value !== '') {
+      query.season = season.value;
+    }
+    if (dateRange.value) {
+      query.startDate = dateRange.value[0];
+      query.endDate = dateRange.value[1];
+    }
+    return api.get<Page<MatchAdmin>>('/matches', { query });
+  },
+  initialKey: filtersKey(),
+  errorText: '加载失败，请稍后重试',
+});
+const { items: rows, total, page, pageSize, loading, error } = listFeed;
 
 const hasActiveFilters = computed(
   () =>
@@ -213,48 +234,6 @@ function resetMatchForm(source?: MatchFormState): void {
   Object.assign(matchForm, source ?? defaultMatchForm());
 }
 
-async function load(): Promise<void> {
-  const seq = ++requestSeq;
-  loading.value = true;
-  error.value = '';
-  try {
-    const query: QueryParams = {
-      scope: 'all',
-      sort: sort.value,
-      page: page.value,
-      pageSize: pageSize.value,
-    };
-    if (status.value !== '') {
-      query.status = Number(status.value);
-    }
-    if (type.value !== '') {
-      query.type = Number(type.value);
-    }
-    if (season.value !== '') {
-      query.season = season.value;
-    }
-    if (dateRange.value) {
-      query.startDate = dateRange.value[0];
-      query.endDate = dateRange.value[1];
-    }
-    const result = await api.get<Page<MatchAdmin>>('/matches', { query });
-    if (seq !== requestSeq) {
-      return;
-    }
-    rows.value = result.items;
-    total.value = result.total;
-  } catch (caught) {
-    if (seq !== requestSeq) {
-      return;
-    }
-    error.value = describeError(caught, '加载失败，请稍后重试');
-  } finally {
-    if (seq === requestSeq) {
-      loading.value = false;
-    }
-  }
-}
-
 async function loadSeasons(): Promise<void> {
   try {
     const result = await api.get<ItemsResponse<string>>('/matches/seasons');
@@ -274,20 +253,19 @@ function closeAllDialogs(): void {
   cancelDialog.visible = false;
 }
 
+/** 写操作统一错误口径：冲突分类与刷新交 resolveWriteConflict（match 域，报名域码防御性并入）。 */
 async function reportWriteError(
   caught: unknown,
   inlineError?: (message: string) => void,
 ): Promise<void> {
-  if (isVersionConflict(caught)) {
+  const conflict = await resolveWriteConflict(caught, 'match', () => listFeed.reload());
+  if (conflict) {
     closeAllDialogs();
-    ElMessage.error('已被他人修改，请刷新后重试');
-    await load();
-    return;
-  }
-  if (isApiError(caught) && caught.code === ERROR_CODES.MATCH_STATE_CONFLICT) {
-    closeAllDialogs();
-    ElMessage.error(caught.message);
-    await load();
+    ElMessage.error(
+      conflict.kind === 'version'
+        ? '已被他人修改，请刷新后重试'
+        : describeError(caught, '比赛状态已变更，请刷新后重试'),
+    );
     return;
   }
   const message = describeError(caught, '操作失败，请稍后重试');
@@ -299,8 +277,7 @@ async function reportWriteError(
 }
 
 function onFilterChange(): void {
-  page.value = 1;
-  void load();
+  void listFeed.refreshKey(filtersKey());
 }
 
 function onSortChange({ prop, order }: { prop: string; order: string | null }): void {
@@ -309,8 +286,7 @@ function onSortChange({ prop, order }: { prop: string; order: string | null }): 
     order && fields.includes(prop)
       ? `${prop}:${order === 'ascending' ? 'asc' : 'desc'}`
       : 'startAt:desc';
-  page.value = 1;
-  void load();
+  void listFeed.refreshKey(filtersKey());
 }
 
 function resetFilters(): void {
@@ -319,18 +295,16 @@ function resetFilters(): void {
   season.value = '';
   dateRange.value = null;
   sort.value = 'startAt:desc';
-  page.value = 1;
   tableRef.value?.clearSort();
-  void load();
+  void listFeed.refreshKey(filtersKey());
 }
 
-function onPageChange(): void {
-  void load();
+function onPageChange(next: number): void {
+  void listFeed.setPage(next);
 }
 
-function onSizeChange(): void {
-  page.value = 1;
-  void load();
+function onSizeChange(next: number): void {
+  void listFeed.setPageSize(next);
 }
 
 // ---------------------------------------------------------------- dialogs
@@ -405,12 +379,12 @@ async function openSchedule(row: MatchAdmin, mode: ScheduleDialogMode): Promise<
     const detail = await fetchAuthoritative(row.id);
     if (mode === 'postpone' && !matchPostponable(detail.status)) {
       ElMessage.warning('当前状态不可延期。');
-      await load();
+      await listFeed.reload();
       return;
     }
     if (mode === 'reschedule' && !matchReschedulable(detail.status)) {
       ElMessage.warning('仅已延期比赛可重新排期。');
-      await load();
+      await listFeed.reload();
       return;
     }
     scheduleDialog.match = detail;
@@ -568,9 +542,8 @@ async function submitMatch(): Promise<void> {
       type.value = '';
       season.value = '';
       dateRange.value = null;
-      page.value = 1;
       ElMessage.success('比赛已创建');
-      await load();
+      await listFeed.refreshKey(filtersKey());
       void loadSeasons();
       return;
     }
@@ -599,7 +572,7 @@ async function submitMatch(): Promise<void> {
     );
     matchDialog.visible = false;
     ElMessage.success('比赛已更新');
-    await load();
+    await listFeed.reload();
   } catch (caught) {
     await reportWriteError(caught, (message) => {
       matchDialog.error = message;
@@ -657,7 +630,7 @@ async function changeStatus(row: MatchAdmin, targetStatus: number): Promise<void
       { idempotencyKey: newIdempotencyKey() },
     );
     ElMessage.success('比赛状态已更新');
-    await load();
+    await listFeed.reload();
   } catch (caught) {
     await reportWriteError(caught);
   } finally {
@@ -691,12 +664,12 @@ async function submitSchedule(): Promise<void> {
     const mode = scheduleDialog.mode;
     if (mode === 'postpone' && !matchPostponable(detail.status)) {
       scheduleDialog.error = '当前状态不可延期。';
-      await load();
+      await listFeed.reload();
       return;
     }
     if (mode === 'reschedule' && !matchReschedulable(detail.status)) {
       scheduleDialog.error = '仅已延期比赛可重新排期。';
-      await load();
+      await listFeed.reload();
       return;
     }
     await api.post<MatchAdmin>(
@@ -710,7 +683,7 @@ async function submitSchedule(): Promise<void> {
     );
     scheduleDialog.visible = false;
     ElMessage.success(mode === 'postpone' ? '比赛已延期' : '比赛已重新排期');
-    await load();
+    await listFeed.reload();
   } catch (caught) {
     await reportWriteError(caught, (message) => {
       scheduleDialog.error = message;
@@ -754,7 +727,7 @@ async function submitCancel(): Promise<void> {
     const detail = await fetchAuthoritative(target.id);
     if (!matchCancellable(detail.status)) {
       cancelDialog.error = '当前状态不可取消。';
-      await load();
+      await listFeed.reload();
       return;
     }
     await api.post<MatchAdmin>(
@@ -764,7 +737,7 @@ async function submitCancel(): Promise<void> {
     );
     cancelDialog.visible = false;
     ElMessage.success('比赛已取消');
-    await load();
+    await listFeed.reload();
   } catch (caught) {
     await reportWriteError(caught, (message) => {
       cancelDialog.error = message;
@@ -774,7 +747,9 @@ async function submitCancel(): Promise<void> {
   }
 }
 
-onMounted(load);
+onMounted(() => {
+  void listFeed.reload();
+});
 onMounted(loadSeasons);
 </script>
 
@@ -796,7 +771,7 @@ onMounted(loadSeasons);
       :closable="false"
       show-icon
     >
-      <el-button size="small" @click="load">重试</el-button>
+      <el-button size="small" @click="listFeed.reload()">重试</el-button>
     </el-alert>
 
     <div class="toolbar">
@@ -954,8 +929,8 @@ onMounted(loadSeasons);
 
     <div class="table-footer">
       <el-pagination
-        v-model:current-page="page"
-        v-model:page-size="pageSize"
+        :current-page="page"
+        :page-size="pageSize"
         background
         layout="total, sizes, prev, pager, next"
         :total="total"

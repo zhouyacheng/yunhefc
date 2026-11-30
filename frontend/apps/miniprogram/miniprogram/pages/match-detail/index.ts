@@ -11,12 +11,11 @@ import type {
   RegistrationRow,
 } from '../../types/api';
 import { errorMessage } from '../../utils/api-errors';
-import { contentVisible } from '../../utils/content';
 import { openRelatedAlbum } from '../../utils/content-entry';
-import { eventCreateAllowed, eventEditAllowed } from '../../utils/event-form';
 import { buildGroupingBoard, type GroupingBoardView } from '../../utils/grouping-view';
 import { createGuardedLoads, type GuardedLoads } from '../../utils/guarded-load';
 import { inviteLandingPath, type InvitePayload } from '../../utils/invite';
+import { createEventEditGate, deriveMatchDetailState } from '../../utils/match-detail-state';
 import {
   SHARE_COVER_FALLBACK,
   buildShareCoverData,
@@ -42,9 +41,8 @@ import {
   fetchMyMatchRegistration,
 } from '../../utils/api-client';
 import { isInternalMatchType } from '../../utils/match-type';
-import { checkInWindowState, eventEditWindowOpen, eventEntryOpen } from '../../utils/match-window';
 import { statusOptions, type StatusOption } from '../../utils/match-status';
-import { attendanceText, registrationStatusText } from '../../utils/presentation';
+import { attendanceText } from '../../utils/presentation';
 import {
   ATTENDANCE_CHECKIN_OWN,
   ATTENDANCE_VIEW_ANY,
@@ -52,17 +50,15 @@ import {
   EVENT_EDIT_ANY,
   EVENT_EDIT_OWN,
   GROUPING_VIEW_ANY,
-  INVITE_CREATE_MATCH,
-  INVITE_MANAGE_ANY,
   LINEUP_VIEW_ANY,
   MATCH_EDIT_ANY,
   MATCH_STATUS_ANY,
   hasPermission,
   isPending,
 } from '../../utils/permissions';
+import { cancel, confirmCancel, signup } from '../../utils/registration-writes';
 import {
   REGISTRATION_STATUS,
-  registrationDecision,
   type CancelDecision,
   type SignupDecision,
 } from '../../utils/registration';
@@ -94,37 +90,6 @@ function stopTimer(): void {
 
 function toast(title: string): void {
   wx.showToast({ title, icon: 'none' });
-}
-
-function confirm(title: string, content: string): Promise<boolean> {
-  return new Promise((resolve) => {
-    wx.showModal({
-      title,
-      content,
-      success: (result) => resolve(result.confirm),
-      fail: () => resolve(false),
-    });
-  });
-}
-
-function checkInHintOf(
-  registration: Registration | null,
-  windowState: 'open' | 'before' | 'after',
-  closed: boolean,
-): string {
-  if (closed) {
-    return '比赛已取消或延期，无法签到';
-  }
-  if (registration?.status !== REGISTRATION_STATUS.CONFIRMED) {
-    return '仅确认报名的球员可以签到';
-  }
-  if (windowState === 'before') {
-    return '签到未开始：开赛前 4 小时开放';
-  }
-  if (windowState === 'after') {
-    return '签到已结束：比赛当天 23:59 截止';
-  }
-  return '签到窗口开放中：开赛前 4 小时至比赛当天 23:59';
 }
 
 function ownRosterRows(
@@ -413,16 +378,8 @@ Page({
           hasPermission(permissions, EVENT_EDIT_ANY),
         canEditOwnPerm: hasPermission(permissions, EVENT_EDIT_OWN),
         isEventAdmin: hasPermission(permissions, EVENT_EDIT_ANY),
-        canCreateEvent: eventCreateAllowed({
-          matchStatus: detail.status,
-          hasCreate:
-            !pending &&
-            (hasPermission(permissions, EVENT_CREATE_OWN) ||
-              hasPermission(permissions, EVENT_EDIT_ANY)),
-          isAdmin: !pending && hasPermission(permissions, EVENT_EDIT_ANY),
-          endAt: detail.endAt,
-          now: Date.now(),
-        }),
+        // canCreateEvent/showEventCreate 等窗口派生不在这里算：紧随其后的
+        // syncWindowState() 是唯一装配点（utils/match-detail-state）。
         canChangeStatus: authenticated && hasPermission(permissions, MATCH_STATUS_ANY),
         canEditAny: hasPermission(permissions, MATCH_EDIT_ANY),
         canViewLineup: authenticated && hasPermission(permissions, LINEUP_VIEW_ANY),
@@ -549,17 +506,18 @@ Page({
     if (!detail) {
       return;
     }
+    const gate = this.eventGate(detail);
     const now = Date.now();
-    this.setData({
-      events: buildEventRows(this.data.rawEvents, detail, (event) =>
-        eventEditAllowed(event, {
-          ownPlayerId: this.data.ownPlayerId || null,
-          hasEditOwn: this.data.canEditOwnPerm,
-          matchStatus: detail.status,
-          endAt: detail.endAt,
-          now,
-        }),
-      ),
+    this.setData({ events: buildEventRows(this.data.rawEvents, detail, (event) => gate(event, now)) });
+  },
+
+  /** 事件可编辑门禁的单份装配：输入只取 detail 与页面身份，now 由调用处注入。 */
+  eventGate(detail: MatchDetail) {
+    return createEventEditGate({
+      matchStatus: detail.status,
+      endAt: detail.endAt,
+      ownPlayerId: this.data.ownPlayerId || null,
+      hasEditOwn: this.data.canEditOwnPerm,
     });
   },
 
@@ -568,91 +526,19 @@ Page({
     if (!detail) {
       return;
     }
-    const now = Date.now();
-    const registration = this.data.registration;
-    const closed = detail.status === 5 || detail.status === 6;
-    const windowState = checkInWindowState(detail.startAt, now);
-    const decision = registrationDecision({
-      authenticated: this.data.authenticated,
-      pending: this.data.pending,
-      playerType: getPlayer()?.type ?? null,
-      permissions: getPermissions(),
-      matchStatus: detail.status,
-      now,
-      signupDeadline: detail.signupDeadline,
-      cancelLock: detail.cancelLock,
-      queue: detail,
-      myRegistration: registration,
-    });
-    const signup = decision.signup;
-    const cancel = decision.cancel;
-    const isAdmin = !this.data.pending && hasPermission(getPermissions(), EVENT_EDIT_ANY);
-    const canCreateEvent = eventCreateAllowed({
-      matchStatus: detail.status,
-      hasCreate: !this.data.pending && this.data.canCreatePerm,
-      isAdmin,
-      endAt: detail.endAt,
-      now,
-    });
-    const status = registration?.status;
-    // 与 Web C03 的 canInvite 同口径：管理员或本场正式报名球员，取消/延期后不再开放。
-    const permissions = getPermissions();
-    const canViewContent = contentVisible(getUser(), permissions);
-    const canInvite =
-      this.data.authenticated &&
-      !this.data.pending &&
-      !closed &&
-      hasPermission(permissions, INVITE_CREATE_MATCH) &&
-      (hasPermission(permissions, INVITE_MANAGE_ANY) ||
-        (getPlayer()?.type === 1 &&
-          registration?.type === 1 &&
-          status === REGISTRATION_STATUS.CONFIRMED));
-    const entryOpen = eventEntryOpen(detail.status);
-    const playerWindowOpen = eventEditWindowOpen(detail.endAt, now);
-    const showEventCreate = !this.data.pending && this.data.canCreatePerm && !closed;
-    // 管理员不受赛后 24h 限制，但仍需解释「未开赛/已取消」；其余禁用原因对所有人显示。
-    const eventDisabledReason = !showEventCreate
-      ? ''
-      : !entryOpen
-        ? closed
-          ? '已取消/已延期的比赛不可录入事件'
-          : '仅进行中或已结束的比赛可录入事件'
-        : !isAdmin && !playerWindowOpen
-          ? '已超过赛后 24 小时可编辑窗口'
-          : '';
-    this.setData({
-      now,
-      signup,
-      cancel,
-      hasActiveRegistration: signup.kind === 'registered',
-      checkInOpen:
-        registration?.status === REGISTRATION_STATUS.CONFIRMED &&
-        !closed &&
-        windowState === 'open' &&
-        this.data.canCheckInPerm,
-      checkInClosed: closed,
-      canViewContent,
-      canInvite,
-      checkInHint: checkInHintOf(registration, windowState, closed),
-      canCreateEvent,
-      showEventCreate,
-      eventDisabledReason,
-      attendanceText: attendanceText(this.data.attendance),
-      registrationStatusText:
-        registration?.status === undefined
-          ? ''
-          : detail.status === 6
-            ? '已作废'
-            : registrationStatusText(status),
-      registrationTone:
-        detail.status === 6
-          ? 'muted'
-          : status === REGISTRATION_STATUS.CONFIRMED
-            ? 'open'
-            : status === REGISTRATION_STATUS.WAITLISTED
-              ? 'postponed'
-              : 'muted',
-    });
+    this.setData(
+      deriveMatchDetailState({
+        detail,
+        registration: this.data.registration,
+        attendance: this.data.attendance,
+        authenticated: this.data.authenticated,
+        pending: this.data.pending,
+        permissions: getPermissions(),
+        user: getUser(),
+        playerType: getPlayer()?.type ?? null,
+        now: Date.now(),
+      }),
+    );
     this.refreshEventRows();
   },
 
@@ -714,7 +600,7 @@ Page({
     }
     this.setData({ signupBusy: true, actionError: '', actionMessage: '' });
     try {
-      const outcome = await actions.signup(detail.id);
+      const outcome = await signup(detail.id);
       if (!outcome.ok) {
         this.setData({ actionError: outcome.error });
       }
@@ -729,17 +615,17 @@ Page({
       return;
     }
     const detail = this.data.detail;
-    const cancel = this.data.cancel;
-    if (!detail || !cancel?.visible || cancel.disabled) {
+    const cancelDecision = this.data.cancel;
+    if (!detail || !cancelDecision?.visible || cancelDecision.disabled) {
       return;
     }
-    if (!(await confirm(cancel.label, '确认取消本次报名？'))) {
+    if (!(await confirmCancel(cancelDecision.label))) {
       return;
     }
     const cancelledStatus = this.data.registration?.status ?? null;
     this.setData({ cancelBusy: true, actionError: '', actionMessage: '' });
     try {
-      const outcome = await actions.cancel({ matchId: detail.id, cancelledStatus });
+      const outcome = await cancel({ matchId: detail.id, cancelledStatus });
       if (!outcome.ok) {
         this.setData({ actionError: outcome.error });
       }
@@ -836,16 +722,10 @@ Page({
       return;
     }
     const detail = this.data.detail;
-    if (
-      !detail ||
-      !eventEditAllowed(target, {
-        ownPlayerId: this.data.ownPlayerId || null,
-        hasEditOwn: this.data.canEditOwnPerm,
-        matchStatus: detail.status,
-        endAt: detail.endAt,
-        now: Date.now(),
-      })
-    ) {
+    if (!detail) {
+      return;
+    }
+    if (!this.eventGate(detail)(target, Date.now())) {
       return;
     }
     await this.ensureEventGrouping();

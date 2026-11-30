@@ -430,7 +430,7 @@ test('C15 列表：范围分段、卡片三态与分页参数', async ({ page })
   await expect(ongoing.locator('.status-tag')).toHaveText('进行中');
   await expect(ongoing).toContainText('已投 4 / 应投 12');
   await expect(ongoing).toContainText('我的投票：未投');
-  await expect(ongoing).toContainText('3 个选项 · 单选');
+  await expect(ongoing).toContainText('3 个选项');
   await expect(ongoing.getByRole('button', { name: '去投票' })).toBeVisible();
   const autoClosed = page.locator('.vote-card[data-vote-id="302"]');
   await expect(autoClosed.locator('.status-tag')).toHaveText('已结束');
@@ -454,9 +454,7 @@ test('C15 列表：范围分段、卡片三态与分页参数', async ({ page })
 
   // 分页白名单参数即改即生效。
   await page.getByLabel('投票每页条数').selectOption('20');
-  await expect
-    .poll(() => listQueries.at(-1)?.get('pageSize'))
-    .toBe('20');
+  await expect.poll(() => listQueries.at(-1)?.get('pageSize')).toBe('20');
   expect(listQueries.at(-1)?.get('page')).toBe('1');
   expect(errors).toEqual([]);
 });
@@ -542,6 +540,42 @@ test('C15 详情：多选上限与空提交校验', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test('C15 选项图：签名失败占位，投票刷新后新 URL 自动重试', async ({ page }) => {
+  const errors = collectConsoleErrors(page);
+  await mockSession(page);
+  const state = defaultState();
+  const detail = voteDetail();
+  const oldUrl = 'https://cdn.example.com/vote/13-old.png';
+  const newUrl = 'https://cdn.example.com/vote/13-new.png';
+  detail.options[2].imageUrl = oldUrl;
+  state.details.set(301, detail);
+  await mockVotes(page, state);
+  let imageAvailable = false;
+  await page.route('https://cdn.example.com/**', async (route) => {
+    if (imageAvailable) {
+      await route.fulfill({ status: 200, contentType: 'image/png', body: VALID_PNG });
+    } else {
+      await route.abort();
+    }
+  });
+
+  await page.goto('/votes/301');
+  const option = page.locator('.vote-option[data-option-id="13"]');
+  await expect(option.locator('.vote-option__broken')).toHaveText('图片加载失败');
+
+  // 投票成功的写响应带回新签名 URL：占位按 URL 键控即自动恢复（按选项 id 键控会永久占位）。
+  imageAvailable = true;
+  detail.options[2].imageUrl = newUrl;
+  await page.getByTestId('vote-ballot-open').click();
+  await page.locator('.ballot-option[data-option-id="13"]').click();
+  await page.getByTestId('vote-submit').click();
+  await expect(page.getByText('投票成功')).toBeVisible();
+  await expect(option.locator('img.vote-option__image')).toBeVisible();
+  await expect(option.locator('.vote-option__broken')).toHaveCount(0);
+  // 唯一允许的 console error 是刻意模拟的图片资源失败。
+  expect(errors.filter((message) => !message.includes('Failed to load resource'))).toEqual([]);
+});
+
 test('C15 终态：只读与并列裁定提示，无投票操作', async ({ page }) => {
   const errors = collectConsoleErrors(page);
   await mockSession(page);
@@ -593,6 +627,8 @@ test('C15 冲突：40921 提示并刷新详情为终态', async ({ page }) => {
 test('C01 入口转正：正式球员入口序列追加投票，二期网格仅剩资产与荣誉', async ({ page }) => {
   const errors = collectConsoleErrors(page);
   await mockSession(page, PLAYER_PERMS);
+  // 入口点击后进入 C15：列表请求也须 mock，否则本地后端在跑时真实 401 会触发登录跳转。
+  await mockVotes(page, defaultState());
   await page.route(
     (url) => url.pathname === '/api/v1/c/matches',
     (route) => fulfill(route, pageOf([MATCH], 4)),
@@ -605,7 +641,9 @@ test('C01 入口转正：正式球员入口序列追加投票，二期网格仅�
   await page.goto('/');
   await expect(page.locator('.home-entry[href="/votes"]')).toBeVisible();
   expect(
-    await page.locator('.home-entry').evaluateAll((els) => els.map((el) => el.getAttribute('href'))),
+    await page
+      .locator('.home-entry')
+      .evaluateAll((els) => els.map((el) => el.getAttribute('href'))),
   ).toEqual(['/activities', '/ledger', '/posts', '/votes']);
   await expect(page.locator('.feature-card').filter({ hasText: '投票' })).toHaveCount(0);
   await expect(page.locator('.feature-card').filter({ hasText: '资产与荣誉' })).toBeVisible();

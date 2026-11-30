@@ -593,3 +593,61 @@ test('C12 管理员：状态下拉、直接流转与取消原因可选', async (
   expect(bodies[5]).toEqual({ status: 0, version: 5 });
   expect(errors).toEqual([]);
 });
+
+test('C12 取消报名冲突：40917 行内提示并静默刷新详情', async ({ page }) => {
+  const errors = collectConsoleErrors(page);
+  await mockSession(page);
+
+  const mySignup = {
+    id: 55,
+    activityId: 9001,
+    playerId: 2,
+    playerName: '张伟',
+    playerNo: 7,
+    avatarUrl: null,
+    withFamily: false,
+    familyNote: null,
+    status: 0,
+    statusLabel: 'CONFIRMED',
+    signedUpAt: '2099-11-20T10:00:00+08:00',
+  };
+  let detailGets = 0;
+  await page.route(
+    (url) => url.pathname === '/api/v1/c/activities/9001',
+    async (route) => {
+      detailGets += 1;
+      await fulfill(route, { ...OPEN_ACTIVITY, mySignup });
+    },
+  );
+  await mockSignups(page, 9001, SIGNUP_ROWS);
+  await page.route(
+    (url) => url.pathname === '/api/v1/c/auth/csrf',
+    (route) => fulfill(route, { token: 'csrf-token' }),
+  );
+  // 取消 DELETE 恒返回 40917 业务 envelope（200 不落浏览器资源错误）。
+  await page.route(
+    (url) => url.pathname === '/api/v1/c/activities/9001/signups/me',
+    (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          code: 40917,
+          message: '活动状态已变更，无法取消',
+          data: null,
+          requestId: 'e2e-activity-conflict',
+        }),
+      }),
+  );
+
+  await page.goto('/activities/9001');
+  await expect(page.getByTestId('activity-cancel')).toBeVisible();
+  expect(detailGets).toBe(1);
+
+  await page.getByTestId('activity-cancel').click();
+
+  // resolveWriteConflict（activity 域）口径：行内展示后端 message，并恰好一次静默重取详情。
+  await expect(page.getByTestId('activity-error')).toContainText('活动状态已变更，无法取消');
+  await expect.poll(() => detailGets).toBeGreaterThan(1);
+  expect(errors).toEqual([]);
+});

@@ -99,9 +99,9 @@ describe('状态与三态文案（服务端 label 是英文枚举名）', () => 
     expect(voteBallotStateText(9)).toBe('—');
   });
 
-  it('进行中但已过截止标注「已结束（自动）」', () => {
+  it('进行中但已过截止按已结束展示（C 端三态，无 B14「自动」标注）', () => {
     expect(voteStatusLabel(0, false)).toBe('进行中');
-    expect(voteStatusLabel(0, true)).toBe('已结束（自动）');
+    expect(voteStatusLabel(0, true)).toBe('已结束');
     expect(voteStatusLabel(1, true)).toBe('已结束');
     expect(voteStatusLabel(2, false)).toBe('已取消');
   });
@@ -147,9 +147,9 @@ describe('列表卡派生态', () => {
     });
   });
 
-  it('自动终态标注与未投/已撤徽标', () => {
+  it('读侧终态按已结束徽标与未投/已撤文案', () => {
     const card = buildVoteCard(summary({ status: 0, closed: true, ballotState: 2 }));
-    expect(card.statusText).toBe('已结束（自动）');
+    expect(card.statusText).toBe('已结束');
     expect(card.statusTone).toBe('finished');
     expect(card.ballotStateText).toBe('已撤');
     expect(card.ballotTone).toBe('muted');

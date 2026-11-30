@@ -22,9 +22,7 @@ import { queuePercent, scoreText, statusTone, winnerSide } from '../features/mat
 import { voteVisible } from '../features/vote/access';
 import { useSessionStore } from '../stores/session';
 
-const FEATURES = [
-  { icon: '🏆', title: '资产与荣誉', text: '器材台账、球队里程碑', badge: '二期' },
-];
+const FEATURES = [{ icon: '🏆', title: '资产与荣誉', text: '器材台账、球队里程碑', badge: '二期' }];
 
 const session = useSessionStore();
 const router = useRouter();
@@ -40,7 +38,8 @@ const canViewContent = computed(() => contentVisible(session.user, session.permi
 const canViewVotes = computed(() => voteVisible(session.user, session.permissions));
 /** 账本入口与 MP06 同口径：仅具备 ledger:view:any 且非待审核的账号显示。 */
 const canViewLedger = computed(
-  () => !isPending(session.user?.status ?? 1) && hasPermission(session.permissions, LEDGER_VIEW_ANY),
+  () =>
+    !isPending(session.user?.status ?? 1) && hasPermission(session.permissions, LEDGER_VIEW_ANY),
 );
 
 /** 最近比赛之后依次为活动、账本、动态、投票入口（P-166；投票转正追加在动态之后）。 */

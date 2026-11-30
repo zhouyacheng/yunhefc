@@ -35,10 +35,7 @@ export function shouldRefreshAfterActivityConflict(error: unknown): boolean {
 
 /** 投票写冲突：40921 已终态/过截止、40901 版本冲突都应重载详情。 */
 export function shouldRefreshAfterVoteConflict(error: unknown): boolean {
-  return (
-    error instanceof ApiError &&
-    [VOTE_ALREADY_CLOSED, VERSION_CONFLICT].includes(error.code)
-  );
+  return error instanceof ApiError && [VOTE_ALREADY_CLOSED, VERSION_CONFLICT].includes(error.code);
 }
 
 export function errorMessage(error: unknown, fallback: string): string {

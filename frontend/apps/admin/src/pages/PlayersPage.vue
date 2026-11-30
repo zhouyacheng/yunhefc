@@ -26,9 +26,10 @@ import {
   skillLevelText,
   validateAvatarFile,
 } from '@yunhefc/shared';
+import { usePagedFeed } from '@yunhefc/shared/use-paged-feed';
 import type { TableInstance } from 'element-plus';
 import { ElMessage, ElMessageBox } from 'element-plus';
-import { computed, onMounted, onUnmounted, reactive, ref } from 'vue';
+import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
 
 import { api } from '../api/client';
 import SkillStars from '../components/SkillStars.vue';
@@ -73,18 +74,64 @@ const session = useSessionStore();
 const canEdit = computed(() => hasPermission(session.permissions, PLAYER_EDIT_ANY));
 const canApprove = computed(() => hasPermission(session.permissions, USER_APPROVE_ANY));
 
-const rows = ref<PlayerAdmin[]>([]);
-const total = ref(0);
-const page = ref(1);
-const pageSize = ref(10);
 const sort = ref('jersey:asc');
-const loading = ref(false);
-const error = ref('');
 const failedAvatars = reactive(new Set<number>());
 const tableRef = ref<TableInstance>();
 const filters = reactive<PlayerFilters>(emptyFilters());
 const actionBusy = ref<string | null>(null);
-let requestSeq = 0;
+
+/** 筛选 token：key 变更触发清空重取；fetchPage 读 live 筛选。 */
+function filtersKey(): string {
+  return [
+    filters.name.trim(),
+    filters.region.trim(),
+    filters.type ?? '',
+    filters.admin ?? '',
+    filters.status ?? '',
+    filters.position ?? '',
+    filters.skillLevel ?? '',
+    sort.value,
+  ].join('|');
+}
+
+const listFeed = usePagedFeed<PlayerAdmin>({
+  fetchPage: ({ page, pageSize }) => {
+    const query: QueryParams = {
+      sort: sort.value,
+      page,
+      pageSize,
+    };
+    if (filters.name.trim()) {
+      query.name = filters.name.trim();
+    }
+    if (filters.region.trim()) {
+      query.region = filters.region.trim();
+    }
+    if (filters.type !== undefined && filters.type !== '') {
+      query.type = Number(filters.type);
+    }
+    if (filters.admin !== undefined && filters.admin !== '') {
+      query.admin = filters.admin === 'true';
+    }
+    if (filters.status !== undefined && filters.status !== '') {
+      query.status = Number(filters.status);
+    }
+    if (filters.position !== undefined && filters.position !== '') {
+      query.position = Number(filters.position);
+    }
+    if (filters.skillLevel !== undefined && filters.skillLevel !== '') {
+      query.skillLevel = Number(filters.skillLevel);
+    }
+    return api.get<Page<PlayerAdmin>>('/players', { query });
+  },
+  initialKey: filtersKey(),
+  errorText: '加载失败，请稍后重试',
+});
+const { items: rows, total, page, pageSize, loading, error } = listFeed;
+// 新一页数据提交后，重试此前加载失败的头像。
+watch(rows, () => {
+  failedAvatars.clear();
+});
 
 const editDialog = reactive({
   visible: false,
@@ -151,75 +198,24 @@ function markAvatarFailed(id: number): void {
   failedAvatars.add(id);
 }
 
-async function load(): Promise<void> {
-  const seq = ++requestSeq;
-  loading.value = true;
-  error.value = '';
-  try {
-    const query: QueryParams = {
-      sort: sort.value,
-      page: page.value,
-      pageSize: pageSize.value,
-    };
-    if (filters.name.trim()) {
-      query.name = filters.name.trim();
-    }
-    if (filters.region.trim()) {
-      query.region = filters.region.trim();
-    }
-    if (filters.type !== undefined && filters.type !== '') {
-      query.type = Number(filters.type);
-    }
-    if (filters.admin !== undefined && filters.admin !== '') {
-      query.admin = filters.admin === 'true';
-    }
-    if (filters.status !== undefined && filters.status !== '') {
-      query.status = Number(filters.status);
-    }
-    if (filters.position !== undefined && filters.position !== '') {
-      query.position = Number(filters.position);
-    }
-    if (filters.skillLevel !== undefined && filters.skillLevel !== '') {
-      query.skillLevel = Number(filters.skillLevel);
-    }
-    const result = await api.get<Page<PlayerAdmin>>('/players', { query });
-    if (seq !== requestSeq) {
-      return;
-    }
-    rows.value = result.items;
-    total.value = result.total;
-    failedAvatars.clear();
-  } catch (caught) {
-    if (seq !== requestSeq) {
-      return;
-    }
-    error.value = describeError(caught, '加载失败，请稍后重试');
-  } finally {
-    if (seq === requestSeq) {
-      loading.value = false;
-    }
-  }
-}
-
 function search(): void {
-  page.value = 1;
-  void load();
+  void listFeed.refreshKey(filtersKey());
 }
 
 /** 审核/转正/注销会改变账号状态；在状态筛选下回到第 1 页，避免请求越界页。 */
 async function reloadAfterStatusChange(): Promise<void> {
   if (filters.status !== undefined && filters.status !== '') {
-    page.value = 1;
+    await listFeed.reloadFromFirst();
+    return;
   }
-  await load();
+  await listFeed.reload();
 }
 
 function resetFilters(): void {
   Object.assign(filters, emptyFilters());
   sort.value = 'jersey:asc';
-  page.value = 1;
   tableRef.value?.clearSort();
-  void load();
+  void listFeed.refreshKey(filtersKey());
 }
 
 function onSortChange({
@@ -230,17 +226,15 @@ function onSortChange({
   order: 'ascending' | 'descending' | null;
 }): void {
   sort.value = playerSort(prop, order);
-  page.value = 1;
-  void load();
+  void listFeed.refreshKey(filtersKey());
 }
 
-function onPageChange(): void {
-  void load();
+function onPageChange(next: number): void {
+  void listFeed.setPage(next);
 }
 
-function onSizeChange(): void {
-  page.value = 1;
-  void load();
+function onSizeChange(next: number): void {
+  void listFeed.setPageSize(next);
 }
 
 // ---------------------------------------------------------------- avatar
@@ -387,12 +381,12 @@ async function submitEdit(): Promise<void> {
     }
     await api.patch<PlayerAdmin>(`/players/${player.id}`, payload);
     if (seq !== editDialogSeq) {
-      void load();
+      void listFeed.reload();
       return;
     }
     editDialog.visible = false;
     ElMessage.success('球员已更新');
-    await load();
+    await listFeed.reload();
   } catch (caught) {
     if (seq !== editDialogSeq) {
       return;
@@ -515,12 +509,12 @@ async function submitPhone(): Promise<void> {
   try {
     await api.patch(`/users/${player.userId}/phone`, { phone });
     if (seq !== phoneDialogSeq) {
-      void load();
+      void listFeed.reload();
       return;
     }
     phoneDialog.visible = false;
     ElMessage.success('手机号已换绑');
-    await load();
+    await listFeed.reload();
   } catch (caught) {
     if (seq !== phoneDialogSeq) {
       return;
@@ -551,7 +545,7 @@ async function unbindWechat(row: PlayerAdmin): Promise<void> {
   try {
     await api.delete(`/users/${row.userId}/wechat-binding`);
     ElMessage.success('微信已解绑');
-    await load();
+    await listFeed.reload();
   } catch (caught) {
     ElMessage.error(describeError(caught, '解绑失败，请稍后重试'));
   } finally {
@@ -630,7 +624,7 @@ async function submitDisable(): Promise<void> {
       { idempotencyKey: newIdempotencyKey() },
     );
     if (seq !== disableDialogSeq) {
-      void load();
+      void listFeed.reload();
       return;
     }
     disableDialog.visible = false;
@@ -651,7 +645,9 @@ async function submitDisable(): Promise<void> {
   }
 }
 
-onMounted(load);
+onMounted(() => {
+  void listFeed.reload();
+});
 onUnmounted(() => {
   avatarUploadSeq += 1;
   revokeLocalPreview();
@@ -675,7 +671,7 @@ onUnmounted(() => {
       :closable="false"
       show-icon
     >
-      <el-button size="small" @click="load">重试</el-button>
+      <el-button size="small" @click="listFeed.reload()">重试</el-button>
     </el-alert>
 
     <el-form class="player-filters" :inline="true" @submit.prevent="search">
@@ -866,8 +862,8 @@ onUnmounted(() => {
 
     <div class="table-footer">
       <el-pagination
-        v-model:current-page="page"
-        v-model:page-size="pageSize"
+        :current-page="page"
+        :page-size="pageSize"
         background
         layout="total, sizes, prev, pager, next"
         :total="total"

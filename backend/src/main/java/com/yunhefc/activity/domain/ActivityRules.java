@@ -9,7 +9,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.regex.Pattern;
+import java.util.function.Predicate;
 
 /**
  * 活动字段与报名门禁规则；数据库禁用 CHECK，全部由应用层强校验（04 §8.1）。
@@ -17,10 +17,6 @@ import java.util.regex.Pattern;
 public final class ActivityRules {
 
     public static final int MAX_IMAGES = 10;
-
-    /** FIL-03 生成的对象键：activity/{uploaderUserId}/{ULID}.{ext}，只校验格式与前缀。 */
-    private static final Pattern IMAGE_KEY =
-            Pattern.compile("^activity/\\d+/[0-9A-HJKMNP-TV-Z]{26}\\.(jpg|png|webp)$");
 
     private ActivityRules() {
     }
@@ -66,15 +62,15 @@ public final class ActivityRules {
     }
 
     /** 编辑时显式出现的图片数组不得为 null；缺省保留、空数组清空。 */
-    public static void validateImageKeysPresent(List<String> imageKeys) {
+    public static void validateImageKeysPresent(List<String> imageKeys, Predicate<String> issued) {
         if (imageKeys == null) {
             throw invalid("locationImageKeys", "场地环境图片不能为 null");
         }
-        validateImageKeys(imageKeys);
+        validateImageKeys(imageKeys, issued);
     }
 
-    /** 0–10 张、顺序即展示顺序、不可重复；逐项只校验对象键格式。 */
-    public static void validateImageKeys(List<String> imageKeys) {
+    /** 0–10 张、顺序即展示顺序、不可重复；对象键格式经 issued 判定（布局 implementation 在 ImageStore）。 */
+    public static void validateImageKeys(List<String> imageKeys, Predicate<String> issued) {
         if (imageKeys == null) {
             return;
         }
@@ -83,7 +79,7 @@ public final class ActivityRules {
         }
         Set<String> seen = new HashSet<>();
         for (String objectKey : imageKeys) {
-            if (objectKey == null || !IMAGE_KEY.matcher(objectKey).matches()) {
+            if (objectKey == null || !issued.test(objectKey)) {
                 throw invalid("locationImageKeys", "图片对象键不合法");
             }
             if (!seen.add(objectKey)) {

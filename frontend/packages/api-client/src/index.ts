@@ -1,5 +1,7 @@
 export { emptyPage, isPage, readLabel } from '@yunhefc/shared';
 
+export { resolveWriteConflict, writeConflict } from './conflict';
+export type { WriteConflict, WriteConflictDomain, WriteConflictKind } from './conflict';
 export { ApiClient, createApiClient } from './client';
 export type {
   ApiClientOptions,

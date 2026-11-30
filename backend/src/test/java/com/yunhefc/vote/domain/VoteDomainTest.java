@@ -6,10 +6,12 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.yunhefc.common.error.BusinessException;
 import com.yunhefc.common.error.ErrorCode;
+import com.yunhefc.infra.storage.ImageStore;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 class VoteDomainTest {
@@ -134,24 +136,19 @@ class VoteDomainTest {
     }
 
     @Test
-    void imageObjectKeyMustMatchVotePrefixAndOwner() {
+    void imageObjectKeyMustBeIssuedToCreator() {
         String valid = "vote/7/01SZ3M8TQGVWYH4KNPA6REBD9F.jpg";
-        assertThatCode(() -> VoteRules.requireImageObjectKey(valid, 7L)).doesNotThrowAnyException();
-        assertThatCode(() -> VoteRules.requireImageObjectKey(
-                "vote/7/01SZ3M8TQGVWYH4KNPA6REBD9F.png", 7L)).doesNotThrowAnyException();
-        assertThatCode(() -> VoteRules.requireImageObjectKey(
-                "vote/7/01SZ3M8TQGVWYH4KNPA6REBD9F.webp", 7L)).doesNotThrowAnyException();
-
-        // 他人对象键、非法前缀、非法扩展名、非法 ULID、空值。
-        assertThatThrownBy(() -> VoteRules.requireImageObjectKey(valid, 8L))
-                .isInstanceOf(BusinessException.class);
-        assertThatThrownBy(() -> VoteRules.requireImageObjectKey("content/7/x.jpg", 7L))
-                .isInstanceOf(BusinessException.class);
-        assertThatThrownBy(() -> VoteRules.requireImageObjectKey("vote/7/x.GIF", 7L))
-                .isInstanceOf(BusinessException.class);
-        assertThatThrownBy(() -> VoteRules.requireImageObjectKey("vote/7/not-ulid-here.jpg", 7L))
-                .isInstanceOf(BusinessException.class);
-        assertThatThrownBy(() -> VoteRules.requireImageObjectKey(null, 7L))
+        // 布局判定走真实 seam（穷举见 infra.storage.ImageStoreTest）；此处钉住属主语义与报错形状。
+        assertThatCode(() -> VoteRules.requireImageObjectKey(valid,
+                key -> ImageStore.issuedTo(key, "vote", 7L))).doesNotThrowAnyException();
+        assertThatThrownBy(() -> VoteRules.requireImageObjectKey(valid,
+                key -> ImageStore.issuedTo(key, "vote", 8L)))
+                .isInstanceOfSatisfying(BusinessException.class, ex -> {
+                    assertThat(ex.errorCode()).isEqualTo(ErrorCode.VALIDATION_FAILED);
+                    assertThat(ex.data()).isEqualTo(
+                            Map.of("details", Map.of("imageObjectKey", "选项图对象键不合法")));
+                });
+        assertThatThrownBy(() -> VoteRules.requireImageObjectKey(null, key -> true))
                 .isInstanceOf(BusinessException.class);
     }
 

@@ -20,15 +20,13 @@ import org.springframework.web.multipart.MultipartFile;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
-import java.util.regex.Pattern;
 
 class ImageStoreTest {
 
     private static final long MAX_BYTES = 5_242_880L;
     private static final ImagePolicy POLICY =
             new ImagePolicy("avatar", MAX_BYTES, "图片不能超过 5MB");
-    private static final Pattern KEY =
-            Pattern.compile("^avatar/9/[0-9A-HJKMNP-TV-Z]{26}\\.jpg$");
+    private static final String ULID = "01J9ZQ8K3M4N5P6Q7R8S9T0VWX";
     private static final byte[] JPEG = {
             (byte) 0xFF, (byte) 0xD8, (byte) 0xFF, 0x01, 0x02, (byte) 0xFF, (byte) 0xD9};
 
@@ -40,10 +38,65 @@ class ImageStoreTest {
     void storesImageWithPolicyPrefixAndSignedUrl() {
         StoredImage stored = imageStore.store(file(JPEG), POLICY, 9L);
 
-        assertThat(stored.objectKey()).matches(KEY);
+        assertThat(ImageStore.issuedTo(stored.objectKey(), "avatar", 9L)).isTrue();
         assertThat(stored.signedUrl()).isEqualTo("mock://oss/" + stored.objectKey());
         assertThat(ossGateway.exists(stored.objectKey())).isTrue();
         assertThat(ossGateway.contentType(stored.objectKey())).isEqualTo("image/jpeg");
+    }
+
+    @Test
+    void issuedToAcceptsOnlyKeysOfThisLayoutForThatOwner() {
+        assertThat(ImageStore.issuedTo("vote/7/" + ULID + ".jpg", "vote", 7L)).isTrue();
+        assertThat(ImageStore.issuedTo("vote/7/" + ULID + ".png", "vote", 7L)).isTrue();
+        assertThat(ImageStore.issuedTo("vote/7/" + ULID + ".webp", "vote", 7L)).isTrue();
+
+        // 他人对象键、非法前缀、非法扩展名、非法 ULID、空值。
+        assertThat(ImageStore.issuedTo("vote/7/" + ULID + ".jpg", "vote", 8L)).isFalse();
+        assertThat(ImageStore.issuedTo("content/7/" + ULID + ".jpg", "vote", 7L)).isFalse();
+        assertThat(ImageStore.issuedTo("vote/7/" + ULID + ".GIF", "vote", 7L)).isFalse();
+        assertThat(ImageStore.issuedTo("vote/7/not-ulid-here.jpg", "vote", 7L)).isFalse();
+        assertThat(ImageStore.issuedTo("vote/7/" + ULID.toLowerCase() + ".jpg", "vote", 7L)).isFalse();
+        assertThat(ImageStore.issuedTo("vote/07/" + ULID + ".jpg", "vote", 7L)).isFalse();
+        assertThat(ImageStore.issuedTo(null, "vote", 7L)).isFalse();
+    }
+
+    @Test
+    void policyOverloadsUseThePolicyPrefix() {
+        assertThat(ImageStore.issuedTo("vote/7/" + ULID + ".jpg", new ImagePolicy("vote", MAX_BYTES, "x"), 7L)).isTrue();
+        assertThat(ImageStore.issuedUnder("activity/9/" + ULID + ".webp",
+                new ImagePolicy("activity", MAX_BYTES, "x"))).isTrue();
+        assertThat(ImageStore.issuedTo("avatar/7/" + ULID + ".jpg", new ImagePolicy("vote", MAX_BYTES, "x"), 7L)).isFalse();
+    }
+
+    /** prefix 单段约束在构造处钉住：否则生成的键过不了自身 issuedTo/issuedUnder（键布局生成与判定必须同源）。 */
+    @Test
+    void policyPrefixMustBeASingleNonBlankSegment() {
+        assertThatThrownBy(() -> new ImagePolicy(null, MAX_BYTES, "x"))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new ImagePolicy("", MAX_BYTES, "x"))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new ImagePolicy("vote/2026", MAX_BYTES, "x"))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void issuedUnderIgnoresOwner() {
+        assertThat(ImageStore.issuedUnder("avatar/12/" + ULID + ".png", "avatar")).isTrue();
+        assertThat(ImageStore.issuedUnder("avatar/123/" + ULID + ".webp", "avatar")).isTrue();
+
+        assertThat(ImageStore.issuedUnder("https://oss.example/self.png", "avatar")).isFalse();
+        assertThat(ImageStore.issuedUnder(ULID + ".png", "avatar")).isFalse();
+        assertThat(ImageStore.issuedUnder("avatar/abc/" + ULID + ".png", "avatar")).isFalse();
+        assertThat(ImageStore.issuedUnder("avatar/12/" + ULID.substring(0, 25) + ".png", "avatar")).isFalse();
+        assertThat(ImageStore.issuedUnder("avatar/12/" + ULID + "X.png", "avatar")).isFalse();
+        assertThat(ImageStore.issuedUnder("avatar/../" + ULID + ".png", "avatar")).isFalse();
+        assertThat(ImageStore.issuedUnder("avatar/12/01J9ZQ8K3M4N5P6Q7R8S9T0VWI.png", "avatar")).isFalse();
+        assertThat(ImageStore.issuedUnder("avatar/12/" + ULID + ".png?x=1", "avatar")).isFalse();
+        assertThat(ImageStore.issuedUnder("avatar/12/" + ULID + ".jpeg", "avatar")).isFalse();
+        assertThat(ImageStore.issuedUnder("avatar/12/" + ULID + ".PNG", "avatar")).isFalse();
+        assertThat(ImageStore.issuedUnder("  avatar/12/" + ULID + ".png  ", "avatar")).isFalse();
+        assertThat(ImageStore.issuedUnder("avatar/12/" + ULID + ".jpg", "activity")).isFalse();
+        assertThat(ImageStore.issuedUnder(null, "avatar")).isFalse();
     }
 
     @Test

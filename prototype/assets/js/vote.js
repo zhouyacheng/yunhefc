@@ -146,7 +146,7 @@
       return list.map((vote) => `
         <article class="card" style="padding:14px;margin-bottom:12px">
           <div class="between"><b>${esc(vote.title)}</b>${statusBadge(vote)}</div>
-          <p class="muted small" style="margin:6px 0">截止 ${esc(vote.deadline)} · ${vote.options.length} 个选项 · ${vote.maxChoices === 1 ? '单选' : `最多选 ${vote.maxChoices} 项`}</p>
+          <p class="muted small" style="margin:6px 0">截止 ${esc(vote.deadline)} · ${vote.options.length} 个选项</p>
           <div class="between">
             <span class="muted small">已投 ${votedCount(vote)} / 应投 ${eligibleCount()}${canView() ? ` · 我的投票：${myStateLabel(vote)}` : ''}</span>
             <button class="btn btn-primary btn-sm" data-open="${vote.id}">${effStatus(vote) === 'ONGOING' ? '去投票' : '看结果'}</button>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ERROR_CODES, isApiError, newIdempotencyKey } from '@yunhefc/api-client';
+import { ERROR_CODES, isApiError, newIdempotencyKey, resolveWriteConflict } from '@yunhefc/api-client';
 import type { QueryParams } from '@yunhefc/api-client';
 import {
   ATTENDANCE_VIEW_ANY,
@@ -763,22 +763,6 @@ async function checkIn(): Promise<void> {
   }
 }
 
-/** 05 §2.3 的报名域 40902/40903；api-client 的 ERROR_CODES 暂未收录。 */
-const REGISTRATION_DUPLICATE = 40902;
-const REGISTRATION_FULL = 40903;
-
-function shouldRefreshAfterConflict(caught: unknown): boolean {
-  return (
-    isApiError(caught) &&
-    [
-      ERROR_CODES.VERSION_CONFLICT,
-      REGISTRATION_DUPLICATE,
-      REGISTRATION_FULL,
-      ERROR_CODES.MATCH_STATE_CONFLICT,
-    ].includes(caught.code)
-  );
-}
-
 async function signupNow(): Promise<void> {
   const state = signup.value;
   if (!match.value || signingUp.value || !state || state.action !== 'signup' || state.disabled) {
@@ -798,9 +782,7 @@ async function signupNow(): Promise<void> {
     await load(true);
   } catch (caught) {
     actionError.value = isApiError(caught) ? caught.message : '报名失败，请稍后重试';
-    if (shouldRefreshAfterConflict(caught)) {
-      await load(true);
-    }
+    await resolveWriteConflict(caught, 'match', () => load(true));
   } finally {
     signingUp.value = false;
   }
@@ -831,9 +813,7 @@ async function cancelNow(): Promise<void> {
     actionMessage.value = promotionText(result, promotedName ?? fallbackName, cancelledStatus);
   } catch (caught) {
     actionError.value = isApiError(caught) ? caught.message : '取消报名失败，请稍后重试';
-    if (shouldRefreshAfterConflict(caught)) {
-      await load(true);
-    }
+    await resolveWriteConflict(caught, 'match', () => load(true));
   } finally {
     cancelling.value = false;
   }
@@ -938,9 +918,7 @@ async function changeStatus(target: number): Promise<void> {
     await load(true);
   } catch (caught) {
     statusActionError.value = isApiError(caught) ? caught.message : '状态修改失败，请稍后重试';
-    if (shouldRefreshAfterConflict(caught)) {
-      await load(true);
-    }
+    await resolveWriteConflict(caught, 'match', () => load(true));
   } finally {
     statusBusy.value = false;
   }
@@ -999,9 +977,8 @@ async function submitStatusDialog(payload: StatusDialogPayload): Promise<void> {
     await load(true);
   } catch (caught) {
     statusError.value = isApiError(caught) ? caught.message : '状态修改失败，请稍后重试';
-    if (shouldRefreshAfterConflict(caught)) {
-      await load(true);
-    }
+    // 冲突时不关状态对话框：用户可在刷新后的最新数据上重选（load 失败可重试语义不变）。
+    await resolveWriteConflict(caught, 'match', () => load(true));
   } finally {
     statusSubmitting.value = false;
   }

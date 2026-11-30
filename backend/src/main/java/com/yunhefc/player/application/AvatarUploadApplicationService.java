@@ -22,7 +22,8 @@ import org.springframework.web.multipart.MultipartFile;
 @RequiredArgsConstructor
 public class AvatarUploadApplicationService {
 
-    private static final ImagePolicy AVATAR_IMAGE_POLICY =
+    /** 头像上传与写入口径共用同一前缀；布局判定在 ImageStore。 */
+    static final ImagePolicy AVATAR_IMAGE_POLICY =
             new ImagePolicy("avatar", 5_242_880L, "图片不能超过 5MB");
 
     private final ImageStore imageStore;

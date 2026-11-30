@@ -8,7 +8,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.regex.Pattern;
+import java.util.function.Predicate;
 
 /**
  * 投票校验矩阵（04 §8.1 三行、05 §3.19）：全部规则由应用层强校验，不使用 CHECK。
@@ -22,10 +22,6 @@ public final class VoteRules {
     public static final int OPTION_MAX = 10;
     /** VOT-01 scope：0-进行中、1-已结束（含已取消）、2-全部。 */
     public static final Set<Integer> SCOPES = Set.of(0, 1, 2);
-
-    /** 对象键 vote/{creatorUserId}/{ULID}.{ext}（04 §5.38，ULID 大写 Crockford Base32）。 */
-    private static final Pattern IMAGE_KEY_FORMAT =
-            Pattern.compile("^vote/(\\d+)/[0-9A-HJKMNP-TV-Z]{26}\\.(jpg|png|webp)$");
 
     private VoteRules() {
     }
@@ -102,11 +98,9 @@ public final class VoteRules {
         return List.copyOf(distinct);
     }
 
-    /** VOT-06/07 绑定的 imageObjectKey：必须为本用户经 VOT-12 上传的对象键格式。 */
-    public static void requireImageObjectKey(String objectKey, Long creatorUserId) {
-        var matcher = objectKey == null ? null : IMAGE_KEY_FORMAT.matcher(objectKey);
-        if (matcher == null || !matcher.matches()
-                || !String.valueOf(creatorUserId).equals(matcher.group(1))) {
+    /** VOT-06/07 绑定的 imageObjectKey：必须为本用户经 VOT-12 上传的对象键（布局判定经 issued 注入，实现在 ImageStore）。 */
+    public static void requireImageObjectKey(String objectKey, Predicate<String> issued) {
+        if (objectKey == null || !issued.test(objectKey)) {
             throw validationError("imageObjectKey", "选项图对象键不合法");
         }
     }

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ERROR_CODES, describeError, isApiError } from '@yunhefc/api-client';
+import { describeError, ERROR_CODES, isApiError, resolveWriteConflict } from '@yunhefc/api-client';
 import { VOTE_MANAGE_ANY, hasPermission } from '@yunhefc/permissions';
 import type { VoteDetail } from '@yunhefc/shared';
 import { formatDateTime } from '@yunhefc/shared';
@@ -7,7 +7,7 @@ import { Button, Empty, Loading, Popup, Tag, showToast } from 'vant';
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
-import ContentAccessGate from '../components/ContentAccessGate.vue';
+import AccessGate from '../components/AccessGate.vue';
 import { openAdmin } from '../features/admin-handoff/admin-handoff';
 import { confirmAction } from '../features/common/confirm';
 import { toPositiveId } from '../features/content/presentation';
@@ -50,9 +50,7 @@ const effectiveClosed = computed(() => {
   }
   return current.closed || new Date(current.deadlineAt).getTime() <= now.value;
 });
-const ballotWindow = computed(() =>
-  detail.value ? canBallot(detail.value, now.value) : false,
-);
+const ballotWindow = computed(() => (detail.value ? canBallot(detail.value, now.value) : false));
 const countdown = computed(() => {
   const current = detail.value;
   return current && current.status === 0 && !effectiveClosed.value
@@ -70,11 +68,13 @@ const pickError = ref('');
 const submitting = ref(false);
 const withdrawing = ref(false);
 
-/** 选项图签名 URL 失败时显示占位，避免破图。 */
-const brokenOptions = ref<Record<number, true>>({});
+/** 选项图签名 URL 失败时显示占位；按 URL 键控（同 MP17），刷新拿到新签名即自动重试。 */
+const brokenImages = ref<Record<string, true>>({});
 
-function markBroken(optionId: number): void {
-  brokenOptions.value[optionId] = true;
+function markBroken(url: string | null): void {
+  if (url) {
+    brokenImages.value[url] = true;
+  }
 }
 
 async function load(silent = false): Promise<void> {
@@ -126,7 +126,7 @@ watch(countdown, (value, previous) => {
 watch(voteId, () => {
   detail.value = null;
   ballotOpen.value = false;
-  brokenOptions.value = {};
+  brokenImages.value = {};
   if (access.value === 'ok') {
     void load();
   }
@@ -173,7 +173,7 @@ async function submit(): Promise<void> {
     ballotOpen.value = false;
     showToast(updating ? '投票已更新' : '投票成功');
   } catch (caught) {
-    await handleBallotConflict(caught);
+    await reportBallotWriteError(caught);
   } finally {
     submitting.value = false;
   }
@@ -200,19 +200,26 @@ async function withdraw(): Promise<void> {
     // 撤票后必须取回最新详情：静默刷新失败会让 UI 停留在「已投」，与事实不符。
     await load();
   } catch (caught) {
-    await handleBallotConflict(caught);
+    await reportBallotWriteError(caught);
   } finally {
     withdrawing.value = false;
   }
 }
 
-/** 40921：投票已结束或已取消 → 提示并刷新详情（02 §5.16）。 */
-async function handleBallotConflict(caught: unknown): Promise<void> {
-  if (isApiError(caught) && caught.code === ERROR_CODES.VOTE_ALREADY_CLOSED) {
+/**
+ * 投票写冲突统一口径（vote 域）：resolveWriteConflict 恰好刷新一次详情（02 §5.16）。
+ * 刷新失败进入可重试错误态，避免终态冲突后仍展示可投按钮；
+ * 版本冲突在 C 端契约不可达（VOT-03/04 无 version），防御性统一刷新与提示。
+ */
+async function reportBallotWriteError(caught: unknown): Promise<void> {
+  const conflict = await resolveWriteConflict(caught, 'vote', load);
+  if (conflict) {
     ballotOpen.value = false;
-    showToast('投票已结束或已取消');
-    // 刷新失败进入可重试错误态，避免终态冲突后仍展示可投按钮。
-    await load();
+    showToast(
+      conflict.kind === 'version'
+        ? describeError(caught, '投票数据已变化，已刷新')
+        : '投票已结束或已取消',
+    );
     return;
   }
   showToast(describeError(caught, '操作失败，请稍后重试'));
@@ -250,7 +257,7 @@ onUnmounted(() => {
 
 <template>
   <section class="page">
-    <ContentAccessGate
+    <AccessGate
       :state="access"
       noun="投票"
       scope-text="投票"
@@ -287,7 +294,8 @@ onUnmounted(() => {
         </p>
         <p class="muted small">
           截止 {{ formatDateTime(detail.deadlineAt) }} · {{ voteChoiceText(detail.maxChoices) }} ·
-          已投 {{ detail.votedCount }} / 应投 {{ detail.eligibleCount }}（应投为当前正式球员数，纯展示）
+          已投 {{ detail.votedCount }} / 应投
+          {{ detail.eligibleCount }}（应投为当前正式球员数，纯展示）
         </p>
         <p v-if="countdown" class="vote-countdown" data-testid="vote-countdown">
           距截止 {{ countdown }}
@@ -309,11 +317,11 @@ onUnmounted(() => {
             </b>
           </div>
           <img
-            v-if="option.imageUrl && !brokenOptions[option.id]"
+            v-if="option.imageUrl && !brokenImages[option.imageUrl]"
             class="vote-option__image"
             :src="option.imageUrl"
             alt=""
-            @error="markBroken(option.id)"
+            @error="markBroken(option.imageUrl)"
           />
           <span v-else-if="option.imageUrl" class="vote-option__broken">图片加载失败</span>
           <div class="progress vote-option__bar"><i :style="{ width: `${option.share}%` }" /></div>

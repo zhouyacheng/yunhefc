@@ -2,6 +2,7 @@ package com.yunhefc.activity.domain;
 
 import com.yunhefc.common.error.BusinessException;
 import com.yunhefc.common.error.ErrorCode;
+import com.yunhefc.infra.storage.ImageStore;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -78,19 +79,28 @@ class ActivityDomainTest {
         assertViolation("capacity", () -> ActivityRules.validateCapacity(65536));
         assertViolation("costPerPerson", () -> ActivityRules.validateCost(new BigDecimal("1.234")));
         assertViolation("costPerPerson", () -> ActivityRules.validateCost(new BigDecimal("-0.01")));
-        assertViolation("locationImageKeys", () -> ActivityRules.validateImageKeys(List.of("avatar/1/x.jpg")));
-        assertViolation("locationImageKeys", () -> ActivityRules.validateImageKeys(List.of("activity/1/abc.jpg")));
-        String validKey = "activity/12/01JABCDEFGHJKMNPQRSTVWXYZ0.png";
-        assertThatCode(() -> ActivityRules.validateImageKeys(List.of(validKey)))
-                .doesNotThrowAnyException();
         assertViolation("locationImageKeys", () -> ActivityRules.validateImageKeys(
-                List.of(validKey, validKey)));
+                List.of("avatar/1/x.jpg"), ActivityDomainTest::issuedActivityKey));
+        assertViolation("locationImageKeys", () -> ActivityRules.validateImageKeys(
+                List.of("activity/1/abc.jpg"), ActivityDomainTest::issuedActivityKey));
+        String validKey = "activity/12/01JABCDEFGHJKMNPQRSTVWXYZ0.png";
+        assertThatCode(() -> ActivityRules.validateImageKeys(List.of(validKey),
+                ActivityDomainTest::issuedActivityKey)).doesNotThrowAnyException();
+        assertViolation("locationImageKeys", () -> ActivityRules.validateImageKeys(
+                List.of(validKey, validKey), ActivityDomainTest::issuedActivityKey));
         assertViolation("locationImageKeys", () -> ActivityRules.validateImageKeys(
                 List.of(validKey, validKey, validKey, validKey, validKey, validKey,
-                        validKey, validKey, validKey, validKey, validKey)));
-        assertViolation("locationImageKeys", () -> ActivityRules.validateImageKeysPresent(null));
-        assertThatCode(() -> ActivityRules.validateImageKeysPresent(List.of()))
-                .doesNotThrowAnyException();
+                        validKey, validKey, validKey, validKey, validKey),
+                ActivityDomainTest::issuedActivityKey));
+        assertViolation("locationImageKeys", () -> ActivityRules.validateImageKeysPresent(
+                null, ActivityDomainTest::issuedActivityKey));
+        assertThatCode(() -> ActivityRules.validateImageKeysPresent(List.of(),
+                ActivityDomainTest::issuedActivityKey)).doesNotThrowAnyException();
+    }
+
+    /** 键布局判定走真实 seam（infra.storage.ImageStoreTest 另有穷举）。 */
+    private static boolean issuedActivityKey(String objectKey) {
+        return ImageStore.issuedUnder(objectKey, "activity");
     }
 
     @Test

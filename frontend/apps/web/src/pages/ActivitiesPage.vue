@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { isApiError } from '@yunhefc/api-client';
 import type { ActivitySummary, Page } from '@yunhefc/shared';
 import { formatDateTime, formatDateTimeRange } from '@yunhefc/shared';
+import { usePagedFeed } from '@yunhefc/shared/use-paged-feed';
 import { Button, Empty, Loading, Pagination, Tag } from 'vant';
 import { computed, onMounted, ref } from 'vue';
 
@@ -14,7 +14,6 @@ import {
   ACTIVITY_TYPE_OPTIONS,
   DEFAULT_ACTIVITY_PAGE_SIZE,
   fromActivityForm,
-  normalizeActivityPageSize,
   toActivityRequest,
 } from '../features/activity/query';
 import {
@@ -31,18 +30,8 @@ const scope = ref('all');
 const typeFilter = ref('');
 const statusFilter = ref('');
 const timeFilter = ref<TimeForm>({ month: '', startDate: '', endDate: '' });
-const page = ref(1);
-const pageSize = ref(DEFAULT_ACTIVITY_PAGE_SIZE);
-const activities = ref<ActivitySummary[]>([]);
-const total = ref(0);
-const totalPages = ref(0);
-const loading = ref(true);
-const error = ref('');
 const now = ref(Date.now());
 const failedImages = ref<number[]>([]);
-let requestSeq = 0;
-
-const showPagination = computed(() => total.value > pageSize.value);
 
 function currentFilters() {
   return fromActivityForm({
@@ -53,56 +42,38 @@ function currentFilters() {
   });
 }
 
-async function load(): Promise<void> {
-  const seq = ++requestSeq;
-  loading.value = true;
-  error.value = '';
-  now.value = Date.now();
-  try {
-    const result = await api.get<Page<ActivitySummary>>('/activities', {
-      query: toActivityRequest({
-        ...currentFilters(),
-        page: page.value,
-        pageSize: pageSize.value,
-      }),
-      redirectOnUnauthorized: false,
-    });
-    if (seq !== requestSeq) {
-      return;
-    }
-    activities.value = result.items;
-    total.value = result.total;
-    totalPages.value = result.totalPages;
-    page.value = result.page;
-  } catch (caught) {
-    if (seq !== requestSeq) {
-      return;
-    }
-    activities.value = [];
-    total.value = 0;
-    totalPages.value = 0;
-    error.value = isApiError(caught) ? caught.message : '加载失败，请稍后重试';
-  } finally {
-    if (seq === requestSeq) {
-      loading.value = false;
-    }
-  }
+/** 筛选 token：key 变更触发清空重取；fetchPage 读 live 筛选。 */
+function filtersKey(): string {
+  return JSON.stringify([scope.value, typeFilter.value, statusFilter.value, timeFilter.value]);
 }
 
+const feed = usePagedFeed<ActivitySummary>({
+  fetchPage: ({ page, pageSize }) => {
+    now.value = Date.now();
+    return api.get<Page<ActivitySummary>>('/activities', {
+      query: toActivityRequest({ ...currentFilters(), page, pageSize }),
+      redirectOnUnauthorized: false,
+    });
+  },
+  initialKey: filtersKey(),
+  pageSize: DEFAULT_ACTIVITY_PAGE_SIZE,
+  pageSizes: [...ACTIVITY_PAGE_SIZE_OPTIONS],
+  errorText: '加载失败，请稍后重试',
+});
+const { items: activities, page, pageSize, total, totalPages, loading, error } = feed;
+
+const showPagination = computed(() => total.value > pageSize.value);
+
 function reload(): void {
-  page.value = 1;
-  void load();
+  feed.setKey(filtersKey());
 }
 
 function onPageChange(next: number): void {
-  page.value = next;
-  void load();
+  void feed.setPage(next);
 }
 
 function onPageSizeChange(event: Event): void {
-  pageSize.value = normalizeActivityPageSize(Number((event.target as HTMLSelectElement).value));
-  page.value = 1;
-  void load();
+  void feed.setPageSize(Number((event.target as HTMLSelectElement).value));
 }
 
 function ctaOf(activity: ActivitySummary) {
@@ -121,7 +92,7 @@ function onImageError(activityId: number): void {
 }
 
 onMounted(() => {
-  void load();
+  void feed.reload();
 });
 </script>
 
@@ -174,7 +145,7 @@ onMounted(() => {
 
     <div v-else-if="error" class="state">
       <p class="muted">{{ error }}</p>
-      <Button size="small" type="primary" @click="load()">重试</Button>
+      <Button size="small" type="primary" @click="feed.reload()">重试</Button>
     </div>
 
     <div v-else-if="activities.length === 0" class="state">

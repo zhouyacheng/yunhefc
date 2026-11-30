@@ -16,6 +16,7 @@ import com.yunhefc.contracts.player.Position;
 import com.yunhefc.contracts.security.UserAccountReadPort;
 import com.yunhefc.contracts.security.UserAccountSnapshot;
 import com.yunhefc.infra.storage.AvatarUrlSigner;
+import com.yunhefc.infra.storage.ImageStore;
 import com.yunhefc.player.domain.AvatarObjectKey;
 import com.yunhefc.player.domain.Player;
 import com.yunhefc.player.domain.SecondaryPositions;
@@ -119,7 +120,9 @@ public class PlayerAdminApplicationService {
         boolean regionProvided = request.region() != null;
         String region = regionProvided ? normalize(request.region()) : null;
         boolean avatarProvided = request.avatarUrl() != null;
-        String avatarUrl = avatarProvided ? AvatarObjectKey.normalize(request.avatarUrl()) : null;
+        String avatarUrl = avatarProvided
+                ? AvatarObjectKey.normalize(request.avatarUrl(), PlayerAdminApplicationService::issuedAvatarKey)
+                : null;
         Position newPosition = position(request.position());
         int effectivePosition = newPosition == null ? player.getPosition().code() : newPosition.code();
         validateJersey(request.jersey());
@@ -169,6 +172,11 @@ public class PlayerAdminApplicationService {
         }
         auditRecorder.recordCurrent("PLAYER_UPDATE", "PLAYER", playerId, snapshot(player), snapshot(updated));
         return toView(updated, userAccountReadPort.find(updated.getUserId()).orElse(null));
+    }
+
+    /** 头像对象键：avatar/{uploaderUserId}/{ULID}.{ext}；布局判定在 ImageStore，不校验 owner。 */
+    private static boolean issuedAvatarKey(String objectKey) {
+        return ImageStore.issuedUnder(objectKey, AvatarUploadApplicationService.AVATAR_IMAGE_POLICY);
     }
 
     private Player requirePlayer(Long teamId, Long playerId) {

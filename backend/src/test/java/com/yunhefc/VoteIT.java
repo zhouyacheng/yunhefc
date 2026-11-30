@@ -15,6 +15,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.jayway.jsonpath.JsonPath;
 import com.yunhefc.common.time.ShanghaiTime;
+import com.yunhefc.infra.storage.ImageStore;
 import com.yunhefc.infra.storage.InMemoryOssGateway;
 import com.yunhefc.vote.application.VoteAutoCloseApplicationService;
 import jakarta.servlet.http.Cookie;
@@ -33,7 +34,6 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
-import java.util.regex.Pattern;
 
 /**
  * 投票域全链路（VOT-01~12，05 §3.19、04 §8.1、需求 §6.18）：
@@ -43,8 +43,6 @@ import java.util.regex.Pattern;
 class VoteIT extends ActivityITSupport {
 
     private static final String PASSWORD = "Passw0rd!";
-    private static final Pattern IMAGE_KEY =
-            Pattern.compile("^vote/\\d+/[0-9A-HJKMNP-TV-Z]{26}\\.(jpg|png|webp)$");
 
     @Autowired
     private VoteAutoCloseApplicationService autoCloseService;
@@ -509,7 +507,7 @@ class VoteIT extends ActivityITSupport {
                 .andExpect(jsonPath("$.data.signedUrl").isNotEmpty())
                 .andReturn();
         String key = JsonPath.read(uploaded.getResponse().getContentAsString(), "$.data.objectKey");
-        assertThat(key).matches(IMAGE_KEY);
+        assertThat(ImageStore.issuedUnder(key, "vote")).isTrue();
         assertThat(ossGateway.exists(key)).isTrue();
 
         // 非图片 41501；超 5 MiB 40001。

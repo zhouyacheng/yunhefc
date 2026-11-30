@@ -18,8 +18,10 @@ import {
   contentOwnerText,
   contentPhotoSizeError,
   contentPhotoTypeError,
+  emptyPage,
   formatDateTime,
 } from '@yunhefc/shared';
+import { usePagedFeed } from '@yunhefc/shared/use-paged-feed';
 import {
   ActionSheet,
   Button,
@@ -33,7 +35,7 @@ import {
 import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
-import ContentAccessGate from '../components/ContentAccessGate.vue';
+import AccessGate from '../components/AccessGate.vue';
 import { confirmAction } from '../features/common/confirm';
 import {
   albumDetail,
@@ -74,15 +76,28 @@ const { state: access, ensureLoaded } = useContentAccess();
 const albumId = computed(() => toPositiveId(route.params.id));
 
 const album = ref<AlbumDetail | null>(null);
-const photos = ref<AlbumPhoto[]>([]);
-const page = ref(1);
-const pageSize = ref<number>(CONTENT_PHOTO_PAGE_SIZE_OPTIONS[0]);
-const total = ref(0);
 const detailLoading = ref(false);
 const detailError = ref('');
-const photosLoading = ref(false);
-const photosError = ref('');
-let photosSeq = 0;
+const photosFeed = usePagedFeed<AlbumPhoto>({
+  fetchPage: ({ page, pageSize }) => {
+    const id = albumId.value;
+    return id
+      ? albumPhotos(id, page, pageSize)
+      : Promise.resolve(emptyPage<AlbumPhoto>(pageSize));
+  },
+  initialKey: String(albumId.value ?? ''),
+  pageSize: CONTENT_PHOTO_PAGE_SIZE_OPTIONS[0],
+  pageSizes: [...CONTENT_PHOTO_PAGE_SIZE_OPTIONS],
+  errorText: '照片加载失败，请稍后重试',
+});
+const {
+  items: photos,
+  page,
+  pageSize,
+  total,
+  loading: photosLoading,
+  error: photosError,
+} = photosFeed;
 
 const canDeleteAny = computed(() => hasPermission(session.permissions, CONTENT_DELETE_ANY));
 const canManage = computed(() => hasPermission(session.permissions, CONTENT_MANAGE_ANY));
@@ -98,7 +113,7 @@ let uploadSeq = 0;
 const albumFull = computed(() => (album.value?.photoCount ?? 0) >= CONTENT_ALBUM_MAX_PHOTOS);
 
 const sheetOpen = ref(false);
-const activePhoto = ref<AlbumPhoto | null>(null);
+const activePhoto = ref<Readonly<AlbumPhoto> | null>(null);
 
 const sheetActions = computed<PhotoAction[]>(() => {
   const photo = activePhoto.value;
@@ -135,44 +150,12 @@ async function loadDetail(): Promise<void> {
   }
 }
 
-async function loadPhotos(): Promise<void> {
-  if (!albumId.value) {
-    return;
-  }
-  const seq = ++photosSeq;
-  photosLoading.value = true;
-  photosError.value = '';
-  try {
-    const result = await albumPhotos(albumId.value, page.value, pageSize.value);
-    if (seq !== photosSeq) {
-      return;
-    }
-    photos.value = result.items;
-    total.value = result.total;
-    page.value = result.page;
-  } catch (caught) {
-    if (seq !== photosSeq) {
-      return;
-    }
-    photos.value = [];
-    total.value = 0;
-    photosError.value = describeError(caught, '照片加载失败，请稍后重试');
-  } finally {
-    if (seq === photosSeq) {
-      photosLoading.value = false;
-    }
-  }
-}
-
 function onPageChange(next: number): void {
-  page.value = next;
-  void loadPhotos();
+  void photosFeed.setPage(next);
 }
 
 function onPageSizeChange(event: Event): void {
-  pageSize.value = Number((event.target as HTMLSelectElement).value);
-  page.value = 1;
-  void loadPhotos();
+  void photosFeed.setPageSize(Number((event.target as HTMLSelectElement).value));
 }
 
 function markBroken(photoId: number): void {
@@ -187,7 +170,7 @@ function previewPhoto(index: number): void {
   });
 }
 
-function openSheet(photo: AlbumPhoto): void {
+function openSheet(photo: Readonly<AlbumPhoto>): void {
   activePhoto.value = photo;
   sheetOpen.value = true;
 }
@@ -268,11 +251,11 @@ async function onFilesChange(event: Event): Promise<void> {
   }
   uploading.value = false;
   if (uploaded > 0) {
-    await Promise.all([loadDetail(), loadPhotos()]);
+    await Promise.all([loadDetail(), photosFeed.reload()]);
   }
 }
 
-async function setCover(photo: AlbumPhoto): Promise<void> {
+async function setCover(photo: Readonly<AlbumPhoto>): Promise<void> {
   const id = albumId.value;
   if (!id) {
     return;
@@ -285,7 +268,7 @@ async function setCover(photo: AlbumPhoto): Promise<void> {
   }
 }
 
-async function removePhoto(photo: AlbumPhoto): Promise<void> {
+async function removePhoto(photo: Readonly<AlbumPhoto>): Promise<void> {
   const id = albumId.value;
   if (!id) {
     return;
@@ -296,8 +279,9 @@ async function removePhoto(photo: AlbumPhoto): Promise<void> {
   }
   try {
     const result = await deleteAlbumPhoto(id, photo.id);
-    photos.value = photos.value.filter((item) => item.id !== photo.id);
-    total.value = Math.max(0, total.value - 1);
+    photosFeed.update((items) => items.filter((item) => item.id !== photo.id), {
+      totalDelta: -1,
+    });
     if (album.value) {
       album.value.photoCount = Math.max(0, album.value.photoCount - 1);
     }
@@ -305,8 +289,7 @@ async function removePhoto(photo: AlbumPhoto): Promise<void> {
       await loadDetail();
     }
     if (!photos.value.length && page.value > 1) {
-      page.value -= 1;
-      await loadPhotos();
+      await photosFeed.setPage(page.value - 1);
     }
     showToast('照片已删除');
   } catch (caught) {
@@ -314,7 +297,7 @@ async function removePhoto(photo: AlbumPhoto): Promise<void> {
   }
 }
 
-async function reportPhoto(photo: AlbumPhoto): Promise<void> {
+async function reportPhoto(photo: Readonly<AlbumPhoto>): Promise<void> {
   await confirmAndReport(CONTENT_REPORT_PHOTO, photo.id);
 }
 
@@ -407,11 +390,8 @@ watch(albumId, () => {
     return;
   }
   album.value = null;
-  photos.value = [];
-  total.value = 0;
-  page.value = 1;
+  photosFeed.setKey(String(albumId.value ?? ''));
   void loadDetail();
-  void loadPhotos();
 });
 
 async function boot(): Promise<void> {
@@ -419,7 +399,7 @@ async function boot(): Promise<void> {
   if (access.value !== 'ok') {
     return;
   }
-  await Promise.all([loadDetail(), loadPhotos()]);
+  await Promise.all([loadDetail(), photosFeed.reload()]);
 }
 
 onMounted(boot);
@@ -452,7 +432,7 @@ onMounted(boot);
       </div>
     </header>
 
-    <ContentAccessGate :state="access" noun="相册" test-id-prefix="album" @retry="boot" />
+    <AccessGate :state="access" noun="相册" test-id-prefix="album" @retry="boot" />
 
     <div v-if="access === 'ok' && detailLoading" class="state">
       <Loading size="24">加载中…</Loading>
@@ -516,7 +496,7 @@ onMounted(boot);
 
       <div v-else-if="photosError" class="state">
         <p class="muted">{{ photosError }}</p>
-        <Button size="small" type="primary" @click="loadPhotos">重试</Button>
+        <Button size="small" type="primary" @click="photosFeed.reload()">重试</Button>
       </div>
 
       <Empty v-else-if="!photos.length" description="相册还没有照片，点上方上传" />

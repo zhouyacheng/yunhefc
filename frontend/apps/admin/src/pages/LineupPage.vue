@@ -1,5 +1,11 @@
 <script setup lang="ts">
-import { ERROR_CODES, isApiError, newIdempotencyKey } from '@yunhefc/api-client';
+import {
+  ERROR_CODES,
+  describeError,
+  isApiError,
+  newIdempotencyKey,
+  writeConflict,
+} from '@yunhefc/api-client';
 import {
   GROUPING_VIEW_ANY,
   LINEUP_EDIT_ANY,
@@ -639,14 +645,15 @@ async function saveLineup(): Promise<void> {
     if (matchId !== selectedMatchId.value) {
       return;
     }
-    if (isApiError(caught) && caught.code === ERROR_CODES.VERSION_CONFLICT) {
-      const data = caught.data as { currentVersion?: number } | undefined;
+    // 只分类不自动刷新（writeConflict）：版本冲突走行内 + 手动「刷新后重试」按钮。
+    const conflict = writeConflict(caught, 'lineup');
+    if (conflict?.kind === 'version') {
       conflictMessage.value = `阵容已被他人修改${
-        data?.currentVersion !== undefined ? `（当前版本 ${data.currentVersion}）` : ''
+        conflict.currentVersion !== undefined ? `（当前版本 ${conflict.currentVersion}）` : ''
       }，请刷新后重试。`;
-    } else if (isApiError(caught) && caught.code === ERROR_CODES.MATCH_STATE_CONFLICT) {
+    } else if (conflict?.kind === 'state') {
       await loadLineup(matchId, side.value);
-      actionError.value = caught.message;
+      actionError.value = describeError(caught, '比赛状态已变更，请刷新后重试');
     } else {
       actionError.value = isApiError(caught) ? caught.message : '保存阵容失败，请稍后重试';
     }

@@ -18,7 +18,7 @@ public interface MatchGroupingMapper extends BaseMapper<MatchGrouping> {
 
     // 分组表唯一键不含 is_deleted，覆盖写需要能看到并复活伪删除行。
     @Select("""
-            SELECT id, match_id, manual_weight, auto_weight, roster_fingerprint, generated_at,
+            SELECT id, match_id, strategy, manual_weight, auto_weight, roster_fingerprint, generated_at,
                    saved_at, created_by, created_at, updated_at, is_deleted
             FROM match_grouping
             WHERE match_id = #{matchId}
@@ -27,7 +27,7 @@ public interface MatchGroupingMapper extends BaseMapper<MatchGrouping> {
 
     // 仅已保存且未删除的分组约束事件选人；草稿与已清除均视为无快照。
     @Select("""
-            SELECT id, match_id, manual_weight, auto_weight, roster_fingerprint, generated_at,
+            SELECT id, match_id, strategy, manual_weight, auto_weight, roster_fingerprint, generated_at,
                    saved_at, created_by, created_at, updated_at, is_deleted
             FROM match_grouping
             WHERE match_id = #{matchId} AND saved_at IS NOT NULL AND is_deleted = 0
@@ -37,7 +37,7 @@ public interface MatchGroupingMapper extends BaseMapper<MatchGrouping> {
     // 排行榜汇总按批次读取已保存分组，避免逐场查询。
     @Select("""
             <script>
-            SELECT id, match_id, manual_weight, auto_weight, roster_fingerprint, generated_at,
+            SELECT id, match_id, strategy, manual_weight, auto_weight, roster_fingerprint, generated_at,
                    saved_at, created_by, created_at, updated_at, is_deleted
             FROM match_grouping
             WHERE saved_at IS NOT NULL AND is_deleted = 0
@@ -51,12 +51,14 @@ public interface MatchGroupingMapper extends BaseMapper<MatchGrouping> {
 
     @Update("""
             UPDATE match_grouping
-            SET manual_weight = #{manualWeight}, auto_weight = #{autoWeight},
+            SET strategy = #{strategy},
+                manual_weight = #{manualWeight}, auto_weight = #{autoWeight},
                 roster_fingerprint = #{rosterFingerprint}, generated_at = #{generatedAt},
                 saved_at = NULL, created_by = #{createdBy}, is_deleted = 0
             WHERE id = #{id}
             """)
     int overwrite(@Param("id") Long id,
+                  @Param("strategy") Integer strategy,
                   @Param("manualWeight") BigDecimal manualWeight,
                   @Param("autoWeight") BigDecimal autoWeight,
                   @Param("rosterFingerprint") String rosterFingerprint,

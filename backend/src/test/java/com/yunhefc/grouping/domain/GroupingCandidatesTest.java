@@ -62,6 +62,19 @@ class GroupingCandidatesTest {
         assertThat(candidates).extracting(GroupingCandidate::playerId).containsExactly(3L, 5L);
     }
 
+    @Test
+    void carriesSecondaryAndThirdPositions() {
+        PlayerSnapshot snapshot = new PlayerSnapshot(1L, 1L, 11L, "球员1", 1,
+                PlayerType.PLAYER.code(), 2, new BigDecimal("3.00"), null, 1, 0);
+
+        List<GroupingCandidate> candidates = GroupingCandidates.select(true,
+                List.of(new ConfirmedRegistration(1L, PlayerType.PLAYER.code())),
+                List.of(snapshot), accounts(11L));
+
+        assertThat(candidates.get(0).secondaryPosition()).isEqualTo(1);
+        assertThat(candidates.get(0).thirdPosition()).isZero();
+    }
+
     private static PlayerSnapshot player(Long id, Long userId, PlayerType type) {
         return new PlayerSnapshot(id, 1L, userId, "球员" + id, id.intValue(), type.code(), 1,
                 new BigDecimal("3.00"), null);

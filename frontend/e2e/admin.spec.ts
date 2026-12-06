@@ -463,6 +463,50 @@ test('B 端：B06 生成分组并展示 A/B', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test('B 端：B06 选择按位置均衡策略生成并展示', async ({ page }) => {
+  const errors = collectConsoleErrors(page);
+
+  await page.goto('/admin/login');
+  await page.getByPlaceholder('请输入手机号').fill('13910000001');
+  await page.getByPlaceholder('请输入密码').fill('Passw0rd!');
+  await page.getByRole('button', { name: '登录' }).click();
+  await expect(page).toHaveURL(/\/admin\/matches$/);
+
+  await page.goto('/admin/grouping?match=1001');
+  await expect(page.getByText('队内分组')).toBeVisible();
+  const generateButton = page
+    .locator('.toolbar')
+    .getByRole('button', { name: /生成分组|重新生成/ });
+  await expect(generateButton).toBeEnabled();
+
+  await page.locator('.strategy-select').click();
+  await page.getByRole('option', { name: '按位置均衡' }).click();
+
+  const requestPromise = page.waitForRequest(
+    (request) =>
+      request.url().includes('/api/v1/b/matches/1001/grouping/generate') &&
+      request.method() === 'POST',
+  );
+  await generateButton.click();
+  const dialog = page.locator('.el-message-box');
+  if (
+    await dialog
+      .waitFor({ state: 'visible', timeout: 1000 })
+      .then(() => true)
+      .catch(() => false)
+  ) {
+    await dialog.getByRole('button', { name: /重新生成|确定/ }).click();
+  }
+  const request = await requestPromise;
+  expect(request.postDataJSON()).toMatchObject({ strategy: 1 });
+
+  await expect(page.getByText(/分组已(重新)?生成/)).toBeVisible();
+  await expect(page.locator('.group-admin-column')).toHaveCount(2);
+  await expect(page.getByText('策略：按位置均衡')).toBeVisible();
+
+  expect(errors).toEqual([]);
+});
+
 test('B 端：B06 调整 → 保存 → 清除 → 重新生成', async ({ page }) => {
   const errors = collectConsoleErrors(page);
 

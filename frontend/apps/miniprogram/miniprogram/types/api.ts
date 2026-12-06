@@ -460,6 +460,8 @@ export interface GroupingView {
   diff: number;
   warnings: string[];
   savedAt?: string | null;
+  strategy?: number | null;
+  strategyLabel?: string | null;
 }
 
 export interface AvatarUploadView {

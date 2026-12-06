@@ -10,6 +10,7 @@ import type {
   GroupingResponse,
   GroupingSaveRequest,
   GroupingSaveResponse,
+  GroupingStrategy,
   GroupingTeam,
   GroupingTeams,
   MatchSummary,
@@ -17,10 +18,12 @@ import type {
   RegistrationRow,
 } from '@yunhefc/shared';
 import {
+  GROUPING_STRATEGY_TEXT,
   MATCH_STATUS_LOCKED,
   MATCH_STATUS_TEXT,
   formatDateTime,
   formatSkill,
+  groupingStrategyText,
   groupingTeamName,
   positionText,
   skillAriaLabel,
@@ -48,6 +51,7 @@ const saving = ref(false);
 const clearing = ref(false);
 const draftTeams = ref<GroupingTeams>({ A: [], B: [] });
 const selectedPlayer = ref<{ playerId: number; team: GroupingTeam } | null>(null);
+const selectedStrategy = ref<GroupingStrategy>(0);
 const error = ref('');
 const groupingError = ref('');
 const rosterError = ref('');
@@ -85,6 +89,10 @@ const statusLabel = computed(() =>
   grouping.value?.savedAt ? '已保存' : hasGrouping.value ? '草稿' : '未生成',
 );
 const groupingTeams: GroupingTeam[] = ['A', 'B'];
+
+function normalizeStrategy(value: number | null | undefined): GroupingStrategy {
+  return value === 1 ? 1 : 0;
+}
 
 const confirmedRoster = computed(() => {
   const seen = new Set<number>();
@@ -252,6 +260,7 @@ async function loadGrouping(matchId: number): Promise<void> {
     const result = await api.get<GroupingAdmin>(`/matches/${matchId}/grouping`);
     if (matchId === selectedMatchId.value) {
       grouping.value = result;
+      selectedStrategy.value = normalizeStrategy(result.strategy);
     }
   } catch (caught) {
     if (matchId === selectedMatchId.value) {
@@ -289,11 +298,17 @@ async function loadRoster(matchId: number): Promise<void> {
 
 async function confirmOverwrite(): Promise<boolean> {
   try {
-    await ElMessageBox.confirm('已有分组，重新生成会覆盖当前结果并清空保存状态。', '重新生成分组', {
-      type: 'warning',
-      confirmButtonText: '重新生成',
-      cancelButtonText: '取消',
-    });
+    await ElMessageBox.confirm(
+      `已有分组，重新生成会覆盖当前结果并清空保存状态（策略：${groupingStrategyText(
+        selectedStrategy.value,
+      )}）。`,
+      '重新生成分组',
+      {
+        type: 'warning',
+        confirmButtonText: '重新生成',
+        cancelButtonText: '取消',
+      },
+    );
     return true;
   } catch {
     return false;
@@ -308,7 +323,10 @@ async function generate(confirm = false): Promise<void> {
   generating.value = true;
   actionError.value = '';
   try {
-    const body: GroupingGenerateRequest = confirm ? { confirm: true } : {};
+    const body: GroupingGenerateRequest = {
+      strategy: selectedStrategy.value,
+      ...(confirm ? { confirm: true } : {}),
+    };
     const response = await api.post<GroupingResponse>(
       `/matches/${matchId}/grouping/generate`,
       body,
@@ -316,6 +334,7 @@ async function generate(confirm = false): Promise<void> {
     );
     if (matchId === selectedMatchId.value) {
       grouping.value = response.grouping;
+      selectedStrategy.value = normalizeStrategy(response.grouping.strategy);
       ElMessage.success(confirm ? '分组已重新生成' : '分组已生成');
     }
   } catch (caught) {
@@ -669,7 +688,8 @@ function retryGrouping(): void {
               有未保存调整
             </el-tag>
             <p v-if="grouping?.generatedAt" class="muted small">
-              生成于 {{ formatDateTime(grouping.generatedAt) }}
+              策略：{{ groupingStrategyText(grouping.strategy, grouping.strategyLabel) }} · 生成于
+              {{ formatDateTime(grouping.generatedAt) }}
               <template v-if="grouping.savedAt">
                 · 保存于 {{ formatDateTime(grouping.savedAt) }}
               </template>
@@ -694,6 +714,20 @@ function retryGrouping(): void {
             >
               保存分组
             </el-button>
+            <el-select
+              v-model="selectedStrategy"
+              class="strategy-select"
+              style="width: 168px"
+              :disabled="!canGenerate || saving || generating"
+              aria-label="分组策略"
+            >
+              <el-option
+                v-for="(label, code) in GROUPING_STRATEGY_TEXT"
+                :key="code"
+                :value="Number(code)"
+                :label="label"
+              />
+            </el-select>
             <el-button
               type="primary"
               :disabled="!canGenerate || saving"

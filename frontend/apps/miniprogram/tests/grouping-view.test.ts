@@ -11,6 +11,8 @@ const grouping: GroupingView = {
   savedAt: '2026-12-06T12:00:00+08:00',
   diff: 0.5,
   warnings: ['门将人数不均衡'],
+  strategy: 1,
+  strategyLabel: 'POSITION_BALANCED',
   teams: {
     A: [
       { playerId: 1, name: '甲', jersey: 1, position: 0, finalScore: 6 },
@@ -26,6 +28,7 @@ describe('buildGroupingBoard', () => {
 
     expect(board.hasGrouping).toBe(true);
     expect(board.statusText).toBe('已保存');
+    expect(board.strategyText).toBe('按位置均衡');
     expect(board.diffText).toBe('0.50');
     expect(board.warnings).toEqual(['门将人数不均衡']);
     expect(board.columns.map((column) => column.label)).toEqual(['A 队 · 橙队', 'B 队 · 兰队']);
@@ -50,6 +53,11 @@ describe('buildGroupingBoard', () => {
     expect(buildGroupingBoard({ ...grouping, savedAt: null }, match()).statusText).toBe('草稿');
     expect(
       buildGroupingBoard({ ...grouping, teams: { A: [], B: [] }, savedAt: null }, match()),
-    ).toMatchObject({ hasGrouping: false, statusText: '尚未生成' });
+    ).toMatchObject({ hasGrouping: false, statusText: '尚未生成', strategyText: '' });
+    expect(
+      buildGroupingBoard({ ...grouping, strategy: 0, strategyLabel: 'STAR_BALANCED' }, match())
+        .strategyText,
+    ).toBe('按球员星级均衡');
+    expect(buildGroupingBoard({ ...grouping, strategy: null }, match()).strategyText).toBe('');
   });
 });

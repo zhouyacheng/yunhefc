@@ -268,6 +268,23 @@ export interface PromotionResult {
 
 export type GroupingTeam = 'A' | 'B';
 
+export type GroupingStrategy = 0 | 1;
+
+export const GROUPING_STRATEGY_TEXT: Readonly<Record<GroupingStrategy, string>> = {
+  0: '按球员星级均衡',
+  1: '按位置均衡',
+};
+
+export function groupingStrategyText(
+  code: number | null | undefined,
+  fallbackLabel?: string | null,
+): string {
+  if (code === 0 || code === 1) {
+    return GROUPING_STRATEGY_TEXT[code];
+  }
+  return fallbackLabel || '—';
+}
+
 /** 05 §4 GroupedPlayer。 */
 export interface GroupedPlayer {
   playerId: number;
@@ -290,6 +307,8 @@ export interface GroupingView {
   diff: number;
   warnings: string[];
   savedAt?: string | null;
+  strategy?: number | null;
+  strategyLabel?: string | null;
 }
 
 export interface GroupingScores {
@@ -315,6 +334,7 @@ export interface GroupingAdmin extends GroupingView {
 
 export interface GroupingGenerateRequest {
   confirm?: boolean;
+  strategy?: GroupingStrategy;
 }
 
 export interface GroupingTeamsRequest {
@@ -337,6 +357,8 @@ export interface GroupingSnapshot {
   savedAt: string;
   rosterFingerprint: string;
   teams: GroupingTeams;
+  strategy: GroupingStrategy;
+  strategyLabel: string;
 }
 
 export interface GroupingSaveResponse {

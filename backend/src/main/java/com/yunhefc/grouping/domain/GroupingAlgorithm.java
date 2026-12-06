@@ -64,9 +64,17 @@ public final class GroupingAlgorithm {
      * <p>返回的两队已按 playerId 升序，便于上层做指纹、展示与比较。
      */
     public static GroupingAssignment assign(List<AssignedPlayer> players, GroupingRandom random) {
+        return assign(players, random, GroupingStrategy.STAR_BALANCED);
+    }
+
+    public static GroupingAssignment assign(List<AssignedPlayer> players, GroupingRandom random,
+                                            GroupingStrategy strategy) {
         List<AssignedPlayer> sorted = sortedById(players);
         List<AssignedPlayer> teamA = new ArrayList<>();
         List<AssignedPlayer> teamB = new ArrayList<>();
+        // 有效位置：默认策略等于第一位置；位置均衡策略会按第二/第三位置补位。
+        Map<Long, Integer> positions = GroupingPositions.effective(
+                sorted.stream().map(AssignedPlayer::candidate).toList(), strategy);
 
         // 阶段 1：逐位置蛇形分配。
         // 位置顺序固定为 0→3，位置之间互不影响，因此每个位置只需在本位置内做均衡。
@@ -75,7 +83,7 @@ public final class GroupingAlgorithm {
             boolean startWithTeamA = random.nextBoolean();
             int currentPosition = position;
             List<AssignedPlayer> group = sorted.stream()
-                    .filter(player -> player.candidate().position() == currentPosition)
+                    .filter(player -> positionOf(player, positions) == currentPosition)
                     .toList();
             if (group.isEmpty()) {
                 continue;
@@ -100,14 +108,14 @@ public final class GroupingAlgorithm {
 
         // 各位置独立蛇形后，人数可能累积失衡；后续三步负责修正。
         int goalkeeperPool = (int) sorted.stream()
-                .filter(player -> player.candidate().position() == GOALKEEPER)
+                .filter(player -> positionOf(player, positions) == GOALKEEPER)
                 .count();
         // 阶段 2：人数修平（差 > 1 时才动）。
-        repairCount(teamA, teamB);
+        repairCount(teamA, teamB, positions);
         // 阶段 3：门将修复（候选池 ≥ 2 门将时每队至少 1 名）。
-        repairGoalkeeper(teamA, teamB, goalkeeperPool);
-        // 阶段 4：以目标函数为准做跨队交换，进一步压缩总分差与位置差。
-        localSearch(teamA, teamB, goalkeeperPool);
+        repairGoalkeeper(teamA, teamB, goalkeeperPool, positions);
+        // 阶段 4：以目标函数为准做跨队交换，进一步压缩分差与位置差。
+        localSearch(teamA, teamB, goalkeeperPool, positions, strategy);
         return new GroupingAssignment(sortedById(teamA), sortedById(teamB));
     }
 
@@ -153,11 +161,16 @@ public final class GroupingAlgorithm {
      * 移动方向始终是"人多 → 人少"，循环直到差 ≤ 1（偶数人差 0，奇数人差 1）。
      */
     static void repairCount(List<AssignedPlayer> teamA, List<AssignedPlayer> teamB) {
+        repairCount(teamA, teamB, identityPositions(teamA, teamB));
+    }
+
+    static void repairCount(List<AssignedPlayer> teamA, List<AssignedPlayer> teamB,
+                            Map<Long, Integer> positions) {
         while (Math.abs(teamA.size() - teamB.size()) > 1) {
             List<AssignedPlayer> larger = teamA.size() > teamB.size() ? teamA : teamB;
             List<AssignedPlayer> smaller = larger == teamA ? teamB : teamA;
             AssignedPlayer moved = larger.stream()
-                    .filter(player -> player.candidate().position() != GOALKEEPER)
+                    .filter(player -> positionOf(player, positions) != GOALKEEPER)
                     .min(LOWEST_FINAL)
                     .orElseGet(() -> larger.stream().min(LOWEST_FINAL).orElse(null));
             if (moved == null) {
@@ -179,15 +192,22 @@ public final class GroupingAlgorithm {
     static void repairGoalkeeper(List<AssignedPlayer> teamA,
                                  List<AssignedPlayer> teamB,
                                  int goalkeeperPool) {
+        repairGoalkeeper(teamA, teamB, goalkeeperPool, identityPositions(teamA, teamB));
+    }
+
+    static void repairGoalkeeper(List<AssignedPlayer> teamA,
+                                 List<AssignedPlayer> teamB,
+                                 int goalkeeperPool,
+                                 Map<Long, Integer> positions) {
         if (goalkeeperPool < 2) {
             return;
         }
-        long goalkeepersA = countPosition(teamA, GOALKEEPER);
-        long goalkeepersB = countPosition(teamB, GOALKEEPER);
+        long goalkeepersA = countPosition(teamA, GOALKEEPER, positions);
+        long goalkeepersB = countPosition(teamB, GOALKEEPER, positions);
         if (goalkeepersA == 0 && goalkeepersB > 0) {
-            swapOneGoalkeeper(teamB, teamA);
+            swapOneGoalkeeper(teamB, teamA, positions);
         } else if (goalkeepersB == 0 && goalkeepersA > 0) {
-            swapOneGoalkeeper(teamA, teamB);
+            swapOneGoalkeeper(teamA, teamB, positions);
         }
     }
 
@@ -197,13 +217,15 @@ public final class GroupingAlgorithm {
      * <p>门将固定选 playerId 最小者、外场固定选最低分者，均为确定性选择：
      * 同样的初始结果每次修复得到同样的交换，避免引入额外随机源。
      */
-    private static void swapOneGoalkeeper(List<AssignedPlayer> donor, List<AssignedPlayer> receiver) {
+    private static void swapOneGoalkeeper(List<AssignedPlayer> donor,
+                                          List<AssignedPlayer> receiver,
+                                          Map<Long, Integer> positions) {
         AssignedPlayer goalkeeper = donor.stream()
-                .filter(player -> player.candidate().position() == GOALKEEPER)
+                .filter(player -> positionOf(player, positions) == GOALKEEPER)
                 .min(Comparator.comparing(player -> player.candidate().playerId()))
                 .orElse(null);
         AssignedPlayer outfield = receiver.stream()
-                .filter(player -> player.candidate().position() != GOALKEEPER)
+                .filter(player -> positionOf(player, positions) != GOALKEEPER)
                 .min(LOWEST_FINAL)
                 .orElse(null);
         if (goalkeeper == null || outfield == null) {
@@ -230,11 +252,21 @@ public final class GroupingAlgorithm {
     static void localSearch(List<AssignedPlayer> teamA,
                             List<AssignedPlayer> teamB,
                             int goalkeeperPool) {
+        localSearch(teamA, teamB, goalkeeperPool, identityPositions(teamA, teamB),
+                GroupingStrategy.STAR_BALANCED);
+    }
+
+    static void localSearch(List<AssignedPlayer> teamA,
+                            List<AssignedPlayer> teamB,
+                            int goalkeeperPool,
+                            Map<Long, Integer> positions,
+                            GroupingStrategy strategy) {
         // 固定顺序后再做下标遍历，使"同等分数时选哪一对交换"完全确定。
         sortById(teamA);
         sortById(teamB);
         int rounds = Math.max(MIN_ROUNDS, (teamA.size() + teamB.size()) * (teamA.size() + teamB.size()));
-        GroupingObjective current = GroupingObjective.evaluate(teamA, teamB, goalkeeperPool);
+        GroupingObjective current = GroupingObjective.evaluate(
+                teamA, teamB, goalkeeperPool, positions, strategy);
         for (int round = 0; round < rounds; round++) {
             GroupingObjective best = current;
             int bestA = -1;
@@ -246,11 +278,12 @@ public final class GroupingAlgorithm {
                     AssignedPlayer fromB = teamB.get(j);
                     teamA.set(i, fromB);
                     teamB.set(j, fromA);
-                    GroupingObjective candidate = GroupingObjective.evaluate(teamA, teamB, goalkeeperPool);
+                    GroupingObjective candidate = GroupingObjective.evaluate(
+                            teamA, teamB, goalkeeperPool, positions, strategy);
                     teamA.set(i, fromA);
                     teamB.set(j, fromB);
                     // 严格更优才记录；等值交换会使搜索陷入无意义循环。
-                    if (candidate.compareTo(best) < 0) {
+                    if (GroupingObjective.compare(candidate, best, strategy) < 0) {
                         best = candidate;
                         bestA = i;
                         bestB = j;
@@ -269,10 +302,28 @@ public final class GroupingAlgorithm {
         }
     }
 
-    private static long countPosition(List<AssignedPlayer> team, int position) {
+    private static long countPosition(List<AssignedPlayer> team,
+                                      int position,
+                                      Map<Long, Integer> positions) {
         return team.stream()
-                .filter(player -> player.candidate().position() == position)
+                .filter(player -> positionOf(player, positions) == position)
                 .count();
+    }
+
+    private static int positionOf(AssignedPlayer player, Map<Long, Integer> positions) {
+        return positions.getOrDefault(player.candidate().playerId(),
+                player.candidate().position());
+    }
+
+    /** 旧包级重载的第一位置映射；只服务既有测试与默认路径。 */
+    private static Map<Long, Integer> identityPositions(List<AssignedPlayer> teamA,
+                                                        List<AssignedPlayer> teamB) {
+        Map<Long, Integer> positions = new HashMap<>();
+        teamA.forEach(player -> positions.put(player.candidate().playerId(),
+                player.candidate().position()));
+        teamB.forEach(player -> positions.put(player.candidate().playerId(),
+                player.candidate().position()));
+        return positions;
     }
 
     /** 返回按 playerId 升序的新列表；用于算法入口归一化与最终输出。 */

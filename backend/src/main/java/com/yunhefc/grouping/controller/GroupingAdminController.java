@@ -40,10 +40,11 @@ public class GroupingAdminController {
     @Idempotent("GRP-03")
     public ApiResponse<GroupingResponse> generate(
             @PathVariable Long matchId,
-            @RequestBody(required = false) GroupingGenerateRequest request) {
+            @Valid @RequestBody(required = false) GroupingGenerateRequest request) {
         Boolean confirm = request == null ? null : request.confirm();
+        Integer strategy = request == null ? null : request.strategy();
         return ApiResponse.ok(new GroupingResponse(
-                groupingApplicationService.generate(matchId, confirm)));
+                groupingApplicationService.generate(matchId, confirm, strategy)));
     }
 
     @PatchMapping

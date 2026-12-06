@@ -6,6 +6,7 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -122,6 +123,92 @@ class GroupingAlgorithmTest {
 
         assertThat(ids(teamA)).containsExactly(1L, 2L);
         assertThat(ids(teamB)).containsExactly(3L, 4L);
+    }
+
+    @Test
+    void defaultOverloadMatchesExplicitStarBalanced() {
+        List<AssignedPlayer> players = List.of(
+                player(1L, 1, "4.00"), player(2L, 1, "3.00"),
+                player(3L, 2, "3.50"), player(4L, 2, "2.50"),
+                player(5L, 3, "4.50"), player(6L, 3, "1.50"));
+
+        GroupingAssignment defaultAssignment = GroupingAlgorithm.assign(
+                players, GroupingRandom.seeded(42));
+        GroupingAssignment explicit = GroupingAlgorithm.assign(
+                players, GroupingRandom.seeded(42), GroupingStrategy.STAR_BALANCED);
+
+        assertThat(ids(defaultAssignment.teamA())).isEqualTo(ids(explicit.teamA()));
+        assertThat(ids(defaultAssignment.teamB())).isEqualTo(ids(explicit.teamB()));
+    }
+
+    @Test
+    void positionBalancedCoversGoalkeeperFromSecondaryPosition() {
+        List<AssignedPlayer> players = List.of(
+                player(1L, 0, "4.00"),
+                playerWithPositions(2L, 1, 0, null, "3.00"),
+                player(3L, 1, "3.00"),
+                player(4L, 1, "3.00"),
+                player(5L, 2, "3.00"),
+                player(6L, 2, "3.00"),
+                player(7L, 3, "3.00"),
+                player(8L, 3, "3.00"));
+        Map<Long, Integer> effective = GroupingPositions.effective(
+                players.stream().map(AssignedPlayer::candidate).toList(),
+                GroupingStrategy.POSITION_BALANCED);
+
+        GroupingAssignment assignment = GroupingAlgorithm.assign(
+                players, GroupingRandom.seeded(7), GroupingStrategy.POSITION_BALANCED);
+
+        assertThat(goalkeeperCount(assignment.teamA(), effective)).isEqualTo(1);
+        assertThat(goalkeeperCount(assignment.teamB(), effective)).isEqualTo(1);
+    }
+
+    @Test
+    void positionBalancedIsDeterministicForSameSeed() {
+        List<AssignedPlayer> players = List.of(
+                player(1L, 0, "4.00"), player(2L, 1, "3.00"),
+                player(3L, 1, "2.00"), player(4L, 2, "3.00"),
+                player(5L, 2, "2.00"), player(6L, 3, "4.00"),
+                player(7L, 3, "1.00"), player(8L, 3, "3.00"));
+
+        GroupingAssignment first = GroupingAlgorithm.assign(
+                players, GroupingRandom.seeded(9), GroupingStrategy.POSITION_BALANCED);
+        GroupingAssignment second = GroupingAlgorithm.assign(
+                players, GroupingRandom.seeded(9), GroupingStrategy.POSITION_BALANCED);
+
+        assertThat(ids(first.teamA())).isEqualTo(ids(second.teamA()));
+        assertThat(ids(first.teamB())).isEqualTo(ids(second.teamB()));
+    }
+
+    @Test
+    void starBalancedGoldenAssignmentStaysStable() {
+        List<AssignedPlayer> players = List.of(
+                player(1L, 0, "4.00"), player(2L, 0, "2.50"),
+                player(3L, 1, "4.50"), player(4L, 1, "2.00"),
+                player(5L, 2, "3.50"), player(6L, 2, "3.00"),
+                player(7L, 3, "4.00"), player(8L, 3, "1.50"));
+
+        GroupingAssignment assignment = GroupingAlgorithm.assign(
+                players, GroupingRandom.seeded(123));
+
+        assertThat(ids(assignment.teamA())).containsExactly(2L, 3L, 4L, 5L);
+        assertThat(ids(assignment.teamB())).containsExactly(1L, 6L, 7L, 8L);
+    }
+
+    private static long goalkeeperCount(List<AssignedPlayer> team, Map<Long, Integer> effective) {
+        return team.stream()
+                .filter(player -> effective.get(player.candidate().playerId()) == 0)
+                .count();
+    }
+
+    private static AssignedPlayer playerWithPositions(Long id, int position,
+                                                      Integer secondary, Integer third,
+                                                      String finalScore) {
+        GroupingCandidate candidate = new GroupingCandidate(id, "球员" + id, id.intValue(), position,
+                new BigDecimal("3.00"), secondary, third);
+        GroupingScore score = new GroupingScore(id, BigDecimal.valueOf(3).setScale(1),
+                null, new BigDecimal(finalScore));
+        return new AssignedPlayer(candidate, score);
     }
 
     private static List<Long> ids(List<AssignedPlayer> team) {

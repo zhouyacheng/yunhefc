@@ -611,7 +611,7 @@
           ? `${rosterDiff.changed ? `<div class="banner banner-warn">名单已变化，建议重新生成。新增：${rosterDiff.addedIds.map(nameOf).join('、') || '无'}；移除：${rosterDiff.removedIds.map(nameOf).join('、') || '无'}。</div>` : ''}
              ${warnings.length ? `<div class="banner banner-warn">${warnings.map(esc).join('；')}</div>` : ''}
              <div class="group-grid">${['A', 'B'].map((team) => groupColumn(team, grouping[team] || [], summary, grouping)).join('')}</div>
-             <p class="muted small">总分差 ${summary.diff.toFixed(2)}${grouping.savedAt ? ` · 保存于 ${Y.formatDateTime(grouping.savedAt)}` : ''}${grouping.snapshot ? ' · 已保存快照' : ''}</p>`
+             <p class="muted small">策略 ${Y.groupingStrategyLabel(grouping.strategy)} · 总分差 ${summary.diff.toFixed(2)}${grouping.savedAt ? ` · 保存于 ${Y.formatDateTime(grouping.savedAt)}` : ''}${grouping.snapshot ? ' · 已保存快照' : ''}</p>`
           : '<div class="empty-inline">尚未生成分组</div>'}
       </div>`;
     }

@@ -354,7 +354,7 @@
       <view class="card grouping-summary">
         <view class="card-head">
           <text class="card-title">队内分组</text>
-          <text class="muted small">{{groupingBoard ? groupingBoard.statusText : '尚未生成'}}</text>
+          <text class="muted small">{{groupingBoard ? groupingBoard.statusText : '尚未生成'}}{{groupingBoard && groupingBoard.strategyText ? ' · 策略：' + groupingBoard.strategyText : ''}}</text>
         </view>
         <view wx:if="{{groupingBoard && groupingBoard.hasGrouping}}" class="stat-grid">
           <view class="stat-tile">

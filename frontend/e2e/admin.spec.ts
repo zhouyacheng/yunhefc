@@ -502,7 +502,8 @@ test('B 端：B06 选择按位置均衡策略生成并展示', async ({ page }) 
 
   await expect(page.getByText(/分组已(重新)?生成/)).toBeVisible();
   await expect(page.locator('.group-admin-column')).toHaveCount(2);
-  await expect(page.getByText('策略：按位置均衡')).toBeVisible();
+  // 限定在工具栏摘要内：重新生成的确认框文案同样含「策略：按位置均衡」。
+  await expect(page.locator('.toolbar .muted.small')).toContainText('策略：按位置均衡');
 
   expect(errors).toEqual([]);
 });

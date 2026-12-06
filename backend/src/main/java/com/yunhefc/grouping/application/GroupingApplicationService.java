@@ -277,6 +277,19 @@ public class GroupingApplicationService {
         return new GroupingClearResponse(true);
     }
 
+    /**
+     * P-182 比赛删除级联：比赛行已锁定，物理删除该场分组与成员（沿用 GRP-06 口径）。
+     */
+    @Transactional
+    public void deleteByLockedMatch(Long matchId) {
+        MatchGrouping grouping = groupingMapper.selectByMatchIncludingDeleted(matchId);
+        if (grouping == null) {
+            return;
+        }
+        groupingPlayerMapper.deleteByGroupingId(grouping.getId());
+        groupingMapper.deletePhysical(grouping.getId());
+    }
+
     private MatchSnapshot lockGroupingMatch(Long matchId) {
         AuthPrincipal principal = CurrentUser.principal();
         MatchSnapshot match = matchReadPort.lockForGrouping(matchId, principal.teamId())

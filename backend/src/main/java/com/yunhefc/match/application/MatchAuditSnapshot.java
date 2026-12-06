@@ -43,4 +43,10 @@ final class MatchAuditSnapshot {
         values.put("statusUpdatedBy", match.getStatusUpdatedBy());
         return values;
     }
+
+    static Map<String, Object> deleted(TeamMatch match) {
+        Map<String, Object> values = of(match);
+        values.put("deleted", true);
+        return values;
+    }
 }

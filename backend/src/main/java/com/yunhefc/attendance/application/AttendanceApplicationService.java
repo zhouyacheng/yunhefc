@@ -321,6 +321,15 @@ public class AttendanceApplicationService {
         return values;
     }
 
+    /**
+     * P-182 比赛删除级联：比赛行已锁定，伪删除该场全部考勤。
+     */
+    @Transactional
+    public void deleteByLockedMatch(Long matchId) {
+        attendanceMapper.delete(new LambdaQueryWrapper<Attendance>()
+                .eq(Attendance::getMatchId, matchId));
+    }
+
     private static BusinessException violation(String message) {
         return new BusinessException(ErrorCode.BUSINESS_RULE_VIOLATION, message);
     }

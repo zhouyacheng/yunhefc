@@ -208,6 +208,13 @@ public final class ActivityDtos {
             @Size(max = 255) String familyNote) {
     }
 
+    public record ActivityDeleteRequest(
+            @NotNull @Min(0) Integer version) {
+    }
+
+    public record ActivityDeletionResult(boolean deleted) {
+    }
+
     public record ActivitySummary(
             Long id,
             String title,

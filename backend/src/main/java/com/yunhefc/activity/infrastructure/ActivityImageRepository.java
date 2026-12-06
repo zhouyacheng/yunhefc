@@ -63,6 +63,12 @@ public class ActivityImageRepository {
         activityImageMapper.insertBatch(images);
     }
 
+    /** P-182 活动删除：伪删除该活动全部图片行，OSS 清理由调用方按提交后时机执行。 */
+    public void deleteAll(Long activityId) {
+        activityImageMapper.delete(new LambdaQueryWrapper<ActivityImage>()
+                .eq(ActivityImage::getActivityId, activityId));
+    }
+
     private LambdaQueryWrapper<ActivityImage> orderedQuery() {
         return new LambdaQueryWrapper<ActivityImage>()
                 .orderByAsc(ActivityImage::getActivityId)

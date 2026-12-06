@@ -88,6 +88,13 @@ public final class MatchDtos {
             @NotNull @Min(0) Integer version) {
     }
 
+    public record MatchDeleteRequest(
+            @NotNull @Min(0) Integer version) {
+    }
+
+    public record MatchDeletionResult(boolean deleted) {
+    }
+
     /**
      * 编辑比赛仅允许赛程字段；类型/我方主客/比分等由 {@link JsonAnySetter} 收集后拒绝。
      * 赛季可改（P-43），但不可为空；`round`、`competition` 可为空，用显式 null 清空，故单独记录字段是否出现。

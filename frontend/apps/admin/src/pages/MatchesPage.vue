@@ -617,6 +617,40 @@ function onMoreCommand(row: MatchAdmin, command: number | string): void {
   }
 }
 
+async function deleteMatchRow(row: MatchAdmin): Promise<void> {
+  if (!canStatus.value || actionBusy.value !== null) {
+    return;
+  }
+  try {
+    await ElMessageBox.confirm(
+      `删除「${row.title}」为伪删除：报名、考勤、事件、阵容、分组一并隐藏，比赛邀请失效，关联相册转为球队通用；统计下一轮汇总排除。确认删除？`,
+      '删除比赛',
+      { type: 'warning', confirmButtonText: '删除', cancelButtonText: '返回' },
+    );
+  } catch {
+    return;
+  }
+  actionBusy.value = `delete:${row.id}`;
+  try {
+    const detail = await fetchAuthoritative(row.id);
+    await api.delete<{ deleted: boolean }>(
+      `/matches/${detail.id}`,
+      { version: detail.version },
+      { idempotencyKey: newIdempotencyKey() },
+    );
+    ElMessage.success('比赛已删除');
+    if (rows.value.length === 1 && page.value > 1) {
+      await listFeed.setPage(page.value - 1);
+    } else {
+      await listFeed.reload();
+    }
+  } catch (caught) {
+    await reportWriteError(caught);
+  } finally {
+    actionBusy.value = null;
+  }
+}
+
 async function changeStatus(row: MatchAdmin, targetStatus: number): Promise<void> {
   if (!canStatus.value || actionBusy.value !== null) {
     return;
@@ -871,7 +905,7 @@ onMounted(loadSeasons);
       <el-table-column
         v-if="canCreate || canEdit || canStatus"
         label="操作"
-        width="104"
+        width="150"
         fixed="right"
       >
         <template #default="{ row }">
@@ -922,6 +956,16 @@ onMounted(loadSeasons);
                 </el-dropdown-menu>
               </template>
             </el-dropdown>
+            <el-button
+              v-if="canStatus"
+              link
+              type="danger"
+              size="small"
+              :disabled="actionBusy !== null"
+              @click="deleteMatchRow(row)"
+            >
+              删除
+            </el-button>
           </div>
         </template>
       </el-table-column>

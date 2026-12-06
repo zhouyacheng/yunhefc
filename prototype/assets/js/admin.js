@@ -251,6 +251,7 @@
             ${canEdit && !Y.isTerminalMatch(match) && match.status !== 'POSTPONED' ? `<button class="btn btn-ghost btn-sm" data-match-postpone="${match.id}">延期</button>` : ''}
             ${canStatus && !Y.isTerminalMatch(match) ? `<button class="btn btn-ghost btn-sm" data-match-cancel="${match.id}">取消</button>` : ''}
             ${canStatus && match.manualStatus && !Y.isTerminalMatch(match) && match.status !== 'POSTPONED' ? `<button class="btn btn-ghost btn-sm" data-match-auto="${match.id}">恢复自动</button>` : ''}
+            ${canStatus ? `<button class="btn btn-ghost btn-sm" data-match-delete="${match.id}" style="color:#dc2626">删除</button>` : ''}
             <button class="btn btn-ghost btn-sm" data-go="registrations" data-match-id="${match.id}">报名</button>
             <button class="btn btn-ghost btn-sm" data-go="lineup" data-match-id="${match.id}">阵容</button>
           </div></td>
@@ -328,6 +329,18 @@
       });
       $$('[data-match-cancel]', host).forEach((button) => {
         button.addEventListener('click', () => openCancelModal(Y.matchById(button.dataset.matchCancel)));
+      });
+      $$('[data-match-delete]', host).forEach((button) => {
+        button.addEventListener('click', () => {
+          const match = Y.matchById(button.dataset.matchDelete);
+          if (!match) return;
+          if (!window.confirm(`确认删除「${match.title}」？删除后报名、考勤、事件、阵容、分组一并隐藏，比赛邀请失效，关联相册转为球队通用；不可恢复。`)) return;
+          Y.state.matches = Y.state.matches.filter((item) => item.id !== match.id);
+          Y.save();
+          Y.addAudit(Y.currentUser().name, '删除比赛', match.title);
+          Y.toast('比赛已删除');
+          render();
+        });
       });
       $$('[data-match-auto]', host).forEach((button) => {
         button.addEventListener('click', () => {

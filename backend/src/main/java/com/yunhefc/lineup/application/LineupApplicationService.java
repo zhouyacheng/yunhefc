@@ -529,6 +529,20 @@ public class LineupApplicationService {
         return trimmed;
     }
 
+    /**
+     * P-182 比赛删除级联：比赛行已锁定，伪删除该场主客双方阵容与槽位。
+     */
+    @Transactional
+    public void deleteByLockedMatch(Long matchId) {
+        List<Lineup> lineups = lineupMapper.selectList(new LambdaQueryWrapper<Lineup>()
+                .eq(Lineup::getMatchId, matchId));
+        for (Lineup lineup : lineups) {
+            lineupSlotMapper.delete(new LambdaQueryWrapper<LineupSlot>()
+                    .eq(LineupSlot::getLineupId, lineup.getId()));
+        }
+        lineupMapper.delete(new LambdaQueryWrapper<Lineup>().eq(Lineup::getMatchId, matchId));
+    }
+
     private record State(Lineup lineup, FormationTemplate template,
                          List<FormationSlot> formationSlots, List<LineupSlot> slots) {
     }

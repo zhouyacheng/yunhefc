@@ -59,6 +59,16 @@ public interface InviteLinkMapper extends BaseMapper<InviteLink> {
             """)
     int revoke(@Param("id") Long id, @Param("now") LocalDateTime now);
 
+    @Update("""
+            UPDATE invite_link
+            SET status = 1, revoked_at = #{now}
+            WHERE team_id = #{teamId} AND match_id = #{matchId}
+              AND status = 0 AND is_deleted = 0
+            """)
+    int revokeActiveForMatch(@Param("teamId") Long teamId,
+                             @Param("matchId") Long matchId,
+                             @Param("now") LocalDateTime now);
+
     @Select("""
             SELECT id, team_id
             FROM invite_link

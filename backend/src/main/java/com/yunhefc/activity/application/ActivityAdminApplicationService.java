@@ -13,6 +13,8 @@ import com.yunhefc.activity.domain.TeamActivity;
 import com.yunhefc.activity.dto.ActivityDtos.ActivityAdmin;
 import com.yunhefc.activity.dto.ActivityDtos.ActivityAdminQuery;
 import com.yunhefc.activity.dto.ActivityDtos.ActivityCreateRequest;
+import com.yunhefc.activity.dto.ActivityDtos.ActivityDeleteRequest;
+import com.yunhefc.activity.dto.ActivityDtos.ActivityDeletionResult;
 import com.yunhefc.activity.dto.ActivityDtos.ActivityImageUploadView;
 import com.yunhefc.activity.dto.ActivityDtos.ActivitySignupRemoveResult;
 import com.yunhefc.activity.dto.ActivityDtos.ActivitySignupView;
@@ -23,6 +25,7 @@ import com.yunhefc.activity.infrastructure.ActivitySignupCountRow;
 import com.yunhefc.activity.infrastructure.ActivitySignupMapper;
 import com.yunhefc.activity.infrastructure.TeamActivityMapper;
 import com.yunhefc.audit.application.AuditRecorder;
+import com.yunhefc.content.application.ContentAlbumApplicationService;
 import com.yunhefc.common.api.PageResponse;
 import com.yunhefc.common.error.BusinessException;
 import com.yunhefc.common.error.ErrorCode;
@@ -38,8 +41,10 @@ import com.yunhefc.contracts.security.AuthPrincipal;
 import com.yunhefc.infra.outbox.OutboxService;
 import com.yunhefc.infra.storage.ImagePolicy;
 import com.yunhefc.infra.storage.ImageStore;
+import com.yunhefc.infra.storage.ObjectRemoval;
 import com.yunhefc.infra.storage.OssGateway;
 import com.yunhefc.infra.storage.StoredImage;
+import com.yunhefc.ledger.application.LedgerApplicationService;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -76,6 +81,9 @@ public class ActivityAdminApplicationService {
     private final OutboxService outboxService;
     private final OssGateway ossGateway;
     private final ImageStore imageStore;
+    private final ObjectRemoval objectRemoval;
+    private final LedgerApplicationService ledgerApplicationService;
+    private final ContentAlbumApplicationService contentAlbumApplicationService;
 
     @Transactional(readOnly = true)
     public PageResponse<ActivityAdmin> list(ActivityAdminQuery query) {
@@ -238,6 +246,41 @@ public class ActivityAdminApplicationService {
         log.info("activity status changed, activityId={}, from={}, to={}",
                 activityId, before.get("status"), target.code());
         return toAdmin(saved, activitySignupMapper.countActive(activityId), imageKeys);
+    }
+
+    /**
+     * ACT-14：任意状态伪删除；同事务清理报名与图片，清空账本与相册关联；不发通知，写审计。
+     */
+    @Transactional
+    public ActivityDeletionResult delete(Long activityId, ActivityDeleteRequest request) {
+        AuthPrincipal principal = CurrentUser.principal();
+        TeamActivity activity = ACTIVITIES.locked(
+                requireActivityForUpdate(principal.teamId(), activityId), request.version());
+        signupLock.acquire(activityId);
+        List<String> imageKeys = imageRepository.keys(activityId);
+        Map<String, Object> before = ActivityAuditSnapshot.of(activity, imageKeys);
+
+        int updated = teamActivityMapper.update(null,
+                VersionedWrite.bumpVersion(TeamActivity::getVersion, request.version())
+                .eq(TeamActivity::getId, activityId)
+                .eq(TeamActivity::getTeamId, principal.teamId())
+                .set(TeamActivity::getIsDeleted, 1));
+        if (updated == 0) {
+            throw ACTIVITIES.conflict(activity.getVersion());
+        }
+
+        activitySignupMapper.delete(new LambdaQueryWrapper<ActivitySignup>()
+                .eq(ActivitySignup::getActivityId, activityId));
+        imageRepository.deleteAll(activityId);
+        objectRemoval.deleteAfterCommit(imageKeys);
+        ledgerApplicationService.detachActivity(principal.teamId(), activityId);
+        contentAlbumApplicationService.detachActivity(principal.teamId(), activityId);
+
+        auditRecorder.recordCurrent("ACTIVITY_DELETE", "ACTIVITY", activityId,
+                before, ActivityAuditSnapshot.deleted(activity, imageKeys));
+        log.info("activity deleted, activityId={}, teamId={}, images={}",
+                activityId, principal.teamId(), imageKeys.size());
+        return new ActivityDeletionResult(true);
     }
 
     @Transactional(readOnly = true)

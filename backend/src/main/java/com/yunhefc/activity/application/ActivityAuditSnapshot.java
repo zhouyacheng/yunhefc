@@ -31,4 +31,10 @@ final class ActivityAuditSnapshot {
         values.put("cancelReason", activity.getCancelReason());
         return values;
     }
+
+    static Map<String, Object> deleted(TeamActivity activity, List<String> locationImageKeys) {
+        Map<String, Object> values = of(activity, locationImageKeys);
+        values.put("deleted", true);
+        return values;
+    }
 }

@@ -1,5 +1,6 @@
 package com.yunhefc.event.application;
 
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -568,6 +569,15 @@ public class EventApplicationService {
         } catch (IllegalArgumentException ex) {
             throw new BusinessException(ErrorCode.VALIDATION_FAILED, "half 必须为 0 或 1");
         }
+    }
+
+    /**
+     * P-182 比赛删除级联：比赛行已锁定，伪删除该场全部事件；事件变更历史保留。
+     */
+    @Transactional
+    public void deleteByLockedMatch(Long matchId) {
+        matchEventMapper.delete(new LambdaQueryWrapper<MatchEvent>()
+                .eq(MatchEvent::getMatchId, matchId));
     }
 
     private static BusinessException violation(String message) {

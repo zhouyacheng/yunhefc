@@ -9,12 +9,15 @@ import com.yunhefc.match.dto.MatchDtos.MatchAdminQuery;
 import com.yunhefc.match.dto.MatchDtos.MatchAdminView;
 import com.yunhefc.match.dto.MatchDtos.MatchCancelRequest;
 import com.yunhefc.match.dto.MatchDtos.MatchCreateRequest;
+import com.yunhefc.match.dto.MatchDtos.MatchDeleteRequest;
+import com.yunhefc.match.dto.MatchDtos.MatchDeletionResult;
 import com.yunhefc.match.dto.MatchDtos.MatchScheduleRequest;
 import com.yunhefc.match.dto.MatchDtos.MatchStatusRequest;
 import com.yunhefc.match.dto.MatchDtos.MatchUpdateRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -105,5 +108,13 @@ public class MatchAdminController {
     public ApiResponse<MatchAdminView> cancel(@PathVariable Long id,
                                               @Valid @RequestBody MatchCancelRequest request) {
         return ApiResponse.ok(matchAdminService.cancel(id, request));
+    }
+
+    @DeleteMapping("/{id}")
+    @PreAuthorize("hasAuthority('match:status:any')")
+    @Idempotent("MAT-15")
+    public ApiResponse<MatchDeletionResult> delete(@PathVariable Long id,
+                                                   @Valid @RequestBody MatchDeleteRequest request) {
+        return ApiResponse.ok(matchAdminService.delete(id, request));
     }
 }

@@ -1,5 +1,6 @@
 package com.yunhefc.registration.application;
 
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.yunhefc.common.time.ShanghaiTime;
 import com.yunhefc.contracts.match.MatchRegistrationContextPort;
 import com.yunhefc.contracts.match.MatchSnapshot;
@@ -48,5 +49,14 @@ public class RegistrationLifecycleApplicationService implements RegistrationLife
                         registration, cancelledBy, now, match);
             }
         }
+    }
+
+    /**
+     * P-182 比赛删除级联：比赛行已锁定，伪删除该场全部报名（不做递补与通知）。
+     */
+    @Transactional
+    public void deleteByLockedMatch(Long matchId) {
+        registrationMapper.delete(new LambdaQueryWrapper<Registration>()
+                .eq(Registration::getMatchId, matchId));
     }
 }

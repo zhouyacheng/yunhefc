@@ -1,10 +1,17 @@
 // M17 动态与相册：权限门禁、文案校验与列表派生态（05 §3.18、02 MP14）。
 // 常量与校验镜像 frontend/packages/shared/src/content.ts；小程序不依赖 workspace 包，保持同值。
 // 服务端仍是权威校验，这里只服务小程序展示与入口可见性。
-import type { AlbumPhoto, AlbumSummary, AuthUser, ContentPost, PostLikeResult } from '../types/api';
+import type {
+  AlbumPhoto,
+  AlbumSummary,
+  AuthUser,
+  ContentPost,
+  PostLikeResult,
+} from '../types/api';
 import { avatarInitial, avatarSrc } from './avatar';
 import { formatDateTime } from './datetime';
 import { CONTENT_VIEW_ANY, hasPermission, isPending } from './permissions';
+import { seasonMatchText, type SeasonMatch } from './presentation';
 
 /** 照片单张 ≤5 MiB（P-147）。 */
 export const CONTENT_PHOTO_MAX_BYTES = 5 * 1024 * 1024;
@@ -82,13 +89,33 @@ export function contentAlbumTitleError(title: string): string | null {
   return null;
 }
 
-/** 从比赛/活动详情进入且无相册时，用归属标题生成默认相册名。 */
+/** 从活动详情进入且无相册时，用活动标题生成默认相册名。 */
 export function defaultAlbumTitle(ownerTitle: string): string {
   const trimmed = ownerTitle.trim();
   if (!trimmed) {
     return '球队相册';
   }
-  return Array.from(`${trimmed} 照片`).slice(0, CONTENT_ALBUM_TITLE_MAX_LENGTH).join('');
+  return truncateAlbumTitle(`${trimmed} 照片`);
+}
+
+/** 从比赛详情进入且无相册时，用赛程场次文案 + 比赛标题生成默认相册名（P-183）。 */
+export function matchAlbumTitle(match: SeasonMatch, matchTitle: string): string {
+  return truncateAlbumTitle(`${seasonMatchText(match)}${matchTitle.trim()}`);
+}
+
+/**
+ * 按相册名上限截断，长度口径与服务端 `@Size(max=64)` 的 UTF-16 计数一致：
+ * 按码点遍历，超限即停，不切开代理对。
+ */
+export function truncateAlbumTitle(value: string): string {
+  let title = '';
+  for (const char of value) {
+    if (title.length + char.length > CONTENT_ALBUM_TITLE_MAX_LENGTH) {
+      break;
+    }
+    title += char;
+  }
+  return title;
 }
 
 /** 动态作者/照片上传人本人或管理员（content:delete:any）可删除。 */

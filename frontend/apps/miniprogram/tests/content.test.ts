@@ -13,6 +13,7 @@ import {
   contentPostTextError,
   contentVisible,
   defaultAlbumTitle,
+  matchAlbumTitle,
 } from '../miniprogram/utils/content';
 
 const user: AuthUser = {
@@ -152,5 +153,13 @@ describe('content validation', () => {
     expect(contentIdFromQuery('12')).toBe(12);
     expect(contentIdFromQuery('0')).toBeNull();
     expect(contentIdFromQuery(undefined)).toBeNull();
+  });
+
+  it('builds match album titles from the season match text', () => {
+    const match = { season: '2026', seasonMatchNo: 6, totalMatchNo: 6 };
+    expect(matchAlbumTitle(match, ' 报名满员联调赛 ')).toBe(
+      '2026赛季第6场（累计6场）报名满员联调赛',
+    );
+    expect(Array.from(matchAlbumTitle(match, 'x'.repeat(80))).length).toBe(64);
   });
 });

@@ -1,5 +1,6 @@
 /** M17 动态与相册（05 §3.18、§4）。 */
 import { compressImage } from './image';
+import { seasonMatchText, type SeasonMatch } from './match';
 
 /** 照片单张 ≤5 MiB（P-147）。 */
 export const CONTENT_PHOTO_MAX_BYTES = 5 * 1024 * 1024;
@@ -105,6 +106,26 @@ export function contentAlbumTitleError(title: string): string | null {
     return `相册名称不能超过 ${CONTENT_ALBUM_TITLE_MAX_LENGTH} 字`;
   }
   return null;
+}
+
+/** 比赛自动建相册名：赛程场次文案 + 比赛标题，按 64 字（UTF-16 长度）截断（P-183）。 */
+export function matchAlbumTitle(match: SeasonMatch, matchTitle: string): string {
+  return truncateAlbumTitle(`${seasonMatchText(match)}${matchTitle.trim()}`);
+}
+
+/**
+ * 按相册名上限截断，长度口径与服务端 `@Size(max=64)` 的 UTF-16 计数一致：
+ * 按码点遍历，超限即停，不切开代理对。
+ */
+export function truncateAlbumTitle(value: string): string {
+  let title = '';
+  for (const char of value) {
+    if (title.length + char.length > CONTENT_ALBUM_TITLE_MAX_LENGTH) {
+      break;
+    }
+    title += char;
+  }
+  return title;
 }
 
 /** 归属文案：比赛/活动标题，无归属为球队通用相册。 */

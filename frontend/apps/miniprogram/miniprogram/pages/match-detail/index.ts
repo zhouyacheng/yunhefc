@@ -832,7 +832,7 @@ Page({
     }
     this.setData({ photoBusy: true });
     try {
-      await openRelatedAlbum({ matchId: detail.id, title: detail.title });
+      await openRelatedAlbum({ match: detail });
     } catch (error) {
       toast(errorMessage(error, '相册打开失败，请稍后重试'));
     } finally {

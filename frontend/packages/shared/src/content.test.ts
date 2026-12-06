@@ -16,6 +16,7 @@ import {
   contentPhotoSizeError,
   contentPhotoTypeError,
   contentPostTextError,
+  matchAlbumTitle,
 } from './content';
 
 describe('content photo rules', () => {
@@ -54,6 +55,27 @@ describe('content text rules', () => {
     expect(contentAlbumTitleError(' ')).toBe(CONTENT_ALBUM_TITLE_REQUIRED);
     expect(contentAlbumTitleError(' 周末比赛 ')).toBeNull();
     expect(contentAlbumTitleError('x'.repeat(65))).toContain('64');
+  });
+});
+
+describe('matchAlbumTitle', () => {
+  const match = { season: '2026', seasonMatchNo: 6, totalMatchNo: 6 };
+
+  it('prefixes the season match text and trims the title', () => {
+    expect(matchAlbumTitle(match, '报名满员联调赛')).toBe(
+      '2026赛季第6场（累计6场）报名满员联调赛',
+    );
+    expect(matchAlbumTitle(match, '  报名满员联调赛 ')).toBe(
+      '2026赛季第6场（累计6场）报名满员联调赛',
+    );
+  });
+
+  it('truncates to the server UTF-16 limit without splitting surrogates', () => {
+    expect(matchAlbumTitle(match, 'x'.repeat(80)).length).toBe(64);
+    // 前缀 15 个 UTF-16 单元，余 49；每个 emoji 占 2 个单元，截到第 24 个为止。
+    expect(matchAlbumTitle(match, '😀'.repeat(80))).toBe(
+      `2026赛季第6场（累计6场）${'😀'.repeat(24)}`,
+    );
   });
 });
 

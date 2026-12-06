@@ -3,10 +3,10 @@ import { describe, expect, it } from 'vitest';
 import { canDeleteOwned, canDeletePhoto, defaultAlbumTitle, toPositiveId } from './presentation';
 
 describe('defaultAlbumTitle', () => {
-  it('uses the owner title with a 照片 suffix and caps at 64 characters', () => {
+  it('uses the activity title with a 照片 suffix and caps at 64 characters', () => {
     expect(defaultAlbumTitle('第3场 vs 聚龙FC')).toBe('第3场 vs 聚龙FC 照片');
     expect(defaultAlbumTitle('  ')).toBe('球队相册');
-    expect(Array.from(defaultAlbumTitle('x'.repeat(80))).length).toBe(64);
+    expect(defaultAlbumTitle('x'.repeat(80)).length).toBe(64);
   });
 });
 

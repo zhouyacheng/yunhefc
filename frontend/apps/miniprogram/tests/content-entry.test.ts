@@ -44,15 +44,32 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+const match = { id: 12, title: '第 12 场', season: '2026', seasonMatchNo: 12, totalMatchNo: 12 };
+
 describe('content photo entry', () => {
   it('opens the filtered album list when the owner already has albums', async () => {
     mocks.listAlbums.mockResolvedValue(page([album]));
-    await openRelatedAlbum({ matchId: 12, title: '第 12 场' });
+    await openRelatedAlbum({ match });
 
     expect(mocks.listAlbums).toHaveBeenCalledWith({ matchId: 12, page: 1, pageSize: 10 });
     expect(mocks.createAlbum).not.toHaveBeenCalled();
     expect(mocks.navigateTo).toHaveBeenCalledWith(
       expect.objectContaining({ url: '/pages/posts/index?tab=albums&matchId=12' }),
+    );
+  });
+
+  it('creates a default album for the match with the season match text', async () => {
+    mocks.listAlbums.mockResolvedValue(page([]));
+    mocks.createAlbum.mockResolvedValue({ ...album, id: 42 });
+
+    await openRelatedAlbum({ match });
+
+    expect(mocks.createAlbum).toHaveBeenCalledWith({
+      title: '2026赛季第12场（累计12场）第 12 场',
+      matchId: 12,
+    });
+    expect(mocks.navigateTo).toHaveBeenCalledWith(
+      expect.objectContaining({ url: '/pages/album-detail/index?id=42' }),
     );
   });
 

@@ -1,13 +1,18 @@
 -- 云河FC 测试数据清理脚本（事故恢复用）
--- 用途：在误执行 scripts/sql/test-data.sql 的库中，硬删除其插入的测试数据及运行期衍生数据。
--- 前提：生产库由 Flyway V1–V21 初始化（V15 为空号），且不存在需要保留的真实用户/比赛；本脚本保留种子与 id=1 管理员。
+-- 用途：在误执行测试数据脚本的库中，硬删除其插入的测试数据及运行期衍生数据。覆盖：
+--   - scripts/sql/test-data.sql：账号/球员/比赛 1001–1006/报名/事件/分组/通知/邀请/审计 6001–6003/赞助 2001–2005；
+--   - scripts/sql/test-data-leaderboard.sql：比赛 1007–1016、事件 3001–3038、考勤与已保存分组
+--     （沿 match_id / player_id 归属一并清理）；
+--   - scripts/sql/test-data-ledger.sql：账本流水 5001–5100，以及测试账号运行期经 B13 录入的流水。
+-- 前提：生产库由 Flyway V1–V23 初始化（V15 为空号），且不存在需要保留的真实用户/比赛；本脚本保留种子与 id=1 管理员。
 --
 -- 注意：
 --   1. 本脚本是事故清理，不是业务删除路径。正常业务流程仍按 docs/rules/database-rules.md §4
 --      使用状态或 is_deleted 伪删除；审计日志仍永久保留（仅删除 test-data 自带的 6001–6003）。
 --   2. 执行前必须完成手工 mysqldump 留底（生产无自动备份，P-168）；建议停 backend 或维护窗口执行，避免 Outbox/消费者并发写入。
 --   3. 使用 Compose 内的 yunhefc 账号（具备 CREATE TEMPORARY TABLES 与业务表 DELETE 权限）。
---   4. 不删除：team id=1、app_role、permission、role_permission、system_setting、V4 预置阵型模板、id=1 管理员。
+--   4. 不删除：team id=1、app_role、permission、role_permission、system_setting、V4 预置阵型模板、
+--      V17 内置 7 个账本分类、id=1 管理员。
 --   5. 不重置 AUTO_INCREMENT；清理后新 id 从当前自增位继续（不回收已删除 id），功能无影响。
 --   6. 执行命令：mysql_current < scripts/sql/test-data-cleanup.sql（见 deploy/RUNBOOK.md §0）
 --   7. 预检未通过时脚本会在删除前报错退出（错误含 __yunhefc_preflight_failed_abort__），
@@ -17,6 +22,7 @@
 --   - consumed_event 无实体外键，按 7 天保留策略自然过期；
 --   - system_setting.updated_by 可能为测试账号，但 test-data 未修改配置值，不处理；
 --   - Redis 会话无需清理：SessionAuthFilter 在下一次请求加载不到用户时会自动 invalidate；
+--   - sponsor 的 Logo OSS 对象不在本脚本删除范围（孤儿对象不清理，03 §4.4），删除 DB 行不回收对象；
 --   - 运行期由测试账号产生的 audit_log 行不在本脚本删除范围（审计日志不手工删除），执行后请在核对输出中确认。
 
 SET NAMES utf8mb4;
@@ -24,7 +30,7 @@ SET time_zone = '+08:00';
 SET SESSION sql_safe_updates = 0;
 
 -- ---------------------------------------------------------------------------
--- fixture ID 清单（来自 scripts/sql/test-data.sql）
+-- fixture ID 清单（来自 test-data.sql / test-data-leaderboard.sql / test-data-ledger.sql）
 -- ---------------------------------------------------------------------------
 
 DROP TEMPORARY TABLE IF EXISTS tmp_test_user;
@@ -58,10 +64,11 @@ CREATE TEMPORARY TABLE tmp_test_match (
   PRIMARY KEY (id)
 ) ENGINE=InnoDB;
 
--- 固定 1001–1005；另覆盖测试管理员运行期创建的比赛（如 E2E比赛%）。
+-- 固定 1001–1006（test-data.sql）与 1007–1016（test-data-leaderboard.sql）；
+-- 另覆盖测试管理员运行期创建的比赛（如 E2E比赛%）。
 INSERT INTO tmp_test_match (id)
 SELECT id FROM team_match
-WHERE id IN (1001, 1002, 1003, 1004, 1005)
+WHERE id BETWEEN 1001 AND 1016
    OR created_by IN (SELECT id FROM tmp_test_user);
 
 DROP TEMPORARY TABLE IF EXISTS tmp_test_event;
@@ -108,6 +115,20 @@ WHERE id IN (5001, 5002, 5003, 5004, 5005)
      SHA2('B3-INVITE-EXHAUSTED', 256)
    );
 
+DROP TEMPORARY TABLE IF EXISTS tmp_test_ledger;
+CREATE TEMPORARY TABLE tmp_test_ledger (
+  id BIGINT UNSIGNED NOT NULL,
+  PRIMARY KEY (id)
+) ENGINE=InnoDB;
+
+-- 固定 5001–5100（test-data-ledger.sql）；另覆盖测试账号运行期经 B13 录入、
+-- 或归属测试球员的流水。V17 内置账本分类不在清理范围。
+INSERT INTO tmp_test_ledger (id)
+SELECT id FROM team_ledger_entry
+WHERE id BETWEEN 5001 AND 5100
+   OR created_by IN (SELECT id FROM tmp_test_user)
+   OR player_id IN (SELECT id FROM tmp_test_player);
+
 -- ---------------------------------------------------------------------------
 -- 预检：固定 ID 若被非测试数据占用，立即中止（不进入事务、不删除任何行）。
 -- 预期 precheck.failures = 0。
@@ -131,11 +152,17 @@ SET @pf_invite = (
 SET @pf_admin = (
   SELECT COUNT(*) FROM app_user WHERE id = 1 AND is_deleted = 0
 );
-SET @preflight_failures = @pf_user + @pf_match + @pf_invite + IF(@pf_admin = 1, 0, 1);
+SET @pf_ledger = (
+  SELECT COUNT(*) FROM team_ledger_entry
+  WHERE id BETWEEN 5001 AND 5100
+    AND created_by NOT IN (SELECT id FROM tmp_test_user)
+);
+SET @preflight_failures = @pf_user + @pf_match + @pf_invite + @pf_ledger + IF(@pf_admin = 1, 0, 1);
 
 SELECT 'precheck.user_phone_mismatch' AS item, @pf_user AS rows_count
 UNION ALL SELECT 'precheck.match_foreign_creator', @pf_match
 UNION ALL SELECT 'precheck.invite_foreign_inviter', @pf_invite
+UNION ALL SELECT 'precheck.ledger_foreign_creator', @pf_ledger
 UNION ALL SELECT 'precheck.admin_present', @pf_admin
 UNION ALL SELECT 'precheck.failures', @preflight_failures;
 
@@ -222,6 +249,10 @@ WHERE aggregate_type = 'AUDIT'
       IN (SELECT CAST(id AS CHAR) FROM tmp_test_user);
 SELECT 'before.audit_log' AS item, COUNT(*) AS rows_count
 FROM audit_log WHERE id IN (6001, 6002, 6003);
+SELECT 'before.team_ledger_entry' AS item, COUNT(*) AS rows_count
+FROM team_ledger_entry WHERE id IN (SELECT id FROM tmp_test_ledger);
+SELECT 'before.team_ledger_entry_by_player' AS item, COUNT(*) AS rows_count
+FROM team_ledger_entry WHERE player_id IN (SELECT id FROM tmp_test_player);
 
 -- ---------------------------------------------------------------------------
 -- 事务删除：子表 → 父表
@@ -305,6 +336,12 @@ WHERE vote_id IN (
   SELECT id FROM vote WHERE created_by IN (SELECT id FROM tmp_test_user)
 );
 DELETE FROM vote WHERE created_by IN (SELECT id FROM tmp_test_user);
+
+-- 账本：只删固定 5001–5100 与测试账号/测试球员关联的流水；V17 内置分类保留。
+DELETE FROM team_ledger_entry WHERE id IN (SELECT id FROM tmp_test_ledger);
+
+-- 赞助：测试管理员创建/维护的条目（含种子 2001–2005）；Logo OSS 对象不在此清理。
+DELETE FROM sponsor WHERE created_by IN (SELECT id FROM tmp_test_user);
 
 -- 通知按三个来源分句删除，避免同一语句重复引用临时表。
 DELETE FROM notification WHERE user_id IN (SELECT id FROM tmp_test_user);
@@ -426,6 +463,10 @@ WHERE aggregate_type = 'AUDIT'
       IN (SELECT CAST(id AS CHAR) FROM tmp_test_user);
 SELECT 'after.audit_log' AS item, COUNT(*) AS rows_count
 FROM audit_log WHERE id IN (6001, 6002, 6003);
+SELECT 'after.team_ledger_entry' AS item, COUNT(*) AS rows_count
+FROM team_ledger_entry WHERE id IN (SELECT id FROM tmp_test_ledger);
+SELECT 'after.team_ledger_entry_by_player' AS item, COUNT(*) AS rows_count
+FROM team_ledger_entry WHERE player_id IN (SELECT id FROM tmp_test_player);
 
 -- ---------------------------------------------------------------------------
 -- 删除后校验：Flyway 种子与 id=1 管理员应保留
@@ -464,6 +505,7 @@ SELECT
   (SELECT COUNT(*) FROM notification)            AS notification_total,
   (SELECT COUNT(*) FROM invite_link)             AS invite_link_total,
   (SELECT COUNT(*) FROM invite_use)              AS invite_use_total,
+  (SELECT COUNT(*) FROM team_ledger_entry)       AS team_ledger_entry_total,
   (SELECT COUNT(*) FROM audit_log)               AS audit_log_total;
 
 -- 预期为空；若非空，执行人必须停下人工核查（正常只应有 id=1 管理员）。

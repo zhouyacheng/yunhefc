@@ -647,6 +647,33 @@ WHERE id BETWEEN 1016 AND 1019;
 
 -- END 报名满员 fixture
 
+-- =========================================================================
+-- BEGIN 赞助 fixtures（C16 公开赞助墙 / B15 管理 / MP18）
+-- =========================================================================
+-- 固定 id 2001–2005，创建/修改人为测试管理员 1001，覆盖三个等级与组内排序：
+--   白金 1 条、黄金 2 条（含空简介）、特别支持 2 条（含空简介）。
+-- logo_object_key 按 sponsor/{userId}/{ULID}.{ext} 布局填测试键，脚本不回填 OSS 对象；
+-- 图片加载失败时 C16/MP18 按设计回退显示名称占位，需要真实 Logo 请经 B15 更换。
+INSERT INTO sponsor
+  (id, team_id, name, tier, logo_object_key, description, sort_order, created_by, updated_by)
+VALUES
+  (2001, @team_id, '云河体育', 0, 'sponsor/1001/01JQZ8K3M4N5P6Q7R8S9T0VWX1.png',
+   '长期支持球队装备与训练保障，陪伴云河FC征战每一个赛季。', 0, 1001, 1001),
+  (2002, @team_id, '海港建设', 1, 'sponsor/1001/01JQZ8K3M4N5P6Q7R8S9T0VWX2.png',
+   '主场围栏与赛事物资支持。', 0, 1001, 1001),
+  (2003, @team_id, '城北联', 1, 'sponsor/1001/01JQZ8K3M4N5P6Q7R8S9T0VWX3.png',
+   '', 1, 1001, 1001),
+  (2004, @team_id, '老街咖啡', 2, 'sponsor/1001/01JQZ8K3M4N5P6Q7R8S9T0VWX4.png',
+   '', 0, 1001, 1001),
+  (2005, @team_id, '星河影像', 2, 'sponsor/1001/01JQZ8K3M4N5P6Q7R8S9T0VWX5.png',
+   '比赛跟拍与精彩集锦。', 1, 1001, 1001)
+ON DUPLICATE KEY UPDATE
+  team_id = VALUES(team_id), name = VALUES(name), tier = VALUES(tier),
+  logo_object_key = VALUES(logo_object_key), description = VALUES(description),
+  sort_order = VALUES(sort_order), updated_by = VALUES(updated_by), is_deleted = 0;
+
+-- END 赞助 fixtures
+
 COMMIT;
 
 -- 说明：
@@ -657,3 +684,5 @@ COMMIT;
 --    1003 场为状态 2（锁定）、开赛时间随脚本滚动到 2 小时后，用于 C 端签到黄金路径。
 -- 5. 1006 场为状态 0（报名中），正式 30/30、外挂 4/4、候补 2/2，用于满员报名联调；
 --    重放会先清空该场报名/考勤再重建，保证名额与状态确定。
+-- 6. 赞助 2001–2005 覆盖白金/黄金/特别支持三级与组内排序（部分简介为空）；
+--    Logo 为测试对象键，OSS 中无对应文件时页面回退显示名称占位。

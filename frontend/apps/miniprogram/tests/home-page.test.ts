@@ -77,12 +77,58 @@ function pageInstance(): HomePage {
 }
 
 describe('MP06 首页入口', () => {
-  it('只保留活动入口，不再提供账本与动态入口', async () => {
+  it('未登录只保留活动入口（不提供账本入口）', async () => {
     const page = pageInstance();
     await page.bootstrap();
 
     expect(page.data.quickEntries).toEqual([
       { icon: '🎉', title: '活动', url: '/pages/activity/index' },
+    ]);
+  });
+
+  it('正式球员在活动下方追加动态入口；待审核与外挂不展示（P-184）', async () => {
+    const user = {
+      id: 7,
+      name: '张三',
+      phoneMasked: '139****0000',
+      status: 1,
+      statusLabel: 'ACTIVE',
+      roles: ['PLAYER'],
+      createdAt: '2026-11-01T10:00:00+08:00',
+      wechatBound: true,
+    };
+    mocks.getUser.mockReturnValue(user);
+    mocks.getPermissions.mockReturnValue(['content:view:any']);
+
+    const page = pageInstance();
+    await page.bootstrap();
+    expect(page.data.quickEntries).toEqual([
+      { icon: '🎉', title: '活动', url: '/pages/activity/index' },
+      { icon: '📸', title: '动态', url: '/pages/posts/index' },
+    ]);
+
+    mocks.getUser.mockReturnValue({ ...user, status: 0 });
+    const pending = pageInstance();
+    await pending.bootstrap();
+    expect(pending.data.quickEntries).toEqual([
+      { icon: '🎉', title: '活动', url: '/pages/activity/index' },
+    ]);
+
+    mocks.getUser.mockReturnValue(user);
+    mocks.getPermissions.mockReturnValue(['activity:signup:own']);
+    const external = pageInstance();
+    await external.bootstrap();
+    expect(external.data.quickEntries).toEqual([
+      { icon: '🎉', title: '活动', url: '/pages/activity/index' },
+    ]);
+
+    mocks.getPermissions.mockReturnValue(['content:view:any', 'vote:view:any']);
+    const both = pageInstance();
+    await both.bootstrap();
+    expect(both.data.quickEntries).toEqual([
+      { icon: '🎉', title: '活动', url: '/pages/activity/index' },
+      { icon: '📸', title: '动态', url: '/pages/posts/index' },
+      { icon: '🗳️', title: '投票', url: '/pages/votes/index' },
     ]);
   });
 

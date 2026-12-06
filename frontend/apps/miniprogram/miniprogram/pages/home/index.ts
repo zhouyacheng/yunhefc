@@ -1,6 +1,7 @@
 import type { MatchDetail, MatchSummary } from '../../types/api';
 import { adminEntryUrl } from '../../utils/admin-entry';
 import { fetchMatchDetail, issueAdminTicket, listRecentMatches } from '../../utils/api-client';
+import { contentVisible } from '../../utils/content';
 import { createGuardedLoads, type GuardedLoads } from '../../utils/guarded-load';
 import { buildHero, type HeroView } from '../../utils/home-view';
 import { buildMatchCard, type MatchCardView } from '../../utils/match-view';
@@ -73,10 +74,14 @@ Page({
     // 等启动静默登录结束再加载，保证 myRegistration 与 CTA 使用当前身份。
     await sessionReady();
     const permissions = getPermissions();
-    // P-169：账本与动态入口不在此展示；P-181：投票入口从「我的」迁到活动下方。
+    // P-184：活动下方依次为动态与投票；动态与 Web C01 同口径，仅登录的正式球员与管理员可见。
+    // P-169 的账本入口仍不在此展示（小程序端暂无可达入口）。
     const quickEntries: QuickEntryView[] = [
       { icon: '🎉', title: '活动', url: '/pages/activity/index' },
     ];
+    if (contentVisible(getUser(), permissions)) {
+      quickEntries.push({ icon: '📸', title: '动态', url: '/pages/posts/index' });
+    }
     if (voteVisible(getUser(), permissions)) {
       quickEntries.push({ icon: '🗳️', title: '投票', url: '/pages/votes/index' });
     }

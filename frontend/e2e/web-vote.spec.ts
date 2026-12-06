@@ -652,7 +652,7 @@ test('C01 入口转正：正式球员入口序列追加投票，二期网格仅�
     await page
       .locator('.home-entry')
       .evaluateAll((els) => els.map((el) => el.getAttribute('href'))),
-  ).toEqual(['/activities', '/ledger', '/posts', '/votes']);
+  ).toEqual(['/activities', '/ledger', '/posts', '/sponsors', '/votes']);
   await expect(page.locator('.feature-card').filter({ hasText: '投票' })).toHaveCount(0);
   await expect(page.locator('.feature-card').filter({ hasText: '资产与荣誉' })).toBeVisible();
   await expect(page.locator('.home-firepower')).toContainText('将在二期上线');

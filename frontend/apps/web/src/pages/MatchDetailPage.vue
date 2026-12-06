@@ -209,7 +209,7 @@ const {
   busy: photoEntryBusy,
   openPhotos,
 } = usePhotoEntry(
-  computed(() => (match.value ? { matchId: match.value.id, title: match.value.title } : null)),
+  computed(() => (match.value ? { match: match.value } : null)),
   (message) => {
     actionError.value = message;
   },

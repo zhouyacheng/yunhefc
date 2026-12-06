@@ -384,10 +384,11 @@ export function matchStatusText(code: number | null | undefined): string {
   return code === null || code === undefined ? '' : (MATCH_STATUS_TEXT[code as MatchStatus] ?? '');
 }
 
+/** 赛程场次派生的最小字段集。 */
+export type SeasonMatch = Pick<MatchSummary, 'season' | 'seasonMatchNo' | 'totalMatchNo'>;
+
 /** 赛程场次文案：2026赛季第5场（累计5场）；比赛缺失时返回空串。 */
-export function seasonMatchText(
-  match: Pick<MatchSummary, 'season' | 'seasonMatchNo' | 'totalMatchNo'> | null | undefined,
-): string {
+export function seasonMatchText(match: SeasonMatch | null | undefined): string {
   if (!match) {
     return '';
   }

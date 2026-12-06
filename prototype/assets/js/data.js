@@ -556,7 +556,8 @@
     { code: 'content:manage:any', label: '管理相册', group: '动态与相册' },
     { code: 'vote:view:any', label: '浏览投票/投票·改票·撤票', group: '投票' },
     { code: 'vote:create:any', label: '发起投票/修文字/传选项图', group: '投票' },
-    { code: 'vote:manage:any', label: '管理投票（改截止/取消/删除/实名明细）', group: '投票' }
+    { code: 'vote:manage:any', label: '管理投票（改截止/取消/删除/实名明细）', group: '投票' },
+    { code: 'sponsor:manage:any', label: '管理赞助商（创建/编辑/删除/排序/Logo）', group: '赞助' }
   ];
 
   const guestPermissions = ['player:edit:own', 'registration:create:own', 'attendance:checkin:own'];
@@ -585,6 +586,15 @@
   ];
 
   const customFormations = [];
+
+  // P-187 赞助墙演示数据：三级固定，组内按 sortOrder 升序；Logo 以文字占位演示。
+  const sponsors = [
+    { id: 1, name: '云河体育', tier: 0, logoText: '云河体育', logoColor: '#0f766e', description: '长期支持球队装备与训练保障，陪伴云河FC征战每一个赛季。', sortOrder: 0, createdBy: '管理员', createdAt: '2026-11-01 10:00' },
+    { id: 2, name: '海港建设', tier: 1, logoText: '海港建设', logoColor: '#1d4ed8', description: '主场围栏与赛事物资支持。', sortOrder: 0, createdBy: '管理员', createdAt: '2026-11-01 10:05' },
+    { id: 3, name: '城北联', tier: 1, logoText: '城北联', logoColor: '#b45309', description: '', sortOrder: 1, createdBy: '管理员', createdAt: '2026-11-02 09:30' },
+    { id: 4, name: '老街咖啡', tier: 2, logoText: '老街咖啡', logoColor: '#7c3aed', description: '', sortOrder: 0, createdBy: '管理员', createdAt: '2026-11-03 14:20' },
+    { id: 5, name: '星河影像', tier: 2, logoText: '星河影像', logoColor: '#be123c', description: '比赛跟拍与精彩集锦。', sortOrder: 1, createdBy: '管理员', createdAt: '2026-11-03 14:25' }
+  ];
 
   const settings = {
     maxPlayers: 30,
@@ -616,6 +626,7 @@
     notifications,
     audit,
     customFormations,
+    sponsors,
     settings,
     demoUsers: [
       { id: 0, label: '未登录访客', role: 'VISITOR', name: '访客' },

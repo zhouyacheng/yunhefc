@@ -79,6 +79,7 @@ export const router = createRouter({
           component: () => import('../pages/AlbumDetailPage.vue'),
         },
         { path: 'votes', name: 'votes', component: () => import('../pages/VotesPage.vue') },
+        { path: 'sponsors', name: 'sponsors', component: () => import('../pages/SponsorsPage.vue') },
         {
           path: 'votes/:id',
           name: 'vote-detail',

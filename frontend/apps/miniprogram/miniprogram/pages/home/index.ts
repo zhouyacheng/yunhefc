@@ -74,14 +74,15 @@ Page({
     // 等启动静默登录结束再加载，保证 myRegistration 与 CTA 使用当前身份。
     await sessionReady();
     const permissions = getPermissions();
-    // P-184：活动下方依次为动态与投票；动态与 Web C01 同口径，仅登录的正式球员与管理员可见。
-    // P-169 的账本入口仍不在此展示（小程序端暂无可达入口）。
+    // P-184/P-187：活动下方依次为动态（条件）→ 赞助（公开常驻）→ 投票（条件）。
+    // 动态与 Web C01 同口径，仅登录的正式球员与管理员可见；P-169 的账本入口仍不在此展示。
     const quickEntries: QuickEntryView[] = [
       { icon: '🎉', title: '活动', url: '/pages/activity/index' },
     ];
     if (contentVisible(getUser(), permissions)) {
       quickEntries.push({ icon: '📸', title: '动态', url: '/pages/posts/index' });
     }
+    quickEntries.push({ icon: '🤝', title: '赞助', url: '/pages/sponsor/index' });
     if (voteVisible(getUser(), permissions)) {
       quickEntries.push({ icon: '🗳️', title: '投票', url: '/pages/votes/index' });
     }

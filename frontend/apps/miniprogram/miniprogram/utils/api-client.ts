@@ -55,6 +55,7 @@ import type {
   PostLikeResult,
   Registration,
   RegistrationRow,
+  SponsorPublicList,
   TeamStats,
   VoteDetail,
   VoteStatus,
@@ -754,4 +755,11 @@ export function submitVoteBallot(id: number, optionIds: number[]): Promise<VoteD
 /** VOT-04：状态幂等，不用幂等键；本人无有效票时幂等返回。 */
 export function withdrawVoteBallot(id: number): Promise<{ withdrawn: boolean }> {
   return plainWrite<{ withdrawn: boolean }>('DELETE', `/votes/${id}/ballot`);
+}
+
+// ---- 赞助（M19，05 §3.20 SPA-01） ----
+
+/** SPA-01：公开赞助墙，免登录；只返回非空等级分组。 */
+export function listSponsors(): Promise<SponsorPublicList> {
+  return request<SponsorPublicList>('GET', '/sponsors');
 }

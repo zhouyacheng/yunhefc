@@ -75,10 +75,14 @@ export const AUDIT_ACTION_TEXT: Readonly<Record<string, string>> = {
   VOTE_DEADLINE: '修改投票截止时间',
   VOTE_CANCEL: '取消投票',
   VOTE_DELETE: '删除投票',
+  SPONSOR_CREATE: '创建赞助商',
+  SPONSOR_UPDATE: '编辑赞助商',
+  SPONSOR_MOVE: '调整赞助商顺序',
+  SPONSOR_DELETE: '删除赞助商',
   SETTINGS_UPDATE: '修改系统设置',
 };
 
-/** 16 个对象类型中文标签；未知码按原值展示。 */
+/** 17 个对象类型中文标签；未知码按原值展示。 */
 export const AUDIT_TARGET_TYPE_TEXT: Readonly<Record<string, string>> = {
   USER: '用户',
   ROLE: '角色',
@@ -90,6 +94,7 @@ export const AUDIT_TARGET_TYPE_TEXT: Readonly<Record<string, string>> = {
   LEDGER_ENTRY: '账本流水',
   LEDGER_CATEGORY: '账本分类',
   VOTE: '投票',
+  SPONSOR: '赞助商',
   REGISTRATION: '报名',
   ATTENDANCE: '考勤',
   EVENT: '事件',

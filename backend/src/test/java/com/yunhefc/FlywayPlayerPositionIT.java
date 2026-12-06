@@ -44,7 +44,7 @@ class FlywayPlayerPositionIT {
         assertThat(repeat.migrationsExecuted).as("重复 migrate 应为空转").isZero();
 
         try (Connection connection = connect()) {
-            assertThat(schemaVersion(connection)).isEqualTo("24");
+            assertThat(schemaVersion(connection)).isEqualTo("26");
             assertThat(countOf(connection, """
                     SELECT COUNT(*) FROM information_schema.columns
                     WHERE table_schema = DATABASE() AND table_name = 'player'

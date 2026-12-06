@@ -721,3 +721,28 @@ export interface VoteDetail {
   version: number;
   createdAt: string;
 }
+
+// ---- M19 赞助（05 §3.20 SPA-01；公开墙，镜像 packages/shared/src/sponsor.ts） ----
+
+/** 0-白金赞助；1-黄金赞助；2-特别支持。 */
+export type SponsorTier = 0 | 1 | 2;
+
+export interface SponsorPublic {
+  id: number;
+  name: string;
+  tier: SponsorTier;
+  /** 英文枚举名（PLATINUM/GOLD/SPECIAL_SUPPORT），中文由前端映射。 */
+  tierLabel: string;
+  logoUrl: string;
+  description: string;
+}
+
+export interface SponsorTierGroup {
+  tier: SponsorTier;
+  tierLabel: string;
+  items: SponsorPublic[];
+}
+
+export interface SponsorPublicList {
+  groups: SponsorTierGroup[];
+}

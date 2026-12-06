@@ -46,6 +46,8 @@ test('C01 首页：访客看到 Hero 并引导登录', async ({ page }) => {
   // P-134：活动入口访客可见；P-132：访客无 ledger:view:any，不展示账本入口。
   await expect(page.locator('.home-entry[href="/activities"]')).toBeVisible();
   await expect(page.locator('.home-entry[href="/ledger"]')).toHaveCount(0);
+  // P-187：赞助入口公开常驻，位于动态下方、投票上方。
+  await expect(page.locator('.home-entry[href="/sponsors"]')).toBeVisible();
   // 投票入口卡仅登录的正式球员与管理员可见，访客不展示。
   await expect(page.locator('.home-entry[href="/votes"]')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: '最近比赛' })).toBeVisible();
@@ -85,12 +87,12 @@ test('C01 首页：登录球员看到最近一场与报名队列', async ({ page
   // 1002 已在 1006 场报名，CTA 直接进入详情。
   await expect(page.getByRole('button', { name: '查看详情' })).toBeVisible();
   await expect(page.locator('.hint').filter({ hasText: '已报名' })).toBeVisible();
-  // P-166 入口顺序为活动、账本、动态；P-175 转正后追加投票（实施票 05）。
+  // P-166 入口顺序为活动、账本、动态；P-187 赞助追加在动态下方；P-175 投票在赞助下方。
   expect(
     await page
       .locator('.home-entry')
       .evaluateAll((els) => els.map((el) => el.getAttribute('href'))),
-  ).toEqual(['/activities', '/ledger', '/posts', '/votes']);
+  ).toEqual(['/activities', '/ledger', '/posts', '/sponsors', '/votes']);
 
   expect(errors).toEqual([]);
 });
@@ -212,8 +214,9 @@ test('C01 首页：无比赛显示空态', async ({ page }) => {
   await expect(page.getByText('暂无比赛')).toBeVisible();
   await expect(page.getByRole('button', { name: '去比赛' })).toBeVisible();
 
-  // P-134：无比赛时活动入口仍展示，且位于空态之后；账本入口对访客不可见。
+  // P-134：无比赛时活动入口仍展示，且位于空态之后；P-187 赞助入口同样常驻；账本入口对访客不可见。
   await expect(page.locator('.home-entry[href="/activities"]')).toBeVisible();
+  await expect(page.locator('.home-entry[href="/sponsors"]')).toBeVisible();
   await expect(page.locator('.home-entry[href="/ledger"]')).toHaveCount(0);
   expect(
     await page
@@ -221,7 +224,7 @@ test('C01 首页：无比赛显示空态', async ({ page }) => {
       .evaluateAll((els) =>
         els.map((el) => (el.classList.contains('home-empty') ? 'empty' : 'entry')),
       ),
-  ).toEqual(['empty', 'entry']);
+  ).toEqual(['empty', 'entry', 'entry']);
 
   expect(errors).toEqual([]);
 });

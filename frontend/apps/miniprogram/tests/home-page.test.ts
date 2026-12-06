@@ -77,12 +77,13 @@ function pageInstance(): HomePage {
 }
 
 describe('MP06 首页入口', () => {
-  it('未登录只保留活动入口（不提供账本入口）', async () => {
+  it('未登录保留活动与公开赞助入口（不提供账本入口）', async () => {
     const page = pageInstance();
     await page.bootstrap();
 
     expect(page.data.quickEntries).toEqual([
       { icon: '🎉', title: '活动', url: '/pages/activity/index' },
+      { icon: '🤝', title: '赞助', url: '/pages/sponsor/index' },
     ]);
   });
 
@@ -105,6 +106,7 @@ describe('MP06 首页入口', () => {
     expect(page.data.quickEntries).toEqual([
       { icon: '🎉', title: '活动', url: '/pages/activity/index' },
       { icon: '📸', title: '动态', url: '/pages/posts/index' },
+      { icon: '🤝', title: '赞助', url: '/pages/sponsor/index' },
     ]);
 
     mocks.getUser.mockReturnValue({ ...user, status: 0 });
@@ -112,6 +114,7 @@ describe('MP06 首页入口', () => {
     await pending.bootstrap();
     expect(pending.data.quickEntries).toEqual([
       { icon: '🎉', title: '活动', url: '/pages/activity/index' },
+      { icon: '🤝', title: '赞助', url: '/pages/sponsor/index' },
     ]);
 
     mocks.getUser.mockReturnValue(user);
@@ -120,6 +123,7 @@ describe('MP06 首页入口', () => {
     await external.bootstrap();
     expect(external.data.quickEntries).toEqual([
       { icon: '🎉', title: '活动', url: '/pages/activity/index' },
+      { icon: '🤝', title: '赞助', url: '/pages/sponsor/index' },
     ]);
 
     mocks.getPermissions.mockReturnValue(['content:view:any', 'vote:view:any']);
@@ -128,6 +132,7 @@ describe('MP06 首页入口', () => {
     expect(both.data.quickEntries).toEqual([
       { icon: '🎉', title: '活动', url: '/pages/activity/index' },
       { icon: '📸', title: '动态', url: '/pages/posts/index' },
+      { icon: '🤝', title: '赞助', url: '/pages/sponsor/index' },
       { icon: '🗳️', title: '投票', url: '/pages/votes/index' },
     ]);
   });
@@ -150,6 +155,7 @@ describe('MP06 首页入口', () => {
     await page.bootstrap();
     expect(page.data.quickEntries).toEqual([
       { icon: '🎉', title: '活动', url: '/pages/activity/index' },
+      { icon: '🤝', title: '赞助', url: '/pages/sponsor/index' },
       { icon: '🗳️', title: '投票', url: '/pages/votes/index' },
     ]);
 
@@ -158,6 +164,7 @@ describe('MP06 首页入口', () => {
     await pending.bootstrap();
     expect(pending.data.quickEntries).toEqual([
       { icon: '🎉', title: '活动', url: '/pages/activity/index' },
+      { icon: '🤝', title: '赞助', url: '/pages/sponsor/index' },
     ]);
   });
 });

@@ -42,11 +42,12 @@ const canViewLedger = computed(
     !isPending(session.user?.status ?? 1) && hasPermission(session.permissions, LEDGER_VIEW_ANY),
 );
 
-/** 最近比赛之后依次为活动、账本、动态、投票入口（P-166；投票转正追加在动态之后）。 */
+/** 最近比赛之后依次为活动、账本、动态、赞助、投票入口（P-166/P-187；赞助公开常驻）。 */
 const homeEntries = computed(() => [
   { to: '/activities', icon: '🎉', title: '活动' },
   ...(canViewLedger.value ? [{ to: '/ledger', icon: '💰', title: '账本' }] : []),
   ...(canViewContent.value ? [{ to: '/posts', icon: '📸', title: '动态' }] : []),
+  { to: '/sponsors', icon: '🤝', title: '赞助' },
   ...(canViewVotes.value ? [{ to: '/votes', icon: '🗳️', title: '投票' }] : []),
 ]);
 

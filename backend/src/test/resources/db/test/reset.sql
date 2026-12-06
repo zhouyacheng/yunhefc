@@ -31,6 +31,7 @@ TRUNCATE TABLE content_album;
 TRUNCATE TABLE vote_selection;
 TRUNCATE TABLE vote_option;
 TRUNCATE TABLE vote;
+TRUNCATE TABLE sponsor;
 TRUNCATE TABLE player_stats_summary;
 TRUNCATE TABLE notification;
 TRUNCATE TABLE audit_log;

@@ -53,6 +53,7 @@
       ['registrations', '✅', '报名 / 考勤'],
       ['events', '📋', '事件 / 比分'],
       ['votes', '🗳️', '投票管理'],
+      ['sponsors', '🤝', '赞助管理'],
       ['lineup', '🧩', '阵容'],
       ['grouping', '⚖️', '队内分组'],
       ['players', '👥', '球员'],
@@ -63,7 +64,7 @@
     ];
     // 02 §2.4：侧栏按运营 / 战术 / 球队 / 系统分组。
     const navGroups = [
-      ['运营', ['matches', 'registrations', 'events', 'votes']],
+      ['运营', ['matches', 'registrations', 'events', 'votes', 'sponsors']],
       ['战术', ['lineup', 'grouping']],
       ['球队', ['players', 'roles']],
       ['系统', ['invites', 'settings', 'audit']]
@@ -130,6 +131,7 @@
         if (section === 'registrations') renderRegistrations(host);
         if (section === 'events') renderEvents(host);
         if (section === 'votes') renderVotes(host);
+        if (section === 'sponsors') renderSponsors(host);
         if (section === 'lineup') renderLineup(host);
         if (section === 'grouping') renderGrouping(host);
         if (section === 'players') renderPlayers(host);
@@ -2236,6 +2238,230 @@
           render();
         });
       }));
+    }
+
+    /* ---------------- Sponsors (B15) ---------------- */
+    function sponsorRows() {
+      return (Y.state.sponsors || []).slice().sort((a, b) => Number(a.tier) - Number(b.tier)
+        || Number(a.sortOrder) - Number(b.sortOrder)
+        || Number(a.id) - Number(b.id));
+    }
+
+    function sponsorLogoHtml(sponsor, extraClass) {
+      if (sponsor.logoUrl) {
+        return `<img class="sponsor-logo-img ${extraClass || ''}" src="${esc(sponsor.logoUrl)}" alt="${esc(sponsor.name)}">`;
+      }
+      return `<span class="sponsor-logo-text ${extraClass || ''}" style="color:${esc(sponsor.logoColor || '#0f766e')}">${esc(sponsor.logoText || sponsor.name)}</span>`;
+    }
+
+    function sponsorMaxSort(tier) {
+      return Math.max(0, ...(Y.state.sponsors || [])
+        .filter((item) => Number(item.tier) === Number(tier))
+        .map((item) => Number(item.sortOrder) + 1));
+    }
+
+    function renderSponsors(host) {
+      let tierFilter = 'ALL';
+      let keyword = '';
+
+      function visibleSponsors() {
+        const key = keyword.trim();
+        return sponsorRows().filter((sponsor) => {
+          if (tierFilter !== 'ALL' && Number(sponsor.tier) !== Number(tierFilter)) return false;
+          if (key && !String(sponsor.name || '').includes(key)) return false;
+          return true;
+        });
+      }
+
+      function draw() {
+        const rows = visibleSponsors();
+        const searching = Boolean(keyword.trim());
+        host.innerHTML = `
+          <div class="admin-page-head">
+            <div><h2>赞助管理</h2><p class="muted">分区 \`sponsors\`，准入 \`sponsor:manage:any\`；公开赞助墙，三级「白金赞助 / 黄金赞助 / 特别支持」（P-187）。</p></div>
+            <button class="btn btn-primary btn-sm" data-sponsor-create>新增赞助商</button>
+          </div>
+          <div class="toolbar" style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap">
+            <select class="input input-sm" data-sponsor-tier>
+              <option value="ALL">全部等级</option>
+              ${Y.SPONSOR_TIERS.map((tier) => `<option value="${tier.code}" ${tierFilter === String(tier.code) ? 'selected' : ''}>${esc(tier.label)}</option>`).join('')}
+            </select>
+            <input class="input input-sm" data-sponsor-keyword placeholder="按名称搜索" value="${esc(keyword)}">
+          </div>
+          ${rows.length ? `<table class="table">
+            <thead><tr><th>Logo</th><th>名称</th><th>等级</th><th>简介</th><th>创建人</th><th>操作</th></tr></thead>
+            <tbody>${rows.map((sponsor) => `<tr>
+              <td>${sponsorLogoHtml(sponsor, 'sm')}</td>
+              <td><b>${esc(sponsor.name)}</b></td>
+              <td><span class="badge badge-type">${esc(Y.sponsorTierLabel(sponsor.tier))}</span></td>
+              <td class="muted small">${esc(String(sponsor.description || '').slice(0, 40) || '—')}</td>
+              <td class="muted small">${esc(sponsor.createdBy || '管理员')}</td>
+              <td style="white-space:nowrap">
+                <button class="btn btn-ghost btn-sm" data-sponsor-move="up" data-sponsor-id="${sponsor.id}" ${searching ? 'disabled' : ''}>上移</button>
+                <button class="btn btn-ghost btn-sm" data-sponsor-move="down" data-sponsor-id="${sponsor.id}" ${searching ? 'disabled' : ''}>下移</button>
+                <button class="btn btn-ghost btn-sm" data-sponsor-edit="${sponsor.id}">编辑</button>
+                <button class="btn btn-ghost btn-sm" data-sponsor-delete="${sponsor.id}" style="color:#dc2626">删除</button>
+              </td>
+            </tr>`).join('')}</tbody>
+          </table>` : '<div class="empty-state card"><p>暂无赞助商</p></div>'}
+          <p class="muted small" style="margin-top:10px">赞助墙公开可见，首页入口在「动态」下方且始终展示；名称与 Logo 必填、简介可选（非空即展示）；删除为伪删除，不发通知${searching ? '；名称搜索生效时禁用上移/下移' : ''}。</p>`;
+        bind();
+      }
+
+      function bind() {
+        $('[data-sponsor-create]', host).addEventListener('click', () => openSponsorForm(null));
+        $('[data-sponsor-tier]', host).addEventListener('change', (event) => {
+          tierFilter = event.target.value;
+          draw();
+        });
+        $('[data-sponsor-keyword]', host).addEventListener('input', (event) => {
+          keyword = event.target.value;
+          draw();
+          const next = $('[data-sponsor-keyword]', host);
+          if (next) {
+            next.focus();
+            next.setSelectionRange(keyword.length, keyword.length);
+          }
+        });
+        $$('[data-sponsor-move]', host).forEach((button) => button.addEventListener('click', () => {
+          moveSponsor(Number(button.dataset.sponsorId), button.dataset.sponsorMove);
+        }));
+        $$('[data-sponsor-edit]', host).forEach((button) => button.addEventListener('click', () => {
+          const sponsor = (Y.state.sponsors || []).find((item) => Number(item.id) === Number(button.dataset.sponsorEdit));
+          if (sponsor) openSponsorForm(sponsor);
+        }));
+        $$('[data-sponsor-delete]', host).forEach((button) => button.addEventListener('click', () => {
+          const sponsor = (Y.state.sponsors || []).find((item) => Number(item.id) === Number(button.dataset.sponsorDelete));
+          if (sponsor) openSponsorDelete(sponsor);
+        }));
+      }
+
+      function moveSponsor(id, direction) {
+        const sponsor = (Y.state.sponsors || []).find((item) => Number(item.id) === id);
+        if (!sponsor) return;
+        const peers = sponsorRows().filter((item) => Number(item.tier) === Number(sponsor.tier));
+        const index = peers.findIndex((item) => Number(item.id) === id);
+        const target = direction === 'up' ? index - 1 : index + 1;
+        if (target < 0 || target >= peers.length) {
+          Y.toast('已到边界');
+          return;
+        }
+        const ordered = peers.slice();
+        const [moved] = ordered.splice(index, 1);
+        ordered.splice(target, 0, moved);
+        ordered.forEach((item, order) => { item.sortOrder = order; });
+        Y.save();
+        Y.toast('已调整顺序');
+        draw();
+      }
+
+      function openSponsorDelete(sponsor) {
+        const modal = Y.openModal('删除赞助商', `<p>伪删除「${esc(sponsor.name)}」？删除后赞助墙与管理列表不再展示，Logo 对象 best-effort 清理。</p>`,
+          '<button class="btn btn-primary" id="sponsor-delete-ok" style="background:#dc2626;border-color:#dc2626">删除</button><button class="btn btn-ghost" data-close-modal>取消</button>');
+        modal.querySelector('#sponsor-delete-ok').addEventListener('click', () => {
+          Y.state.sponsors = (Y.state.sponsors || []).filter((item) => Number(item.id) !== Number(sponsor.id));
+          Y.save();
+          Y.closeModal();
+          Y.toast('已伪删除（演示）');
+          draw();
+        });
+      }
+
+      function openSponsorForm(sponsor) {
+        const editing = Boolean(sponsor);
+        let logoUrl = sponsor ? sponsor.logoUrl || '' : '';
+        const tierValue = sponsor ? Number(sponsor.tier) : 0;
+        const currentLogo = logoUrl
+          ? `<img src="${esc(logoUrl)}" alt="Logo">`
+          : (sponsor
+            ? `<span style="color:${esc(sponsor.logoColor || '#0f766e')}">${esc(sponsor.logoText || sponsor.name)}</span>`
+            : '<span class="muted small">未选择 Logo（演示可用文字 Logo）</span>');
+        const modal = Y.openModal(editing ? '编辑赞助商' : '新增赞助商', `
+          <form id="sponsor-form" class="form">
+            <label>名称<input class="input" name="sponsor-name" maxlength="50" value="${esc(sponsor ? sponsor.name : '')}" placeholder="1–50 字"></label>
+            <label>等级<select class="input" name="sponsor-tier">${Y.SPONSOR_TIERS.map((tier) => `<option value="${tier.code}" ${tierValue === tier.code ? 'selected' : ''}>${esc(tier.label)}</option>`).join('')}</select></label>
+            <label>简介（可选，≤500 字）<textarea class="input" name="sponsor-description" maxlength="500" rows="3">${esc(sponsor ? sponsor.description || '' : '')}</textarea></label>
+            <label>Logo（必填，≤5 MiB，JPEG/PNG/WebP）<input type="file" accept="image/jpeg,image/png,image/webp" data-sponsor-file><div class="sponsor-logo-preview" data-sponsor-preview>${currentLogo}</div></label>
+            <p class="form-error" data-sponsor-error></p>
+          </form>`,
+          '<button class="btn btn-primary" id="sponsor-save">保存</button><button class="btn btn-ghost" data-close-modal>取消</button>');
+        const errorHost = modal.querySelector('[data-sponsor-error]');
+        const preview = modal.querySelector('[data-sponsor-preview]');
+        const fileInput = modal.querySelector('[data-sponsor-file]');
+        const showError = (message) => { errorHost.textContent = message; };
+        fileInput.addEventListener('change', () => {
+          const file = fileInput.files && fileInput.files[0];
+          if (!file) return;
+          if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+            showError('Logo 仅支持 JPEG/PNG/WebP');
+            fileInput.value = '';
+            return;
+          }
+          if (file.size > 5 * 1024 * 1024) {
+            showError('Logo 不能超过 5MB');
+            fileInput.value = '';
+            return;
+          }
+          const reader = new FileReader();
+          reader.onload = () => {
+            logoUrl = String(reader.result || '');
+            preview.innerHTML = `<img src="${esc(logoUrl)}" alt="Logo">`;
+            showError('');
+          };
+          reader.readAsDataURL(file);
+        });
+        modal.querySelector('#sponsor-save').addEventListener('click', () => {
+          const name = modal.querySelector('[name="sponsor-name"]').value.trim();
+          const tier = Number(modal.querySelector('[name="sponsor-tier"]').value);
+          const description = modal.querySelector('[name="sponsor-description"]').value.trim();
+          const hasLogo = Boolean(logoUrl) || Boolean(sponsor && (sponsor.logoUrl || sponsor.logoText));
+          if (!name) {
+            showError('请填写赞助商名称');
+            return;
+          }
+          if (name.length > 50) {
+            showError('名称不能超过 50 字');
+            return;
+          }
+          if (description.length > 500) {
+            showError('简介不能超过 500 字');
+            return;
+          }
+          if (!hasLogo) {
+            showError('请上传 Logo');
+            return;
+          }
+          if (editing) {
+            const tierChanged = Number(sponsor.tier) !== tier;
+            sponsor.name = name;
+            sponsor.tier = tier;
+            sponsor.description = description;
+            if (logoUrl) sponsor.logoUrl = logoUrl;
+            if (!sponsor.logoUrl) sponsor.logoText = name;
+            if (tierChanged) sponsor.sortOrder = sponsorMaxSort(tier);
+          } else {
+            const id = Math.max(0, ...(Y.state.sponsors || []).map((item) => Number(item.id))) + 1;
+            Y.state.sponsors.push({
+              id,
+              name,
+              tier,
+              description,
+              logoUrl,
+              logoText: name,
+              logoColor: '#0f766e',
+              sortOrder: sponsorMaxSort(tier),
+              createdBy: Y.currentUser().name || '管理员',
+              createdAt: new Date().toISOString().slice(0, 16).replace('T', ' ')
+            });
+          }
+          Y.save();
+          Y.closeModal();
+          Y.toast(editing ? '已保存' : '已新增');
+          draw();
+        });
+      }
+
+      draw();
     }
 
     render();

@@ -48,11 +48,11 @@ class FlywayUpgradeIT {
         migrateTo(null);
 
         try (Connection connection = connect()) {
-            assertThat(schemaVersion(connection)).isEqualTo("24");
+            assertThat(schemaVersion(connection)).isEqualTo("26");
             assertThat(countOf(connection, """
                     SELECT COUNT(*) FROM flyway_schema_history
-                    WHERE success = 1 AND version IN ('16', '17', '18', '19', '20', '21', '22', '23', '24')
-                    """)).isEqualTo(9);
+                    WHERE success = 1 AND version IN ('16', '17', '18', '19', '20', '21', '22', '23', '24', '25', '26')
+                    """)).isEqualTo(11);
             assertThat(countOf(connection, """
                     SELECT COUNT(*) FROM flyway_schema_history WHERE version = '15'
                     """)).isZero();
@@ -69,14 +69,15 @@ class FlywayUpgradeIT {
             for (String table : new String[]{
                     "team_activity", "activity_signup", "activity_image",
                     "ledger_category", "team_ledger_entry",
-                    "content_album", "content_album_photo", "content_post", "content_post_like"}) {
+                    "content_album", "content_album_photo", "content_post", "content_post_like",
+                    "vote", "vote_option", "vote_selection", "sponsor"}) {
                 assertThat(countOf(connection, """
                         SELECT COUNT(*) FROM information_schema.tables
                         WHERE table_schema = DATABASE() AND table_name = '%s'
                         """.formatted(table))).isEqualTo(1);
             }
 
-            assertThat(countOf(connection, "SELECT COUNT(*) FROM permission")).isEqualTo(40);
+            assertThat(countOf(connection, "SELECT COUNT(*) FROM permission")).isEqualTo(41);
             assertThat(countOf(connection, """
                     SELECT COUNT(*) FROM permission
                     WHERE code IN ('activity:signup:own', 'activity:view:any',

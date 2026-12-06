@@ -55,8 +55,9 @@ CREATE TABLE player (
   formal_jersey       SMALLINT UNSIGNED GENERATED ALWAYS AS (
                         CASE WHEN type = 1 THEN jersey ELSE NULL END
                       ) STORED COMMENT '正式球员号码；外挂为NULL',
-  position            TINYINT UNSIGNED NOT NULL COMMENT '0-门将;1-后卫;2-中场;3-前锋',
-  secondary_positions JSON            NULL COMMENT '副位置数组(JSON)',
+  position            TINYINT UNSIGNED NOT NULL COMMENT '第一位置;0-门将;1-后卫;2-中场;3-前锋',
+  secondary_position  TINYINT UNSIGNED NULL COMMENT '第二位置;0-门将;1-后卫;2-中场;3-前锋;NULL表示无',
+  third_position      TINYINT UNSIGNED NULL COMMENT '第三位置;0-门将;1-后卫;2-中场;3-前锋;NULL表示无;须先设置第二位置',
   region              VARCHAR(64)     NULL COMMENT '地区',
   avatar_url          VARCHAR(512)    NULL COMMENT '头像对象键',
   skill               DECIMAL(3, 2)   NOT NULL DEFAULT 3.00 COMMENT '星级1.00-5.00（两位小数）',

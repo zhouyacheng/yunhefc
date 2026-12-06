@@ -48,11 +48,11 @@ class FlywayUpgradeIT {
         migrateTo(null);
 
         try (Connection connection = connect()) {
-            assertThat(schemaVersion(connection)).isEqualTo("23");
+            assertThat(schemaVersion(connection)).isEqualTo("24");
             assertThat(countOf(connection, """
                     SELECT COUNT(*) FROM flyway_schema_history
-                    WHERE success = 1 AND version IN ('16', '17', '18', '19', '20', '21', '22', '23')
-                    """)).isEqualTo(8);
+                    WHERE success = 1 AND version IN ('16', '17', '18', '19', '20', '21', '22', '23', '24')
+                    """)).isEqualTo(9);
             assertThat(countOf(connection, """
                     SELECT COUNT(*) FROM flyway_schema_history WHERE version = '15'
                     """)).isZero();

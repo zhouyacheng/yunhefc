@@ -17,7 +17,7 @@ import java.sql.ResultSet;
 import java.sql.Statement;
 
 /**
- * 必须使用全新空库：从生产当前版本 V21 升到 V23，验证 V22（投票三表 + 索引 + notification 注释）
+ * 必须使用全新空库：从生产当前版本 V21 升到最新（V24），验证 V22（投票三表 + 索引 + notification 注释）
  * 与 V23（投票权限）纯增量、不动存量数据，并验证重复 migrate 幂等。
  */
 @Testcontainers
@@ -43,7 +43,7 @@ class FlywayVoteIT {
         assertThat(repeat.migrationsExecuted).as("重复 migrate 应为空转").isZero();
 
         try (Connection connection = connect()) {
-            assertThat(schemaVersion(connection)).isEqualTo("23");
+            assertThat(schemaVersion(connection)).isEqualTo("24");
             assertThat(countOf(connection, """
                     SELECT COUNT(*) FROM flyway_schema_history
                     WHERE success = 1 AND version IN ('22', '23')

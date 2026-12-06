@@ -26,7 +26,7 @@ description: MySQL 表结构、命名、枚举、伪删除、索引、约束与 
    - 布尔：`TINYINT(1)`，0/1，`COMMENT` 写明含义。
    - 枚举：`TINYINT UNSIGNED`，`COMMENT` 写数字映射。
    - 标识/哈希：哈希用 `CHAR` + `ascii_bin`（如 `token_hash`、`request_hash`）；可变长度标识用 `VARCHAR` + `ascii_bin`（如 `mp_openid`）。
-   - 结构化数据：`JSON`，例如副位置数组、前后快照、事件载荷。
+   - 结构化数据：`JSON`，例如前后快照、事件载荷。
    - 金额：`DECIMAL(10,2)`，存正数、方向表达收支（`team_ledger_entry`）。
 6. 不使用逗号、分号拼接多值；多值使用 JSON 或关联表。
 7. 字符集统一 `utf8mb4`，排序规则 `utf8mb4_0900_ai_ci`；大小写敏感字段显式 `ascii_bin`。
@@ -121,6 +121,7 @@ is_deleted TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '0-未删除;1-伪删除'
    - `V21__seed_content_permissions.sql`（P-142）：新增 4 个内容权限码与角色授权（ADMIN 全授、PLAYER 授 `content:view:any`/`content:create:own`、GUEST 不授）。
    - `V22__vote.sql`（P-175，已实施）：新增 `vote`、`vote_option`、`vote_selection` 三表与 5 条索引，并补 `notification.type` 列注释 15-投票发布/16-投票取消；DDL 与 04 §5.37–§5.39 逐字一致（见 06 §199）。已于 2026-11-29 在生产执行。
    - `V23__seed_vote_permissions.sql`（P-175，已实施）：新增 3 个投票权限码与角色授权（ADMIN 全授、PLAYER 授 `vote:view:any`、GUEST 不授）。已于 2026-11-29 在生产执行。
+   - `V24__player_positions.sql`（P-186，已创建待发版）：`player` 新增 `secondary_position`、`third_position` 可空列并更新 `position` 注释为第一位置；按旧 `secondary_positions` JSON 首个合法元素回填第二位置后删除旧列。表数 39、索引 85 不变。
 3. 迁移保持小步、向后兼容；采用 expand/contract：先加兼容字段，再切读写，最后清理旧字段。单部署单元不存在新旧版本并行的滚动窗口时，允许在同一迁移完成加列/建表/回填/删列，但必须在 04 §9 记录该例外（如 V18）。
 4. 不做逆向迁移；回滚优先回滚代码，不兼容变更人工修复或从手工 `mysqldump` 恢复（生产无自动备份、无 PITR，P-168）。
 5. 启动健康检查覆盖迁移结果；迁移失败阻断启动。
@@ -173,5 +174,5 @@ is_deleted TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '0-未删除;1-伪删除'
 - [ ] 索引覆盖查询，无重复/可覆盖索引；`is_deleted` 不单独建索引
 - [ ] 时间存 Asia/Shanghai 墙钟、`DATETIME(3)`；业务边界直接在 Asia/Shanghai 推导
 - [ ] 唯一约束、`version` 乐观锁、批量写入正确
-- [ ] Flyway V1–V23 顺序正确、可重复、无环境硬编码（V15 为空号；V22/V23 随投票批实施票 02 创建，已于 2026-11-29 在生产执行）
+- [ ] Flyway V1–V24 顺序正确、可重复、无环境硬编码（V15 为空号；V22/V23 随投票批实施票 02 创建，已于 2026-11-29 在生产执行；V24 随 P-186 创建，待发版执行）
 - [ ] 未执行生产 DDL、未手工改表

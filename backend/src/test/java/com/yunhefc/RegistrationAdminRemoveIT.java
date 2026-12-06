@@ -361,8 +361,8 @@ class RegistrationAdminRemoveIT extends IntegrationTestSupport {
     private void insertPlayer(String phone, String name, int type, Long roleId) {
         Long userId = insertUser(phone, 1, roleId);
         jdbc.update("""
-                INSERT INTO player (team_id, user_id, name, type, position, secondary_positions, skill)
-                VALUES (1, ?, ?, ?, 1, '[]', 3)
+                INSERT INTO player (team_id, user_id, name, type, position, skill)
+                VALUES (1, ?, ?, ?, 1, 3)
                 """, userId, name, type);
     }
 

@@ -123,8 +123,8 @@ class NotificationRoutingIT extends IntegrationTestSupport {
 
     private Long seedPlayer(Long userId, String name) {
         jdbc.update("""
-                INSERT INTO player (team_id, user_id, name, type, position, secondary_positions, skill)
-                VALUES (1, ?, ?, 1, 1, '[]', 3)
+                INSERT INTO player (team_id, user_id, name, type, position, skill)
+                VALUES (1, ?, ?, 1, 1, 3)
                 """, userId, name);
         return jdbc.queryForObject(
                 "SELECT id FROM player WHERE user_id = ?", Long.class, userId);

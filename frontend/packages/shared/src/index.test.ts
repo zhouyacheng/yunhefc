@@ -37,6 +37,7 @@ import {
   playerApprovable,
   playerConvertible,
   playerDisableable,
+  normalizePlayerPositions,
   playerProfileError,
   playerSort,
   playerStatusText,
@@ -254,7 +255,8 @@ describe('player management rules', () => {
     jersey: 21,
     region: '上海',
     position: 1,
-    secondaryPositions: [2],
+    secondaryPosition: 2,
+    thirdPosition: 3,
     skill: 4,
   };
 
@@ -289,15 +291,20 @@ describe('player management rules', () => {
     expect(playerProfileError({ ...profile, jersey: null })).toBeNull();
     expect(playerProfileError({ ...profile, jersey: 65536 })).toBe('号码必须为 0–65535 的整数');
     expect(playerProfileError({ ...profile, region: '沪'.repeat(65) })).toBe('地区最多 64 个字符');
-    expect(playerProfileError({ ...profile, position: 4 })).toBe('请选择主位置');
-    expect(playerProfileError({ ...profile, secondaryPositions: [1, 2, 3, 0] })).toBe(
-      '副位置最多 3 个',
+    expect(playerProfileError({ ...profile, position: 4 })).toBe('请选择第一位置');
+    expect(playerProfileError({ ...profile, secondaryPosition: 4 })).toBe('第二位置必须为 0–3');
+    expect(playerProfileError({ ...profile, thirdPosition: 4 })).toBe('第三位置必须为 0–3');
+    expect(playerProfileError({ ...profile, secondaryPosition: 1 })).toBe(
+      '第二位置不能与第一位置相同',
     );
-    expect(playerProfileError({ ...profile, secondaryPositions: [4] })).toBe('副位置必须为 0–3');
-    expect(playerProfileError({ ...profile, secondaryPositions: [2, 2] })).toBe('副位置不能重复');
-    expect(playerProfileError({ ...profile, secondaryPositions: [1] })).toBe(
-      '副位置不能包含主位置',
+    expect(playerProfileError({ ...profile, secondaryPosition: null, thirdPosition: 3 })).toBe(
+      '设置第三位置前请先设置第二位置',
     );
+    expect(playerProfileError({ ...profile, thirdPosition: 1 })).toBe('第三位置不能与第一位置相同');
+    expect(playerProfileError({ ...profile, thirdPosition: 2 })).toBe('第三位置不能与第二位置相同');
+    expect(
+      playerProfileError({ ...profile, secondaryPosition: null, thirdPosition: null }),
+    ).toBeNull();
     expect(playerProfileError({ ...profile, skill: 4.25 })).toBeNull();
     expect(playerProfileError({ ...profile, skill: 1 })).toBeNull();
     expect(playerProfileError({ ...profile, skill: 5 })).toBeNull();
@@ -310,6 +317,13 @@ describe('player management rules', () => {
     expect(playerProfileError({ ...profile, skill: 4.256 })).toBe(
       '星级必须为 1.00–5.00，最多两位小数',
     );
+  });
+
+  it('normalizes the three ordered positions', () => {
+    expect(normalizePlayerPositions(2, 2, 3)).toEqual({ secondary: null, third: null });
+    expect(normalizePlayerPositions(2, 1, 2)).toEqual({ secondary: 1, third: null });
+    expect(normalizePlayerPositions(2, 1, 3)).toEqual({ secondary: 1, third: 3 });
+    expect(normalizePlayerPositions(2, null, 3)).toEqual({ secondary: null, third: null });
   });
 
   it('renders skill with half-star granularity', () => {

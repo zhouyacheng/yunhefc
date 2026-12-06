@@ -1381,6 +1381,8 @@ test('B 端：B07 筛选 → 编辑 → 头像', async ({ page }) => {
   expect(body.name).toBe('测试待审核01改');
   expect(body.region).toBe('E2E上海');
   expect(body.skill).toBe(4.25);
+  expect(body.secondaryPosition).toBeNull();
+  expect(body.thirdPosition).toBeNull();
   // 1021 无号码；未填写时不提交 jersey，后端保留 NULL。
   expect(body.jersey).toBeUndefined();
   expect(String(body.avatarUrl)).toMatch(/^avatar\/1021\/[0-9A-HJKMNP-TV-Z]{26}\.jpg$/);

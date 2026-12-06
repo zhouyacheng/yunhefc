@@ -58,7 +58,7 @@ test('C05：注册新手机号显示待审核并落在首页', async ({ page }) 
   await page.getByPlaceholder('6 位数字验证码').fill('123456');
   await page.getByPlaceholder('8–64 位，含字母和数字').fill('Passw0rd!');
   await page.getByPlaceholder('请输入姓名').fill('测试新队员');
-  await page.getByPlaceholder('请选择主位置').click();
+  await page.getByPlaceholder('请选择第一位置').click();
   await page.getByText('后卫', { exact: true }).click();
   await page.getByRole('button', { name: '注册' }).click();
 
@@ -96,7 +96,7 @@ test('C05：错误密码与重复手机号使用可读文案', async ({ page }) 
   await page.getByPlaceholder('6 位数字验证码').fill('123456');
   await page.getByPlaceholder('8–64 位，含字母和数字').fill('Passw0rd!');
   await page.getByPlaceholder('请输入姓名').fill('重复注册');
-  await page.getByPlaceholder('请选择主位置').click();
+  await page.getByPlaceholder('请选择第一位置').click();
   await page.getByText('门将', { exact: true }).click();
   await page.getByRole('button', { name: '注册' }).click();
 

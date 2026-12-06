@@ -48,7 +48,7 @@ class PlayerSelfProfileIT extends IntegrationTestSupport {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"name":"自助乙","region":"宁波","position":3,
-                                 "secondaryPositions":[0,1],"avatarUrl":"%s"}
+                                 "secondaryPosition":0,"thirdPosition":1,"avatarUrl":"%s"}
                                 """.formatted(avatarKey)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(0))
@@ -59,8 +59,10 @@ class PlayerSelfProfileIT extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.data.typeLabel").value("GUEST"))
                 .andExpect(jsonPath("$.data.position").value(3))
                 .andExpect(jsonPath("$.data.positionLabel").value("FORWARD"))
-                .andExpect(jsonPath("$.data.secondaryPositions[0]").value(0))
-                .andExpect(jsonPath("$.data.secondaryPositionLabels[1]").value("DEFENDER"))
+                .andExpect(jsonPath("$.data.secondaryPosition").value(0))
+                .andExpect(jsonPath("$.data.secondaryPositionLabel").value("GOALKEEPER"))
+                .andExpect(jsonPath("$.data.thirdPosition").value(1))
+                .andExpect(jsonPath("$.data.thirdPositionLabel").value("DEFENDER"))
                 .andExpect(jsonPath("$.data.region").value("宁波"))
                 .andExpect(jsonPath("$.data.avatarUrl").value("mock://oss/" + avatarKey))
                 .andExpect(jsonPath("$.data.skill").value(3.00));
@@ -71,8 +73,10 @@ class PlayerSelfProfileIT extends IntegrationTestSupport {
                 .isEqualTo("宁波");
         assertThat(jdbc.queryForObject("SELECT position FROM player WHERE id = ?", Integer.class, playerId))
                 .isEqualTo(3);
-        assertThat(jdbc.queryForObject("SELECT secondary_positions FROM player WHERE id = ?", String.class, playerId))
-                .isEqualTo("[0, 1]");
+        assertThat(jdbc.queryForObject("SELECT secondary_position FROM player WHERE id = ?", Integer.class, playerId))
+                .isEqualTo(0);
+        assertThat(jdbc.queryForObject("SELECT third_position FROM player WHERE id = ?", Integer.class, playerId))
+                .isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT avatar_url FROM player WHERE id = ?", String.class, playerId))
                 .isEqualTo(avatarKey);
         assertThat(jdbc.queryForObject("SELECT skill FROM player WHERE id = ?", BigDecimal.class, playerId))
@@ -101,18 +105,76 @@ class PlayerSelfProfileIT extends IntegrationTestSupport {
         Long playerId = jdbc.queryForObject("SELECT id FROM player WHERE user_id = ?", Long.class, userId);
 
         expectValidationFailure(session, "{\"position\":4}");
-        expectValidationFailure(session, "{\"secondaryPositions\":[4]}");
-        expectValidationFailure(session, "{\"secondaryPositions\":[3,3]}");
-        expectValidationFailure(session, "{\"secondaryPositions\":[0,1,2,3]}");
-        expectValidationFailure(session, "{\"position\":3,\"secondaryPositions\":[2,3]}");
+        expectValidationFailure(session, "{\"secondaryPosition\":4}");
+        expectValidationFailure(session, "{\"secondaryPosition\":1,\"thirdPosition\":1}");
+        expectValidationFailure(session, "{\"thirdPosition\":3}");
+        expectValidationFailure(session, "{\"position\":3,\"secondaryPosition\":3}");
         expectValidationFailure(session, "{\"name\":\"   \"}");
 
         assertThat(jdbc.queryForObject("SELECT name FROM player WHERE id = ?", String.class, playerId))
                 .isEqualTo("自助校验");
         assertThat(jdbc.queryForObject("SELECT position FROM player WHERE id = ?", Integer.class, playerId))
                 .isEqualTo(2);
-        assertThat(jdbc.queryForObject("SELECT secondary_positions FROM player WHERE id = ?", String.class, playerId))
-                .isEqualTo("[]");
+        assertThat(jdbc.queryForObject("SELECT secondary_position FROM player WHERE id = ?", Integer.class, playerId))
+                .isNull();
+        assertThat(jdbc.queryForObject("SELECT third_position FROM player WHERE id = ?", Integer.class, playerId))
+                .isNull();
+    }
+
+    @Test
+    void explicitNullClearsPositionsWhileOmittedFieldsStay() throws Exception {
+        String phone = "13900000508";
+        Cookie session = registerPending(phone, "自助清空", 2);
+        Long userId = jdbc.queryForObject("SELECT id FROM app_user WHERE phone = ?", Long.class, phone);
+        Long playerId = jdbc.queryForObject("SELECT id FROM player WHERE user_id = ?", Long.class, userId);
+
+        mockMvc.perform(patch("/api/v1/c/me/player")
+                        .cookie(session)
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"secondaryPosition\":1,\"thirdPosition\":3}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.secondaryPosition").value(1))
+                .andExpect(jsonPath("$.data.thirdPosition").value(3));
+
+        mockMvc.perform(patch("/api/v1/c/me/player")
+                        .cookie(session)
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"secondaryPosition\":null}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.secondaryPosition").value(nullValue()))
+                .andExpect(jsonPath("$.data.thirdPosition").value(nullValue()));
+
+        mockMvc.perform(patch("/api/v1/c/me/player")
+                        .cookie(session)
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"secondaryPosition\":1,\"thirdPosition\":3}"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(patch("/api/v1/c/me/player")
+                        .cookie(session)
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"thirdPosition\":null}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.secondaryPosition").value(1))
+                .andExpect(jsonPath("$.data.thirdPosition").value(nullValue()));
+
+        mockMvc.perform(patch("/api/v1/c/me/player")
+                        .cookie(session)
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"自助清空改\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.secondaryPosition").value(1))
+                .andExpect(jsonPath("$.data.thirdPosition").value(nullValue()));
+
+        assertThat(jdbc.queryForObject("SELECT secondary_position FROM player WHERE id = ?", Integer.class, playerId))
+                .isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT third_position FROM player WHERE id = ?", Integer.class, playerId))
+                .isNull();
     }
 
     @Test
@@ -155,12 +217,13 @@ class PlayerSelfProfileIT extends IntegrationTestSupport {
                         .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"positionLabel":"FORWARD","secondaryPositionLabels":["GOALKEEPER"],
-                                 "typeLabel":"PLAYER"}
+                                {"positionLabel":"FORWARD","secondaryPositionLabel":"GOALKEEPER",
+                                 "thirdPositionLabel":"DEFENDER","typeLabel":"PLAYER"}
                                 """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.position").value(2))
-                .andExpect(jsonPath("$.data.secondaryPositions.length()").value(0));
+                .andExpect(jsonPath("$.data.secondaryPosition").value(nullValue()))
+                .andExpect(jsonPath("$.data.thirdPosition").value(nullValue()));
     }
 
     @Test
@@ -199,8 +262,10 @@ class PlayerSelfProfileIT extends IntegrationTestSupport {
 
         assertThat(jdbc.queryForObject("SELECT name FROM player WHERE id = ?", String.class, playerId))
                 .isEqualTo("自助部分");
-        assertThat(jdbc.queryForObject("SELECT secondary_positions FROM player WHERE id = ?", String.class, playerId))
-                .isEqualTo("[]");
+        assertThat(jdbc.queryForObject("SELECT secondary_position FROM player WHERE id = ?", Integer.class, playerId))
+                .isNull();
+        assertThat(jdbc.queryForObject("SELECT third_position FROM player WHERE id = ?", Integer.class, playerId))
+                .isNull();
 
         jdbc.update("UPDATE player SET avatar_url = ? WHERE id = ?", avatarKey, playerId);
         mockMvc.perform(patch("/api/v1/c/me/player")
@@ -340,8 +405,8 @@ class PlayerSelfProfileIT extends IntegrationTestSupport {
 
     private void insertFormalPlayer(Long userId, String name, int jersey) {
         jdbc.update("""
-                INSERT INTO player (team_id, user_id, name, jersey, type, position, secondary_positions, skill)
-                VALUES (1, ?, ?, ?, 1, 1, '[]', 3)
+                INSERT INTO player (team_id, user_id, name, jersey, type, position, skill)
+                VALUES (1, ?, ?, ?, 1, 1, 3)
                 """, userId, name, jersey);
     }
 

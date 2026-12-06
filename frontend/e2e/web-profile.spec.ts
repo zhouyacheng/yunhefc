@@ -30,12 +30,12 @@ test('C06 个人中心：资料编辑、通知与我的报名', async ({ page })
   });
   await expect(page.getByText('仅支持 JPG/PNG/WebP')).toBeVisible();
 
-  // PLR-01 补齐 region/secondaryPositions 后回填。
+  // PLR-01 补齐 region/第二/第三位置后回填。
   await expect(page.getByPlaceholder('请输入姓名')).toHaveValue('测试后卫01');
   await expect(page.getByPlaceholder('如：上海')).toHaveValue('上海');
   await page.getByPlaceholder('请输入姓名').fill('测试后卫01');
   await page.getByPlaceholder('如：上海').fill('上海');
-  await page.getByLabel('主位置').selectOption('1');
+  await page.getByLabel('第一位置').selectOption('1');
 
   const saved = page.waitForResponse(
     (response) =>

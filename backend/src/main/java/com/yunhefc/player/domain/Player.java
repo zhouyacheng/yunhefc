@@ -27,7 +27,8 @@ public class Player {
     private Integer jersey;
     private PlayerType type;
     private Position position;
-    private String secondaryPositions;
+    private Position secondaryPosition;
+    private Position thirdPosition;
     private String region;
     private String avatarUrl;
     private BigDecimal skill;

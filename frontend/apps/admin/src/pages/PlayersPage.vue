@@ -12,6 +12,7 @@ import {
   avatarPlaceholder,
   compressAvatar,
   isDisplayableAvatarUrl,
+  normalizePlayerPositions,
   phoneError,
   playerApprovable,
   playerConvertible,
@@ -55,7 +56,8 @@ interface PlayerProfilePayload {
   jersey?: number;
   region: string;
   position: number;
-  secondaryPositions: number[];
+  secondaryPosition: number | null;
+  thirdPosition: number | null;
   skill: number;
   avatarUrl?: string;
 }
@@ -148,7 +150,8 @@ const editForm = reactive({
   jersey: null as number | null,
   region: '',
   position: 0,
-  secondaryPositions: [] as number[],
+  secondaryPosition: null as number | null,
+  thirdPosition: null as number | null,
   skill: 3,
 });
 const avatarInput = ref<HTMLInputElement | null>(null);
@@ -316,8 +319,15 @@ async function onAvatarChange(event: Event): Promise<void> {
 
 // ---------------------------------------------------------------- edit
 
-function withoutPrimary(positions: readonly number[], primary: number): number[] {
-  return positions.filter((position) => position !== primary);
+/** 保证第一/第二/第三位置互异且第三位置依赖第二位置。 */
+function normalizePositions(): void {
+  const positions = normalizePlayerPositions(
+    editForm.position,
+    editForm.secondaryPosition,
+    editForm.thirdPosition,
+  );
+  editForm.secondaryPosition = positions.secondary;
+  editForm.thirdPosition = positions.third;
 }
 
 function openEdit(row: PlayerAdmin): void {
@@ -332,17 +342,16 @@ function openEdit(row: PlayerAdmin): void {
   editForm.jersey = row.jersey ?? null;
   editForm.region = row.region ?? '';
   editForm.position = row.position;
-  editForm.secondaryPositions = withoutPrimary(row.secondaryPositions ?? [], row.position).slice(
-    0,
-    3,
-  );
+  editForm.secondaryPosition = row.secondaryPosition ?? null;
+  editForm.thirdPosition = row.thirdPosition ?? null;
+  normalizePositions();
   editForm.skill = row.skill;
   resetAvatarState(row);
   editDialog.visible = true;
 }
 
 function onPositionChange(): void {
-  editForm.secondaryPositions = withoutPrimary(editForm.secondaryPositions, editForm.position);
+  normalizePositions();
 }
 
 async function submitEdit(): Promise<void> {
@@ -370,7 +379,8 @@ async function submitEdit(): Promise<void> {
       name: editForm.name.trim(),
       region: editForm.region.trim(),
       position: editForm.position,
-      secondaryPositions: [...editForm.secondaryPositions].sort((a, b) => a - b),
+      secondaryPosition: editForm.secondaryPosition,
+      thirdPosition: editForm.thirdPosition,
       skill: editForm.skill,
     };
     if (editForm.jersey !== null) {
@@ -940,7 +950,7 @@ onUnmounted(() => {
         <el-form-item label="地区">
           <el-input v-model="editForm.region" maxlength="64" placeholder="如：上海" />
         </el-form-item>
-        <el-form-item label="主位置">
+        <el-form-item label="第一位置">
           <el-select v-model="editForm.position" @change="onPositionChange">
             <el-option
               v-for="code in POSITION_CODES"
@@ -950,18 +960,33 @@ onUnmounted(() => {
             />
           </el-select>
         </el-form-item>
-        <el-form-item label="副位置">
-          <el-checkbox-group v-model="editForm.secondaryPositions">
-            <el-checkbox
+        <el-form-item label="第二位置">
+          <el-select v-model="editForm.secondaryPosition" @change="normalizePositions">
+            <el-option label="无" :value="null" />
+            <el-option
               v-for="code in POSITION_CODES"
               :key="code"
+              :label="POSITION_TEXT[code]"
               :value="code"
-              :disabled="code === editForm.position"
-            >
-              {{ POSITION_TEXT[code] }}
-            </el-checkbox>
-          </el-checkbox-group>
-          <span class="muted small">最多 3 个，不含主位置</span>
+              :disabled="code === editForm.position || code === editForm.thirdPosition"
+            />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="第三位置">
+          <el-select
+            v-model="editForm.thirdPosition"
+            :disabled="editForm.secondaryPosition === null"
+          >
+            <el-option label="无" :value="null" />
+            <el-option
+              v-for="code in POSITION_CODES"
+              :key="code"
+              :label="POSITION_TEXT[code]"
+              :value="code"
+              :disabled="code === editForm.position || code === editForm.secondaryPosition"
+            />
+          </el-select>
+          <span class="muted small">第三位置需先选择第二位置，三者不可重复</span>
         </el-form-item>
         <el-form-item label="星级">
           <el-input-number

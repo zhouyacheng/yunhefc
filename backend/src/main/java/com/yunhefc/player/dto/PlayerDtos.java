@@ -8,7 +8,6 @@ import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.Getter;
 import lombok.Setter;
@@ -16,7 +15,6 @@ import lombok.Setter;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.LinkedHashSet;
-import java.util.List;
 import java.util.Set;
 
 public final class PlayerDtos {
@@ -45,8 +43,10 @@ public final class PlayerDtos {
             Integer jersey,
             Integer position,
             String positionLabel,
-            List<Integer> secondaryPositions,
-            List<String> secondaryPositionLabels,
+            Integer secondaryPosition,
+            String secondaryPositionLabel,
+            Integer thirdPosition,
+            String thirdPositionLabel,
             String region,
             String avatarUrl,
             BigDecimal skill,
@@ -80,7 +80,8 @@ public final class PlayerDtos {
             @Min(0) @Max(65535) Integer jersey,
             @Size(max = 64) String region,
             @Min(0) @Max(3) Integer position,
-            @Size(max = 3) List<@NotNull @Min(0) @Max(3) Integer> secondaryPositions,
+            PatchPosition secondaryPosition,
+            PatchPosition thirdPosition,
             @DecimalMin(value = "1.00", message = SKILL_MESSAGE)
             @DecimalMax(value = "5.00", message = SKILL_MESSAGE)
             BigDecimal skill,
@@ -95,8 +96,10 @@ public final class PlayerDtos {
             String typeLabel,
             Integer position,
             String positionLabel,
-            List<Integer> secondaryPositions,
-            List<String> secondaryPositionLabels,
+            Integer secondaryPosition,
+            String secondaryPositionLabel,
+            Integer thirdPosition,
+            String thirdPositionLabel,
             String region,
             String avatarUrl,
             BigDecimal skill) {
@@ -110,8 +113,10 @@ public final class PlayerDtos {
                     view.typeLabel(),
                     view.position(),
                     view.positionLabel(),
-                    view.secondaryPositions(),
-                    view.secondaryPositionLabels(),
+                    view.secondaryPosition(),
+                    view.secondaryPositionLabel(),
+                    view.thirdPosition(),
+                    view.thirdPositionLabel(),
                     view.region(),
                     view.avatarUrl(),
                     view.skill());
@@ -119,7 +124,7 @@ public final class PlayerDtos {
     }
 
     /**
-     * 自助资料仅允许姓名、地区、主副位置与头像；其余字段由 {@link JsonAnySetter} 收集后拒绝。
+     * 自助资料仅允许姓名、地区、第一/第二/第三位置与头像；其余字段由 {@link JsonAnySetter} 收集后拒绝。
      */
     @Getter
     @Setter
@@ -135,8 +140,9 @@ public final class PlayerDtos {
         @Max(3)
         private Integer position;
 
-        @Size(max = 3)
-        private List<@NotNull @Min(0) @Max(3) Integer> secondaryPositions;
+        private PatchPosition secondaryPosition;
+
+        private PatchPosition thirdPosition;
 
         @Size(max = 512)
         private String avatarUrl;

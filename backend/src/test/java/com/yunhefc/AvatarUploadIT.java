@@ -342,8 +342,8 @@ class AvatarUploadIT extends IntegrationTestSupport {
 
     private Long insertPlayer(Long userId, String name, int jersey) {
         jdbc.update("""
-                INSERT INTO player (team_id, user_id, name, jersey, type, position, secondary_positions, skill)
-                VALUES (1, ?, ?, ?, 1, 1, '[]', 3)
+                INSERT INTO player (team_id, user_id, name, jersey, type, position, skill)
+                VALUES (1, ?, ?, ?, 1, 1, 3)
                 """, userId, name, jersey);
         return jdbc.queryForObject("SELECT id FROM player WHERE user_id = ?", Long.class, userId);
     }

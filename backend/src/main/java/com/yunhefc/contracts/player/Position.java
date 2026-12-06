@@ -35,4 +35,16 @@ public enum Position implements CodedEnum {
         }
         throw new IllegalArgumentException("未知位置: " + code);
     }
+
+    public static Integer codeOrNull(Position position) {
+        return position == null ? null : position.code();
+    }
+
+    public static String labelOrNull(Position position) {
+        return position == null ? null : position.label();
+    }
+
+    public static String labelOf(Integer code) {
+        return code == null ? null : of(code).label();
+    }
 }

@@ -265,8 +265,8 @@ class LeaderboardIT extends IntegrationTestSupport {
     private Long insertPlayer(Long userId, String name, Integer jersey, int type, int position) {
         jdbc.update("""
                 INSERT INTO player (team_id, user_id, name, jersey, type, position,
-                    secondary_positions, region, skill)
-                VALUES (1, ?, ?, ?, ?, ?, '[]', '上海', 3.00)
+                    region, skill)
+                VALUES (1, ?, ?, ?, ?, ?, '上海', 3.00)
                 """, userId, name, jersey, type, position);
         return jdbc.queryForObject("SELECT id FROM player WHERE user_id = ?", Long.class, userId);
     }

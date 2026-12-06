@@ -247,8 +247,8 @@ class MessagingReliabilityIT extends IntegrationTestSupport {
         jdbc.update("INSERT INTO user_role (user_id, role_id) VALUES (?, ?)", userId, roleId);
         if (playerName != null) {
             jdbc.update("""
-                    INSERT INTO player (team_id, user_id, name, type, position, secondary_positions, skill)
-                    VALUES (1, ?, ?, 1, 2, '[]', 3)
+                    INSERT INTO player (team_id, user_id, name, type, position, skill)
+                    VALUES (1, ?, ?, 1, 2, 3)
                     """, userId, playerName);
         }
         MvcResult result = mockMvc.perform(post("/api/v1/b/auth/login")

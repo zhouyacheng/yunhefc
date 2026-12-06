@@ -592,8 +592,8 @@ class LineupBoardIT extends IntegrationTestSupport {
         Long userId = insertUser(phone, roleId(type == 1 ? "PLAYER" : "GUEST"));
         jdbc.update("""
                 INSERT INTO player (team_id, user_id, name, type, position, jersey,
-                    secondary_positions, skill)
-                VALUES (1, ?, ?, ?, ?, ?, '[]', 3)
+                    skill)
+                VALUES (1, ?, ?, ?, ?, ?, 3)
                 """, userId, name, type, position, jersey);
         return jdbc.queryForObject("SELECT id FROM player WHERE user_id = ?", Long.class, userId);
     }
@@ -608,8 +608,8 @@ class LineupBoardIT extends IntegrationTestSupport {
         insertUser(phone, roleId("ADMIN"));
         jdbc.update("""
                 INSERT INTO player (team_id, user_id, name, type, position, jersey,
-                    secondary_positions, skill)
-                VALUES (1, ?, ?, 1, 0, ?, '[]', 3)
+                    skill)
+                VALUES (1, ?, ?, 1, 0, ?, 3)
                 """, userId(phone), name, 300 + Integer.parseInt(phone.substring(phone.length() - 2)));
         jdbc.update("UPDATE app_user SET password_hash = ? WHERE phone = ?",
                 passwordEncoder.encode("Admin123!"), phone);

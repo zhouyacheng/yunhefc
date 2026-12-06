@@ -25,7 +25,10 @@ export interface PlayerView {
   typeLabel: string;
   position: number;
   positionLabel: string;
-  secondaryPositions?: number[];
+  secondaryPosition?: number | null;
+  secondaryPositionLabel?: string | null;
+  thirdPosition?: number | null;
+  thirdPositionLabel?: string | null;
   region?: string | null;
   skill: number;
   avatarUrl: string | null;
@@ -36,7 +39,8 @@ export interface PlayerProfileUpdate {
   name: string;
   region: string;
   position: number;
-  secondaryPositions: number[];
+  secondaryPosition: number | null;
+  thirdPosition: number | null;
   avatarUrl?: string;
 }
 
@@ -302,7 +306,10 @@ export interface PlayerPublic {
   jersey: number | null;
   position: number;
   positionLabel: string;
-  secondaryPositions?: number[];
+  secondaryPosition?: number | null;
+  secondaryPositionLabel?: string | null;
+  thirdPosition?: number | null;
+  thirdPositionLabel?: string | null;
   region?: string | null;
   avatarUrl?: string | null;
   skill: number;

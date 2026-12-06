@@ -81,31 +81,6 @@
   font-size: 28rpx;
 }
 
-.chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 16rpx;
-}
-
-.chip {
-  padding: 14rpx 28rpx;
-  color: var(--yh-slate-ink);
-  font-size: 26rpx;
-  background: var(--yh-surface);
-  border: 1rpx solid var(--yh-line);
-  border-radius: 999rpx;
-}
-
-.chip--active {
-  color: var(--yh-green-ink);
-  background: var(--yh-green-soft);
-  border-color: var(--yh-green-soft);
-}
-
-.chip--disabled {
-  opacity: 0.4;
-}
-
 .item--pressed {
   opacity: 0.75;
 }

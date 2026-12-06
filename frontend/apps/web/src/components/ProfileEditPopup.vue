@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { isApiError } from '@yunhefc/api-client';
 import type { Player, PlayerPublic } from '@yunhefc/shared';
-import { POSITION_TEXT } from '@yunhefc/shared';
+import { normalizePlayerPositions, POSITION_TEXT } from '@yunhefc/shared';
 import { Button, CellGroup, Field, Popup } from 'vant';
 import { onUnmounted, reactive, ref, watch } from 'vue';
 
@@ -28,7 +28,8 @@ interface PlayerSelfUpdate {
   name: string;
   region: string;
   position: number;
-  secondaryPositions: number[];
+  secondaryPosition: number | null;
+  thirdPosition: number | null;
   avatarUrl?: string;
 }
 
@@ -36,19 +37,13 @@ const props = defineProps<{ player: Player }>();
 const show = defineModel<boolean>('show', { required: true });
 const emit = defineEmits<{ saved: [player: Player] }>();
 
-const MAX_SECONDARY_POSITIONS = 3;
-
 const form = reactive({
   name: '',
   region: '',
   position: 0,
-  secondaryPositions: [] as number[],
+  secondaryPosition: null as number | null,
+  thirdPosition: null as number | null,
 });
-
-/** 副位置不能与主位置重复。 */
-function withoutPrimary(positions: readonly number[], primary: number): number[] {
-  return positions.filter((position) => position !== primary);
-}
 
 const fileInput = ref<HTMLInputElement | null>(null);
 const extraLoading = ref(false);
@@ -78,10 +73,9 @@ function resetState(): void {
   form.name = props.player.name;
   form.region = props.player.region ?? '';
   form.position = props.player.position;
-  form.secondaryPositions = withoutPrimary(
-    props.player.secondaryPositions ?? [],
-    props.player.position,
-  );
+  form.secondaryPosition = props.player.secondaryPosition ?? null;
+  form.thirdPosition = props.player.thirdPosition ?? null;
+  normalizePositions();
   avatarObjectKey.value = null;
   avatarPreview.value = isDisplayableAvatarUrl(props.player.avatarUrl)
     ? props.player.avatarUrl
@@ -98,7 +92,18 @@ function resetState(): void {
   saveError.value = '';
 }
 
-/** MeView.player 缺 region/secondaryPositions，打开时用 PLR-01 补齐本人资料。 */
+/** 保证第一/第二/第三位置互异且第三位置依赖第二位置。 */
+function normalizePositions(): void {
+  const positions = normalizePlayerPositions(
+    form.position,
+    form.secondaryPosition,
+    form.thirdPosition,
+  );
+  form.secondaryPosition = positions.secondary;
+  form.thirdPosition = positions.third;
+}
+
+/** MeView.player 缺 region/第二/第三位置，打开时用 PLR-01 补齐本人资料。 */
 async function loadExtra(): Promise<void> {
   extraLoading.value = true;
   extraWarning.value = '';
@@ -107,39 +112,28 @@ async function loadExtra(): Promise<void> {
     const view = await api.get<TeamPlayersView>('/team/players', { query: { all: true } });
     const self = view.items.find((item) => item.id === props.player.id);
     if (!self) {
-      extraWarning.value = '未能加载完整资料，请重新填写地区与副位置';
+      extraWarning.value = '未能加载完整资料，请重新填写地区与位置';
       form.region = '';
-      form.secondaryPositions = [];
+      form.secondaryPosition = null;
+      form.thirdPosition = null;
       return;
     }
     form.region = self.region ?? '';
-    form.secondaryPositions = withoutPrimary(self.secondaryPositions ?? [], form.position).slice(
-      0,
-      MAX_SECONDARY_POSITIONS,
-    );
+    form.secondaryPosition = self.secondaryPosition ?? null;
+    form.thirdPosition = self.thirdPosition ?? null;
+    normalizePositions();
   } catch (caught) {
     extraError.value = isApiError(caught) ? caught.message : '资料加载失败，请重试';
     form.region = '';
-    form.secondaryPositions = [];
+    form.secondaryPosition = null;
+    form.thirdPosition = null;
   } finally {
     extraLoading.value = false;
   }
 }
 
-function onPositionChange(): void {
-  form.secondaryPositions = withoutPrimary(form.secondaryPositions, form.position);
-}
-
-function toggleSecondary(position: number): void {
-  if (position === form.position) {
-    return;
-  }
-  const index = form.secondaryPositions.indexOf(position);
-  if (index >= 0) {
-    form.secondaryPositions.splice(index, 1);
-  } else if (form.secondaryPositions.length < MAX_SECONDARY_POSITIONS) {
-    form.secondaryPositions.push(position);
-  }
+function onPrimaryChange(): void {
+  normalizePositions();
 }
 
 function pickFile(): void {
@@ -226,7 +220,8 @@ async function save(): Promise<void> {
       // 空字符串表示清空地区；省略/null 会被后端视为未提供。
       region: form.region.trim(),
       position: form.position,
-      secondaryPositions: [...form.secondaryPositions].sort((a, b) => a - b),
+      secondaryPosition: form.secondaryPosition,
+      thirdPosition: form.thirdPosition,
     };
     if (avatarObjectKey.value) {
       payload.avatarUrl = avatarObjectKey.value;
@@ -316,7 +311,7 @@ onUnmounted(() => {
           />
         </CellGroup>
 
-        <p v-if="extraLoading" class="hint">正在补齐地区与副位置…</p>
+        <p v-if="extraLoading" class="hint">正在补齐地区与位置…</p>
         <p v-if="extraWarning" class="hint">{{ extraWarning }}</p>
         <p v-if="extraError" class="action-error">
           {{ extraError }}
@@ -324,29 +319,51 @@ onUnmounted(() => {
         </p>
 
         <label class="edit-field">
-          <span>主位置</span>
-          <select v-model.number="form.position" aria-label="主位置" @change="onPositionChange">
+          <span>第一位置</span>
+          <select v-model.number="form.position" aria-label="第一位置" @change="onPrimaryChange">
             <option v-for="(text, code) in POSITION_TEXT" :key="code" :value="Number(code)">
               {{ text }}
             </option>
           </select>
         </label>
 
-        <div class="edit-field edit-field--column">
-          <span>副位置（最多 3 个）</span>
-          <div class="position-options">
-            <label v-for="(text, code) in POSITION_TEXT" :key="code" class="position-option">
-              <input
-                type="checkbox"
-                :value="Number(code)"
-                :checked="form.secondaryPositions.includes(Number(code))"
-                :disabled="Number(code) === form.position"
-                @change="toggleSecondary(Number(code))"
-              />
+        <label class="edit-field">
+          <span>第二位置</span>
+          <select
+            v-model.number="form.secondaryPosition"
+            aria-label="第二位置"
+            @change="normalizePositions"
+          >
+            <option :value="null">无</option>
+            <option
+              v-for="(text, code) in POSITION_TEXT"
+              :key="code"
+              :value="Number(code)"
+              :disabled="Number(code) === form.position || Number(code) === form.thirdPosition"
+            >
               {{ text }}
-            </label>
-          </div>
-        </div>
+            </option>
+          </select>
+        </label>
+
+        <label class="edit-field">
+          <span>第三位置</span>
+          <select
+            v-model.number="form.thirdPosition"
+            aria-label="第三位置"
+            :disabled="form.secondaryPosition === null"
+          >
+            <option :value="null">无</option>
+            <option
+              v-for="(text, code) in POSITION_TEXT"
+              :key="code"
+              :value="Number(code)"
+              :disabled="Number(code) === form.position || Number(code) === form.secondaryPosition"
+            >
+              {{ text }}
+            </option>
+          </select>
+        </label>
 
         <p v-if="saveError" class="action-error">{{ saveError }}</p>
 
@@ -489,38 +506,16 @@ onUnmounted(() => {
   box-shadow: var(--yh-focus-shadow);
 }
 
-.edit-field--column {
-  flex-direction: column;
-  align-items: stretch;
-}
-
-.position-options {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 16px;
-}
-
-.position-option {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 14px;
+.edit-field select:disabled {
+  color: var(--yh-muted);
+  cursor: not-allowed;
+  opacity: 0.7;
 }
 
 @media (max-width: 760px) {
   .edit-field select {
     min-height: 44px;
     font-size: 16px;
-  }
-
-  .position-option {
-    min-height: 44px;
-    padding-right: 8px;
-  }
-
-  .position-option input {
-    width: 20px;
-    height: 20px;
   }
 }
 </style>

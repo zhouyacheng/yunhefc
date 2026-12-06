@@ -33,7 +33,6 @@ public class PlayerProfileApplicationService {
         player.setName(name);
         player.setType(type);
         player.setPosition(position);
-        player.setSecondaryPositions("[]");
         player.setSkill(new BigDecimal("3.00"));
         playerMapper.insert(player);
         return PlayerReadAdapter.toSnapshot(player);

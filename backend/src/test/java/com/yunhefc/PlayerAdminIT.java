@@ -67,8 +67,10 @@ class PlayerAdminIT extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.data.items[0].admin").value(false))
                 .andExpect(jsonPath("$.data.items[0].phoneMasked").value("139****0411"))
                 .andExpect(jsonPath("$.data.items[0].roles[0]").value("PLAYER"))
-                .andExpect(jsonPath("$.data.items[0].secondaryPositions[0]").value(1))
-                .andExpect(jsonPath("$.data.items[0].secondaryPositionLabels[1]").value("MIDFIELDER"))
+                .andExpect(jsonPath("$.data.items[0].secondaryPosition").value(1))
+                .andExpect(jsonPath("$.data.items[0].secondaryPositionLabel").value("DEFENDER"))
+                .andExpect(jsonPath("$.data.items[0].thirdPosition").value(2))
+                .andExpect(jsonPath("$.data.items[0].thirdPositionLabel").value("MIDFIELDER"))
                 .andExpect(jsonPath("$.data.items[0].avatarUrl").value("mock://oss/" + formalAvatarKey))
                 .andExpect(jsonPath("$.data.items[1].avatarUrl").value(nullValue()))
                 .andExpect(jsonPath("$.data.items[0].wechatBound").value(false))
@@ -297,7 +299,7 @@ class PlayerAdminIT extends IntegrationTestSupport {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"name":"M02编辑甲改","jersey":722,"region":"宁波","position":3,
-                                 "secondaryPositions":[1,2],"skill":4.25,"avatarUrl":"%s",
+                                 "secondaryPosition":1,"thirdPosition":2,"skill":4.25,"avatarUrl":"%s",
                                  "type":0,"userId":999999,"status":2}
                                 """.formatted(avatarKey)))
                 .andExpect(status().isOk())
@@ -308,8 +310,10 @@ class PlayerAdminIT extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.data.typeLabel").value("PLAYER"))
                 .andExpect(jsonPath("$.data.position").value(3))
                 .andExpect(jsonPath("$.data.positionLabel").value("FORWARD"))
-                .andExpect(jsonPath("$.data.secondaryPositions[0]").value(1))
-                .andExpect(jsonPath("$.data.secondaryPositionLabels[1]").value("MIDFIELDER"))
+                .andExpect(jsonPath("$.data.secondaryPosition").value(1))
+                .andExpect(jsonPath("$.data.secondaryPositionLabel").value("DEFENDER"))
+                .andExpect(jsonPath("$.data.thirdPosition").value(2))
+                .andExpect(jsonPath("$.data.thirdPositionLabel").value("MIDFIELDER"))
                 .andExpect(jsonPath("$.data.skill").value(4.25))
                 .andExpect(jsonPath("$.data.status").value(1))
                 .andExpect(jsonPath("$.data.statusLabel").value("ACTIVE"))
@@ -360,8 +364,8 @@ class PlayerAdminIT extends IntegrationTestSupport {
                         .content("{\"position\":1,\"region\":\"\",\"avatarUrl\":\"\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.position").value(1))
-                .andExpect(jsonPath("$.data.secondaryPositions[0]").value(2))
-                .andExpect(jsonPath("$.data.secondaryPositions.length()").value(1))
+                .andExpect(jsonPath("$.data.secondaryPosition").value(nullValue()))
+                .andExpect(jsonPath("$.data.thirdPosition").value(nullValue()))
                 .andExpect(jsonPath("$.data.region").value(nullValue()))
                 .andExpect(jsonPath("$.data.avatarUrl").value(nullValue()));
 
@@ -385,7 +389,7 @@ class PlayerAdminIT extends IntegrationTestSupport {
                         .cookie(admin)
                         .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"position\":3,\"secondaryPositions\":[3]}"))
+                        .content("{\"position\":3,\"secondaryPosition\":3}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value(40001));
 
@@ -393,7 +397,7 @@ class PlayerAdminIT extends IntegrationTestSupport {
                         .cookie(admin)
                         .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"secondaryPositions\":[1,1]}"))
+                        .content("{\"secondaryPosition\":2,\"thirdPosition\":2}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value(40001));
 
@@ -401,7 +405,15 @@ class PlayerAdminIT extends IntegrationTestSupport {
                         .cookie(admin)
                         .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"secondaryPositions\":[null]}"))
+                        .content("{\"thirdPosition\":2}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(40001));
+
+        mockMvc.perform(patch("/api/v1/b/players/" + guestPlayer)
+                        .cookie(admin)
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"secondaryPosition\":4}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value(40001));
 
@@ -543,6 +555,41 @@ class PlayerAdminIT extends IntegrationTestSupport {
                 .isEqualTo("M02转正乙");
     }
 
+    @Test
+    void explicitNullClearsPositionsAndOmittedFieldsArePreserved() throws Exception {
+        Cookie admin = adminLogin("13900000490");
+        Long playerRole = roleId("PLAYER");
+        Long userId = insertUser("13900000491", 1, playerRole);
+        Long playerId = insertPlayer(userId, "M02位置清空", 730, 1, 3, 3, "上海");
+
+        mockMvc.perform(patch("/api/v1/b/players/" + playerId)
+                        .cookie(admin)
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"secondaryPosition\":2,\"thirdPosition\":0}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.secondaryPosition").value(2))
+                .andExpect(jsonPath("$.data.thirdPosition").value(0));
+
+        mockMvc.perform(patch("/api/v1/b/players/" + playerId)
+                        .cookie(admin)
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"M02位置清空改\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.secondaryPosition").value(2))
+                .andExpect(jsonPath("$.data.thirdPosition").value(0));
+
+        mockMvc.perform(patch("/api/v1/b/players/" + playerId)
+                        .cookie(admin)
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"secondaryPosition\":null}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.secondaryPosition").value(nullValue()))
+                .andExpect(jsonPath("$.data.thirdPosition").value(nullValue()));
+    }
+
     private Long insertUser(String phone, int status, Long roleId) {
         jdbc.update("INSERT INTO app_user (phone, status) VALUES (?, ?)", phone, status);
         Long userId = jdbc.queryForObject("SELECT id FROM app_user WHERE phone = ?", Long.class, phone);
@@ -553,17 +600,13 @@ class PlayerAdminIT extends IntegrationTestSupport {
 
     private Long insertPlayer(Long userId, String name, Integer jersey, int type, int position,
                               double skill, String region) {
-        String secondary = switch (position) {
-            case 0 -> "[1,2]";
-            case 1 -> "[2,3]";
-            case 2 -> "[1,3]";
-            default -> "[1,2]";
-        };
+        int secondary = PlayerPositionFixtures.secondaryFor(position);
+        int third = PlayerPositionFixtures.thirdFor(position);
         jdbc.update("""
                 INSERT INTO player (team_id, user_id, name, jersey, type, position,
-                    secondary_positions, region, skill)
-                VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?)
-                """, userId, name, jersey, type, position, secondary, region, skill);
+                    secondary_position, third_position, region, skill)
+                VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """, userId, name, jersey, type, position, secondary, third, region, skill);
         return jdbc.queryForObject("SELECT id FROM player WHERE user_id = ?", Long.class, userId);
     }
 

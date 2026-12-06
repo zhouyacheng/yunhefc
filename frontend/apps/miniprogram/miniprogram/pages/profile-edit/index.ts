@@ -3,18 +3,33 @@ import { listTeamPlayers, saveMyPlayer, uploadAvatar } from '../../utils/api-cli
 import { errorMessage } from '../../utils/api-errors';
 import { avatarInitial, avatarSrc } from '../../utils/avatar';
 import {
-  buildOptions,
-  MAX_SECONDARY,
+  normalizePositions,
+  optionIndexOf,
+  optionalPositionOptions,
   POSITION_CODES,
   POSITION_LABELS,
   validateAvatar,
+  validatePositions,
   validateProfile,
-  withoutPrimary,
 } from '../../utils/profile-edit';
 import { getPlayer, getUser, setPlayer } from '../../utils/session';
 
 interface ValueEvent {
   detail: { value: string };
+}
+
+function pickerState(primary: number, secondary: number | null, third: number | null) {
+  const normalized = normalizePositions(primary, secondary, third);
+  const secondaryOptions = optionalPositionOptions([primary, normalized.third]);
+  const thirdOptions = optionalPositionOptions([primary, normalized.secondary]);
+  return {
+    secondaryPosition: normalized.secondary,
+    thirdPosition: normalized.third,
+    secondaryOptions,
+    secondaryIndex: optionIndexOf(secondaryOptions, normalized.secondary),
+    thirdOptions,
+    thirdIndex: optionIndexOf(thirdOptions, normalized.third),
+  };
 }
 
 Page({
@@ -26,7 +41,12 @@ Page({
     position: 0,
     positionIndex: 0,
     positionLabels: POSITION_LABELS,
-    secondaryOptions: buildOptions(0, []),
+    secondaryPosition: null as number | null,
+    thirdPosition: null as number | null,
+    secondaryOptions: optionalPositionOptions([0]),
+    secondaryIndex: 0,
+    thirdOptions: optionalPositionOptions([0]),
+    thirdIndex: 0,
     avatarPreview: '',
     avatarObjectKey: '',
     uploading: false,
@@ -65,9 +85,10 @@ Page({
       region: player.region ?? '',
       position: player.position,
       positionIndex: Math.max(0, POSITION_CODES.indexOf(player.position)),
-      secondaryOptions: buildOptions(
+      ...pickerState(
         player.position,
-        withoutPrimary(player.secondaryPositions ?? [], player.position),
+        player.secondaryPosition ?? null,
+        player.thirdPosition ?? null,
       ),
       avatarPreview: avatarSrc(player.avatarUrl) ?? '',
       warning: '',
@@ -79,7 +100,7 @@ Page({
       await this.fetchFullProfile(player);
     } catch (error) {
       this.setData({
-        warning: '资料加载失败，请重新填写地区与副位置',
+        warning: '资料加载失败，请重新填写地区与位置',
         profileError: errorMessage(error, '资料加载失败，请重试'),
       });
     } finally {
@@ -91,16 +112,12 @@ Page({
     const players = await listTeamPlayers({ all: true });
     const self = players.find((item) => item.id === player.id);
     if (!self) {
-      this.setData({ warning: '未能加载完整资料，请重新填写地区与副位置' });
+      this.setData({ warning: '未能加载完整资料，请重新填写地区与位置' });
       return;
     }
-    const secondary = withoutPrimary(self.secondaryPositions ?? [], player.position).slice(
-      0,
-      MAX_SECONDARY,
-    );
     this.setData({
       region: self.region ?? '',
-      secondaryOptions: buildOptions(player.position, secondary),
+      ...pickerState(player.position, self.secondaryPosition ?? null, self.thirdPosition ?? null),
       warning: '',
     });
   },
@@ -115,7 +132,7 @@ Page({
       await this.fetchFullProfile(player);
     } catch (error) {
       this.setData({
-        warning: '资料加载失败，请重新填写地区与副位置',
+        warning: '资料加载失败，请重新填写地区与位置',
         profileError: errorMessage(error, '资料加载失败，请重试'),
       });
     } finally {
@@ -134,33 +151,23 @@ Page({
 
   onPositionChange(event: ValueEvent) {
     const position = POSITION_CODES[Number(event.detail.value)] ?? 0;
-    const selected = this.data.secondaryOptions
-      .filter((option) => option.checked && option.code !== position)
-      .map((option) => option.code);
     this.setData({
       position,
       positionIndex: Number(event.detail.value),
-      secondaryOptions: buildOptions(position, selected),
+      ...pickerState(position, this.data.secondaryPosition, this.data.thirdPosition),
     });
   },
 
-  toggleSecondary(event: WechatMiniprogram.BaseEvent) {
-    const code = Number(event.currentTarget.dataset.code);
-    const option = this.data.secondaryOptions.find((item) => item.code === code);
-    if (!option || option.disabled) {
-      return;
-    }
-    const selected = this.data.secondaryOptions
-      .filter((item) => item.checked)
-      .map((item) => item.code);
-    const next = selected.includes(code)
-      ? selected.filter((item) => item !== code)
-      : [...selected, code];
-    if (next.length > MAX_SECONDARY) {
-      wx.showToast({ title: `副位置最多 ${MAX_SECONDARY} 个`, icon: 'none' });
-      return;
-    }
-    this.setData({ secondaryOptions: buildOptions(this.data.position, next) });
+  onSecondaryChange(event: ValueEvent) {
+    const option = this.data.secondaryOptions[Number(event.detail.value)];
+    const secondary = option ? option.code : null;
+    this.setData(pickerState(this.data.position, secondary, this.data.thirdPosition));
+  },
+
+  onThirdChange(event: ValueEvent) {
+    const option = this.data.thirdOptions[Number(event.detail.value)];
+    const third = option ? option.code : null;
+    this.setData(pickerState(this.data.position, this.data.secondaryPosition, third));
   },
 
   chooseAvatar() {
@@ -221,10 +228,15 @@ Page({
       return;
     }
 
-    const secondaryPositions = this.data.secondaryOptions
-      .filter((option) => option.checked)
-      .map((option) => option.code)
-      .sort((a, b) => a - b);
+    const positionsInvalid = validatePositions(
+      this.data.position,
+      this.data.secondaryPosition,
+      this.data.thirdPosition,
+    );
+    if (positionsInvalid) {
+      this.setData({ error: positionsInvalid });
+      return;
+    }
 
     this.setData({ saving: true, error: '' });
     try {
@@ -232,7 +244,8 @@ Page({
         name,
         region,
         position: this.data.position,
-        secondaryPositions,
+        secondaryPosition: this.data.secondaryPosition,
+        thirdPosition: this.data.thirdPosition,
       };
       if (this.data.avatarObjectKey) {
         payload.avatarUrl = this.data.avatarObjectKey;

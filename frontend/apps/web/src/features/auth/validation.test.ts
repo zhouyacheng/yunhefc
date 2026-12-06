@@ -67,7 +67,7 @@ describe('name and position validation', () => {
       expect(validatePosition(value)).toBeUndefined();
     }
     for (const value of [undefined, null, 4, -1]) {
-      expect(validatePosition(value)).toBe('请选择主位置');
+      expect(validatePosition(value)).toBe('请选择第一位置');
     }
   });
 });

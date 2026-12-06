@@ -3,8 +3,6 @@ package com.yunhefc.player.application;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.yunhefc.audit.application.AuditRecorder;
 import com.yunhefc.common.api.PageQuery;
 import com.yunhefc.common.api.PageResponse;
@@ -19,7 +17,7 @@ import com.yunhefc.infra.storage.AvatarUrlSigner;
 import com.yunhefc.infra.storage.ImageStore;
 import com.yunhefc.player.domain.AvatarObjectKey;
 import com.yunhefc.player.domain.Player;
-import com.yunhefc.player.domain.SecondaryPositions;
+import com.yunhefc.player.domain.PlayerPositions;
 import com.yunhefc.player.dto.PlayerDtos.PlayerAdminQuery;
 import com.yunhefc.player.dto.PlayerDtos.PlayerAdminView;
 import com.yunhefc.player.dto.PlayerDtos.PlayerUpdateRequest;
@@ -32,7 +30,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -51,7 +48,6 @@ public class PlayerAdminApplicationService {
     private final PlayerMapper playerMapper;
     private final UserAccountReadPort userAccountReadPort;
     private final AuditRecorder auditRecorder;
-    private final ObjectMapper objectMapper;
     private final AvatarUrlSigner avatarUrlSigner;
 
     @Transactional(readOnly = true)
@@ -124,27 +120,30 @@ public class PlayerAdminApplicationService {
                 ? AvatarObjectKey.normalize(request.avatarUrl(), PlayerAdminApplicationService::issuedAvatarKey)
                 : null;
         Position newPosition = position(request.position());
-        int effectivePosition = newPosition == null ? player.getPosition().code() : newPosition.code();
+        Position effectivePosition = newPosition == null ? player.getPosition() : newPosition;
         validateJersey(request.jersey());
         validateSkill(request.skill());
 
-        boolean secondaryProvided = request.secondaryPositions() != null;
-        List<Integer> secondary = null;
-        if (secondaryProvided) {
-            secondary = validateSecondary(request.secondaryPositions(), effectivePosition);
-        } else if (newPosition != null) {
-            List<Integer> existing = SecondaryPositions.parse(objectMapper, player.getSecondaryPositions());
-            if (existing.contains(effectivePosition)) {
-                secondary = existing.stream().filter(code -> code != effectivePosition).toList();
-            }
-        }
+        PlayerPositions.OptionalPosition secondary = request.secondaryPosition() == null
+                ? PlayerPositions.OptionalPosition.absent()
+                : PlayerPositions.OptionalPosition.of(
+                        parsePosition(request.secondaryPosition().value(), "第二位置"));
+        PlayerPositions.OptionalPosition third = request.thirdPosition() == null
+                ? PlayerPositions.OptionalPosition.absent()
+                : PlayerPositions.OptionalPosition.of(
+                        parsePosition(request.thirdPosition().value(), "第三位置"));
+        boolean positionsTouched = newPosition != null || secondary.provided() || third.provided();
+        PlayerPositions.Resolved positions = positionsTouched
+                ? PlayerPositions.resolve(effectivePosition, secondary, third,
+                        player.getSecondaryPosition(), player.getThirdPosition())
+                : new PlayerPositions.Resolved(player.getSecondaryPosition(), player.getThirdPosition());
 
         if (request.jersey() != null && player.getType() == PlayerType.PLAYER) {
             requireJerseyAvailable(teamId, playerId, request.jersey());
         }
 
         boolean anyChange = name != null || request.jersey() != null || regionProvided || newPosition != null
-                || secondaryProvided || request.skill() != null || avatarProvided;
+                || positionsTouched || request.skill() != null || avatarProvided;
         if (!anyChange) {
             return toView(player, userAccountReadPort.find(player.getUserId()).orElse(null));
         }
@@ -155,8 +154,8 @@ public class PlayerAdminApplicationService {
                 .set(name != null, Player::getName, name)
                 .set(request.jersey() != null, Player::getJersey, request.jersey())
                 .set(newPosition != null, Player::getPosition, newPosition)
-                .set(secondaryProvided || secondary != null, Player::getSecondaryPositions,
-                        secondary == null ? null : toJson(secondary))
+                .set(positionsTouched, Player::getSecondaryPosition, positions.secondary())
+                .set(positionsTouched, Player::getThirdPosition, positions.third())
                 .set(regionProvided, Player::getRegion, region)
                 .set(avatarProvided, Player::getAvatarUrl, avatarUrl)
                 .set(request.skill() != null, Player::getSkill, request.skill());
@@ -201,15 +200,18 @@ public class PlayerAdminApplicationService {
     }
 
     private PlayerAdminView toView(Player player, UserAccountSnapshot account) {
-        List<Integer> secondary = SecondaryPositions.parse(objectMapper, player.getSecondaryPositions());
+        Position secondary = player.getSecondaryPosition();
+        Position third = player.getThirdPosition();
         return new PlayerAdminView(
                 player.getId(),
                 player.getName(),
                 player.getJersey(),
                 player.getPosition().code(),
                 player.getPosition().label(),
-                secondary,
-                secondary.stream().map(code -> Position.of(code).label()).toList(),
+                Position.codeOrNull(secondary),
+                Position.labelOrNull(secondary),
+                Position.codeOrNull(third),
+                Position.labelOrNull(third),
                 player.getRegion(),
                 avatarUrlSigner.sign(player.getAvatarUrl()),
                 player.getSkill(),
@@ -231,35 +233,22 @@ public class PlayerAdminApplicationService {
         values.put("jersey", player.getJersey());
         values.put("type", player.getType().code());
         values.put("position", player.getPosition().code());
-        values.put("secondaryPositions", SecondaryPositions.parse(objectMapper, player.getSecondaryPositions()));
+        values.put("secondaryPosition", Position.codeOrNull(player.getSecondaryPosition()));
+        values.put("thirdPosition", Position.codeOrNull(player.getThirdPosition()));
         values.put("region", player.getRegion());
         values.put("avatarUrl", player.getAvatarUrl());
         values.put("skill", player.getSkill());
         return values;
     }
 
-    private List<Integer> validateSecondary(List<Integer> positions, int primary) {
-        for (Integer code : positions) {
-            if (code == null || code < 0 || code > 3) {
-                throw new BusinessException(ErrorCode.VALIDATION_FAILED, "副位置必须为 0–3");
-            }
+    private static Position parsePosition(Integer code, String field) {
+        if (code == null) {
+            return null;
         }
-        Set<Integer> unique = new LinkedHashSet<>(positions);
-        if (unique.size() != positions.size()) {
-            throw new BusinessException(ErrorCode.VALIDATION_FAILED, "副位置不能重复");
+        if (code < 0 || code > 3) {
+            throw new BusinessException(ErrorCode.VALIDATION_FAILED, field + "必须为 0–3");
         }
-        if (unique.contains(primary)) {
-            throw new BusinessException(ErrorCode.VALIDATION_FAILED, "副位置不能包含主位置");
-        }
-        return List.copyOf(unique);
-    }
-
-    private String toJson(List<Integer> positions) {
-        try {
-            return objectMapper.writeValueAsString(positions);
-        } catch (JsonProcessingException ex) {
-            throw new BusinessException(ErrorCode.INTERNAL_ERROR, "副位置数据格式错误");
-        }
+        return Position.of(code);
     }
 
     /**

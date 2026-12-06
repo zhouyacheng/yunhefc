@@ -267,8 +267,8 @@ class FormationTemplateIT extends IntegrationTestSupport {
         insertUser(phone, roleId("ADMIN"));
         jdbc.update("""
                 INSERT INTO player (team_id, user_id, name, type, position, jersey,
-                    secondary_positions, skill)
-                VALUES (1, ?, ?, 1, 0, ?, '[]', 3)
+                    skill)
+                VALUES (1, ?, ?, 1, 0, ?, 3)
                 """, userId(phone), name, 300 + Integer.parseInt(phone.substring(phone.length() - 2)));
         jdbc.update("UPDATE app_user SET password_hash = ? WHERE phone = ?",
                 passwordEncoder.encode("Admin123!"), phone);

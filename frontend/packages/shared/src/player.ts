@@ -138,12 +138,35 @@ export function playerDisableable(player: { status: number | null }): boolean {
   return player.status === USER_STATUS.ACTIVE;
 }
 
+export interface PlayerPositions {
+  secondary: number | null;
+  third: number | null;
+}
+
+/** 保证第一/第二/第三位置互异且第三位置依赖第二位置。 */
+export function normalizePlayerPositions(
+  primary: number,
+  secondary: number | null,
+  third: number | null,
+): PlayerPositions {
+  const nextSecondary = secondary === primary ? null : secondary;
+  let nextThird = third;
+  if (
+    nextThird !== null &&
+    (nextSecondary === null || nextThird === primary || nextThird === nextSecondary)
+  ) {
+    nextThird = null;
+  }
+  return { secondary: nextSecondary, third: nextThird };
+}
+
 export interface PlayerProfileInput {
   name: string;
   jersey: number | null;
   region: string;
   position: number;
-  secondaryPositions: readonly number[];
+  secondaryPosition: number | null;
+  thirdPosition: number | null;
   skill: number;
 }
 
@@ -166,19 +189,27 @@ export function playerProfileError(input: PlayerProfileInput): string | null {
     return '地区最多 64 个字符';
   }
   if (![0, 1, 2, 3].includes(input.position)) {
-    return '请选择主位置';
+    return '请选择第一位置';
   }
-  if (input.secondaryPositions.length > 3) {
-    return '副位置最多 3 个';
+  if (input.secondaryPosition !== null && ![0, 1, 2, 3].includes(input.secondaryPosition)) {
+    return '第二位置必须为 0–3';
   }
-  if (input.secondaryPositions.some((code) => ![0, 1, 2, 3].includes(code))) {
-    return '副位置必须为 0–3';
+  if (input.thirdPosition !== null && ![0, 1, 2, 3].includes(input.thirdPosition)) {
+    return '第三位置必须为 0–3';
   }
-  if (new Set(input.secondaryPositions).size !== input.secondaryPositions.length) {
-    return '副位置不能重复';
+  if (input.secondaryPosition !== null && input.secondaryPosition === input.position) {
+    return '第二位置不能与第一位置相同';
   }
-  if (input.secondaryPositions.includes(input.position)) {
-    return '副位置不能包含主位置';
+  if (input.thirdPosition !== null) {
+    if (input.secondaryPosition === null) {
+      return '设置第三位置前请先设置第二位置';
+    }
+    if (input.thirdPosition === input.position) {
+      return '第三位置不能与第一位置相同';
+    }
+    if (input.thirdPosition === input.secondaryPosition) {
+      return '第三位置不能与第二位置相同';
+    }
   }
   if (
     !Number.isFinite(input.skill) ||

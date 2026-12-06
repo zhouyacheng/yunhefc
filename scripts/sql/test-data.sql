@@ -58,30 +58,30 @@ ON DUPLICATE KEY UPDATE
 
 -- 球员档案：正式球员号码 21-35 唯一，外挂 36-40 不参与正式唯一约束
 INSERT IGNORE INTO player
-  (id, team_id, user_id, name, jersey, type, position, secondary_positions, region, avatar_url, skill)
+  (id, team_id, user_id, name, jersey, type, position, secondary_position, third_position, region, avatar_url, skill)
 VALUES
-  (1001, @team_id, 1001, '测试门将01', 21, 1, 0, '[]', '上海', NULL, 4),
-  (1002, @team_id, 1002, '测试后卫01', 22, 1, 1, '[2]', '上海', NULL, 4.25),
-  (1003, @team_id, 1003, '测试后卫02', 23, 1, 1, '[]', '苏州', NULL, 3),
-  (1004, @team_id, 1004, '测试后卫03', 24, 1, 1, '[]', '上海', NULL, 3),
-  (1005, @team_id, 1005, '测试后卫04', 25, 1, 1, '[]', '南通', NULL, 4.50),
-  (1006, @team_id, 1006, '测试中场01', 26, 1, 2, '[3]', '上海', NULL, 4),
-  (1007, @team_id, 1007, '测试中场02', 27, 1, 2, '[]', '上海', NULL, 3),
-  (1008, @team_id, 1008, '测试中场03', 28, 1, 2, '[1]', '杭州', NULL, 4),
-  (1009, @team_id, 1009, '测试中场04', 29, 1, 2, '[]', '上海', NULL, 3),
-  (1010, @team_id, 1010, '测试中场05', 30, 1, 2, '[]', '嘉兴', NULL, 3),
-  (1011, @team_id, 1011, '测试前锋01', 31, 1, 3, '[2]', '上海', NULL, 5),
-  (1012, @team_id, 1012, '测试前锋02', 32, 1, 3, '[]', '昆山', NULL, 4.99),
-  (1013, @team_id, 1013, '测试前锋03', 33, 1, 3, '[]', '上海', NULL, 3),
-  (1014, @team_id, 1014, '测试前锋04', 34, 1, 3, '[]', '宁波', NULL, 3),
-  (1015, @team_id, 1015, '测试中场06', 35, 1, 2, '[1]', '上海', NULL, 2),
-  (1016, @team_id, 1016, '测试外挂01', 36, 0, 3, '[]', '上海', NULL, 3),
-  (1017, @team_id, 1017, '测试外挂02', 37, 0, 2, '[]', '苏州', NULL, 3),
-  (1018, @team_id, 1018, '测试外挂03', 38, 0, 1, '[]', '上海', NULL, 2),
-  (1019, @team_id, 1019, '测试外挂04', 39, 0, 0, '[]', '上海', NULL, 3),
-  (1020, @team_id, 1020, '测试外挂05', 40, 0, 2, '[]', '南通', NULL, 2),
-  (1022, @team_id, 1022, '测试管理员02', 47, 1, 0, '[]', '上海', NULL, 4),
-  (1023, @team_id, 1023, '测试只读球员', 48, 1, 1, '[]', '上海', NULL, 3);
+  (1001, @team_id, 1001, '测试门将01', 21, 1, 0, NULL, NULL, '上海', NULL, 4),
+  (1002, @team_id, 1002, '测试后卫01', 22, 1, 1, 2, 3, '上海', NULL, 4.25),
+  (1003, @team_id, 1003, '测试后卫02', 23, 1, 1, NULL, NULL, '苏州', NULL, 3),
+  (1004, @team_id, 1004, '测试后卫03', 24, 1, 1, NULL, NULL, '上海', NULL, 3),
+  (1005, @team_id, 1005, '测试后卫04', 25, 1, 1, NULL, NULL, '南通', NULL, 4.50),
+  (1006, @team_id, 1006, '测试中场01', 26, 1, 2, 3, 1, '上海', NULL, 4),
+  (1007, @team_id, 1007, '测试中场02', 27, 1, 2, NULL, NULL, '上海', NULL, 3),
+  (1008, @team_id, 1008, '测试中场03', 28, 1, 2, 1, 3, '杭州', NULL, 4),
+  (1009, @team_id, 1009, '测试中场04', 29, 1, 2, NULL, NULL, '上海', NULL, 3),
+  (1010, @team_id, 1010, '测试中场05', 30, 1, 2, NULL, NULL, '嘉兴', NULL, 3),
+  (1011, @team_id, 1011, '测试前锋01', 31, 1, 3, 2, 1, '上海', NULL, 5),
+  (1012, @team_id, 1012, '测试前锋02', 32, 1, 3, NULL, NULL, '昆山', NULL, 4.99),
+  (1013, @team_id, 1013, '测试前锋03', 33, 1, 3, NULL, NULL, '上海', NULL, 3),
+  (1014, @team_id, 1014, '测试前锋04', 34, 1, 3, NULL, NULL, '宁波', NULL, 3),
+  (1015, @team_id, 1015, '测试中场06', 35, 1, 2, 1, 3, '上海', NULL, 2),
+  (1016, @team_id, 1016, '测试外挂01', 36, 0, 3, NULL, NULL, '上海', NULL, 3),
+  (1017, @team_id, 1017, '测试外挂02', 37, 0, 2, NULL, NULL, '苏州', NULL, 3),
+  (1018, @team_id, 1018, '测试外挂03', 38, 0, 1, NULL, NULL, '上海', NULL, 2),
+  (1019, @team_id, 1019, '测试外挂04', 39, 0, 0, NULL, NULL, '上海', NULL, 3),
+  (1020, @team_id, 1020, '测试外挂05', 40, 0, 2, NULL, NULL, '南通', NULL, 2),
+  (1022, @team_id, 1022, '测试管理员02', 47, 1, 0, NULL, NULL, '上海', NULL, 4),
+  (1023, @team_id, 1023, '测试只读球员', 48, 1, 1, NULL, NULL, '上海', NULL, 3);
 
 -- 用户角色：正式 -> PLAYER，外挂 -> GUEST；1001 叠加 ADMIN，用于后台审核/管理联调
 INSERT IGNORE INTO user_role (user_id, role_id)
@@ -345,12 +345,12 @@ ON DUPLICATE KEY UPDATE
   status = 0, is_deleted = 0;
 
 INSERT INTO player
-  (id, team_id, user_id, name, jersey, type, position, secondary_positions, region,
+  (id, team_id, user_id, name, jersey, type, position, secondary_position, third_position, region,
    avatar_url, skill)
-VALUES (1021, @team_id, 1021, '测试待审核01', NULL, 0, 2, '[]', '上海', NULL, 3)
+VALUES (1021, @team_id, 1021, '测试待审核01', NULL, 0, 2, NULL, NULL, '上海', NULL, 3)
 ON DUPLICATE KEY UPDATE
   name = VALUES(name), jersey = VALUES(jersey), type = 0, position = 2,
-  secondary_positions = '[]', region = '上海', avatar_url = NULL, skill = 3.00, is_deleted = 0;
+  secondary_position = NULL, third_position = NULL, region = '上海', avatar_url = NULL, skill = 3.00, is_deleted = 0;
 
 DELETE FROM user_role WHERE user_id = 1021 AND role_id <> @guest_role_id;
 INSERT INTO user_role (user_id, role_id, is_deleted)
@@ -370,15 +370,15 @@ VALUES
   (1035, '13910000035', NULL, NULL, 1);
 
 INSERT IGNORE INTO player
-  (id, team_id, user_id, name, jersey, type, position, secondary_positions, region,
+  (id, team_id, user_id, name, jersey, type, position, secondary_position, third_position, region,
    avatar_url, skill)
 VALUES
-  (1030, @team_id, 1030, '测试中场07', 41, 1, 2, '[]', '上海', NULL, 3),
-  (1031, @team_id, 1031, '测试中场08', 42, 1, 2, '[]', '苏州', NULL, 3),
-  (1032, @team_id, 1032, '测试中场09', 43, 1, 2, '[]', '上海', NULL, 4),
-  (1033, @team_id, 1033, '测试中场10', 44, 1, 2, '[]', '杭州', NULL, 3),
-  (1034, @team_id, 1034, '测试中场11', 45, 1, 2, '[]', '上海', NULL, 3),
-  (1035, @team_id, 1035, '测试中场12', 46, 1, 2, '[]', '南通', NULL, 4);
+  (1030, @team_id, 1030, '测试中场07', 41, 1, 2, NULL, NULL, '上海', NULL, 3),
+  (1031, @team_id, 1031, '测试中场08', 42, 1, 2, NULL, NULL, '苏州', NULL, 3),
+  (1032, @team_id, 1032, '测试中场09', 43, 1, 2, NULL, NULL, '上海', NULL, 4),
+  (1033, @team_id, 1033, '测试中场10', 44, 1, 2, NULL, NULL, '杭州', NULL, 3),
+  (1034, @team_id, 1034, '测试中场11', 45, 1, 2, NULL, NULL, '上海', NULL, 3),
+  (1035, @team_id, 1035, '测试中场12', 46, 1, 2, NULL, NULL, '南通', NULL, 4);
 
 INSERT IGNORE INTO user_role (user_id, role_id)
 SELECT id, @player_role_id FROM app_user WHERE id BETWEEN 1030 AND 1035;
@@ -559,29 +559,29 @@ VALUES
   (1059, '13910000059', NULL, NULL, 1);
 
 INSERT IGNORE INTO player
-  (id, team_id, user_id, name, jersey, type, position, secondary_positions, region,
+  (id, team_id, user_id, name, jersey, type, position, secondary_position, third_position, region,
    avatar_url, skill)
 VALUES
-  (1040, @team_id, 1040, '测试正式球员01', 49, 1, 0, '[]', '上海', NULL, 3.00),
-  (1041, @team_id, 1041, '测试正式球员02', 50, 1, 0, '[]', '苏州', NULL, 2.50),
-  (1042, @team_id, 1042, '测试正式球员03', 51, 1, 1, '[]', '杭州', NULL, 3.25),
-  (1043, @team_id, 1043, '测试正式球员04', 52, 1, 1, '[]', '南通', NULL, 3.00),
-  (1044, @team_id, 1044, '测试正式球员05', 53, 1, 1, '[]', '嘉兴', NULL, 4.00),
-  (1045, @team_id, 1045, '测试正式球员06', 54, 1, 1, '[]', '上海', NULL, 3.50),
-  (1046, @team_id, 1046, '测试正式球员07', 55, 1, 1, '[]', '苏州', NULL, 2.75),
-  (1047, @team_id, 1047, '测试正式球员08', 56, 1, 1, '[]', '杭州', NULL, 3.25),
-  (1048, @team_id, 1048, '测试正式球员09', 57, 1, 2, '[]', '南通', NULL, 4.25),
-  (1049, @team_id, 1049, '测试正式球员10', 58, 1, 2, '[]', '嘉兴', NULL, 3.00),
-  (1050, @team_id, 1050, '测试正式球员11', 59, 1, 2, '[]', '上海', NULL, 3.75),
-  (1051, @team_id, 1051, '测试正式球员12', 60, 1, 2, '[]', '苏州', NULL, 3.50),
-  (1052, @team_id, 1052, '测试正式球员13', 61, 1, 2, '[]', '杭州', NULL, 2.50),
-  (1053, @team_id, 1053, '测试正式球员14', 62, 1, 2, '[]', '南通', NULL, 4.00),
-  (1054, @team_id, 1054, '测试正式球员15', 63, 1, 2, '[]', '嘉兴', NULL, 3.25),
-  (1055, @team_id, 1055, '测试正式球员16', 64, 1, 3, '[]', '上海', NULL, 4.50),
-  (1056, @team_id, 1056, '测试正式球员17', 65, 1, 3, '[]', '苏州', NULL, 3.75),
-  (1057, @team_id, 1057, '测试正式球员18', 66, 1, 3, '[]', '杭州', NULL, 3.00),
-  (1058, @team_id, 1058, '测试正式球员19', 67, 1, 3, '[]', '南通', NULL, 2.75),
-  (1059, @team_id, 1059, '测试正式球员20', 68, 1, 3, '[]', '嘉兴', NULL, 4.25);
+  (1040, @team_id, 1040, '测试正式球员01', 49, 1, 0, NULL, NULL, '上海', NULL, 3.00),
+  (1041, @team_id, 1041, '测试正式球员02', 50, 1, 0, NULL, NULL, '苏州', NULL, 2.50),
+  (1042, @team_id, 1042, '测试正式球员03', 51, 1, 1, NULL, NULL, '杭州', NULL, 3.25),
+  (1043, @team_id, 1043, '测试正式球员04', 52, 1, 1, NULL, NULL, '南通', NULL, 3.00),
+  (1044, @team_id, 1044, '测试正式球员05', 53, 1, 1, NULL, NULL, '嘉兴', NULL, 4.00),
+  (1045, @team_id, 1045, '测试正式球员06', 54, 1, 1, NULL, NULL, '上海', NULL, 3.50),
+  (1046, @team_id, 1046, '测试正式球员07', 55, 1, 1, NULL, NULL, '苏州', NULL, 2.75),
+  (1047, @team_id, 1047, '测试正式球员08', 56, 1, 1, NULL, NULL, '杭州', NULL, 3.25),
+  (1048, @team_id, 1048, '测试正式球员09', 57, 1, 2, NULL, NULL, '南通', NULL, 4.25),
+  (1049, @team_id, 1049, '测试正式球员10', 58, 1, 2, NULL, NULL, '嘉兴', NULL, 3.00),
+  (1050, @team_id, 1050, '测试正式球员11', 59, 1, 2, NULL, NULL, '上海', NULL, 3.75),
+  (1051, @team_id, 1051, '测试正式球员12', 60, 1, 2, NULL, NULL, '苏州', NULL, 3.50),
+  (1052, @team_id, 1052, '测试正式球员13', 61, 1, 2, NULL, NULL, '杭州', NULL, 2.50),
+  (1053, @team_id, 1053, '测试正式球员14', 62, 1, 2, NULL, NULL, '南通', NULL, 4.00),
+  (1054, @team_id, 1054, '测试正式球员15', 63, 1, 2, NULL, NULL, '嘉兴', NULL, 3.25),
+  (1055, @team_id, 1055, '测试正式球员16', 64, 1, 3, NULL, NULL, '上海', NULL, 4.50),
+  (1056, @team_id, 1056, '测试正式球员17', 65, 1, 3, NULL, NULL, '苏州', NULL, 3.75),
+  (1057, @team_id, 1057, '测试正式球员18', 66, 1, 3, NULL, NULL, '杭州', NULL, 3.00),
+  (1058, @team_id, 1058, '测试正式球员19', 67, 1, 3, NULL, NULL, '南通', NULL, 2.75),
+  (1059, @team_id, 1059, '测试正式球员20', 68, 1, 3, NULL, NULL, '嘉兴', NULL, 4.25);
 
 INSERT IGNORE INTO user_role (user_id, role_id)
 SELECT id, @player_role_id FROM app_user WHERE id BETWEEN 1040 AND 1059;

@@ -168,8 +168,8 @@ class RegistrationRateLimitIT extends IntegrationTestSupport {
     private Cookie playerLogin(String phone, String name) throws Exception {
         Long userId = insertUser(phone, "PLAYER");
         jdbc.update("""
-                INSERT INTO player (team_id, user_id, name, type, position, secondary_positions, skill)
-                VALUES (1, ?, ?, 1, 1, '[]', 3)
+                INSERT INTO player (team_id, user_id, name, type, position, skill)
+                VALUES (1, ?, ?, 1, 1, 3)
                 """, userId, name);
         return cLogin(phone);
     }

@@ -565,8 +565,8 @@ class EventCoreIT extends IntegrationTestSupport {
         insertUser(phone, roleId("ADMIN"));
         jdbc.update("""
                 INSERT INTO player (team_id, user_id, name, type, position, jersey,
-                    secondary_positions, skill)
-                VALUES (1, ?, ?, 1, 0, ?, '[]', 3)
+                    skill)
+                VALUES (1, ?, ?, 1, 0, ?, 3)
                 """, userId(phone), name, 100 + Integer.parseInt(phone.substring(phone.length() - 2)));
         return cLogin(phone, "Player123!");
     }
@@ -575,8 +575,8 @@ class EventCoreIT extends IntegrationTestSupport {
         Long userId = insertUser(phone, roleId(type == 1 ? "PLAYER" : "GUEST"));
         jdbc.update("""
                 INSERT INTO player (team_id, user_id, name, type, position, jersey,
-                    secondary_positions, skill)
-                VALUES (1, ?, ?, ?, 2, ?, '[]', 3)
+                    skill)
+                VALUES (1, ?, ?, ?, 2, ?, 3)
                 """, userId, name, type, jersey);
         return jdbc.queryForObject("""
                 SELECT id FROM player WHERE user_id = ?

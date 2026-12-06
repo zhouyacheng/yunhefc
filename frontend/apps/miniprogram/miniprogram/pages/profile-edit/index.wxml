@@ -45,23 +45,35 @@
       </view>
 
       <view class="field">
-        <text class="field__label">主位置</text>
+        <text class="field__label">第一位置</text>
         <picker range="{{positionLabels}}" value="{{positionIndex}}" bindchange="onPositionChange">
           <view class="field__value">{{positionLabels[positionIndex]}} ▾</view>
         </picker>
       </view>
 
-      <view class="field field--column">
-        <text class="field__label">副位置（最多 3 个）</text>
-        <view class="chips">
-          <view
-            wx:for="{{secondaryOptions}}"
-            wx:key="code"
-            class="chip {{item.checked ? 'chip--active' : ''}} {{item.disabled ? 'chip--disabled' : ''}}"
-            data-code="{{item.code}}"
-            bindtap="toggleSecondary"
-          >{{item.label}}</view>
-        </view>
+      <view class="field">
+        <text class="field__label">第二位置</text>
+        <picker
+          range="{{secondaryOptions}}"
+          range-key="label"
+          value="{{secondaryIndex}}"
+          bindchange="onSecondaryChange"
+        >
+          <view class="field__value">{{secondaryOptions[secondaryIndex].label}} ▾</view>
+        </picker>
+      </view>
+
+      <view class="field">
+        <text class="field__label">第三位置</text>
+        <picker
+          range="{{thirdOptions}}"
+          range-key="label"
+          value="{{thirdIndex}}"
+          disabled="{{secondaryPosition === null}}"
+          bindchange="onThirdChange"
+        >
+          <view class="field__value">{{thirdOptions[thirdIndex].label}} ▾</view>
+        </picker>
       </view>
 
       <text wx:if="{{warning}}" class="hint">{{warning}}</text>

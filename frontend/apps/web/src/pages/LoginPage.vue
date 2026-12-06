@@ -451,8 +451,8 @@ function selectPosition(action: { code?: number }): void {
           <Field
             :model-value="positionLabel"
             name="position"
-            label="主位置"
-            placeholder="请选择主位置"
+            label="第一位置"
+            placeholder="请选择第一位置"
             readonly
             is-link
             :error-message="fieldErrors.position"
@@ -526,7 +526,7 @@ function selectPosition(action: { code?: number }): void {
 
     <ActionSheet
       v-model:show="showPosition"
-      title="选择主位置"
+      title="选择第一位置"
       :actions="POSITION_ACTIONS"
       cancel-text="取消"
       @select="selectPosition"

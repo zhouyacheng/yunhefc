@@ -43,16 +43,17 @@ class FlywayUpgradeIT {
 
         try (Connection connection = connect()) {
             insertLegacyActivity(connection);
+            insertLegacyGrouping(connection);
         }
 
         migrateTo(null);
 
         try (Connection connection = connect()) {
-            assertThat(schemaVersion(connection)).isEqualTo("26");
+            assertThat(schemaVersion(connection)).isEqualTo("27");
             assertThat(countOf(connection, """
                     SELECT COUNT(*) FROM flyway_schema_history
-                    WHERE success = 1 AND version IN ('16', '17', '18', '19', '20', '21', '22', '23', '24', '25', '26')
-                    """)).isEqualTo(11);
+                    WHERE success = 1 AND version IN ('16', '17', '18', '19', '20', '21', '22', '23', '24', '25', '26', '27')
+                    """)).isEqualTo(12);
             assertThat(countOf(connection, """
                     SELECT COUNT(*) FROM flyway_schema_history WHERE version = '15'
                     """)).isZero();
@@ -144,6 +145,11 @@ class FlywayUpgradeIT {
                     WHERE title = '迁移带图活动' AND family_allowed = 0
                     """)).isEqualTo(1);
 
+            // V27：存量分组行按默认策略 0 回填。
+            assertThat(countOf(connection, """
+                    SELECT COUNT(*) FROM match_grouping WHERE id = 9401 AND strategy = 0
+                    """)).isEqualTo(1);
+
             // V19：人数上限回填 50 并改为 NOT NULL DEFAULT 50。
             assertThat(countOf(connection, """
                     SELECT COUNT(*) FROM team_activity
@@ -168,6 +174,20 @@ class FlywayUpgradeIT {
                         (1, '迁移带图活动', 0, '2030-12-20 18:00:00.000',
                          '2030-12-20 17:00:00.000', '体育馆',
                          'activity/1/01JABCDEFGHJKMNPQRSTVWXYZ0.png', 0, 0, 1)
+                    """);
+        }
+    }
+
+    private void insertLegacyGrouping(Connection connection) throws Exception {
+        try (Statement statement = connection.createStatement()) {
+            statement.executeUpdate("""
+                    INSERT INTO match_grouping
+                        (id, match_id, manual_weight, auto_weight,
+                         roster_fingerprint, generated_at, created_by)
+                    VALUES
+                        (9401, 9401, 100.00, 0.00,
+                         '0000000000000000000000000000000000000000000000000000000000000000',
+                         '2030-12-20 18:00:00.000', 9401)
                     """);
         }
     }

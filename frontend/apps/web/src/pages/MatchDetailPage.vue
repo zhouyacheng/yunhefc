@@ -1,5 +1,10 @@
 <script setup lang="ts">
-import { ERROR_CODES, isApiError, newIdempotencyKey, resolveWriteConflict } from '@yunhefc/api-client';
+import {
+  ERROR_CODES,
+  isApiError,
+  newIdempotencyKey,
+  resolveWriteConflict,
+} from '@yunhefc/api-client';
 import type { QueryParams } from '@yunhefc/api-client';
 import {
   ATTENDANCE_VIEW_ANY,
@@ -61,6 +66,7 @@ import {
   formatDateTime,
   formatDateWithYear,
   formatTimeRange,
+  groupingStrategyText,
   groupingTeamName,
   isInternalMatchType,
   isOpponentLineupSide,
@@ -1873,6 +1879,13 @@ onBeforeUnmount(() => {
             <h2>队内分组</h2>
             <span class="muted small">
               {{ grouping?.savedAt ? '已保存' : hasGrouping ? '草稿' : '尚未生成' }}
+              <template
+                v-if="
+                  hasGrouping && grouping?.strategy !== null && grouping?.strategy !== undefined
+                "
+              >
+                · 策略：{{ groupingStrategyText(grouping.strategy, grouping.strategyLabel) }}
+              </template>
             </span>
           </div>
           <div class="stat-grid">

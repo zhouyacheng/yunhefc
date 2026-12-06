@@ -10,5 +10,12 @@ public record GroupingCandidate(
         String name,
         Integer jersey,
         int position,
-        BigDecimal skill) {
+        BigDecimal skill,
+        Integer secondaryPosition,
+        Integer thirdPosition) {
+
+    /** 兼容未携带副位置的历史构造（默认策略与既有测试）。 */
+    public GroupingCandidate(Long playerId, String name, Integer jersey, int position, BigDecimal skill) {
+        this(playerId, name, jersey, position, skill, null, null);
+    }
 }

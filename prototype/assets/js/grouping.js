@@ -26,31 +26,81 @@
     });
   }
 
-  function positionCountsOf(ids) {
+  const GROUPING_STRATEGY_META = {
+    0: '按球员星级均衡',
+    1: '按位置均衡'
+  };
+
+  function groupingStrategyLabel(code) {
+    return GROUPING_STRATEGY_META[Number(code)] || GROUPING_STRATEGY_META[0];
+  }
+
+  // POSITION_BALANCED 的有效位置：第一位置为主；某位置覆盖不足 2 人时，
+  // 从「第二/第三位置包含该位置、当前所在位置人数 ≥3」的球员中补位。
+  // 每人最多改派一次，第二位置优先于第三位置，同级按 id 升序。
+  function groupingEffectivePositions(players, strategy) {
+    const positions = {};
+    players.forEach((player) => { positions[player.id] = player.position; });
+    if (Number(strategy) !== 1) return positions;
+    const counts = {};
+    Object.keys(Y.POSITION_META).forEach((code) => { counts[code] = 0; });
+    players.forEach((player) => { counts[positions[player.id]] += 1; });
+    const reassigned = new Set();
+    Y.GROUP_POSITIONS.forEach((position) => {
+      while (counts[position] < 2) {
+        const candidates = players
+          .filter((player) => !reassigned.has(player.id)
+            && positions[player.id] !== position
+            && counts[positions[player.id]] >= 3)
+          .map((player) => {
+            const rank = player.secondary === position ? 0 : (player.third === position ? 1 : -1);
+            return { player, rank };
+          })
+          .filter((item) => item.rank >= 0)
+          .sort((a, b) => (a.rank - b.rank) || (a.player.id - b.player.id));
+        const pick = candidates[0];
+        if (!pick) break;
+        const from = positions[pick.player.id];
+        counts[from] -= 1;
+        counts[position] += 1;
+        positions[pick.player.id] = position;
+        reassigned.add(pick.player.id);
+      }
+    });
+    return positions;
+  }
+
+  function positionCountsOf(ids, positions) {
     const counts = {};
     Object.keys(Y.POSITION_META).forEach((code) => { counts[code] = 0; });
     (ids || []).forEach((id) => {
       const player = playerById(id);
-      if (player && counts[player.position] != null) counts[player.position] += 1;
+      if (!player) return;
+      const position = positions ? positions[id] : player.position;
+      if (counts[position] != null) counts[position] += 1;
     });
     return counts;
   }
 
-  function groupingObjective(A, B, profiles, gkPool) {
+  function groupingObjective(A, B, profiles, gkPool, positions, strategy) {
     const sizeDiff = Math.abs(A.length - B.length);
     const totals = { A: 0, B: 0 };
     A.forEach((id) => { totals.A += profiles[id] ? profiles[id].final : 0; });
     B.forEach((id) => { totals.B += profiles[id] ? profiles[id].final : 0; });
     const scoreDiff = Math.abs(totals.A - totals.B);
-    const posA = positionCountsOf(A);
-    const posB = positionCountsOf(B);
-    const positionImbalance = OUTFIELD_POSITIONS
+    const posA = positionCountsOf(A, positions);
+    const posB = positionCountsOf(B, positions);
+    const positionCodes = Number(strategy) === 1 ? Y.GROUP_POSITIONS : OUTFIELD_POSITIONS;
+    const positionImbalance = positionCodes
       .reduce((sum, key) => sum + Math.abs(posA[key] - posB[key]), 0);
     const gkMissing = gkPool >= 2 && (posA.GOALKEEPER === 0 || posB.GOALKEEPER === 0);
-    return { tuple: [gkMissing ? 1 : 0, sizeDiff > 1 ? 1 : 0, scoreDiff, positionImbalance], totals, scoreDiff, positionImbalance };
+    const tuple = Number(strategy) === 1
+      ? [gkMissing ? 1 : 0, sizeDiff > 1 ? 1 : 0, positionImbalance, scoreDiff]
+      : [gkMissing ? 1 : 0, sizeDiff > 1 ? 1 : 0, scoreDiff, positionImbalance];
+    return { tuple, totals, scoreDiff, positionImbalance };
   }
 
-  function buildGrouping(match) {
+  function buildGrouping(match, strategyCode) {
     if (!Y.hasPermission('grouping:generate:any')) return { ok: false, message: '没有生成分组的权限' };
     if (!INTERNAL_TYPES.includes(match.type)) {
       return { ok: false, message: '仅队内赛/训练赛支持分组' };
@@ -58,12 +108,14 @@
     if (match.status !== 'LOCKED') {
       return { ok: false, message: '只有锁定状态才能生成分组' };
     }
+    const strategy = Number(strategyCode) === 1 ? 1 : 0;
     const eligible = groupingEligiblePlayers(match);
     if (eligible.length < 2) return { ok: false, message: '可分组球员不足' };
     const profileList = groupingProfiles(eligible);
     const profiles = {};
     profileList.forEach((profile) => { profiles[profile.player.id] = profile; });
-    const gkPool = eligible.filter((player) => player.position === 'GOALKEEPER').length;
+    const positions = groupingEffectivePositions(eligible, strategy);
+    const gkPool = eligible.filter((player) => positions[player.id] === 'GOALKEEPER').length;
     const A = [];
     const B = [];
     const randomRank = {};
@@ -72,7 +124,7 @@
     });
     GROUP_POSITIONS.forEach((position) => {
       const group = eligible
-        .filter((player) => player.position === position)
+        .filter((player) => positions[player.id] === position)
         .sort((a, b) => (randomRank[b.id] - randomRank[a.id]) || (a.jersey - b.jersey) || (a.id - b.id));
       let team = Math.random() < 0.5 ? 'A' : 'B';
       group.forEach((player) => {
@@ -87,13 +139,13 @@
       to.push(from.shift());
     }
     if (gkPool >= 2) {
-      const aGk = A.filter((id) => playerById(id)?.position === 'GOALKEEPER').length;
-      const bGk = B.filter((id) => playerById(id)?.position === 'GOALKEEPER').length;
+      const aGk = A.filter((id) => positions[id] === 'GOALKEEPER').length;
+      const bGk = B.filter((id) => positions[id] === 'GOALKEEPER').length;
       if (!aGk || !bGk) {
         const giver = aGk >= bGk ? A : B;
         const taker = aGk >= bGk ? B : A;
-        const gk = giver.find((id) => playerById(id)?.position === 'GOALKEEPER');
-        const other = taker.find((id) => playerById(id)?.position !== 'GOALKEEPER');
+        const gk = giver.find((id) => positions[id] === 'GOALKEEPER');
+        const other = taker.find((id) => positions[id] !== 'GOALKEEPER');
         if (gk && other) {
           giver[giver.indexOf(gk)] = other;
           taker[taker.indexOf(other)] = gk;
@@ -101,7 +153,7 @@
       }
     }
     const cap = Math.max(20, eligible.length * eligible.length);
-    let current = groupingObjective(A, B, profiles, gkPool);
+    let current = groupingObjective(A, B, profiles, gkPool, positions, strategy);
     for (let round = 0; round < cap; round += 1) {
       let best = null;
       for (let i = 0; i < A.length; i += 1) {
@@ -109,7 +161,7 @@
           const nextA = A.slice();
           const nextB = B.slice();
           [nextA[i], nextB[j]] = [nextB[j], nextA[i]];
-          const objective = groupingObjective(nextA, nextB, profiles, gkPool);
+          const objective = groupingObjective(nextA, nextB, profiles, gkPool, positions, strategy);
           const better = objective.tuple.some((value, index) => {
             for (let k = 0; k < index; k += 1) {
               if (objective.tuple[k] !== current.tuple[k]) return false;
@@ -133,9 +185,10 @@
     const warnings = [];
     const posA = positionCountsOf(A);
     const posB = positionCountsOf(B);
-    if (gkPool === 0) warnings.push('名单中没有门将');
-    if (gkPool === 1) warnings.push('名单中仅 1 名门将，无法保证每队至少 1 名门将');
-    if (gkPool >= 2 && (posA.GOALKEEPER === 0 || posB.GOALKEEPER === 0)) warnings.push('有球队缺少门将');
+    const primaryGkPool = eligible.filter((player) => player.position === 'GOALKEEPER').length;
+    if (primaryGkPool === 0) warnings.push('名单中没有门将');
+    if (primaryGkPool === 1) warnings.push('名单中仅 1 名门将，无法保证每队至少 1 名门将');
+    if (primaryGkPool >= 2 && (posA.GOALKEEPER === 0 || posB.GOALKEEPER === 0)) warnings.push('有球队缺少门将');
     OUTFIELD_POSITIONS.forEach((position) => {
       const count = eligible.filter((player) => player.position === position).length;
       if (count < 2) warnings.push(`${positionLabel(position)}位置仅 ${count} 人，位置均衡可能受限`);
@@ -154,6 +207,7 @@
         rosterFingerprint: rosterFingerprint(eligible.map((player) => player.id)),
         generatedAt: new Date().toISOString(),
         savedAt: null,
+        strategy,
         warnings,
         snapshot: null
       }
@@ -184,6 +238,7 @@
       diff: Math.abs(totalA - totalB),
       posA,
       posB,
+      strategy: grouping ? (Number(grouping.strategy) === 1 ? 1 : 0) : 0,
       warnings,
       rosterDiff: grouping ? groupingRosterDiff(match, grouping) : { changed: false, addedIds: [], removedIds: [] },
       snapshot: grouping && grouping.snapshot
@@ -215,6 +270,7 @@
       savedAt: grouping.savedAt,
       generatedAt: grouping.generatedAt || null,
       rosterFingerprint: grouping.rosterFingerprint,
+      strategy: Number(grouping.strategy) === 1 ? 1 : 0,
       players: clone(grouping.scores || {}),
       teamTotals: { A: summary.totalA, B: summary.totalB },
       teamDiff: summary.diff,
@@ -232,5 +288,5 @@
     ]));
   }
 
-  Object.assign(Y, { groupingEligiblePlayers, groupingProfiles, positionCountsOf, groupingObjective, buildGrouping, groupingSummary, groupingRosterDiff, saveGroupingSnapshot, combinedWarnings });
+  Object.assign(Y, { groupingEligiblePlayers, groupingProfiles, groupingStrategyLabel, groupingEffectivePositions, positionCountsOf, groupingObjective, buildGrouping, groupingSummary, groupingRosterDiff, saveGroupingSnapshot, combinedWarnings });
 })();

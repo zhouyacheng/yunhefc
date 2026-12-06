@@ -56,7 +56,8 @@ public final class GroupingCandidates {
                     }
                     candidates.add(new GroupingCandidate(
                             player.id(), player.name(), player.jersey(), player.position(),
-                            player.skill() == null ? new BigDecimal("3.00") : player.skill()));
+                            player.skill() == null ? new BigDecimal("3.00") : player.skill(),
+                            player.secondaryPosition(), player.thirdPosition()));
                 });
         return candidates.stream()
                 .sorted(Comparator.comparing(GroupingCandidate::playerId))

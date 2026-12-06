@@ -2,6 +2,8 @@ package com.yunhefc.grouping.dto;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -34,7 +36,9 @@ public final class GroupingDtos {
             GroupingTeamsView teams,
             BigDecimal diff,
             List<String> warnings,
-            LocalDateTime savedAt) {
+            LocalDateTime savedAt,
+            Integer strategy,
+            String strategyLabel) {
     }
 
     public record GroupingScoresView(
@@ -58,10 +62,14 @@ public final class GroupingDtos {
             String rosterFingerprint,
             LocalDateTime generatedAt,
             List<Long> ungroupedPlayerIds,
-            GroupingRosterDiffView rosterDiff) {
+            GroupingRosterDiffView rosterDiff,
+            Integer strategy,
+            String strategyLabel) {
     }
 
-    public record GroupingGenerateRequest(Boolean confirm) {
+    public record GroupingGenerateRequest(
+            Boolean confirm,
+            @Min(0) @Max(1) Integer strategy) {
     }
 
     public record GroupingTeamsRequest(
@@ -83,7 +91,9 @@ public final class GroupingDtos {
     public record GroupingSnapshotView(
             LocalDateTime savedAt,
             String rosterFingerprint,
-            GroupingTeamsView teams) {
+            GroupingTeamsView teams,
+            Integer strategy,
+            String strategyLabel) {
     }
 
     public record GroupingSaveResponse(

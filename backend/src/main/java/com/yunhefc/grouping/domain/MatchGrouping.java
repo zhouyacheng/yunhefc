@@ -20,6 +20,7 @@ public class MatchGrouping {
     @TableId(type = IdType.AUTO)
     private Long id;
     private Long matchId;
+    private Integer strategy;
     private BigDecimal manualWeight;
     private BigDecimal autoWeight;
     private String rosterFingerprint;

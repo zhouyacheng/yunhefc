@@ -22,6 +22,7 @@ import com.yunhefc.grouping.domain.GroupingCandidates;
 import com.yunhefc.grouping.domain.GroupingRandom;
 import com.yunhefc.grouping.domain.GroupingScore;
 import com.yunhefc.grouping.domain.GroupingScoreCalculator;
+import com.yunhefc.grouping.domain.GroupingStrategy;
 import com.yunhefc.grouping.domain.GroupingWarnings;
 import com.yunhefc.grouping.domain.MatchGrouping;
 import com.yunhefc.grouping.domain.MatchGroupingPlayer;
@@ -87,7 +88,7 @@ public class GroupingApplicationService {
     public GroupingView viewForPlayer(Long matchId) {
         ReadModel model = readModel(matchId);
         return new GroupingView(model.teams(), model.diff(),
-                model.warnings(), model.savedAt());
+                model.warnings(), model.savedAt(), model.strategy(), model.strategyLabel());
     }
 
     @Transactional(readOnly = true)
@@ -95,14 +96,16 @@ public class GroupingApplicationService {
         ReadModel model = readModel(matchId);
         return new GroupingAdminView(model.teams(), model.diff(),
                 model.warnings(), model.savedAt(), model.scores(), model.rosterFingerprint(),
-                model.generatedAt(), model.ungroupedPlayerIds(), model.rosterDiff());
+                model.generatedAt(), model.ungroupedPlayerIds(), model.rosterDiff(),
+                model.strategy(), model.strategyLabel());
     }
 
     /**
      * GRP-03：仅锁定状态的队内/训练赛；候选不足、覆盖确认与状态门按固定优先级校验。
      */
     @Transactional
-    public GroupingAdminView generate(Long matchId, Boolean confirm) {
+    public GroupingAdminView generate(Long matchId, Boolean confirm, Integer strategyCode) {
+        GroupingStrategy strategy = parseStrategy(strategyCode);
         AuthPrincipal principal = CurrentUser.principal();
         MatchSnapshot match = lockGroupingMatch(matchId);
 
@@ -130,14 +133,15 @@ public class GroupingApplicationService {
 
         long seed = SECURE_RANDOM.nextLong();
         log.debug("grouping generate matchId={} seed={}", matchId, seed);
-        GroupingAssignment assignment = GroupingAlgorithm.assign(players, GroupingRandom.seeded(seed));
+        GroupingAssignment assignment = GroupingAlgorithm.assign(
+                players, GroupingRandom.seeded(seed), strategy);
         List<String> warnings = GroupingWarnings.compute(
                 assignment.teamA(), assignment.teamB(), candidates);
         String fingerprint = RosterFingerprint.of(candidateIds(candidates));
         LocalDateTime now = ShanghaiTime.now();
 
         MatchGrouping grouping = persist(existing, matchId, fingerprint, now,
-                principal.userId(), assignment);
+                principal.userId(), assignment, strategy);
         List<MatchGroupingPlayer> rows = groupingPlayerMapper.selectByGroupingId(grouping.getId());
         auditRecorder.recordCurrent("grouping.generate", "team_match", matchId,
                 before, auditSnapshot(grouping, rows));
@@ -156,7 +160,9 @@ public class GroupingApplicationService {
                 fingerprint,
                 now,
                 List.of(),
-                new GroupingRosterDiffView(false, List.of(), List.of()));
+                new GroupingRosterDiffView(false, List.of(), List.of()),
+                strategy.code(),
+                strategy.label());
     }
 
     /**
@@ -251,8 +257,10 @@ public class GroupingApplicationService {
                 before, auditSnapshot(grouping, rows));
         log.info("grouping saved, matchId={}, operator={}",
                 matchId, CurrentUser.principal().userId());
+        GroupingStrategy strategy = GroupingStrategy.fromStoredCode(grouping.getStrategy());
         return new GroupingSaveResponse(now, new GroupingSnapshotView(
-                now, grouping.getRosterFingerprint(), toTeamsView(rows, players)));
+                now, grouping.getRosterFingerprint(), toTeamsView(rows, players),
+                strategy.code(), strategy.label()));
     }
 
     /**
@@ -338,16 +346,17 @@ public class GroupingApplicationService {
 
     private MatchGrouping persist(MatchGrouping existing, Long matchId,
                                   String fingerprint, LocalDateTime now, Long userId,
-                                  GroupingAssignment assignment) {
+                                  GroupingAssignment assignment, GroupingStrategy strategy) {
         MatchGrouping grouping = existing == null ? new MatchGrouping() : existing;
         if (existing == null) {
             grouping.setMatchId(matchId);
             grouping.setCreatedBy(userId);
             grouping.setIsDeleted(0);
         } else {
-            groupingMapper.overwrite(existing.getId(), LEGACY_MANUAL_WEIGHT, LEGACY_AUTO_WEIGHT,
-                    fingerprint, now, userId);
+            groupingMapper.overwrite(existing.getId(), strategy.code(),
+                    LEGACY_MANUAL_WEIGHT, LEGACY_AUTO_WEIGHT, fingerprint, now, userId);
         }
+        grouping.setStrategy(strategy.code());
         grouping.setManualWeight(LEGACY_MANUAL_WEIGHT);
         grouping.setAutoWeight(LEGACY_AUTO_WEIGHT);
         grouping.setRosterFingerprint(fingerprint);
@@ -404,6 +413,8 @@ public class GroupingApplicationService {
         BigDecimal sumA = sum(teamA);
         BigDecimal sumB = sum(teamB);
         BigDecimal diff = sumA.subtract(sumB).abs().setScale(2, RoundingMode.HALF_UP);
+        GroupingStrategy strategy = visible
+                ? GroupingStrategy.fromStoredCode(grouping.getStrategy()) : null;
 
         return new ReadModel(
                 visible ? toTeamsView(rows, players) : emptyTeams(),
@@ -417,7 +428,9 @@ public class GroupingApplicationService {
                 ungrouped,
                 visible
                         ? new GroupingRosterDiffView(changed, added, removed)
-                        : new GroupingRosterDiffView(false, List.of(), List.of()));
+                        : new GroupingRosterDiffView(false, List.of(), List.of()),
+                strategy == null ? null : strategy.code(),
+                strategy == null ? null : strategy.label());
     }
 
     private List<GroupingCandidate> loadCandidates(MatchSnapshot match) {
@@ -491,7 +504,8 @@ public class GroupingApplicationService {
                             null, -1, new BigDecimal("3.00"))
                     : new GroupingCandidate(player.id(), player.name(), player.jersey(),
                             player.position(),
-                            player.skill() == null ? new BigDecimal("3.00") : player.skill());
+                            player.skill() == null ? new BigDecimal("3.00") : player.skill(),
+                            player.secondaryPosition(), player.thirdPosition());
             GroupingScore score = new GroupingScore(row.getPlayerId(), row.getManualScore(),
                     row.getAutoScore(),
                     row.getFinalScore() == null ? ZERO : row.getFinalScore());
@@ -542,6 +556,7 @@ public class GroupingApplicationService {
                                                      List<MatchGroupingPlayer> rows) {
         Map<String, Object> values = new LinkedHashMap<>();
         values.put("matchId", grouping.getMatchId());
+        values.put("strategy", grouping.getStrategy());
         values.put("manualWeight", grouping.getManualWeight());
         values.put("autoWeight", grouping.getAutoWeight());
         values.put("rosterFingerprint", grouping.getRosterFingerprint());
@@ -568,6 +583,17 @@ public class GroupingApplicationService {
             String rosterFingerprint,
             LocalDateTime generatedAt,
             List<Long> ungroupedPlayerIds,
-            GroupingRosterDiffView rosterDiff) {
+            GroupingRosterDiffView rosterDiff,
+            Integer strategy,
+            String strategyLabel) {
+    }
+
+    /** DTO 已做 0/1 校验；这里兜底直接调用应用服务的非法输入。 */
+    private static GroupingStrategy parseStrategy(Integer code) {
+        try {
+            return GroupingStrategy.fromCodeOrDefault(code);
+        } catch (IllegalArgumentException exception) {
+            throw new BusinessException(ErrorCode.VALIDATION_FAILED, "非法分组策略");
+        }
     }
 }

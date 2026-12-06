@@ -343,6 +343,7 @@ CREATE TABLE lineup_slot (
 CREATE TABLE match_grouping (
   id                  BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键ID',
   match_id            BIGINT UNSIGNED NOT NULL COMMENT '比赛ID',
+  strategy            TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '分组策略;0-按球员星级均衡;1-按位置均衡',
   manual_weight       DECIMAL(5, 2)   NOT NULL COMMENT '历史权重快照；P-72 起新生成固定 100.00',
   auto_weight         DECIMAL(5, 2)   NOT NULL COMMENT '历史权重快照；P-72 起新生成固定 0.00',
   roster_fingerprint  CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL COMMENT '名单指纹',

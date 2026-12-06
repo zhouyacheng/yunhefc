@@ -15,7 +15,9 @@ import {
   eventEntryOpen,
   eventHalfText,
   eventTypeText,
+  GROUPING_STRATEGY_TEXT,
   groupPermissions,
+  groupingStrategyText,
   groupingTeamName,
   isInternalMatchType,
   isPage,
@@ -97,6 +99,14 @@ describe('enum helpers', () => {
     expect(isInternalMatchType(undefined)).toBe(false);
     expect(groupingTeamName({ homeTeamName: '橙队', awayTeamName: '兰队' }, 'A')).toBe('橙队');
     expect(groupingTeamName({ homeTeamName: '橙队', awayTeamName: '兰队' }, 'B')).toBe('兰队');
+  });
+
+  it('maps grouping strategies to Chinese labels with a safe fallback', () => {
+    expect(GROUPING_STRATEGY_TEXT).toEqual({ 0: '按球员星级均衡', 1: '按位置均衡' });
+    expect(groupingStrategyText(0)).toBe('按球员星级均衡');
+    expect(groupingStrategyText(1)).toBe('按位置均衡');
+    expect(groupingStrategyText(null)).toBe('—');
+    expect(groupingStrategyText(9, 'POSITION_BALANCED')).toBe('POSITION_BALANCED');
   });
 
   it('exposes registration status codes matching 04 §2.4', () => {

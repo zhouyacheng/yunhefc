@@ -206,6 +206,67 @@ class GroupingIT extends IntegrationTestSupport {
     }
 
     @Test
+    void persistsAndReturnsSelectedStrategy() throws Exception {
+        Cookie admin = adminLogin("13900002841", "分组策略");
+        Long matchId = createMatch("M08策略赛", 1, 2, 1, SEASON);
+        Long goalkeeper = insertPlayer("13900002842", "策略门将", 1, 0, 4);
+        Long defender = insertPlayer("13900002843", "策略后卫", 1, 1, 3);
+        Long midfielder = insertPlayer("13900002844", "策略中场", 1, 2, 3);
+        Long forward = insertPlayer("13900002845", "策略前锋", 1, 3, 2);
+        register(matchId, goalkeeper, 1, 0);
+        register(matchId, defender, 1, 0);
+        register(matchId, midfielder, 1, 0);
+        register(matchId, forward, 1, 0);
+        String fingerprint = RosterFingerprint.of(
+                List.of(goalkeeper, defender, midfielder, forward));
+
+        generate(admin, matchId, "{\"strategy\":1}", key())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.grouping.strategy").value(1))
+                .andExpect(jsonPath("$.data.grouping.strategyLabel").value("POSITION_BALANCED"));
+        Long groupingId = groupingId(matchId);
+        assertThat(jdbc.queryForObject(
+                "SELECT strategy FROM match_grouping WHERE id = ?", Integer.class, groupingId))
+                .isEqualTo(1);
+
+        Cookie player = cLogin("13900002842", "Player123!");
+        mockMvc.perform(get("/api/v1/c/matches/" + matchId + "/grouping").cookie(player))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.strategy").value(1))
+                .andExpect(jsonPath("$.data.strategyLabel").value("POSITION_BALANCED"));
+
+        adjust(admin, matchId, adjustBody(fingerprint,
+                teamIds(matchId, 0), teamIds(matchId, 1), false), key())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.grouping.strategy").value(1));
+
+        save(admin, matchId, saveBody(fingerprint, true), key())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.snapshot.strategy").value(1))
+                .andExpect(jsonPath("$.data.snapshot.strategyLabel").value("POSITION_BALANCED"));
+
+        generate(admin, matchId, "{\"confirm\":true,\"strategy\":2}", key())
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(40001));
+
+        generate(admin, matchId, "{\"confirm\":true}", key())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.grouping.strategy").value(0))
+                .andExpect(jsonPath("$.data.grouping.strategyLabel").value("STAR_BALANCED"));
+        assertThat(jdbc.queryForObject(
+                "SELECT strategy FROM match_grouping WHERE id = ?", Integer.class, groupingId))
+                .isZero();
+        String afterJson = jdbc.queryForObject("""
+                SELECT JSON_UNQUOTE(JSON_EXTRACT(payload_json, '$.afterJson'))
+                FROM outbox_event
+                WHERE event_type = 'AUDIT_RECORDED'
+                  AND JSON_UNQUOTE(JSON_EXTRACT(payload_json, '$.action')) = 'grouping.generate'
+                ORDER BY id DESC LIMIT 1
+                """, String.class);
+        assertThat(afterJson).contains("\"strategy\":0");
+    }
+
+    @Test
     void filtersGuestsAndInactiveAccountsAccordingToTheMatchSwitch() throws Exception {
         Cookie admin = adminLogin("13900002831", "分组过滤");
         Long withoutGuests = createMatch("M08不含外挂", 1, 2, 0, SEASON);

@@ -33,11 +33,17 @@ export interface GroupingDistributionRow {
 export interface GroupingBoardView {
   hasGrouping: boolean;
   statusText: string;
+  strategyText: string;
   diffText: string;
   warnings: string[];
   columns: GroupingColumnView[];
   distribution: GroupingDistributionRow[];
 }
+
+const STRATEGY_TEXT: Readonly<Record<number, string>> = {
+  0: '按球员星级均衡',
+  1: '按位置均衡',
+};
 
 const BUCKETS = [
   { key: 0, label: positionText(0) },
@@ -89,6 +95,10 @@ export function buildGroupingBoard(
   return {
     hasGrouping,
     statusText: hasGrouping ? (grouping.savedAt ? '已保存' : '草稿') : '尚未生成',
+    strategyText:
+      hasGrouping && (grouping.strategy === 0 || grouping.strategy === 1)
+        ? STRATEGY_TEXT[grouping.strategy]
+        : '',
     diffText: (grouping.diff ?? 0).toFixed(2),
     warnings: grouping.warnings ?? [],
     columns: [

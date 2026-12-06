@@ -215,11 +215,11 @@ onMounted(load);
 </script>
 
 <template>
-  <div class="admin-page">
-    <div class="admin-page-head">
+  <section>
+    <div class="page-head">
       <div>
         <h2>赞助管理</h2>
-        <p class="muted">分区 `sponsors`，准入 `sponsor:manage:any`；三级公开赞助墙（P-187）。</p>
+        <p class="muted">创建与维护三级赞助商；组内上移/下移调整展示顺序，改等级后位于新等级末尾。</p>
       </div>
       <el-button type="primary" @click="openCreate">新增赞助商</el-button>
     </div>
@@ -320,5 +320,16 @@ onMounted(load);
         <el-button type="primary" :loading="saving" :disabled="uploading" @click="save">保存</el-button>
       </template>
     </el-dialog>
-  </div>
+  </section>
 </template>
+
+<style scoped>
+.page-head {
+  margin-bottom: 16px;
+}
+
+.toolbar {
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+</style>

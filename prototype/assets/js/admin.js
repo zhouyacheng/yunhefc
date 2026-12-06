@@ -33,6 +33,7 @@
     let matchSelectionInitialized = Boolean(params.get('match'));
     let lineupSide = ['HOME', 'AWAY'].includes(params.get('side')) ? params.get('side') : null;
     let groupingMatchId = params.get('match') || (Y.state.matches.find((match) => Y.INTERNAL_TYPES.includes(match.type)) || firstMatch || {}).id || '';
+    let groupingStrategyCode = 0;
     let selectedRoleCode = 'PLAYER';
     let selectedUserId = '3';
     let selectedBenchPlayerId = null;
@@ -1269,16 +1270,17 @@
       const nameOf = (id) => Y.playerById(id)?.name || `#${id}`;
       const warnings = Y.combinedWarnings(grouping, summary);
       host.innerHTML = `<div class="admin-section-head">
-        <div><h1>队内分组</h1><p class="muted">按球员星级均衡；仅锁定状态可生成、调整和保存。</p></div>
+        <div><h1>队内分组</h1><p class="muted">按所选策略均衡；仅锁定状态可生成、调整和保存。</p></div>
         <div class="table-actions">
           <select class="input input-sm" data-group-match>${candidates.map((item) => `<option value="${item.id}" ${item.id === match.id ? 'selected' : ''}>第${item.seasonMatchNo}场（累计${item.totalMatchNo}场） · ${esc(item.title)} · ${Y.formatDate(item.start)}</option>`).join('')}</select>
+          ${canGenerate ? `<select class="input input-sm" data-group-strategy title="分组策略">${[0, 1].map((code) => `<option value="${code}" ${(grouping ? (Number(grouping.strategy) === 1 ? 1 : 0) : groupingStrategyCode) === code ? 'selected' : ''}>${Y.groupingStrategyLabel(code)}</option>`).join('')}</select>` : ''}
           ${canGenerate ? `<button class="btn btn-primary btn-sm" data-action="generate-grouping"${locked ? '' : ' disabled title="仅锁定状态可生成/重新分组"'}>${grouping ? '重新分组' : '生成分组'}</button>${grouping ? `<button class="btn btn-ghost btn-sm" data-action="clear-grouping"${locked ? '' : ' disabled title="仅锁定状态可清除分组"'}>清除分组</button>` : ''}` : '<span class="muted small">只读</span>'}
         </div>
       </div>
       ${locked ? '' : '<div class="banner banner-warn">只有锁定状态才能进行分组；如需清除或重新分组，请先把比赛状态重置为“锁定”。</div>'}
       ${rosterDiff.changed ? `<div class="banner banner-warn">名单已变化，建议重新生成。新增：${rosterDiff.addedIds.map(nameOf).join('、') || '无'}；移除：${rosterDiff.removedIds.map(nameOf).join('、') || '无'}。</div>` : ''}
       ${warnings.length ? `<div class="banner banner-warn">${warnings.map(esc).join('；')}</div>` : ''}
-      <p class="muted small">参与分组 ${eligibleCount} 人 · 按球员星级均衡${summary ? ` · 总分差 ${summary.diff.toFixed(2)}` : ''}</p>
+      <p class="muted small">参与分组 ${eligibleCount} 人 · 策略：${Y.groupingStrategyLabel(grouping ? grouping.strategy : groupingStrategyCode)}${summary ? ` · 总分差 ${summary.diff.toFixed(2)}` : ''}</p>
       ${grouping
         ? `<div class="group-admin-grid">${['A', 'B'].map((team) => groupAdminColumn(match, team, summary, grouping)).join('')}</div>
            <div class="card" style="margin-top:14px"><div class="between"><span class="muted small">保存后不随报名变化自动重算；名单变化时提示重新生成。</span>${canGenerate ? `<button class="btn btn-primary btn-sm" data-action="save-grouping"${locked ? '' : ' disabled'}>保存分组</button>` : '<span class="muted small">只读</span>'}</div></div>`
@@ -1293,8 +1295,17 @@
       </section>`;
       $('[data-group-match]', host).addEventListener('change', (event) => {
         groupingMatchId = event.target.value;
+        const nextMatch = Y.matchById(groupingMatchId);
+        groupingStrategyCode = nextMatch && nextMatch.grouping
+          ? (Number(nextMatch.grouping.strategy) === 1 ? 1 : 0) : 0;
         render();
       });
+      const strategySelect = $('[data-group-strategy]', host);
+      if (strategySelect) {
+        strategySelect.addEventListener('change', (event) => {
+          groupingStrategyCode = Number(event.target.value) === 1 ? 1 : 0;
+        });
+      }
       const generate = $('[data-action="generate-grouping"]', host);
       if (generate) {
         generate.addEventListener('click', () => {
@@ -1303,11 +1314,13 @@
             return;
           }
           if (match.grouping && !window.confirm('重新生成会覆盖当前分组，继续？')) return;
-          const result = Y.buildGrouping(match);
+          const strategyCode = Number($('[data-group-strategy]', host)?.value) === 1 ? 1 : 0;
+          const result = Y.buildGrouping(match, strategyCode);
           if (!result.ok) {
             Y.toast(result.message);
             return;
           }
+          groupingStrategyCode = strategyCode;
           match.grouping = result.grouping;
           Y.save();
           Y.addAudit(Y.currentUser().name, '生成分组', match.title, { after: { warnings: result.grouping.warnings } });

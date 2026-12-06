@@ -520,16 +520,20 @@ describe('system settings', () => {
 });
 
 describe('audit labels', () => {
-  it('maps all 47 actions and 15 target types', () => {
-    expect(Object.keys(AUDIT_ACTION_TEXT)).toHaveLength(47);
-    expect(Object.keys(AUDIT_TARGET_TYPE_TEXT)).toHaveLength(15);
+  it('maps all 52 actions and 16 target types', () => {
+    expect(Object.keys(AUDIT_ACTION_TEXT)).toHaveLength(52);
+    expect(Object.keys(AUDIT_TARGET_TYPE_TEXT)).toHaveLength(16);
     expect(auditActionText('SETTINGS_UPDATE')).toBe('修改系统设置');
     expect(auditActionText('grouping.generate')).toBe('生成分组');
     expect(auditActionText('ACTIVITY_STATUS_CHANGE')).toBe('修改活动状态');
     expect(auditActionText('LEDGER_CREATE')).toBe('创建账本流水');
+    expect(auditActionText('VOTE_CREATE')).toBe('创建投票');
+    expect(auditActionText('VOTE_DEADLINE')).toBe('修改投票截止时间');
+    expect(auditActionText('VOTE_DELETE')).toBe('删除投票');
     expect(auditTargetTypeText('team_match')).toBe('队内赛');
     expect(auditTargetTypeText('ACTIVITY')).toBe('活动');
     expect(auditTargetTypeText('LEDGER_ENTRY')).toBe('账本流水');
+    expect(auditTargetTypeText('VOTE')).toBe('投票');
     expect(auditTargetTypeText('SETTINGS')).toBe('系统设置');
   });
 

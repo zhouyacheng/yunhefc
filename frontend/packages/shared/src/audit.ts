@@ -20,7 +20,7 @@ export interface AuditLog {
   operatedAt: string | null;
 }
 
-/** 47 个已使用的动作码中文标签；未知码按原值展示。 */
+/** 52 个已使用的动作码中文标签；未知码按原值展示。 */
 export const AUDIT_ACTION_TEXT: Readonly<Record<string, string>> = {
   ACCOUNT_REGISTER: '账号注册',
   PASSWORD_RESET: '重置密码',
@@ -68,10 +68,15 @@ export const AUDIT_ACTION_TEXT: Readonly<Record<string, string>> = {
   LEDGER_DELETE: '删除账本流水',
   LEDGER_CATEGORY_CREATE: '创建账本分类',
   LEDGER_CATEGORY_UPDATE: '编辑账本分类',
+  VOTE_CREATE: '创建投票',
+  VOTE_UPDATE: '编辑投票',
+  VOTE_DEADLINE: '修改投票截止时间',
+  VOTE_CANCEL: '取消投票',
+  VOTE_DELETE: '删除投票',
   SETTINGS_UPDATE: '修改系统设置',
 };
 
-/** 15 个对象类型中文标签；未知码按原值展示。 */
+/** 16 个对象类型中文标签；未知码按原值展示。 */
 export const AUDIT_TARGET_TYPE_TEXT: Readonly<Record<string, string>> = {
   USER: '用户',
   ROLE: '角色',
@@ -82,6 +87,7 @@ export const AUDIT_TARGET_TYPE_TEXT: Readonly<Record<string, string>> = {
   ACTIVITY_SIGNUP: '活动报名',
   LEDGER_ENTRY: '账本流水',
   LEDGER_CATEGORY: '账本分类',
+  VOTE: '投票',
   REGISTRATION: '报名',
   ATTENDANCE: '考勤',
   EVENT: '事件',

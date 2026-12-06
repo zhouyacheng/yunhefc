@@ -45,7 +45,7 @@
       </view>
 
       <view class="field">
-        <text class="label">主位置</text>
+        <text class="label">第一位置</text>
         <picker mode="selector" range="{{positionLabels}}" value="{{positionIndex}}" bindchange="onPositionChange">
           <view class="picker">{{positionLabels[positionIndex]}} ▾</view>
         </picker>

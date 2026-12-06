@@ -1160,7 +1160,7 @@ render();
         <label>验证码<div class="input-row"><input class="input" name="code" placeholder="123456"><button type="button" class="btn btn-ghost btn-sm" data-send-code>发送验证码</button></div></label>
         <label>密码<input class="input" type="password" name="password" placeholder="8–64 位，含字母和数字"></label>
         <label>姓名<input class="input" name="name" placeholder="例如 陈子昂"></label>
-        <label>主位置<select class="input" name="position"><option value="MIDFIELDER">中场</option><option value="FORWARD">前锋</option><option value="DEFENDER">后卫</option><option value="GOALKEEPER">门将</option></select></label>
+        <label>第一位置<select class="input" name="position"><option value="MIDFIELDER">中场</option><option value="FORWARD">前锋</option><option value="DEFENDER">后卫</option><option value="GOALKEEPER">门将</option></select></label>
         <button class="btn btn-primary btn-block" type="submit">注册并进入</button>
         <p class="muted small">自助注册会进入待审核状态；邀请链接注册可免审（原型不展开）。</p>
       </form>`;
@@ -1231,7 +1231,8 @@ render();
             phone,
             jersey: 30 + (newId % 10),
             position: String(data.get('position') || 'MIDFIELDER'),
-            secondary: [],
+            secondary: null,
+            third: null,
             region: '上海',
             type: 'GUEST',
             status: 'PENDING',
@@ -1259,7 +1260,8 @@ render();
 
   function openProfileEditor(user) {
     const positions = Y.GROUP_POSITIONS.map((code) => [code, Y.positionLabel(code)]);
-    const secondary = Array.isArray(user.secondary) ? user.secondary : [];
+    const secondary = user.secondary || '';
+    const third = user.third || '';
     let pendingAvatar = user.avatar || '';
     const body = `<form id="profile-form" class="form-grid">
       <div class="full table-actions">
@@ -1270,11 +1272,18 @@ render();
       </div>
       <label>姓名<input class="input" name="name" value="${esc(user.name)}" required></label>
       <label>地区<input class="input" name="region" value="${esc(user.region || '')}"></label>
-      <label>主位置<select class="input" name="position">${positions.map(([value, label]) => `<option value="${value}"${user.position === value ? ' selected' : ''}>${label}</option>`).join('')}</select></label>
-      <div class="full"><span class="muted small">副位置</span><div class="chip-row">${positions.map(([value, label]) => `<label class="checkline"><input type="checkbox" name="secondary" value="${value}"${secondary.includes(value) ? ' checked' : ''}${user.position === value ? ' disabled' : ''}> ${label}</label>`).join('')}</div></div>
+      <label>第一位置<select class="input" name="position">${positions.map(([value, label]) => `<option value="${value}"${user.position === value ? ' selected' : ''}>${label}</option>`).join('')}</select></label>
+      <label>第二位置<select class="input" name="secondary"><option value=""${secondary === '' ? ' selected' : ''}>无</option>${positions.map(([value, label]) => `<option value="${value}"${secondary === value ? ' selected' : ''}>${label}</option>`).join('')}</select></label>
+      <label>第三位置<select class="input" name="third"><option value=""${third === '' ? ' selected' : ''}>无</option>${positions.map(([value, label]) => `<option value="${value}"${third === value ? ' selected' : ''}>${label}</option>`).join('')}</select></label>
       <p class="muted small full">号码、星级和角色由管理员维护。</p>
     </form>`;
     const modal = Y.openModal('编辑资料', body, '<button class="btn btn-primary" id="profile-submit">保存</button><button class="btn btn-ghost" data-close-modal>取消</button>');
+    const form = modal.querySelector('#profile-form');
+    const syncPositions = () => Y.syncPositionSelects(form);
+    ['position', 'secondary', 'third'].forEach((name) => {
+      form.querySelector(`[name="${name}"]`).addEventListener('change', syncPositions);
+    });
+    syncPositions();
     const preview = modal.querySelector('[data-avatar-preview]');
     const paintPreview = () => { preview.innerHTML = Y.avatar({ ...user, avatar: pendingAvatar }, 'xl'); };
     modal.querySelector('[data-avatar-file]').addEventListener('change', async (event) => {
@@ -1299,7 +1308,8 @@ render();
         name: String(data.get('name')),
         region: String(data.get('region') || ''),
         position: String(data.get('position')),
-        secondary: Array.from(data.getAll('secondary')).filter((code) => code !== String(data.get('position'))),
+        secondary: String(data.get('secondary') || '') || null,
+        third: String(data.get('third') || '') || null,
         avatar: pendingAvatar
       });
       if (!result.ok) {
@@ -1344,7 +1354,7 @@ render();
           <div class="profile-fields">
             <div><span>手机号</span><b>${Y.maskPhone(phone)}</b></div>
             <div><span>球衣号</span><b>#${user.jersey ?? '—'}</b></div>
-            <div><span>主位置</span><b>${Y.positionLabel(user.position)}</b></div>
+            <div><span>第一位置</span><b>${Y.positionLabel(user.position)}</b></div>
             <div><span>地区</span><b>${esc(user.region || '—')}</b></div>
             <div><span>星级</span><b>${Y.stars(user.skill)}</b></div>
             <div><span>角色</span><b>${Y.rolesOf(user).map(Y.roleLabel).join(' / ')}</b></div>

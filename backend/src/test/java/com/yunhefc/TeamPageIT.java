@@ -68,8 +68,10 @@ class TeamPageIT extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.data.items[0].typeLabel").value("PLAYER"))
                 .andExpect(jsonPath("$.data.items[0].jersey").value(7))
                 .andExpect(jsonPath("$.data.items[0].appearances").value(8))
-                .andExpect(jsonPath("$.data.items[0].secondaryPositions[0]").value(1))
-                .andExpect(jsonPath("$.data.items[0].secondaryPositionLabels[0]").value("DEFENDER"))
+                .andExpect(jsonPath("$.data.items[0].secondaryPosition").value(1))
+                .andExpect(jsonPath("$.data.items[0].secondaryPositionLabel").value("DEFENDER"))
+                .andExpect(jsonPath("$.data.items[0].thirdPosition").value(2))
+                .andExpect(jsonPath("$.data.items[0].thirdPositionLabel").value("MIDFIELDER"))
                 .andExpect(jsonPath("$.data.items[0].avatarUrl").value("mock://oss/" + forwardAvatarKey))
                 .andExpect(jsonPath("$.data.items[0].skill").value(4.75))
                 .andExpect(jsonPath("$.data.items[1].name").value("M02球队前锋乙"))
@@ -81,26 +83,32 @@ class TeamPageIT extends IntegrationTestSupport {
     }
 
     @Test
-    void teamPlayersToleratesDirtySecondaryPositions() throws Exception {
-        Long nullSecondary = insertUser("13900000671", 1);
+    void teamPlayersExposesOptionalSecondaryAndThirdPositions() throws Exception {
+        Long onlyPrimary = insertUser("13900000671", 1);
         jdbc.update("""
-                INSERT INTO player (team_id, user_id, name, jersey, type, position, secondary_positions, skill)
-                VALUES (1, ?, 'M02脏副位置甲', 8, 1, 3, 'null', 3)
-                """, nullSecondary);
-        Long outOfRangeSecondary = insertUser("13900000672", 1);
+                INSERT INTO player (team_id, user_id, name, jersey, type, position, skill)
+                VALUES (1, ?, 'M02仅第一位置', 8, 1, 3, 3)
+                """, onlyPrimary);
+        Long threePositions = insertUser("13900000672", 1);
         jdbc.update("""
-                INSERT INTO player (team_id, user_id, name, jersey, type, position, secondary_positions, skill)
-                VALUES (1, ?, 'M02脏副位置乙', 9, 1, 2, '[9,1]', 3)
-                """, outOfRangeSecondary);
+                INSERT INTO player (team_id, user_id, name, jersey, type, position,
+                    secondary_position, third_position, skill)
+                VALUES (1, ?, 'M02三位置', 9, 1, 2, 1, 3, 3)
+                """, threePositions);
 
         mockMvc.perform(get("/api/v1/c/team/players"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(0))
                 .andExpect(jsonPath("$.data.items.length()").value(2))
                 .andExpect(jsonPath("$.data.items[0].avatarUrl").value(nullValue()))
-                .andExpect(jsonPath("$.data.items[0].secondaryPositions.length()").value(0))
-                .andExpect(jsonPath("$.data.items[1].secondaryPositions.length()").value(1))
-                .andExpect(jsonPath("$.data.items[1].secondaryPositions[0]").value(1));
+                .andExpect(jsonPath("$.data.items[0].secondaryPosition").value(nullValue()))
+                .andExpect(jsonPath("$.data.items[0].secondaryPositionLabel").value(nullValue()))
+                .andExpect(jsonPath("$.data.items[0].thirdPosition").value(nullValue()))
+                .andExpect(jsonPath("$.data.items[0].thirdPositionLabel").value(nullValue()))
+                .andExpect(jsonPath("$.data.items[1].secondaryPosition").value(1))
+                .andExpect(jsonPath("$.data.items[1].secondaryPositionLabel").value("DEFENDER"))
+                .andExpect(jsonPath("$.data.items[1].thirdPosition").value(3))
+                .andExpect(jsonPath("$.data.items[1].thirdPositionLabel").value("FORWARD"));
     }
 
     @Test
@@ -260,17 +268,13 @@ class TeamPageIT extends IntegrationTestSupport {
 
     private Long insertPlayer(Long userId, String name, Integer jersey, int type, int position,
                               double skill) {
-        String secondary = switch (position) {
-            case 0 -> "[1,2]";
-            case 1 -> "[2,3]";
-            case 2 -> "[1,3]";
-            default -> "[1,2]";
-        };
+        int secondary = PlayerPositionFixtures.secondaryFor(position);
+        int third = PlayerPositionFixtures.thirdFor(position);
         jdbc.update("""
                 INSERT INTO player (team_id, user_id, name, jersey, type, position,
-                    secondary_positions, region, avatar_url, skill)
-                VALUES (1, ?, ?, ?, ?, ?, ?, '上海', ?, ?)
-                """, userId, name, jersey, type, position, secondary,
+                    secondary_position, third_position, region, avatar_url, skill)
+                VALUES (1, ?, ?, ?, ?, ?, ?, ?, '上海', ?, ?)
+                """, userId, name, jersey, type, position, secondary, third,
                 "avatar/" + userId + "/" + ULID + ".png", skill);
         return playerIdOf(userId);
     }

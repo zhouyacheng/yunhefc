@@ -20,7 +20,10 @@ export interface Player {
   typeLabel?: string;
   position: number;
   positionLabel?: string;
-  secondaryPositions?: number[];
+  secondaryPosition?: number | null;
+  secondaryPositionLabel?: string | null;
+  thirdPosition?: number | null;
+  thirdPositionLabel?: string | null;
   region?: string | null;
   avatarUrl?: string | null;
   skill: number;
@@ -118,7 +121,10 @@ export interface PlayerPublic {
   jersey?: number | null;
   position: number;
   positionLabel?: string;
-  secondaryPositions?: number[];
+  secondaryPosition?: number | null;
+  secondaryPositionLabel?: string | null;
+  thirdPosition?: number | null;
+  thirdPositionLabel?: string | null;
   region?: string | null;
   avatarUrl?: string | null;
   skill: number;

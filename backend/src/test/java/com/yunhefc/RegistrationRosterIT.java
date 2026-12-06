@@ -261,8 +261,8 @@ class RegistrationRosterIT extends IntegrationTestSupport {
     private void insertPlayer(String phone, String name, int type, Integer jersey) {
         Long userId = insertUser(phone, 1, roleId(type == 1 ? "PLAYER" : "GUEST"));
         jdbc.update("""
-                INSERT INTO player (team_id, user_id, name, type, position, jersey, secondary_positions, skill)
-                VALUES (1, ?, ?, ?, 2, ?, '[]', 3)
+                INSERT INTO player (team_id, user_id, name, type, position, jersey, skill)
+                VALUES (1, ?, ?, ?, 2, ?, 3)
                 """, userId, name, type, jersey);
     }
 

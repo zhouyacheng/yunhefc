@@ -357,8 +357,8 @@ class LedgerIT extends AccountITSupport {
         Long otherUser = insertUser("13900004042", "GUEST");
         jdbc.update("""
                 INSERT INTO player (team_id, user_id, name, jersey, type, position,
-                                    secondary_positions, skill)
-                VALUES (2, ?, '他队球员', 999, 1, 1, '[]', 3)
+                                    skill)
+                VALUES (2, ?, '他队球员', 999, 1, 1, 3)
                 """, otherUser);
         Long otherPlayerId = jdbc.queryForObject(
                 "SELECT id FROM player WHERE user_id = ?", Long.class, otherUser);

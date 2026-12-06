@@ -139,6 +139,22 @@
         }
       }
     }
+    // P-186：旧副位置数组迁移为单个第二位置，第三位置置空。
+    for (const player of loaded.players) {
+      if (Array.isArray(player.secondary)) {
+        const first = player.secondary.find((code) => typeof code === 'string' && code !== player.position);
+        player.secondary = first === undefined ? null : first;
+        mark();
+      } else if (player.secondary === undefined) {
+        player.secondary = null;
+        mark();
+      }
+      if (player.third === undefined) {
+        player.third = null;
+        mark();
+      }
+    }
+
     if (loaded.demoSeedBatch !== DEMO_SEED_BATCH) {
       for (const id of DEMO_SEED_PLAYER_IDS) {
         if (loaded.players.some((player) => player.id === id)) continue;
@@ -439,13 +455,30 @@
     }
     const positions = GROUP_POSITIONS;
     if (patch.position !== undefined) {
-      if (!positions.includes(patch.position)) return { ok: false, message: '主位置无效' };
+      if (!positions.includes(patch.position)) return { ok: false, message: '第一位置无效' };
       if (patch.position !== player.position) { before.position = player.position; player.position = patch.position; after.position = patch.position; }
     }
-    if (patch.secondary !== undefined) {
-      const secondary = Array.from(new Set((patch.secondary || []).filter((code) => positions.includes(code) && code !== player.position)));
-      const previous = Array.isArray(player.secondary) ? player.secondary : [];
-      if (JSON.stringify(secondary) !== JSON.stringify(previous)) { before.secondary = previous; player.secondary = secondary; after.secondary = secondary; }
+    let secondary = patch.secondary !== undefined ? (patch.secondary || null) : (player.secondary || null);
+    if (secondary !== null && (!positions.includes(secondary) || secondary === player.position)) {
+      if (patch.secondary !== undefined) return { ok: false, message: '第二位置无效' };
+      secondary = null;
+    }
+    let third = patch.third !== undefined ? (patch.third || null) : (player.third || null);
+    if (third !== null && secondary === null) {
+      if (patch.third !== undefined && patch.third !== null) {
+        return { ok: false, message: '设置第三位置前请先设置第二位置' };
+      }
+      third = null;
+    }
+    if (third !== null && (!positions.includes(third) || third === player.position || third === secondary)) {
+      if (patch.third !== undefined) return { ok: false, message: '第三位置无效' };
+      third = null;
+    }
+    if (secondary !== (player.secondary || null)) {
+      before.secondary = player.secondary || null; player.secondary = secondary; after.secondary = secondary;
+    }
+    if (third !== (player.third || null)) {
+      before.third = player.third || null; player.third = third; after.third = third;
     }
     if (patch.avatar !== undefined) {
       const avatarValue = String(patch.avatar || '');
@@ -475,6 +508,7 @@
       region: patch.region,
       position: patch.position,
       secondary: patch.secondary,
+      third: patch.third,
       avatar: patch.avatar
     }, user.name);
   }
@@ -661,6 +695,28 @@
 
   function positionShort(code) {
     return POSITION_META[code] ? POSITION_META[code].short : '—';
+  }
+
+  /** 同步球员编辑弹窗的三个位置下拉：禁用已占用位置，第二位置为「无」时禁用第三位置。 */
+  function syncPositionSelects(form) {
+    if (!form) return;
+    const primary = form.querySelector('[name="position"]');
+    const secondary = form.querySelector('[name="secondary"]');
+    const third = form.querySelector('[name="third"]');
+    if (!primary || !secondary || !third) return;
+    if (secondary.value && (secondary.value === primary.value || secondary.value === third.value)) {
+      secondary.value = '';
+    }
+    if (third.value && (!secondary.value || third.value === primary.value || third.value === secondary.value)) {
+      third.value = '';
+    }
+    for (const option of secondary.options) {
+      option.disabled = Boolean(option.value) && (option.value === primary.value || option.value === third.value);
+    }
+    for (const option of third.options) {
+      option.disabled = Boolean(option.value) && (option.value === primary.value || option.value === secondary.value);
+    }
+    third.disabled = !secondary.value;
   }
 
   function positionRank(code) {
@@ -1072,6 +1128,7 @@
     positionLabel,
     positionShort,
     positionRank,
+    syncPositionSelects,
     typeLabel,
     typeClass,
     POSITION_META,

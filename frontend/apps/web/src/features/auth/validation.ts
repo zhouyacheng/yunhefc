@@ -38,7 +38,7 @@ export function validateName(value: string): string | undefined {
 }
 
 export function validatePosition(value: number | null | undefined): string | undefined {
-  return value === 0 || value === 1 || value === 2 || value === 3 ? undefined : '请选择主位置';
+  return value === 0 || value === 1 || value === 2 || value === 3 ? undefined : '请选择第一位置';
 }
 
 /** query 参数可能是数组或空串，统一取首个非空字符串。 */

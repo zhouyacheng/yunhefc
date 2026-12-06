@@ -292,8 +292,8 @@ class PlayerDisableIT extends IntegrationTestSupport {
 
     private Long insertPlayer(Long userId, String name, int type) {
         jdbc.update("""
-                INSERT INTO player (team_id, user_id, name, type, position, secondary_positions, skill)
-                VALUES (1, ?, ?, ?, 1, '[]', 3)
+                INSERT INTO player (team_id, user_id, name, type, position, skill)
+                VALUES (1, ?, ?, ?, 1, 3)
                 """, userId, name, type);
         return jdbc.queryForObject("SELECT id FROM player WHERE user_id = ?", Long.class, userId);
     }

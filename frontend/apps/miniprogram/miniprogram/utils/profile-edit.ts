@@ -1,6 +1,5 @@
 import { POSITION_TEXT } from './presentation';
 
-export const MAX_SECONDARY = 3;
 export const MAX_AVATAR_BYTES = 5 * 1024 * 1024;
 
 export const POSITION_CODES = Object.keys(POSITION_TEXT).map(Number);
@@ -8,24 +7,65 @@ export const POSITION_LABELS = POSITION_CODES.map((code) => POSITION_TEXT[code])
 
 const AVATAR_EXTENSIONS = new Set(['jpg', 'jpeg', 'png', 'webp']);
 
-export interface SecondaryOption {
-  code: number;
+export interface PositionOption {
+  code: number | null;
   label: string;
-  checked: boolean;
-  disabled: boolean;
 }
 
-export function withoutPrimary(positions: number[], primary: number): number[] {
-  return positions.filter((position) => position !== primary);
+/** 可选位置：首项「无」，其余排除已占用 code。 */
+export function optionalPositionOptions(excluded: Array<number | null>): PositionOption[] {
+  return [
+    { code: null, label: '无' },
+    ...POSITION_CODES.filter((code) => !excluded.includes(code)).map((code) => ({
+      code,
+      label: POSITION_TEXT[code],
+    })),
+  ];
 }
 
-export function buildOptions(primary: number, selected: number[]): SecondaryOption[] {
-  return POSITION_CODES.map((code) => ({
-    code,
-    label: POSITION_TEXT[code],
-    checked: selected.includes(code),
-    disabled: code === primary,
-  }));
+export function optionIndexOf(options: PositionOption[], code: number | null): number {
+  const index = options.findIndex((option) => option.code === code);
+  return index < 0 ? 0 : index;
+}
+
+/** 保证第一/第二/第三位置互异且第三位置依赖第二位置。 */
+export function normalizePositions(
+  primary: number,
+  secondary: number | null,
+  third: number | null,
+): { secondary: number | null; third: number | null } {
+  const nextSecondary = secondary === primary ? null : secondary;
+  let nextThird = third;
+  if (
+    nextThird !== null &&
+    (nextSecondary === null || nextThird === primary || nextThird === nextSecondary)
+  ) {
+    nextThird = null;
+  }
+  return { secondary: nextSecondary, third: nextThird };
+}
+
+export function validatePositions(
+  primary: number,
+  secondary: number | null,
+  third: number | null,
+): string {
+  if (secondary !== null && (!POSITION_CODES.includes(secondary) || secondary === primary)) {
+    return '第二位置不能与第一位置相同';
+  }
+  if (third === null) {
+    return '';
+  }
+  if (secondary === null) {
+    return '设置第三位置前请先设置第二位置';
+  }
+  if (!POSITION_CODES.includes(third) || third === primary) {
+    return '第三位置不能与第一位置相同';
+  }
+  if (third === secondary) {
+    return '第三位置不能与第二位置相同';
+  }
+  return '';
 }
 
 /** 头像格式与大小校验；无法识别扩展名时交给服务端最终校验。 */

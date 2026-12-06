@@ -19,7 +19,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * C 端本人自助维护姓名、地区、主副位置与头像；号码、星级、类型与角色不可自助修改。
+ * C 端本人自助维护姓名、地区、第一/第二/第三位置与头像；号码、星级、类型与角色不可自助修改。
  */
 @Service
 @RequiredArgsConstructor
@@ -53,7 +53,8 @@ public class PlayerSelfApplicationService {
                         null,
                         request.getRegion(),
                         request.getPosition(),
-                        request.getSecondaryPositions(),
+                        request.getSecondaryPosition(),
+                        request.getThirdPosition(),
                         null,
                         request.getAvatarUrl()));
         return PlayerView.from(updated);

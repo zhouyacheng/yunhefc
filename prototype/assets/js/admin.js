@@ -1563,7 +1563,8 @@
 
     function openPlayerEditor(player) {
       const positions = Y.GROUP_POSITIONS.map((code) => [code, Y.positionLabel(code)]);
-      const secondary = Array.isArray(player.secondary) ? player.secondary : [];
+      const secondary = player.secondary || '';
+      const third = player.third || '';
       let pendingAvatar = player.avatar || '';
       const body = `<form id="player-form" class="form-grid">
         <div class="full table-actions">
@@ -1575,12 +1576,19 @@
         <label>姓名<input class="input" name="name" value="${esc(player.name)}" required></label>
         <label>号码<input class="input" type="number" name="jersey" min="0" value="${player.jersey}" required></label>
         <label>地区<input class="input" name="region" value="${esc(player.region || '')}"></label>
-        <label>主位置<select class="input" name="position">${positions.map(([value, label]) => `<option value="${value}"${player.position === value ? ' selected' : ''}>${label}</option>`).join('')}</select></label>
+        <label>第一位置<select class="input" name="position">${positions.map(([value, label]) => `<option value="${value}"${player.position === value ? ' selected' : ''}>${label}</option>`).join('')}</select></label>
+        <label>第二位置<select class="input" name="secondary"><option value=""${secondary === '' ? ' selected' : ''}>无</option>${positions.map(([value, label]) => `<option value="${value}"${secondary === value ? ' selected' : ''}>${label}</option>`).join('')}</select></label>
+        <label>第三位置<select class="input" name="third"><option value=""${third === '' ? ' selected' : ''}>无</option>${positions.map(([value, label]) => `<option value="${value}"${third === value ? ' selected' : ''}>${label}</option>`).join('')}</select></label>
         <label>星级<input class="input" type="number" name="skill" min="1" max="5" step="0.01" value="${Number(player.skill).toFixed(2)}"></label>
         <div class="full muted small">1.00–5.00，最多两位小数。显示规则：小数部分 0.00–0.49 记为整星，0.50–0.99 记为半星。</div>
-        <div class="full"><span class="muted small">副位置</span><div class="chip-row">${positions.map(([value, label]) => `<label class="checkline"><input type="checkbox" name="secondary" value="${value}"${secondary.includes(value) ? ' checked' : ''}${player.position === value ? ' disabled' : ''}> ${label}</label>`).join('')}</div></div>
       </form>`;
       const modal = Y.openModal('编辑球员', body, '<button class="btn btn-primary" id="player-submit">保存</button><button class="btn btn-ghost" data-close-modal>取消</button>');
+      const form = modal.querySelector('#player-form');
+      const syncPositions = () => Y.syncPositionSelects(form);
+      ['position', 'secondary', 'third'].forEach((name) => {
+        form.querySelector(`[name="${name}"]`).addEventListener('change', syncPositions);
+      });
+      syncPositions();
       const preview = modal.querySelector('[data-avatar-preview]');
       const paintPreview = () => { preview.innerHTML = Y.avatar({ ...player, avatar: pendingAvatar }, 'xl'); };
       modal.querySelector('[data-avatar-file]').addEventListener('change', async (event) => {
@@ -1607,13 +1615,13 @@
           Y.toast('球衣号已被其他正式球员占用，请修改号码');
           return;
         }
-        const secondaryCodes = Array.from(data.getAll('secondary')).filter((code) => code !== String(data.get('position')));
         const result = Y.updatePlayer(player.id, {
           name: String(data.get('name')),
           jersey,
           region: String(data.get('region') || ''),
           position: String(data.get('position')),
-          secondary: secondaryCodes,
+          secondary: String(data.get('secondary') || '') || null,
+          third: String(data.get('third') || '') || null,
           skill: Number(data.get('skill')),
           avatar: pendingAvatar
         }, Y.currentUser().name);

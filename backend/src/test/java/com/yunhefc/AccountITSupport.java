@@ -27,8 +27,8 @@ abstract class AccountITSupport extends IntegrationTestSupport {
     protected Long insertPlayer(Long userId, String name, int jersey, int type) {
         jdbc.update("""
                 INSERT INTO player (team_id, user_id, name, jersey, type, position,
-                                    secondary_positions, skill)
-                VALUES (1, ?, ?, ?, ?, 1, '[]', 3)
+                                    skill)
+                VALUES (1, ?, ?, ?, ?, 1, 3)
                 """, userId, name, jersey, type);
         return jdbc.queryForObject("SELECT id FROM player WHERE user_id = ?", Long.class, userId);
     }

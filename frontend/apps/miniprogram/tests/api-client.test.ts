@@ -297,7 +297,13 @@ describe('notifications, me and team queries', () => {
 describe('profile save', () => {
   it('patches the player without an idempotency key', async () => {
     mocks.request.mockResolvedValue({ id: 1 });
-    await saveMyPlayer({ name: '张三', region: '上海', position: 0, secondaryPositions: [] });
+    await saveMyPlayer({
+      name: '张三',
+      region: '上海',
+      position: 0,
+      secondaryPosition: null,
+      thirdPosition: null,
+    });
     expect(mocks.ensureCsrf).toHaveBeenCalled();
     expect(mocks.request.mock.calls[0]?.slice(0, 2)).toEqual(['PATCH', '/me/player']);
     expect(mocks.request.mock.calls[0]?.[3]).toBeUndefined();

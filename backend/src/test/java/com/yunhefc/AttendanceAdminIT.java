@@ -485,8 +485,8 @@ class AttendanceAdminIT extends IntegrationTestSupport {
         jdbc.update("INSERT INTO user_role (user_id, role_id) VALUES (?, ?)", userId, role);
         jdbc.update("""
                 INSERT INTO player (team_id, user_id, name, type, position, jersey,
-                    secondary_positions, skill)
-                VALUES (?, ?, ?, ?, 2, NULL, '[]', 3)
+                    skill)
+                VALUES (?, ?, ?, ?, 2, NULL, 3)
                 """, teamId, userId, name, type);
         return jdbc.queryForObject(
                 "SELECT id FROM player WHERE user_id = ?", Long.class, userId);
@@ -507,8 +507,8 @@ class AttendanceAdminIT extends IntegrationTestSupport {
         Long userId = insertUser(phone, 1, roleId(type == 1 ? "PLAYER" : "GUEST"));
         jdbc.update("""
                 INSERT INTO player (team_id, user_id, name, type, position, jersey,
-                    secondary_positions, skill)
-                VALUES (1, ?, ?, ?, 2, ?, '[]', 3)
+                    skill)
+                VALUES (1, ?, ?, ?, 2, ?, 3)
                 """, userId, name, type, jersey);
     }
 

@@ -1,15 +1,14 @@
 package com.yunhefc.player.application;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.yunhefc.contracts.player.PlayerPublicSnapshot;
 import com.yunhefc.contracts.player.PlayerReadPort;
 import com.yunhefc.contracts.player.PlayerSnapshot;
 import com.yunhefc.contracts.player.PlayerType;
+import com.yunhefc.contracts.player.Position;
 import com.yunhefc.common.util.LikePattern;
 import com.yunhefc.contracts.security.UserAccountReadPort;
 import com.yunhefc.player.domain.Player;
-import com.yunhefc.player.domain.SecondaryPositions;
 import com.yunhefc.player.infrastructure.PlayerMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -27,7 +26,6 @@ public class PlayerReadAdapter implements PlayerReadPort {
 
     private final PlayerMapper playerMapper;
     private final UserAccountReadPort userAccountReadPort;
-    private final ObjectMapper objectMapper;
 
     @Override
     public Optional<PlayerSnapshot> findById(Long playerId) {
@@ -133,7 +131,8 @@ public class PlayerReadAdapter implements PlayerReadPort {
                 player.getName(),
                 player.getJersey(),
                 player.getPosition().code(),
-                SecondaryPositions.parse(objectMapper, player.getSecondaryPositions()),
+                Position.codeOrNull(player.getSecondaryPosition()),
+                Position.codeOrNull(player.getThirdPosition()),
                 player.getRegion(),
                 player.getAvatarUrl(),
                 player.getSkill(),

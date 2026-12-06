@@ -1,24 +1,44 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  buildOptions,
+  normalizePositions,
+  optionIndexOf,
+  optionalPositionOptions,
   validateAvatar,
+  validatePositions,
   validateProfile,
-  withoutPrimary,
 } from '../miniprogram/utils/profile-edit';
 
 describe('profile edit helpers', () => {
-  it('removes the primary position from secondary selections', () => {
-    expect(withoutPrimary([0, 1, 2, 3], 2)).toEqual([0, 1, 3]);
+  it('builds optional position options excluding occupied codes', () => {
+    expect(optionalPositionOptions([1, 3])).toEqual([
+      { code: null, label: '无' },
+      { code: 0, label: '门将' },
+      { code: 2, label: '中场' },
+    ]);
   });
 
-  it('builds secondary options with checked and disabled state', () => {
-    expect(buildOptions(1, [0, 2])).toEqual([
-      { code: 0, label: '门将', checked: true, disabled: false },
-      { code: 1, label: '后卫', checked: false, disabled: true },
-      { code: 2, label: '中场', checked: true, disabled: false },
-      { code: 3, label: '前锋', checked: false, disabled: false },
-    ]);
+  it('finds the selected option index with 无 as the first item', () => {
+    const options = optionalPositionOptions([0]);
+    expect(optionIndexOf(options, null)).toBe(0);
+    expect(optionIndexOf(options, 2)).toBe(2);
+    expect(optionIndexOf(options, 0)).toBe(0);
+  });
+
+  it('normalizes the position hierarchy', () => {
+    expect(normalizePositions(2, 2, 3)).toEqual({ secondary: null, third: null });
+    expect(normalizePositions(2, 1, 2)).toEqual({ secondary: 1, third: null });
+    expect(normalizePositions(2, 1, 3)).toEqual({ secondary: 1, third: 3 });
+    expect(normalizePositions(2, null, 3)).toEqual({ secondary: null, third: null });
+  });
+
+  it('validates the three ordered positions', () => {
+    expect(validatePositions(2, 1, 3)).toBe('');
+    expect(validatePositions(2, null, null)).toBe('');
+    expect(validatePositions(2, 2, null)).toBe('第二位置不能与第一位置相同');
+    expect(validatePositions(2, null, 3)).toBe('设置第三位置前请先设置第二位置');
+    expect(validatePositions(2, 1, 2)).toBe('第三位置不能与第一位置相同');
+    expect(validatePositions(2, 1, 1)).toBe('第三位置不能与第二位置相同');
   });
 
   it('validates avatar size and extension', () => {

@@ -385,8 +385,8 @@ class MatchNotificationIT extends IntegrationTestSupport {
     private Long insertPlayer(String phone, String name) {
         Long userId = insertUser(phone, roleId("PLAYER"));
         jdbc.update("""
-                INSERT INTO player (team_id, user_id, name, type, position, secondary_positions, skill)
-                VALUES (1, ?, ?, 1, 1, '[]', 3)
+                INSERT INTO player (team_id, user_id, name, type, position, skill)
+                VALUES (1, ?, ?, 1, 1, 3)
                 """, userId, name);
         return userId;
     }

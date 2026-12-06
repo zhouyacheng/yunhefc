@@ -740,8 +740,9 @@ test('C03 比赛详情：无相册时自动创建默认相册并进入', async (
   await page.getByTestId('match-photos').click();
 
   await expect(page).toHaveURL(/\/posts\/albums\/7002$/);
-  await expect(page.getByRole('heading', { name: '第3场 vs 聚龙FC 照片' })).toBeVisible();
-  expect(mocks.albumCreateBodies).toEqual([{ title: '第3场 vs 聚龙FC 照片', matchId: 1001 }]);
+  const albumTitle = '2099赛季第3场（累计3场）第3场 vs 聚龙FC';
+  await expect(page.getByRole('heading', { name: albumTitle })).toBeVisible();
+  expect(mocks.albumCreateBodies).toEqual([{ title: albumTitle, matchId: 1001 }]);
 
   expect(errors).toEqual([]);
 });

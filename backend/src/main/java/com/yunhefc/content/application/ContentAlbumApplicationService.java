@@ -2,6 +2,7 @@ package com.yunhefc.content.application;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
+import com.baomidou.mybatisplus.core.toolkit.support.SFunction;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.yunhefc.common.api.PageQuery;
 import com.yunhefc.common.api.PageResponse;
@@ -296,6 +297,29 @@ public class ContentAlbumApplicationService {
             throw new BusinessException(ErrorCode.NOT_FOUND, "相册不存在");
         }
         return album;
+    }
+
+    /**
+     * P-182 比赛删除级联：关联相册转为球队通用相册，保留照片与标题。
+     */
+    @Transactional
+    public void detachMatch(Long teamId, Long matchId) {
+        detachOwner(teamId, ContentAlbum::getMatchId, matchId);
+    }
+
+    /**
+     * P-182 活动删除级联：关联相册转为球队通用相册，保留照片与标题。
+     */
+    @Transactional
+    public void detachActivity(Long teamId, Long activityId) {
+        detachOwner(teamId, ContentAlbum::getActivityId, activityId);
+    }
+
+    private void detachOwner(Long teamId, SFunction<ContentAlbum, Long> column, Long ownerId) {
+        albumMapper.update(null, new LambdaUpdateWrapper<ContentAlbum>()
+                .eq(ContentAlbum::getTeamId, teamId)
+                .eq(column, ownerId)
+                .set(column, null));
     }
 
 }

@@ -79,7 +79,7 @@ com.yunhefc.<domain>/
 - controller 不得直接调用 Mapper/Repository，不得包含业务规则。
 - domain 优先使用 MyBatis-Plus 注解声明表映射；不得依赖 Spring Web、Redis、OSS SDK，也不得直接调用 Mapper/Repository 或存储客户端。
 - 跨领域只调用对方 application 服务、contracts 只读 port 或消费事件，不直接访问对方 Mapper/表。
-- 一个本地事务默认只修改一个聚合；三个显式例外：报名生命周期（Match + Registration）、注册建档（User + PlayerProfile）与账号生命周期编排（审核/转正/注销：User + Player + UserRole + Registration）。例外集中在应用服务层，不得扩散。
+- 一个本地事务默认只修改一个聚合；四个显式例外：报名生命周期（Match + Registration）、注册建档（User + PlayerProfile）、账号生命周期编排（审核/转正/注销：User + Player + UserRole + Registration）与比赛/活动删除编排（P-182：父记录与报名/考勤/事件/阵容/分组/邀请/相册/账本关联清理同事务，仅限 MAT-15/ACT-14）。例外集中在应用服务层，不得扩散。
 - 跨域与对 `com.yunhefc.infra` 的依赖由 ArchUnit 在 CI 固化；同域分层与其余依赖约定由评审保证。
 
 ## 4. 命名与代码风格
@@ -135,7 +135,7 @@ com.yunhefc.<domain>/
 
 - `@Transactional` 只放在 application 服务的方法上；Controller、Mapper、domain 不放。
 - 查询方法使用 `@Transactional(readOnly = true)`；写方法明确回滚异常类型。
-- 默认一个事务只修改一个聚合；跨聚合一致性通过领域事件与 Outbox。
+- 默认一个事务只修改一个聚合；跨聚合一致性通过领域事件与 Outbox。四个显式事务例外见 §3，比赛/活动删除编排仅限 MAT-15/ACT-14。
 - Outbox 写入必须与业务写入同一事务；事件发布由 `OutboxRelay` 在事务提交后的独立投递中完成。
 - 不在事务内做远程调用、文件上传、同步事件处理、长时间计算。
 - 捕获异常后要么处理并记录，要么原样抛出；禁止静默吞异常或只打印消息。
@@ -156,7 +156,7 @@ com.yunhefc.<domain>/
 - MyBatis 使用 `#{}` 绑定参数，禁止 `${}` 拼接 SQL；动态排序字段必须走白名单。
 - 分页统一使用 MyBatis-Plus 分页插件；列表接口逻辑响应为 05 §2.2 的 `items/total/page/pageSize/totalPages`，Java 用 `PageResponse<T>` 包装 MyBatis-Plus `Page<T>`。
 - 唯一约束冲突（报名、球衣号、场次编号等）转换为明确业务错误码，不把 SQL 异常直接抛给前端。
-- 乐观锁：阵容、比赛状态、事件修改使用 `version` 条件更新；更新行数为 0 时抛版本冲突。
+- 乐观锁：阵容、比赛状态/删除、活动状态/删除、事件修改使用 `version` 条件更新；更新行数为 0 时抛版本冲突。
 - 所有业务表使用 `is_deleted` 伪删除（查询过滤 `is_deleted=0`，唯一键不自动释放）；事件另保留 `deleted_at`；账号/比赛/报名同时使用状态字段表达业务生命周期。
 - 时间字段统一 Asia/Shanghai（+08:00）墙钟；实体使用 `LocalDateTime`；不要依赖 JVM 默认时区。
 - 不建物理外键；关联完整性由应用服务校验，查询依赖索引。

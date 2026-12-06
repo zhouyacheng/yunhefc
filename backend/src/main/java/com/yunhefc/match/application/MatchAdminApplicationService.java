@@ -3,7 +3,14 @@ package com.yunhefc.match.application;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.yunhefc.common.time.ShanghaiTime;
+import com.yunhefc.attendance.application.AttendanceApplicationService;
 import com.yunhefc.audit.application.AuditRecorder;
+import com.yunhefc.auth.application.InviteService;
+import com.yunhefc.content.application.ContentAlbumApplicationService;
+import com.yunhefc.event.application.EventApplicationService;
+import com.yunhefc.grouping.application.GroupingApplicationService;
+import com.yunhefc.lineup.application.LineupApplicationService;
+import com.yunhefc.registration.application.RegistrationLifecycleApplicationService;
 import com.yunhefc.common.api.PageResponse;
 import com.yunhefc.common.error.BusinessException;
 import com.yunhefc.common.error.ErrorCode;
@@ -30,12 +37,16 @@ import com.yunhefc.match.dto.MatchDtos.MatchAdminQuery;
 import com.yunhefc.match.dto.MatchDtos.MatchAdminView;
 import com.yunhefc.match.dto.MatchDtos.MatchCancelRequest;
 import com.yunhefc.match.dto.MatchDtos.MatchCreateRequest;
+import com.yunhefc.match.dto.MatchDtos.MatchDeleteRequest;
+import com.yunhefc.match.dto.MatchDtos.MatchDeletionResult;
 import com.yunhefc.match.dto.MatchDtos.MatchScheduleRequest;
 import com.yunhefc.match.dto.MatchDtos.MatchStatusRequest;
 import com.yunhefc.match.dto.MatchDtos.MatchUpdateRequest;
 import com.yunhefc.match.infrastructure.SeasonMatchNoStore;
 import com.yunhefc.match.infrastructure.TeamMatchMapper;
 import lombok.RequiredArgsConstructor;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.dao.DeadlockLoserDataAccessException;
 import org.springframework.dao.DuplicateKeyException;
@@ -54,6 +65,7 @@ import java.util.function.Consumer;
 @RequiredArgsConstructor
 public class MatchAdminApplicationService {
 
+    private static final Logger log = LoggerFactory.getLogger(MatchAdminApplicationService.class);
     private static final int CREATE_ATTEMPTS = 20;
     private static final String DEFAULT_FORMAT = "8人制";
     private static final String MATCH_EDIT_PERMISSION = "match:edit:any";
@@ -69,6 +81,13 @@ public class MatchAdminApplicationService {
     private final AuditRecorder auditRecorder;
     private final OutboxService outboxService;
     private final TransactionTemplate transactionTemplate;
+    private final RegistrationLifecycleApplicationService registrationLifecycleService;
+    private final AttendanceApplicationService attendanceApplicationService;
+    private final EventApplicationService eventApplicationService;
+    private final LineupApplicationService lineupApplicationService;
+    private final GroupingApplicationService groupingApplicationService;
+    private final InviteService inviteService;
+    private final ContentAlbumApplicationService contentAlbumApplicationService;
 
     public MatchAdminView create(MatchCreateRequest request) {
         Long teamId = CurrentUser.principal().teamId();
@@ -382,6 +401,44 @@ public class MatchAdminApplicationService {
         outboxService.append(saved.getTeamId(), "MATCH", matchId, EventTypes.MATCH_CANCELLED,
                 new MatchCancelledEvent(matchId, saved.getTitle(), reason));
         return toView(saved, counts(matchId), derivedScore(matchId));
+    }
+
+    /**
+     * MAT-15：任意状态伪删除，同事务级联清理下游数据；不发通知，写审计。
+     */
+    @Transactional
+    public MatchDeletionResult delete(Long matchId, MatchDeleteRequest request) {
+        Long teamId = CurrentUser.principal().teamId();
+        TeamMatch match = MATCHES.locked(
+                teamMatchMapper.selectByIdForUpdate(matchId, teamId), request.version());
+        Map<String, Object> before = MatchAuditSnapshot.of(match);
+
+        int updated = teamMatchMapper.update(null,
+                VersionedWrite.bumpVersion(TeamMatch::getVersion, request.version())
+                .eq(TeamMatch::getId, matchId)
+                .eq(TeamMatch::getTeamId, teamId)
+                .set(TeamMatch::getIsDeleted, 1));
+        if (updated == 0) {
+            throw MATCHES.conflict(match.getVersion());
+        }
+
+        registrationLifecycleService.deleteByLockedMatch(matchId);
+        attendanceApplicationService.deleteByLockedMatch(matchId);
+        eventApplicationService.deleteByLockedMatch(matchId);
+        lineupApplicationService.deleteByLockedMatch(matchId);
+        groupingApplicationService.deleteByLockedMatch(matchId);
+        inviteService.revokeForMatch(teamId, matchId);
+        contentAlbumApplicationService.detachMatch(teamId, matchId);
+        if (match.getSeason() != null && !match.getSeason().isBlank()
+                && match.getSeasonMatchNo() != null) {
+            seasonMatchNoStore.forgetAfterCommit(teamId, match.getSeason(), match.getSeasonMatchNo());
+        }
+
+        auditRecorder.recordCurrent("MATCH_DELETE", "MATCH", matchId,
+                before, MatchAuditSnapshot.deleted(match));
+        log.info("match deleted, matchId={}, teamId={}, season={}, seasonMatchNo={}",
+                matchId, teamId, match.getSeason(), match.getSeasonMatchNo());
+        return new MatchDeletionResult(true);
     }
 
     /**

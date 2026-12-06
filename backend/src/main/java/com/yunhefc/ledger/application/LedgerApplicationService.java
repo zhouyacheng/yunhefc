@@ -1,6 +1,7 @@
 package com.yunhefc.ledger.application;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.yunhefc.common.api.ItemsResponse;
 import com.yunhefc.common.api.PageQuery;
@@ -205,6 +206,17 @@ public class LedgerApplicationService {
 
     private static BigDecimal money(BigDecimal value) {
         return (value == null ? BigDecimal.ZERO : value).setScale(2, RoundingMode.HALF_UP);
+    }
+
+    /**
+     * P-182 活动删除级联：账本流水保留，仅清空活动关联，保证财务记录完整。
+     */
+    @Transactional
+    public void detachActivity(Long teamId, Long activityId) {
+        entryMapper.update(null, new LambdaUpdateWrapper<LedgerEntry>()
+                .eq(LedgerEntry::getTeamId, teamId)
+                .eq(LedgerEntry::getActivityId, activityId)
+                .set(LedgerEntry::getActivityId, null));
     }
 
     /** LED-01/02/13 共用的筛选条件与校验结果。 */

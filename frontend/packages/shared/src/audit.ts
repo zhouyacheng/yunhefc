@@ -20,7 +20,7 @@ export interface AuditLog {
   operatedAt: string | null;
 }
 
-/** 52 个已使用的动作码中文标签；未知码按原值展示。 */
+/** 54 个已使用的动作码中文标签；未知码按原值展示。 */
 export const AUDIT_ACTION_TEXT: Readonly<Record<string, string>> = {
   ACCOUNT_REGISTER: '账号注册',
   PASSWORD_RESET: '重置密码',
@@ -45,11 +45,13 @@ export const AUDIT_ACTION_TEXT: Readonly<Record<string, string>> = {
   MATCH_POSTPONE: '延期比赛',
   MATCH_RESCHEDULE: '重新排期',
   MATCH_CANCEL: '取消比赛',
+  MATCH_DELETE: '删除比赛',
   MATCH_AUTO_STATUS_CHANGE: '自动流转比赛状态',
   ACTIVITY_CREATE: '创建活动',
   ACTIVITY_UPDATE: '编辑活动',
   ACTIVITY_STATUS_CHANGE: '修改活动状态',
   ACTIVITY_SIGNUP_REMOVE: '移除活动报名',
+  ACTIVITY_DELETE: '删除活动',
   REGISTRATION_REMOVE: '移除报名',
   ATTENDANCE_MARK: '标记考勤',
   ATTENDANCE_TEMP: '补录临时到场',

@@ -4,6 +4,8 @@ import com.yunhefc.activity.application.ActivityAdminApplicationService;
 import com.yunhefc.activity.dto.ActivityDtos.ActivityAdmin;
 import com.yunhefc.activity.dto.ActivityDtos.ActivityAdminQuery;
 import com.yunhefc.activity.dto.ActivityDtos.ActivityCreateRequest;
+import com.yunhefc.activity.dto.ActivityDtos.ActivityDeleteRequest;
+import com.yunhefc.activity.dto.ActivityDtos.ActivityDeletionResult;
 import com.yunhefc.activity.dto.ActivityDtos.ActivitySignupRemoveResult;
 import com.yunhefc.activity.dto.ActivityDtos.ActivitySignupView;
 import com.yunhefc.activity.dto.ActivityDtos.ActivityStatusRequest;
@@ -89,5 +91,13 @@ public class ActivityAdminController {
     public ApiResponse<ActivitySignupRemoveResult> removeSignup(@PathVariable Long id,
                                                                 @PathVariable Long signupId) {
         return ApiResponse.ok(activityAdminService.removeSignup(id, signupId));
+    }
+
+    @DeleteMapping("/{id}")
+    @PreAuthorize("hasAuthority('activity:manage:any')")
+    @Idempotent("ACT-14")
+    public ApiResponse<ActivityDeletionResult> delete(@PathVariable Long id,
+                                                      @Valid @RequestBody ActivityDeleteRequest request) {
+        return ApiResponse.ok(activityAdminService.delete(id, request));
     }
 }

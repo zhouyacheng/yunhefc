@@ -267,6 +267,14 @@ public class InviteService {
                 java.util.Map.of("status", InviteStatus.REVOKED.code()));
     }
 
+    /**
+     * P-182 比赛删除级联：撤销该比赛所有仍有效的比赛邀请；不逐条写审计，由比赛删除审计留痕。
+     */
+    @Transactional
+    public void revokeForMatch(Long teamId, Long matchId) {
+        inviteLinkMapper.revokeActiveForMatch(teamId, matchId, ShanghaiTime.now());
+    }
+
     private CreatedInvite createInternal(Long teamId, InviteType type, Long matchId, Long inviterUserId,
                                          Integer expiresInDays, Integer maxUses) {
         int days = expiresInDays == null ? 7 : expiresInDays;

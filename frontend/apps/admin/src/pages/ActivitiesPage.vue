@@ -577,6 +577,40 @@ async function changeStatus(row: ActivityAdmin, target: ActivityStatus): Promise
   }
 }
 
+async function deleteActivityRow(row: ActivityAdmin): Promise<void> {
+  if (!canManage.value || actionBusy.value !== null) {
+    return;
+  }
+  try {
+    await ElMessageBox.confirm(
+      `删除「${row.title}」为伪删除：报名与活动图片一并隐藏，关联账本流水保留但清空活动关联，关联相册转为球队通用；不可恢复。确认删除？`,
+      '删除活动',
+      { type: 'warning', confirmButtonText: '删除', cancelButtonText: '返回' },
+    );
+  } catch {
+    return;
+  }
+  actionBusy.value = `delete:${row.id}`;
+  try {
+    const detail = await fetchAuthoritative(row.id);
+    await api.delete<{ deleted: boolean }>(
+      `/activities/${detail.id}`,
+      { version: detail.version },
+      { idempotencyKey: newIdempotencyKey() },
+    );
+    ElMessage.success('活动已删除');
+    if (rows.value.length === 1 && page.value > 1) {
+      await listFeed.setPage(page.value - 1);
+    } else {
+      await listFeed.reload();
+    }
+  } catch (caught) {
+    await reportWriteError(caught);
+  } finally {
+    actionBusy.value = null;
+  }
+}
+
 function openCancel(row: ActivityAdmin): void {
   if (!canManage.value || !canCancel(row)) {
     return;
@@ -790,7 +824,7 @@ onBeforeUnmount(() => {
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="操作" width="270" fixed="right">
+      <el-table-column label="操作" width="330" fixed="right">
         <template #default="{ row }">
           <div class="row-actions">
             <el-button link type="primary" size="small" @click="openRoster(row)">名单</el-button>
@@ -850,6 +884,15 @@ onBeforeUnmount(() => {
                   </el-dropdown-menu>
                 </template>
               </el-dropdown>
+              <el-button
+                link
+                type="danger"
+                size="small"
+                :disabled="actionBusy !== null"
+                @click="deleteActivityRow(row)"
+              >
+                删除
+              </el-button>
             </template>
           </div>
         </template>

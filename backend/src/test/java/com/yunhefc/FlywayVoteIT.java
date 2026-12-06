@@ -43,7 +43,7 @@ class FlywayVoteIT {
         assertThat(repeat.migrationsExecuted).as("重复 migrate 应为空转").isZero();
 
         try (Connection connection = connect()) {
-            assertThat(schemaVersion(connection)).isEqualTo("24");
+            assertThat(schemaVersion(connection)).isEqualTo("26");
             assertThat(countOf(connection, """
                     SELECT COUNT(*) FROM flyway_schema_history
                     WHERE success = 1 AND version IN ('22', '23')
@@ -71,7 +71,7 @@ class FlywayVoteIT {
                     SELECT COUNT(*) FROM team_activity WHERE title = '投票迁移前活动' AND capacity = 50
                     """)).isEqualTo(1);
 
-            assertThat(countOf(connection, "SELECT COUNT(*) FROM permission")).isEqualTo(40);
+            assertThat(countOf(connection, "SELECT COUNT(*) FROM permission")).isEqualTo(41);
             assertThat(countOf(connection, """
                     SELECT COUNT(*) FROM permission WHERE code LIKE 'vote:%'
                     """)).isEqualTo(3);

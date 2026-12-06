@@ -422,6 +422,7 @@ describe('role permissions', () => {
     'role:view:any',
     'settings:manage:any',
     'settings:view:any',
+    'sponsor:manage:any',
     'user:approve:any',
     'vote:create:any',
     'vote:manage:any',
@@ -432,19 +433,20 @@ describe('role permissions', () => {
     return { id: CODES.indexOf(code) + 1, code, name: code, resource, action: '', scope: '' };
   }
 
-  it('maps the 40 permission codes into the 11 B08 groups', () => {
-    expect(CODES).toHaveLength(40);
+  it('maps the 41 permission codes into the 12 B08 groups', () => {
+    expect(CODES).toHaveLength(41);
 
     const groups = groupPermissions(CODES.map((code) => permission(code)));
 
     expect(groups.map((group) => group.label)).toEqual([...PERMISSION_GROUP_LABELS]);
-    expect(groups.reduce((count, group) => count + group.items.length, 0)).toBe(40);
+    expect(groups.reduce((count, group) => count + group.items.length, 0)).toBe(41);
     expect(groups.find((group) => group.label === '比赛')?.items).toHaveLength(4);
     expect(groups.find((group) => group.label === '球员/权限')?.items).toHaveLength(9);
     expect(groups.find((group) => group.label === '活动')?.items).toHaveLength(3);
     expect(groups.find((group) => group.label === '账本')?.items).toHaveLength(2);
     expect(groups.find((group) => group.label === '内容')?.items).toHaveLength(4);
     expect(groups.find((group) => group.label === '投票')?.items).toHaveLength(3);
+    expect(groups.find((group) => group.label === '赞助')?.items).toHaveLength(1);
   });
 
   it('falls back to the resource for unknown permission codes and keeps it last', () => {
@@ -534,9 +536,9 @@ describe('system settings', () => {
 });
 
 describe('audit labels', () => {
-  it('maps all 54 actions and 16 target types', () => {
-    expect(Object.keys(AUDIT_ACTION_TEXT)).toHaveLength(54);
-    expect(Object.keys(AUDIT_TARGET_TYPE_TEXT)).toHaveLength(16);
+  it('maps all 58 actions and 17 target types', () => {
+    expect(Object.keys(AUDIT_ACTION_TEXT)).toHaveLength(58);
+    expect(Object.keys(AUDIT_TARGET_TYPE_TEXT)).toHaveLength(17);
     expect(auditActionText('SETTINGS_UPDATE')).toBe('修改系统设置');
     expect(auditActionText('grouping.generate')).toBe('生成分组');
     expect(auditActionText('MATCH_DELETE')).toBe('删除比赛');
@@ -546,6 +548,10 @@ describe('audit labels', () => {
     expect(auditActionText('VOTE_CREATE')).toBe('创建投票');
     expect(auditActionText('VOTE_DEADLINE')).toBe('修改投票截止时间');
     expect(auditActionText('VOTE_DELETE')).toBe('删除投票');
+    expect(auditActionText('SPONSOR_CREATE')).toBe('创建赞助商');
+    expect(auditActionText('SPONSOR_MOVE')).toBe('调整赞助商顺序');
+    expect(auditActionText('SPONSOR_DELETE')).toBe('删除赞助商');
+    expect(auditTargetTypeText('SPONSOR')).toBe('赞助商');
     expect(auditTargetTypeText('team_match')).toBe('队内赛');
     expect(auditTargetTypeText('ACTIVITY')).toBe('活动');
     expect(auditTargetTypeText('LEDGER_ENTRY')).toBe('账本流水');

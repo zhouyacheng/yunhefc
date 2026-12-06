@@ -7,7 +7,7 @@ description: Spring Boot 后端 Java 编码、分层、事务、持久化、安�
 
 ## 1. 目的与适用范围
 
-本规范约束 `backend/` 单部署单元内的 Java 代码，适用于 `common`、`contracts`、`infra`、`query`、`stats` 与各业务领域包（auth/player/match/registration/attendance/event/lineup/grouping/notification/audit/settings/activity/ledger/content/vote）。
+本规范约束 `backend/` 单部署单元内的 Java 代码，适用于 `common`、`contracts`、`infra`、`query`、`stats` 与各业务领域包（auth/player/match/registration/attendance/event/lineup/grouping/notification/audit/settings/activity/ledger/content/vote/sponsor）。
 
 设计依据：`docs/design/03.整体架构设计.md`、`04.数据库设计.md`、`docs/rules/database-rules.md`、`api-rules.md`、`messaging-rules.md`、`logging-rules.md`。
 

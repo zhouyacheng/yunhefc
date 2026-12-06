@@ -1,0 +1,42 @@
+<view class="sponsor-page">
+  <view wx:if="{{loading}}" class="state">
+    <van-loading size="20px">加载中…</van-loading>
+  </view>
+
+  <view wx:elif="{{error}}" class="state card">
+    <text class="muted">{{error}}</text>
+    <view class="btn btn--primary btn--small" bindtap="retry" hover-class="btn--pressed">重试</view>
+  </view>
+
+  <view wx:elif="{{groups.length === 0}}" class="state card">
+    <van-empty description="暂无赞助商" />
+  </view>
+
+  <block wx:else>
+    <view wx:for="{{groups}}" wx:key="tier" wx:for-index="gi" class="sponsor-group">
+      <view class="sponsor-tier sponsor-tier--{{item.tier}}">{{item.name}}</view>
+      <view class="sponsor-grid sponsor-grid--{{item.tier}}">
+        <view
+          wx:for="{{item.items}}"
+          wx:for-item="sponsor"
+          wx:key="id"
+          class="sponsor-card sponsor-card--{{item.tier}}"
+        >
+          <view class="sponsor-logo">
+            <image
+              wx:if="{{!sponsor.logoBroken}}"
+              src="{{sponsor.logoUrl}}"
+              mode="aspectFit"
+              data-group="{{gi}}"
+              data-id="{{sponsor.id}}"
+              binderror="onLogoError"
+            />
+            <text wx:else class="sponsor-logo__fallback">{{sponsor.name}}</text>
+          </view>
+          <text class="sponsor-name">{{sponsor.name}}</text>
+          <text wx:if="{{sponsor.hasDescription}}" class="sponsor-desc">{{sponsor.description}}</text>
+        </view>
+      </view>
+    </view>
+  </block>
+</view>

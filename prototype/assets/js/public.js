@@ -30,7 +30,8 @@
     const finished = Y.state.matches.filter((match) => match.status === 'FINISHED');
     const recent = byStartDesc.slice(1, 4);
     // P-142：动态入口仅正式球员与管理员可见；P-134：活动入口常驻；P-166：动态入口移到账本下方；
-    // P-175 转正（实施票 05）：投票入口追加在动态下方，可见性与动态同口径。
+    // P-175 转正（实施票 05）：投票入口追加在动态下方，可见性与动态同口径；
+    // P-187：赞助入口公开常驻，位于动态下方、投票上方。
     const homeUser = Y.currentUser();
     const homeEntryLinks = [
       { icon: '🎉', title: '活动', href: 'activity.html' },
@@ -40,6 +41,7 @@
       ...(Y.hasPermission('content:view:any')
         ? [{ icon: '📸', title: '动态与相册', href: 'content.html' }]
         : []),
+      { icon: '🤝', title: '赞助', href: 'sponsor.html' },
       ...(Y.hasPermission('vote:view:any')
         ? [{ icon: '🗳️', title: '投票', href: 'vote.html' }]
         : []),

@@ -17,7 +17,7 @@ class ArchitectureTest {
     private static final String[] BUSINESS_DOMAINS = {
             "auth", "player", "match", "registration", "attendance", "event", "lineup",
             "grouping", "notification", "audit", "settings", "query", "stats",
-            "activity", "ledger", "content", "vote"
+            "activity", "ledger", "content", "vote", "sponsor"
     };
 
     @ArchTest

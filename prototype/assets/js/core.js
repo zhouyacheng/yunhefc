@@ -22,7 +22,8 @@
       audit: clone(DATA.audit),
       settings: clone(DATA.settings),
       invites: clone(DATA.invites || []),
-      customFormations: clone(DATA.customFormations || [])
+      customFormations: clone(DATA.customFormations || []),
+      sponsors: clone(DATA.sponsors || [])
     };
   }
 
@@ -76,7 +77,7 @@
     let changed = false;
     const mark = () => { changed = true; };
     const defaults = defaultState();
-    ['players', 'matches', 'roles', 'permissions', 'notifications', 'audit', 'invites'].forEach((key) => {
+    ['players', 'matches', 'roles', 'permissions', 'notifications', 'audit', 'invites', 'sponsors'].forEach((key) => {
       if (!Array.isArray(loaded[key])) {
         loaded[key] = defaults[key];
         mark();
@@ -339,6 +340,17 @@
     return permissionsOf(player).includes(code);
   }
 
+  // P-187：赞助三级固定枚举，页面与后台共用同一顺序与中文标签。
+  const SPONSOR_TIERS = [
+    { code: 0, label: '白金赞助' },
+    { code: 1, label: '黄金赞助' },
+    { code: 2, label: '特别支持' }
+  ];
+  function sponsorTierLabel(tier) {
+    const item = SPONSOR_TIERS.find((entry) => entry.code === Number(tier));
+    return item ? item.label : '未知等级';
+  }
+
   const ADMIN_SECTION_PERMISSIONS = {
     matches: 'match:view:any',
     registrations: 'attendance:view:any',
@@ -350,7 +362,8 @@
     settings: 'settings:view:any',
     audit: 'audit:view:any',
     invites: 'invite:manage:any',
-    votes: 'vote:manage:any'
+    votes: 'vote:manage:any',
+    sponsors: 'sponsor:manage:any'
   };
 
   const ADMIN_ENTRY_PERMISSIONS = [
@@ -1094,6 +1107,8 @@
     rolesOf,
     permissionsOf,
     hasPermission,
+    SPONSOR_TIERS,
+    sponsorTierLabel,
     canAccessAdmin,
     isTerminalMatch,
     eventEntryOpen,

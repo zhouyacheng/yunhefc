@@ -2096,3 +2096,138 @@ textarea {
   min-width: 0;
   overflow-wrap: anywhere;
 }
+
+/* P-187 赞助墙 C16：品牌深绿底 + 金色等级标签 + 大小卡网格。 */
+.sponsor-wall {
+  background:
+    radial-gradient(circle at 20% 0%, rgba(245, 196, 81, 0.18), transparent 45%),
+    radial-gradient(circle at 85% 15%, rgba(22, 163, 74, 0.22), transparent 40%),
+    linear-gradient(135deg, var(--yh-pitch-from), var(--yh-pitch-to));
+  color: #f8fafc;
+  border-radius: 24px;
+  padding: 28px;
+  margin-top: 16px;
+}
+
+.sponsor-wall__title {
+  margin: 0 0 8px;
+  font-size: 26px;
+}
+
+.sponsor-group {
+  margin-top: 28px;
+}
+
+.sponsor-tier {
+  display: inline-block;
+  margin-bottom: 14px;
+  padding: 6px 18px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 700;
+  background: var(--yh-gold);
+  color: #4a2d00;
+  box-shadow: var(--yh-shadow-sm);
+}
+
+.sponsor-tier--1 {
+  background: #facc15;
+  color: #422006;
+}
+
+.sponsor-tier--2 {
+  background: #ffffff;
+  color: var(--yh-green-ink);
+}
+
+.sponsor-grid {
+  display: grid;
+  gap: 16px;
+}
+
+.sponsor-grid--0,
+.sponsor-grid--1 {
+  grid-template-columns: 1fr;
+}
+
+.sponsor-grid--2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.sponsor-card {
+  background: #ffffff;
+  color: var(--yh-ink);
+  border-radius: 18px;
+  padding: 28px;
+  text-align: center;
+  box-shadow: 0 12px 24px rgba(0, 0, 0, 0.16);
+}
+
+.sponsor-card--0 {
+  padding: 40px 28px;
+}
+
+.sponsor-card h3 {
+  margin: 16px 0 0;
+  font-size: 20px;
+}
+
+.sponsor-card--2 {
+  padding: 18px;
+}
+
+.sponsor-card--2 h3 {
+  margin-top: 10px;
+  font-size: 15px;
+}
+
+.sponsor-logo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 90px;
+  padding: 10px;
+  border-radius: 12px;
+  background: var(--yh-surface-soft);
+  color: var(--yh-muted);
+  font-weight: 800;
+}
+
+.sponsor-card--0 .sponsor-logo {
+  min-height: 140px;
+  font-size: 24px;
+}
+
+.sponsor-card--2 .sponsor-logo {
+  min-height: 64px;
+  font-size: 15px;
+}
+
+.sponsor-logo img {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.sponsor-desc {
+  margin: 12px auto 0;
+  max-width: 640px;
+  color: var(--yh-muted);
+  line-height: 1.7;
+}
+
+.sponsor-wall .state {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  align-items: center;
+  padding: 48px 0;
+}
+
+@media (max-width: 640px) {
+  .sponsor-wall {
+    padding: 20px 16px;
+    border-radius: 18px;
+  }
+}

@@ -50,6 +50,9 @@ function sectionComponent(section: AdminSection) {
   if (section === 'votes') {
     return () => import('../pages/VotesPage.vue');
   }
+  if (section === 'sponsors') {
+    return () => import('../pages/SponsorsPage.vue');
+  }
   return () => import('../pages/SectionPage.vue');
 }
 

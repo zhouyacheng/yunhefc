@@ -249,28 +249,28 @@ class MatchEditIT extends IntegrationTestSupport {
     }
 
     @Test
-    void editingCancelledMatchSeasonDoesNotPolluteRedisActiveList() throws Exception {
+    void editingCancelledMatchSeasonAssignsNextNumberFromDatabase() throws Exception {
         Cookie admin = adminLogin("13900000617");
         Long matchId = createMatch(admin, "M03取消改赛季", "2026-12-10T20:00:00");
-        int oldSeasonMatchNo = jdbc.queryForObject(
-                "SELECT season_match_no FROM team_match WHERE id = ?", Integer.class, matchId);
         cancel(admin, matchId, "改赛季", 0).andExpect(status().isOk());
+        int expectedNo = jdbc.queryForObject("""
+                SELECT COALESCE(MAX(season_match_no), 0) FROM team_match
+                WHERE team_id = 1 AND season = '2097'
+                """, Integer.class) + 1;
 
         MvcResult edited = edit(admin, matchId, "{\"season\":\"2097\",\"version\":1}")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.status").value(6))
                 .andExpect(jsonPath("$.data.version").value(2))
+                .andExpect(jsonPath("$.data.seasonMatchNo").value(expectedNo))
                 .andReturn();
         int newSeasonMatchNo = (Integer) com.jayway.jsonpath.JsonPath.read(
                 edited.getResponse().getContentAsString(), "$.data.seasonMatchNo");
-        assertThat(redisTemplate.opsForList().range("yunhefc:season:2097", 0, -1))
-                .doesNotContain(String.valueOf(newSeasonMatchNo));
-        assertThat(redisTemplate.opsForList().range("yunhefc:season:2099", 0, -1))
-                .doesNotContain(String.valueOf(oldSeasonMatchNo));
 
         changeStatus(admin, matchId, 0, 2).andExpect(status().isOk());
-        assertThat(redisTemplate.opsForList().range("yunhefc:season:2097", 0, -1))
-                .contains(String.valueOf(newSeasonMatchNo));
+        assertThat(jdbc.queryForObject(
+                "SELECT season_match_no FROM team_match WHERE id = ?", Integer.class, matchId))
+                .isEqualTo(newSeasonMatchNo);
     }
 
     @Test
@@ -384,12 +384,10 @@ class MatchEditIT extends IntegrationTestSupport {
     }
 
     @Test
-    void seasonChangeMovesNumberBetweenRedisLists() throws Exception {
+    void seasonChangeAssignsNextNumberInTargetSeason() throws Exception {
         Cookie admin = adminLogin("13900000630");
-        Long matchId = createMatch(admin, "M03Redis改赛季", "2026-12-10T20:00:00");
-        int oldNo = jdbc.queryForObject(
-                "SELECT season_match_no FROM team_match WHERE id = ?", Integer.class, matchId);
-        Long target = createMatch(admin, "M03Redis目标赛季", "2092", "2026-12-11T20:00:00");
+        Long matchId = createMatch(admin, "M03改赛季", "2026-12-10T20:00:00");
+        Long target = createMatch(admin, "M03改赛季目标", "2092", "2026-12-11T20:00:00");
         int targetNo = jdbc.queryForObject(
                 "SELECT season_match_no FROM team_match WHERE id = ?", Integer.class, target);
 
@@ -397,10 +395,10 @@ class MatchEditIT extends IntegrationTestSupport {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.seasonMatchNo").value(targetNo + 1));
 
-        assertThat(redisTemplate.opsForList().range("yunhefc:season:2099", 0, -1))
-                .doesNotContain(String.valueOf(oldNo));
-        assertThat(redisTemplate.opsForList().range("yunhefc:season:2092", 0, -1))
-                .containsExactlyInAnyOrder(String.valueOf(targetNo), String.valueOf(targetNo + 1));
+        Map<String, Object> moved = jdbc.queryForMap(
+                "SELECT season, season_match_no FROM team_match WHERE id = ?", matchId);
+        assertThat(moved.get("season")).isEqualTo("2092");
+        assertThat(((Number) moved.get("season_match_no")).intValue()).isEqualTo(targetNo + 1);
     }
 
     @Test

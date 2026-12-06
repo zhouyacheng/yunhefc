@@ -72,10 +72,6 @@ class MatchDeleteIT extends AccountITSupport {
                 INSERT INTO content_album (team_id, title, match_id, created_by)
                 VALUES (1, '比赛相册', ?, ?)
                 """, matchId, userId("13900009001"));
-        String season = jdbc.queryForObject(
-                "SELECT season FROM team_match WHERE id = ?", String.class, matchId);
-        Integer seasonMatchNo = jdbc.queryForObject(
-                "SELECT season_match_no FROM team_match WHERE id = ?", Integer.class, matchId);
 
         mockMvc.perform(delete("/api/v1/b/matches/" + matchId)
                         .cookie(admin)
@@ -113,8 +109,6 @@ class MatchDeleteIT extends AccountITSupport {
                 """, matchId)).isEqualTo(1);
         assertThat(count("SELECT COUNT(*) FROM outbox_event WHERE event_type = 'MATCH_CANCELLED' AND aggregate_id = ?",
                 matchId)).isZero();
-        assertThat(redisTemplate.opsForList().range("yunhefc:season:" + season, 0, -1))
-                .doesNotContain(String.valueOf(seasonMatchNo));
 
         mockMvc.perform(get("/api/v1/b/matches/" + matchId).cookie(admin))
                 .andExpect(status().isNotFound());

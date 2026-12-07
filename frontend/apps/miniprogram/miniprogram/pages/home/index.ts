@@ -5,7 +5,12 @@ import { contentVisible } from '../../utils/content';
 import { createGuardedLoads, type GuardedLoads } from '../../utils/guarded-load';
 import { buildHero, type HeroView } from '../../utils/home-view';
 import { buildMatchCard, type MatchCardView } from '../../utils/match-view';
-import { hasBackendPermission } from '../../utils/permissions';
+import {
+  hasBackendPermission,
+  hasPermission,
+  isPending,
+  LEDGER_VIEW_ANY,
+} from '../../utils/permissions';
 import { signup } from '../../utils/registration-writes';
 import { getPermissions, getPlayer, getUser, sessionReady } from '../../utils/session';
 import { voteVisible } from '../../utils/vote';
@@ -74,16 +79,20 @@ Page({
     // 等启动静默登录结束再加载，保证 myRegistration 与 CTA 使用当前身份。
     await sessionReady();
     const permissions = getPermissions();
-    // P-184/P-187：活动下方依次为动态（条件）→ 赞助（公开常驻）→ 投票（条件）。
-    // 动态与 Web C01 同口径，仅登录的正式球员与管理员可见；P-169 的账本入口仍不在此展示。
+    // P-192/P-184/P-187：活动下方依次为账本（条件）→ 动态（条件）→ 赞助（公开常驻）→ 投票（条件）。
+    // 账本与 Web C01 同口径，仅具备 ledger:view:any 且非待审核的账号可见；动态仅正式球员与管理员可见。
+    const user = getUser();
     const quickEntries: QuickEntryView[] = [
       { icon: '🎉', title: '活动', url: '/pages/activity/index' },
     ];
-    if (contentVisible(getUser(), permissions)) {
+    if (!isPending(user?.status ?? 1) && hasPermission(permissions, LEDGER_VIEW_ANY)) {
+      quickEntries.push({ icon: '💰', title: '账本', url: '/pages/ledger/index' });
+    }
+    if (contentVisible(user, permissions)) {
       quickEntries.push({ icon: '📸', title: '动态', url: '/pages/posts/index' });
     }
     quickEntries.push({ icon: '🤝', title: '赞助', url: '/pages/sponsor/index' });
-    if (voteVisible(getUser(), permissions)) {
+    if (voteVisible(user, permissions)) {
       quickEntries.push({ icon: '🗳️', title: '投票', url: '/pages/votes/index' });
     }
     this.setData({

@@ -2571,6 +2571,27 @@
       return value == null ? '—' : `${(Number(value) * 100).toFixed(1)}%`;
     }
 
+    function fixedGroupHelpBody() {
+      return `<article class="card" style="padding:12px;margin-bottom:10px">
+          <b>随机种子</b>
+          <p class="muted small">排名完全并列时用来决定先后的随机数来源，保证同一份数据得到同样的结果。</p>
+          <ul class="muted small" style="margin:0;padding-left:18px;line-height:1.7">
+            <li>周期排名先按出勤率 → 星级 → 胜率 → 进球+助攻 → 进球数降序；以上五项完全相同时，由种子生成随机数决定先后。</li>
+            <li>统计口径与种子相同时，排名与分组结果完全一致，便于核对、复现与审计。</li>
+            <li>重新生成草稿会生成新的种子并覆盖旧值；周期公示后锁定，不再变化。</li>
+          </ul>
+        </article>
+        <article class="card" style="padding:12px">
+          <b>名单指纹</b>
+          <p class="muted small">生成时正式球员名单的摘要，用来判断名单是否已经发生变化。</p>
+          <ul class="muted small" style="margin:0;padding-left:18px;line-height:1.7">
+            <li>计算方式：取正式（ACTIVE）球员 ID，去重、升序后用逗号连接，做 SHA-256，得到 64 位十六进制字符串。</li>
+            <li>调整草稿时会校验该指纹；与当前名单不一致将被拒绝，需要重新生成。公示后的等额互换不校验指纹。</li>
+            <li>名单指纹在生成时写入，用于追溯这份分组基于哪份名单产生；公示后名单变化不影响已公示分组，直到下一次生成。</li>
+          </ul>
+        </article>`;
+    }
+
     function fixedPositionsComplete(member) {
       const positions = [member.position, member.secondaryPosition, member.thirdPosition].filter(Boolean);
       return positions.length === 3 && new Set(positions).size === 3;
@@ -2702,9 +2723,10 @@
         return `<section style="margin-top:16px">
           <div class="section-head">
             <div><h2>${esc(cycle.quarter)} · ${fixedGroupStatusLabel(cycle.status)}</h2>
-              <p class="muted small">统计窗口 ${esc(cycle.statsWindow.start)} ~ ${esc(cycle.statsWindow.end)} · 生成 ${esc(cycle.generatedAt || '—')} · 公示 ${esc(cycle.publishedAt || '—')} · seed ${esc(cycle.seed)} · 名单指纹 ${esc(cycle.rosterFingerprint)}</p>
+              <p class="muted small">统计窗口 ${esc(cycle.statsWindow.start)} ~ ${esc(cycle.statsWindow.end)} · 生成 ${esc(cycle.generatedAt || '—')} · 公示 ${esc(cycle.publishedAt || '—')} · 随机种子 ${esc(cycle.seed)} · 名单指纹 ${esc(cycle.rosterFingerprint)}</p>
             </div>
             <div style="display:flex;gap:8px">
+              <button class="btn btn-ghost btn-sm" data-fg-help>详细说明</button>
               ${draft
                 ? '<button class="btn btn-ghost btn-sm" data-fg-regenerate>重新生成</button><button class="btn btn-ghost btn-sm" data-fg-save>保存草稿</button><button class="btn btn-primary btn-sm" data-fg-publish>公示</button>'
                 : '<button class="btn btn-ghost btn-sm" data-fg-swap>等额互换</button>'}
@@ -2728,7 +2750,7 @@
             <thead><tr><th>排名</th><th>球员</th><th>组别</th><th>出勤率</th><th>星级</th><th>胜率</th><th>进球+助攻</th></tr></thead>
             <tbody>${snapshot.map((member) => `<tr>
               <td>${member.rankNo}</td>
-              <td>${esc(member.name)}（${member.jersey == null ? '—' : `${member.jersey}号`}）</td>
+              <td>${esc(member.name)}${member.jersey == null ? '' : ` #${member.jersey}`}</td>
               <td>${esc(member.groupLabel)}</td>
               <td>${fixedPercent(member.attendanceRate)} <span class="muted small">（${member.attendancePresent}/${member.attendanceTotal}）</span></td>
               <td>${Number(member.star).toFixed(2)}</td>
@@ -2775,6 +2797,10 @@
           selectedPlayerId = null;
           draw();
         }));
+        const helpButton = $('[data-fg-help]', host);
+        if (helpButton) helpButton.addEventListener('click', () => {
+          Y.openModal('字段说明', fixedGroupHelpBody(), '<button class="btn btn-ghost" data-close-modal>关闭</button>');
+        });
         $$('[data-fg-player]', host).forEach((row) => row.addEventListener('click', (event) => {
           event.stopPropagation();
           const cycle = selected();

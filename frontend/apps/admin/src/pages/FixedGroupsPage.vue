@@ -32,6 +32,7 @@ import {
   publishCycle,
   swapMembers,
 } from '../features/fixedgroup/api';
+import { FIXED_GROUP_FIELD_HELP } from '../features/fixedgroup/field-help';
 import {
   FIXED_GROUP_STATUS_OPTIONS,
   adjustmentError,
@@ -82,6 +83,7 @@ const selectedPlayerId = ref<number | null>(null);
 const dragPlayerId = ref<number | null>(null);
 const pairings = ref<FixedGroupPairing[]>([]);
 const pairingsDialog = reactive({ visible: false });
+const metaHelpVisible = ref(false);
 const swapDialog = reactive({
   visible: false,
   submitting: false,
@@ -279,7 +281,7 @@ async function regenerate(): Promise<void> {
     return;
   }
   const confirmed = await ElMessageBox.confirm(
-    `将按当前在册名单重新统计并覆盖「${current.quarter}」草稿，seed 与名单可能变化。是否继续？`,
+    `将按当前在册名单重新统计并覆盖「${current.quarter}」草稿，随机种子与名单可能变化。是否继续？`,
     '重新生成草稿',
     { type: 'warning', confirmButtonText: '重新生成', cancelButtonText: '取消' },
   )
@@ -602,7 +604,7 @@ async function submitSwap(): Promise<void> {
               <span>{{ formatDateTime(detail.publishedAt) }}</span>
             </div>
             <div class="fg-meta__item">
-              <span class="muted small">seed</span>
+              <span class="muted small">随机种子</span>
               <span class="fg-mono">{{ detail.seed }}</span>
             </div>
             <div class="fg-meta__item fg-meta__item--wide">
@@ -611,13 +613,16 @@ async function submitSwap(): Promise<void> {
                 {{ detail.rosterFingerprint }}
               </span>
             </div>
+            <div class="fg-meta__item">
+              <el-button link type="primary" @click="metaHelpVisible = true">详细说明</el-button>
+            </div>
           </div>
 
           <el-alert
             v-if="detail.warnings.length"
             type="warning"
             :closable="false"
-            title="生成告警"
+            title="生成提醒"
             class="fg-warnings"
           >
             <ul class="fg-warning-list">
@@ -839,7 +844,7 @@ async function submitSwap(): Promise<void> {
 
     <el-dialog v-model="pairingsDialog.visible" title="组对历史" width="760px">
       <p class="muted small">
-        本季度比赛已使用的固定组搭配；B06 选择策略 2 时可据此优先较少搭配的组合。
+        本季度比赛已使用的固定组搭配；比赛分组选择「按固定小组」策略时，可据此优先较少搭配的组合。
       </p>
       <div v-if="pairingCountRows.length" class="fg-pairing-counts">
         <el-tag v-for="row in pairingCountRows" :key="`${row.groupA}-${row.groupB}`" effect="plain">
@@ -864,10 +869,29 @@ async function submitSwap(): Promise<void> {
         </el-table-column>
       </el-table>
     </el-dialog>
+
+    <el-dialog v-model="metaHelpVisible" title="字段说明" width="min(720px, 92vw)">
+      <article v-for="rule in FIXED_GROUP_FIELD_HELP" :key="rule.title" class="fg-rule-card">
+        <h4>{{ rule.title }}</h4>
+        <p class="fg-rule-summary">{{ rule.summary }}</p>
+        <ul class="fg-rule-points">
+          <li v-for="point in rule.points" :key="point">{{ point }}</li>
+        </ul>
+      </article>
+    </el-dialog>
   </section>
 </template>
 
 <style scoped>
+.page-head {
+  margin-bottom: 16px;
+}
+
+.toolbar {
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
 .page-error-inline {
   color: var(--el-color-danger);
   font-size: 12px;
@@ -897,6 +921,34 @@ async function submitSwap(): Promise<void> {
 .fg-mono {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   word-break: break-all;
+}
+
+.fg-rule-card {
+  padding: 14px 16px;
+  border: 1px solid var(--yh-line);
+  border-radius: var(--yh-radius);
+}
+
+.fg-rule-card + .fg-rule-card {
+  margin-top: 12px;
+}
+
+.fg-rule-card h4 {
+  margin: 0;
+  font-size: 14px;
+}
+
+.fg-rule-summary {
+  margin: 8px 0;
+  font-size: 13px;
+}
+
+.fg-rule-points {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--yh-muted);
+  font-size: 12px;
+  line-height: 1.7;
 }
 
 .fg-warnings {

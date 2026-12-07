@@ -58,7 +58,7 @@ describe('fixed group display helpers', () => {
   });
 
   it('formats member labels and rates', () => {
-    expect(fixedGroupMemberLabel({ name: '张伟', jersey: 7 })).toBe('张伟（7号）');
+    expect(fixedGroupMemberLabel({ name: '张伟', jersey: 7 })).toBe('张伟 #7');
     expect(fixedGroupMemberLabel({ name: '张伟', jersey: null })).toBe('张伟');
     expect(fixedGroupRateText(0.8571)).toBe('85.7%');
     expect(fixedGroupRateText(0)).toBe('0.0%');

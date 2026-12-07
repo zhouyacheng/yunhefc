@@ -347,7 +347,7 @@ export interface GroupingFixedGroupsRequest {
 export interface GroupingGenerateRequest {
   confirm?: boolean;
   strategy?: GroupingStrategy;
-  /** 仅 strategy=2 必填：每侧恰 2 个固定组、共 4 个互不重叠。 */
+  /** 仅 strategy=2 必填：每侧 1–4 个固定组、两侧互不重叠（P-193）。 */
   fixedGroups?: GroupingFixedGroupsRequest;
 }
 

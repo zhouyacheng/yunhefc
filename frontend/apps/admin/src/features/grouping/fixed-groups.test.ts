@@ -5,30 +5,38 @@ import { fixedGroupSelectionError, pairingHint, pairingUsageCount } from './fixe
 const groups = [1, 2, 3, 4, 5, 6].map((id) => ({ id }));
 
 describe('fixedGroupSelectionError', () => {
-  it('requires exactly two groups per side', () => {
-    expect(fixedGroupSelectionError({ A: [1], B: [3, 4] }, groups)).toBe(
-      '每队需选择 2 个固定组（共 4 个）。',
-    );
-    expect(fixedGroupSelectionError({ A: [1, 2], B: [3] }, groups)).toBe(
-      '每队需选择 2 个固定组（共 4 个）。',
+  it('requires one to four groups per side', () => {
+    expect(fixedGroupSelectionError({ A: [], B: [3, 4] }, groups)).toBe('每队需选择 1–4 个固定组。');
+    expect(fixedGroupSelectionError({ A: [1, 2], B: [] }, groups)).toBe('每队需选择 1–4 个固定组。');
+    expect(fixedGroupSelectionError({ A: [1, 2, 3, 4, 5], B: [6] }, groups)).toBe(
+      '每队需选择 1–4 个固定组。',
     );
   });
 
   it('rejects duplicates across sides and unknown groups', () => {
-    expect(fixedGroupSelectionError({ A: [1, 2], B: [2, 3] }, groups)).toBe('四个固定组不能重复。');
+    expect(fixedGroupSelectionError({ A: [1, 2], B: [2, 3] }, groups)).toBe(
+      '固定组不能重复选择。',
+    );
+    expect(fixedGroupSelectionError({ A: [1, 1], B: [2] }, groups)).toBe('固定组不能重复选择。');
     expect(fixedGroupSelectionError({ A: [1, 2], B: [3, 99] }, groups)).toBe(
       '固定组不属于当前已公示周期，请刷新后重试。',
     );
   });
 
-  it('requires at least four groups in the published cycle', () => {
-    expect(fixedGroupSelectionError({ A: [1, 2], B: [3, 4] }, groups.slice(0, 3))).toBe(
-      '当前周期固定组不足 4 个，无法使用按固定小组策略。',
+  it('requires at least two groups in the published cycle', () => {
+    expect(fixedGroupSelectionError({ A: [1], B: [2] }, groups.slice(0, 1))).toBe(
+      '当前周期固定组不足 2 个，无法使用按固定小组策略。',
     );
   });
 
-  it('accepts four distinct known groups', () => {
-    expect(fixedGroupSelectionError({ A: [1, 5], B: [2, 6] }, groups)).toBeNull();
+  it('accepts four distinct known groups per side', () => {
+    expect(fixedGroupSelectionError({ A: [1, 2, 3, 4], B: [5, 6] }, groups)).toBeNull();
+  });
+
+  it('accepts one to three groups per side', () => {
+    expect(fixedGroupSelectionError({ A: [1], B: [2] }, groups)).toBeNull();
+    expect(fixedGroupSelectionError({ A: [1, 2], B: [3, 4] }, groups)).toBeNull();
+    expect(fixedGroupSelectionError({ A: [1, 2, 3], B: [4, 5, 6] }, groups)).toBeNull();
   });
 });
 

@@ -53,13 +53,13 @@
         ['修平与门将修复', '人数差 > 1 时移动最低分外场球员；候选池 ≥ 2 名门将时保证每队至少 1 名。'],
         ['局部搜索', '以「位置差优先于总分差」的比较顺序反复取最优跨队交换，直到无严格更优或达到轮数上限；只交换不移动，人数差保持不变。'],
       ])}
-      ${card(2, '沿用已公示的季度固定小组：每队选 2 组，缺席成员从机动池自动补位。', [
+      ${card(2, '沿用已公示的季度固定小组：每队选 1–4 组，缺席成员从机动池自动补位。', [
         '仅队内赛/训练赛且当前季度固定小组已公示时可用。',
-        'A/B 两侧各选 2 个固定组，共 4 个互不重叠；组对历史只做提示，不阻止选择。',
+        'A/B 两侧各选 1–4 个固定组，两侧互不重叠；组对历史只做提示，不阻止选择。',
         '固定组成员缺席时，从机动池按缺位的外场位置优先补入，其次补入次数少者，最后按周期排名。',
         '生成后仍按球员级 A/B 调整与保存；侧别映射只用于展示补位来源。',
       ], [
-        ['选择固定组', '为 A/B 各选 2 个已公示固定组，共 4 个互不重叠。'],
+        ['选择固定组', '为 A/B 各选 1–4 个已公示固定组，两侧互不重叠。'],
         ['缺席判定', '按本场确认名单判定固定组成员是否在场。'],
         ['机动池补位', '按缺位位置、较少被补入与周期排名依次从机动池补入。'],
         ['调整与保存', '可拖拽调整补位球员；保存仍写球员级 A/B 与侧别映射。'],
@@ -1300,8 +1300,8 @@
       const defaultFixedGroupNos = { A: [1, 5], B: [2, 6] }; // 1-based 组号
       const fixedGroupOptions = (side, index) => {
         const selected = defaultFixedGroupNos[side][index - 1];
-        return fixedGroups.map((group) => `<option value="${group.groupNo}" ${Number(group.groupNo) === selected ? 'selected' : ''}>${esc(group.name)}</option>`).join('')
-          || '<option value="">未公示</option>';
+        if (!fixedGroups.length) return '<option value="">未公示</option>';
+        return '<option value="">不选</option>' + fixedGroups.map((group) => `<option value="${group.groupNo}" ${Number(group.groupNo) === selected ? 'selected' : ''}>${esc(group.name)}</option>`).join('');
       };
       const locked = match.status === 'LOCKED';
       const canGenerate = Y.hasPermission('grouping:generate:any');
@@ -1335,10 +1335,10 @@
         </div>
       </div>
       ${canGenerate ? `<div class="card" data-fg-selector style="margin-top:12px;display:${currentStrategy === 2 ? 'block' : 'none'};padding:10px 12px">
-        <div class="muted small" style="margin-bottom:8px">按固定小组：每队选择 2 个固定组（当前季度已公示；缺席从机动池自动补位）</div>
+        <div class="muted small" style="margin-bottom:8px">按固定小组：每队选择 1–4 个固定组（当前季度已公示；两侧互不重叠，缺席从机动池自动补位）</div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           ${['A', 'B'].map((side) => `<div style="display:flex;gap:6px;align-items:center">${side} 队
-            ${[1, 2].map((index) => `<select class="input input-sm" data-fg-${side.toLowerCase()}${index}>${fixedGroupOptions(side, index)}</select>`).join('')}
+            ${[1, 2, 3, 4].map((index) => `<select class="input input-sm" data-fg-${side.toLowerCase()}${index}>${fixedGroupOptions(side, index)}</select>`).join('')}
           </div>`).join('')}
         </div>
       </div>` : ''}
@@ -1369,6 +1369,19 @@
           ? Y.normalizeGroupingStrategy(nextMatch.grouping.strategy) : 0;
         render();
       });
+      // P-193：两侧固定组互斥，选中对侧已用的组时提示并清空（演示级，提交时 buildFixedGrouping 再校验）。
+      const fixedSelects = Array.from(host.querySelectorAll(
+        '[data-fg-a1],[data-fg-a2],[data-fg-a3],[data-fg-a4],' +
+        '[data-fg-b1],[data-fg-b2],[data-fg-b3],[data-fg-b4]'));
+      fixedSelects.forEach((select) => {
+        select.addEventListener('change', () => {
+          if (!select.value) return;
+          if (fixedSelects.some((item) => item !== select && item.value === select.value)) {
+            Y.toast('同一固定组不能同时出现在 A/B 两侧');
+            select.value = '';
+          }
+        });
+      });
       const strategySelect = $('[data-group-strategy]', host);
       if (strategySelect) {
         strategySelect.addEventListener('change', (event) => {
@@ -1389,8 +1402,8 @@
           const result = strategyCode === 2
             ? Y.buildFixedGrouping(
               match,
-              [Number($('[data-fg-a1]', host)?.value), Number($('[data-fg-a2]', host)?.value)],
-              [Number($('[data-fg-b1]', host)?.value), Number($('[data-fg-b2]', host)?.value)]
+              [1, 2, 3, 4].map((index) => Number($(`[data-fg-a${index}]`, host)?.value)).filter((value) => value > 0),
+              [1, 2, 3, 4].map((index) => Number($(`[data-fg-b${index}]`, host)?.value)).filter((value) => value > 0)
             )
             : Y.buildGrouping(match, strategyCode);
           if (!result.ok) {

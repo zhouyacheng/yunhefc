@@ -220,7 +220,7 @@
     };
   }
 
-  // 按固定小组（策略 2，P-191）：管理员为 A/B 各选 2 个固定组；
+  // 按固定小组（策略 2，P-191/P-193）：管理员为 A/B 各选 1–4 个固定组；
   // 固定组成员缺席时从机动池按排名自动补位；结果仍是球员级 A/B + 侧别固定组映射。
   function buildFixedGrouping(match, aGroupNos, bGroupNos) {
     if (!Y.hasPermission('grouping:generate:any')) return { ok: false, message: '没有生成分组的权限' };
@@ -234,9 +234,9 @@
     if (!cycle) return { ok: false, message: '当前季度固定小组未公示' };
     const aNos = (aGroupNos || []).map(Number);
     const bNos = (bGroupNos || []).map(Number);
-    if (aNos.length !== 2 || bNos.length !== 2) return { ok: false, message: '每队需选择 2 个固定组' };
+    if (aNos.length < 1 || aNos.length > 4 || bNos.length < 1 || bNos.length > 4) return { ok: false, message: '每队需选择 1–4 个固定组' };
     const selected = aNos.concat(bNos);
-    if (new Set(selected).size !== 4) return { ok: false, message: '四个固定组不能重复' };
+    if (new Set(selected).size !== selected.length) return { ok: false, message: '固定组不能重复选择' };
     const groups = cycle.groups || [];
     const groupOf = (no) => groups.find((group) => Number(group.groupNo) === Number(no));
     if (selected.some((no) => !groupOf(no))) return { ok: false, message: '固定组不属于当前季度' };

@@ -16,6 +16,11 @@ export const ADMIN_NAV_GROUPS = [
   { label: '系统', sections: ['invites', 'settings', 'audit'] },
 ] as const satisfies readonly AdminNavGroup[];
 
+/** 02 §2.4 路由路径：fixedgroups 分区固定为 /fixed-groups，其余与分区同名。 */
+export function adminSectionPath(section: AdminSection): string {
+  return section === 'fixedgroups' ? '/fixed-groups' : `/${section}`;
+}
+
 export const SECTION_LABELS: Record<AdminSection, string> = {
   matches: '比赛管理',
   registrations: '报名/考勤',

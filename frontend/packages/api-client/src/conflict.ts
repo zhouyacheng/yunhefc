@@ -16,7 +16,8 @@ export type WriteConflictDomain =
   | 'event'
   | 'lineup'
   | 'grouping'
-  | 'ledger';
+  | 'ledger'
+  | 'fixedgroup';
 
 export interface WriteConflict {
   kind: WriteConflictKind;
@@ -59,6 +60,11 @@ const DOMAINS: Readonly<Record<WriteConflictDomain, DomainRegistry>> = {
   },
   ledger: {
     [ERROR_CODES.VERSION_CONFLICT]: 'version',
+  },
+  fixedgroup: {
+    [ERROR_CODES.FIXED_GROUP_LOCKED]: 'state',
+    [ERROR_CODES.FIXED_GROUP_SWAP_INVALID]: 'state',
+    [ERROR_CODES.FIXED_GROUP_ROSTER_INVALID]: 'state',
   },
 };
 

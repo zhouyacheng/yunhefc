@@ -4,6 +4,7 @@ import { toBrowserPath as withBase, toRoutePath as withoutBase } from '@yunhefc/
 import { createRouter, createWebHistory } from 'vue-router';
 
 import AdminShell from '../components/AdminShell.vue';
+import { adminSectionPath } from '../sections';
 import { useSessionStore } from '../stores/session';
 import { readTicket, stripTicket } from './handoff';
 
@@ -53,6 +54,9 @@ function sectionComponent(section: AdminSection) {
   if (section === 'sponsors') {
     return () => import('../pages/SponsorsPage.vue');
   }
+  if (section === 'fixedgroups') {
+    return () => import('../pages/FixedGroupsPage.vue');
+  }
   return () => import('../pages/SectionPage.vue');
 }
 
@@ -88,7 +92,7 @@ export const router = createRouter({
         // 根路径由守卫按首个有权限分区跳转，避免无 matches 权限的角色落 403。
         { path: '', name: 'home', component: { render: () => null } },
         ...ADMIN_SECTIONS.map((section) => ({
-          path: section,
+          path: adminSectionPath(section).slice(1),
           name: section,
           component: sectionComponent(section),
           meta: { section },

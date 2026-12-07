@@ -7,6 +7,7 @@ export * from './base-path';
 export * from './chunk-reload';
 export * from './content';
 export * from './event';
+export * from './fixedgroup';
 export * from './format';
 export * from './invite';
 export * from './leaderboard';

@@ -37,13 +37,13 @@ import com.yunhefc.infra.outbox.OutboxService;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -96,8 +96,15 @@ public class FixedGroupApplicationService {
         }
         Map<String, Object> before = existing == null ? null : snapshotOf(existing);
         FixedGroupStatisticsResult statistics = statisticsService.compute(window, null);
-        PersistedDraft draft = persistDraft(window, statistics, principal.teamId(),
-                principal.userId(), existing);
+        PersistedDraft draft;
+        try {
+            draft = persistDraft(window, statistics, principal.teamId(),
+                    principal.userId(), existing);
+        } catch (DuplicateKeyException exception) {
+            // 与 Quartz 或另一次手动生成并发撞 (team_id, quarter) 唯一键。
+            throw new BusinessException(ErrorCode.CONFIRM_REQUIRED,
+                    "该季度已有草稿，请刷新后重试");
+        }
         auditRecorder.recordCurrent("FIXED_GROUP_GENERATE", TARGET_TYPE, draft.cycle().getId(),
                 before, snapshot(draft.cycle(), draft.groups(), draft.members()));
         log.info("fixed group draft generated, quarter={}, groups={}, operator={}",
@@ -129,7 +136,14 @@ public class FixedGroupApplicationService {
                     window.quarter(), exception.getMessage());
             return;
         }
-        PersistedDraft draft = persistDraft(window, statistics, teamId, null, null);
+        PersistedDraft draft;
+        try {
+            draft = persistDraft(window, statistics, teamId, null, null);
+        } catch (DuplicateKeyException exception) {
+            log.info("fixed group cycle created concurrently, skip scheduled generation, quarter={}",
+                    window.quarter());
+            return;
+        }
         auditRecorder.record(teamId, null, AuditRecorder.SYSTEM_ACTOR_NAME,
                 "FIXED_GROUP_GENERATE", TARGET_TYPE, draft.cycle().getId(),
                 null, snapshot(draft.cycle(), draft.groups(), draft.members()));
@@ -164,8 +178,7 @@ public class FixedGroupApplicationService {
         FixedGroupRules.validateAdjustment(groups, pool, memberIds, fixedGroups.size());
         Map<String, Object> before = snapshot(cycle, fixedGroups, members);
 
-        Map<Integer, Long> groupIds = fixedGroups.stream()
-                .collect(Collectors.toMap(FixedGroup::getGroupNo, FixedGroup::getId));
+        Map<Integer, Long> groupIds = groupIdsByNo(fixedGroups);
         // 先全部归入机动池，再按组批量写入；pool 的玩家由此天然保持 group_id=NULL。
         memberMapper.clearGroups(cycleId);
         for (FixedGroupAssignment assignment : groups) {
@@ -194,7 +207,8 @@ public class FixedGroupApplicationService {
 
         List<FixedGroup> groups = groupMapper.selectByCycleId(cycleId);
         List<FixedGroupMember> members = memberMapper.selectByCycleId(cycleId);
-        List<Long> missing = FixedGroupRules.missingThreePositions(members);
+        List<Long> missing = FixedGroupRules.missingThreePositions(
+                memberships(groups, members), stats(members));
         if (!missing.isEmpty()) {
             Map<Long, String> names = loadNames(principal.teamId(), missing);
             String listed = missing.stream()
@@ -238,8 +252,7 @@ public class FixedGroupApplicationService {
             throw swapInvalid("等额互换需为两个不同的固定组");
         }
         List<FixedGroup> groups = groupMapper.selectByCycleId(cycleId);
-        Map<Integer, Long> groupIds = groups.stream()
-                .collect(Collectors.toMap(FixedGroup::getGroupNo, FixedGroup::getId));
+        Map<Integer, Long> groupIds = groupIdsByNo(groups);
         Long outGroupId = groupIds.get(outGroupNo);
         Long inGroupId = groupIds.get(inGroupNo);
         if (outGroupId == null || inGroupId == null) {
@@ -339,8 +352,7 @@ public class FixedGroupApplicationService {
             memberMapper.deleteByCycleId(cycle.getId());
         }
 
-        Map<Integer, Long> groupIds = new HashMap<>();
-        List<FixedGroup> groups = new ArrayList<>();
+        List<FixedGroup> draftGroups = new ArrayList<>();
         for (FixedGroupDraft.FixedGroupDraftGroup draftGroup : draft.groups()) {
             FixedGroup group = new FixedGroup();
             group.setTeamId(teamId);
@@ -348,10 +360,14 @@ public class FixedGroupApplicationService {
             group.setGroupNo(draftGroup.groupNo());
             group.setName(FixedGroupNames.name(draftGroup.groupNo()));
             group.setIsDeleted(0);
-            groupMapper.insert(group);
-            groupIds.put(draftGroup.groupNo(), group.getId());
-            groups.add(group);
+            draftGroups.add(group);
         }
+        if (!draftGroups.isEmpty()) {
+            groupMapper.insertBatch(draftGroups);
+        }
+        // 批量插入不回填自增 ID，回读一次拿到组 ID 供成员行绑定。
+        List<FixedGroup> groups = groupMapper.selectByCycleId(cycle.getId());
+        Map<Integer, Long> groupIds = groupIdsByNo(groups);
 
         Map<Long, FixedGroupRankedPlayer> rankedByPlayer = statistics.ranking().stream()
                 .collect(Collectors.toMap(player -> player.player().playerId(),
@@ -359,12 +375,12 @@ public class FixedGroupApplicationService {
         List<FixedGroupMember> members = new ArrayList<>();
         for (FixedGroupDraft.FixedGroupDraftGroup draftGroup : draft.groups()) {
             for (Long playerId : draftGroup.playerIds()) {
-                members.add(member(cycle, groupIds.get(draftGroup.groupNo()), playerId,
+                members.add(toMember(cycle, groupIds.get(draftGroup.groupNo()), playerId,
                         rankedByPlayer.get(playerId)));
             }
         }
         for (Long playerId : draft.pool()) {
-            members.add(member(cycle, null, playerId, rankedByPlayer.get(playerId)));
+            members.add(toMember(cycle, null, playerId, rankedByPlayer.get(playerId)));
         }
         if (!members.isEmpty()) {
             memberMapper.insertBatch(members);
@@ -372,7 +388,7 @@ public class FixedGroupApplicationService {
         return new PersistedDraft(cycle, groups, members);
     }
 
-    private static FixedGroupMember member(FixedGroupCycle cycle, Long groupId, Long playerId,
+    private static FixedGroupMember toMember(FixedGroupCycle cycle, Long groupId, Long playerId,
                                            FixedGroupRankedPlayer ranked) {
         FixedGroupPlayerStat stat = ranked.player();
         FixedGroupMember member = new FixedGroupMember();
@@ -399,19 +415,10 @@ public class FixedGroupApplicationService {
 
     private FixedGroupCycleDetail buildDetail(FixedGroupCycle cycle, List<FixedGroup> groups,
                                               List<FixedGroupMember> members) {
-        Map<Long, Integer> groupNoById = groups.stream()
-                .collect(Collectors.toMap(FixedGroup::getId, FixedGroup::getGroupNo));
-        List<FixedGroupMembership> memberships = members.stream()
-                .filter(member -> member.getGroupId() != null)
-                .map(member -> new FixedGroupMembership(
-                        groupNoById.getOrDefault(member.getGroupId(), 0), member.getPlayerId()))
-                .filter(membership -> membership.groupNo() > 0)
-                .toList();
-        Map<Long, FixedGroupPlayerStat> stats = members.stream()
-                .collect(Collectors.toMap(FixedGroupMember::getPlayerId,
-                        FixedGroupApplicationService::toStat));
+        List<FixedGroupMembership> memberships = memberships(groups, members);
+        Map<Long, FixedGroupPlayerStat> stats = stats(members);
         List<Long> missingThreePositions =
-                FixedGroupWarnings.missingPositionPlayerIds(memberships, stats);
+                FixedGroupRules.missingThreePositions(memberships, stats);
         Map<Long, String> names = missingThreePositions.isEmpty()
                 ? Map.of() : loadNames(cycle.getTeamId(), missingThreePositions);
         List<String> warnings = FixedGroupWarnings.compute(
@@ -433,22 +440,45 @@ public class FixedGroupApplicationService {
         return new FixedGroupCycleDetail(cycle, groupViews, pool, warnings);
     }
 
+    private static Map<Integer, Long> groupIdsByNo(List<FixedGroup> groups) {
+        return groups.stream()
+                .collect(Collectors.toMap(FixedGroup::getGroupNo, FixedGroup::getId));
+    }
+
+    private static List<FixedGroupMembership> memberships(List<FixedGroup> groups,
+                                                          List<FixedGroupMember> members) {
+        Map<Long, Integer> groupNoById = groups.stream()
+                .collect(Collectors.toMap(FixedGroup::getId, FixedGroup::getGroupNo));
+        return members.stream()
+                .filter(member -> member.getGroupId() != null)
+                .map(member -> new FixedGroupMembership(
+                        groupNoById.getOrDefault(member.getGroupId(), 0), member.getPlayerId()))
+                .filter(membership -> membership.groupNo() > 0)
+                .toList();
+    }
+
+    private static Map<Long, FixedGroupPlayerStat> stats(List<FixedGroupMember> members) {
+        return members.stream()
+                .collect(Collectors.toMap(FixedGroupMember::getPlayerId,
+                        FixedGroupApplicationService::toStat));
+    }
+
     private static FixedGroupPlayerStat toStat(FixedGroupMember member) {
         return new FixedGroupPlayerStat(
                 member.getPlayerId(),
-                value(member.getAttendancePresent()),
-                value(member.getAttendanceTotal()),
+                zeroIfNull(member.getAttendancePresent()),
+                zeroIfNull(member.getAttendanceTotal()),
                 member.getAttendanceRate(),
                 member.getStar(),
                 member.getWinRate(),
-                value(member.getGoals()),
-                value(member.getAssists()),
+                zeroIfNull(member.getGoals()),
+                zeroIfNull(member.getAssists()),
                 member.getPosition() == null ? -1 : member.getPosition().code(),
                 member.getSecondaryPosition() == null ? null : member.getSecondaryPosition().code(),
                 member.getThirdPosition() == null ? null : member.getThirdPosition().code());
     }
 
-    private static int value(Integer number) {
+    private static int zeroIfNull(Integer number) {
         return number == null ? 0 : number;
     }
 

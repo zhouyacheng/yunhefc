@@ -3,6 +3,7 @@ package com.yunhefc.fixedgroup.infrastructure;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.yunhefc.fixedgroup.domain.FixedGroup;
 import org.apache.ibatis.annotations.Delete;
+import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
@@ -22,6 +23,17 @@ public interface FixedGroupMapper extends BaseMapper<FixedGroup> {
             ORDER BY group_no
             """)
     List<FixedGroup> selectByCycleId(@Param("cycleId") Long cycleId);
+
+    @Insert("""
+            <script>
+            INSERT INTO fixed_group (team_id, cycle_id, group_no, name)
+            VALUES
+            <foreach collection="groups" item="group" separator=",">
+                (#{group.teamId}, #{group.cycleId}, #{group.groupNo}, #{group.name})
+            </foreach>
+            </script>
+            """)
+    int insertBatch(@Param("groups") List<FixedGroup> groups);
 
     /**
      * 草稿重生成/调整时物理替换固定组行；周期不删除，组行的唯一键随替换释放。

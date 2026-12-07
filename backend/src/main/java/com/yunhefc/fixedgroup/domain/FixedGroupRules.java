@@ -5,6 +5,7 @@ import com.yunhefc.common.error.ErrorCode;
 
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -37,28 +38,25 @@ public final class FixedGroupRules {
      * 发布前置：固定组成员第一/第二/第三位置齐全且互不相同；返回缺失球员 ID（升序）。
      * 机动池成员不校验。
      */
-    public static List<Long> missingThreePositions(List<FixedGroupMember> members) {
-        return members.stream()
-                .filter(member -> member.getGroupId() != null)
-                .filter(FixedGroupRules::threePositionsInvalid)
-                .map(FixedGroupMember::getPlayerId)
+    public static List<Long> missingThreePositions(List<FixedGroupMembership> fixedMembers,
+                                                   Map<Long, FixedGroupPlayerStat> stats) {
+        return fixedMembers.stream()
+                .filter(member -> {
+                    FixedGroupPlayerStat stat = stats.get(member.playerId());
+                    return stat == null || !hasCompleteThreePositions(stat);
+                })
+                .map(FixedGroupMembership::playerId)
                 .distinct()
                 .sorted()
                 .toList();
     }
 
-    private static boolean threePositionsInvalid(FixedGroupMember member) {
-        return !hasCompleteThreePositions(
-                member.getPosition() == null ? null : member.getPosition().code(),
-                member.getSecondaryPosition() == null ? null : member.getSecondaryPosition().code(),
-                member.getThirdPosition() == null ? null : member.getThirdPosition().code());
-    }
-
     /**
      * 三级位置齐全且互不相同；统计快照与成员行共用同一口径。
      */
-    public static boolean hasCompleteThreePositions(int position, Integer secondary, Integer third) {
-        if (secondary == null || third == null) {
+    public static boolean hasCompleteThreePositions(Integer position, Integer secondary,
+                                                    Integer third) {
+        if (position == null || secondary == null || third == null) {
             return false;
         }
         Set<Integer> codes = new HashSet<>();

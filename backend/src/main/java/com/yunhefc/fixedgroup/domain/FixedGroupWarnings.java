@@ -1,7 +1,5 @@
 package com.yunhefc.fixedgroup.domain;
 
-import com.yunhefc.contracts.player.Position;
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -17,10 +15,6 @@ import java.util.stream.Collectors;
  * 门将不要求每组一个，本域不产生门将告警——比赛选两组时由 B06 按两队合计校验。
  */
 public final class FixedGroupWarnings {
-
-    private static final int DEFENDER = Position.DEFENDER.code();
-    private static final int MIDFIELDER = Position.MIDFIELDER.code();
-    private static final int FORWARD = Position.FORWARD.code();
 
     private FixedGroupWarnings() {
     }
@@ -45,22 +39,13 @@ public final class FixedGroupWarnings {
                     .filter(Objects::nonNull)
                     .map(FixedGroupPlayerStat::position)
                     .collect(Collectors.toSet());
-            List<String> missing = new ArrayList<>();
-            if (!positions.contains(DEFENDER)) {
-                missing.add("后卫");
-            }
-            if (!positions.contains(MIDFIELDER)) {
-                missing.add("中场");
-            }
-            if (!positions.contains(FORWARD)) {
-                missing.add("前锋");
-            }
+            List<String> missing = FixedGroupPositions.missingOutfieldLabels(positions);
             if (!missing.isEmpty()) {
                 warnings.add(groupName + "缺少" + String.join("、", missing));
             }
         }
 
-        List<Long> missingPositions = missingPositionPlayerIds(fixedMembers, stats);
+        List<Long> missingPositions = FixedGroupRules.missingThreePositions(fixedMembers, stats);
         if (!missingPositions.isEmpty()) {
             String joined = missingPositions.stream()
                     .map(id -> names.getOrDefault(id, "球员#" + id))
@@ -68,21 +53,5 @@ public final class FixedGroupWarnings {
             warnings.add("三级位置未齐：" + joined);
         }
         return List.copyOf(warnings);
-    }
-
-    /**
-     * 固定组成员中三级位置未齐（缺失或重复）的球员 ID；公示前置与告警共用同一口径。
-     */
-    public static List<Long> missingPositionPlayerIds(List<FixedGroupMembership> fixedMembers,
-                                                      Map<Long, FixedGroupPlayerStat> stats) {
-        return fixedMembers.stream()
-                .filter(member -> {
-                    FixedGroupPlayerStat stat = stats.get(member.playerId());
-                    return stat == null || !FixedGroupRules.hasCompleteThreePositions(stat);
-                })
-                .map(FixedGroupMembership::playerId)
-                .distinct()
-                .sorted()
-                .toList();
     }
 }

@@ -66,9 +66,8 @@ public record FixedGroupWindow(String quarter, LocalDate windowStart, LocalDate 
         int statsQuarter = (statsDate.getMonthValue() - 1) / 3 + 1;
         LocalDate windowStart = LocalDate.of(
                 statsDate.getYear(), (statsQuarter - 1) * 3 + 1, 1);
-        int targetYear = statsQuarter == 4 ? statsDate.getYear() + 1 : statsDate.getYear();
-        int targetQuarter = statsQuarter == 4 ? 1 : statsQuarter + 1;
-        return new FixedGroupWindow(targetYear + "Q" + targetQuarter, windowStart, statsDate);
+        return new FixedGroupWindow(nextQuarter(statsDate.getYear(), statsQuarter),
+                windowStart, statsDate);
     }
 
     /**
@@ -79,10 +78,11 @@ public record FixedGroupWindow(String quarter, LocalDate windowStart, LocalDate 
             throw invalid("日期不能为空");
         }
         int quarterNo = (date.getMonthValue() - 1) / 3 + 1;
-        String next = quarterNo == 4
-                ? (date.getYear() + 1) + "Q1"
-                : date.getYear() + "Q" + (quarterNo + 1);
-        return ofQuarter(next);
+        return ofQuarter(nextQuarter(date.getYear(), quarterNo));
+    }
+
+    private static String nextQuarter(int year, int quarterNo) {
+        return quarterNo == 4 ? (year + 1) + "Q1" : year + "Q" + (quarterNo + 1);
     }
 
     public boolean contains(LocalDate date) {

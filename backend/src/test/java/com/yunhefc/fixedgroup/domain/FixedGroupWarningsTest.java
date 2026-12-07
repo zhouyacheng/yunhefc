@@ -60,6 +60,21 @@ class FixedGroupWarningsTest {
     }
 
     @Test
+    void hardTargetCountsFirstPositionOnly() {
+        List<FixedGroupMembership> members = List.of(
+                membership(1, 1L), membership(1, 2L), membership(1, 3L), membership(1, 4L));
+        // 第一位置只有后卫/中场；第二位置含前锋，但第二/第三位置只用于比赛补位，不计入组内硬目标。
+        Map<Long, FixedGroupPlayerStat> stats = Map.of(
+                1L, stat(1L, 1, 3, 2),
+                2L, stat(2L, 1, 3, 2),
+                3L, stat(3L, 2, 3, 1),
+                4L, stat(4L, 2, 3, 1));
+
+        assertThat(FixedGroupWarnings.compute(1, members, stats, Map.of()))
+                .contains("一组缺少前锋");
+    }
+
+    @Test
     void neverWarnsAboutGoalkeepers() {
         List<FixedGroupMembership> members = List.of(
                 membership(1, 1L), membership(1, 2L), membership(1, 3L), membership(1, 4L));

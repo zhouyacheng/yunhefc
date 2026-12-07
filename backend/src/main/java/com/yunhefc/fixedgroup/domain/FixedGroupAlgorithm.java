@@ -1,13 +1,13 @@
 package com.yunhefc.fixedgroup.domain;
 
-import com.yunhefc.contracts.player.Position;
-
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.SplittableRandom;
 
 /**
@@ -26,9 +26,6 @@ import java.util.SplittableRandom;
  */
 public final class FixedGroupAlgorithm {
 
-    private static final int DEFENDER = Position.DEFENDER.code();
-    private static final int MIDFIELDER = Position.MIDFIELDER.code();
-    private static final int FORWARD = Position.FORWARD.code();
     private static final int MIN_ROUNDS = 20;
 
     private FixedGroupAlgorithm() {
@@ -142,9 +139,7 @@ public final class FixedGroupAlgorithm {
         BigDecimal minStar = null;
         BigDecimal maxStar = null;
         for (List<FixedGroupRankedPlayer> group : groups) {
-            boolean defender = false;
-            boolean midfielder = false;
-            boolean forward = false;
+            Set<Integer> positions = new HashSet<>();
             BigDecimal attendance = BigDecimal.ZERO;
             BigDecimal star = BigDecimal.ZERO;
             for (FixedGroupRankedPlayer player : group) {
@@ -152,25 +147,11 @@ public final class FixedGroupAlgorithm {
                 if (stat == null) {
                     continue;
                 }
-                if (stat.position() == DEFENDER) {
-                    defender = true;
-                } else if (stat.position() == MIDFIELDER) {
-                    midfielder = true;
-                } else if (stat.position() == FORWARD) {
-                    forward = true;
-                }
+                positions.add(stat.position());
                 attendance = attendance.add(stat.attendanceRate());
                 star = star.add(stat.star());
             }
-            if (!defender) {
-                positionGaps++;
-            }
-            if (!midfielder) {
-                positionGaps++;
-            }
-            if (!forward) {
-                positionGaps++;
-            }
+            positionGaps += FixedGroupPositions.missingOutfieldCount(positions);
             minAttendance = min(minAttendance, attendance);
             maxAttendance = max(maxAttendance, attendance);
             minStar = min(minStar, star);

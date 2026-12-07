@@ -112,6 +112,28 @@ class FixedGroupAlgorithmTest {
     }
 
     @Test
+    void goldenThirtyTwoPlayersProduceFrozenGroupsAndWarnings() {
+        List<FixedGroupRankedPlayer> ranked = ranking(32);
+
+        FixedGroupDraft draft = FixedGroupAlgorithm.assign(ranked, SEED);
+
+        assertThat(draft.groups())
+                .extracting(FixedGroupDraft.FixedGroupDraftGroup::playerIds)
+                .containsExactly(
+                        List.of(13L, 27L, 32L, 18L),
+                        List.of(14L, 5L, 3L, 12L),
+                        List.of(23L, 21L, 22L, 4L),
+                        List.of(10L, 31L, 8L, 9L),
+                        List.of(24L, 6L, 25L, 19L),
+                        List.of(15L, 28L, 17L, 26L),
+                        List.of(20L, 29L, 2L, 7L),
+                        List.of(30L, 1L, 16L, 11L));
+        assertThat(draft.pool()).isEmpty();
+        assertThat(FixedGroupWarnings.compute(draft.groupCount(), memberships(draft),
+                statsOf(ranked), Map.of())).isEmpty();
+    }
+
+    @Test
     void differentSeedCanChangeGroupingWithoutRankingTies() {
         List<FixedGroupRankedPlayer> ranked = ranking(16);
 

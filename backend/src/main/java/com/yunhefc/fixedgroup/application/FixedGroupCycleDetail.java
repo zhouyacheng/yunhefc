@@ -8,7 +8,8 @@ import java.util.List;
 /**
  * 周期详情读模型：周期行、固定组（含成员）与机动池；warnings 为生成时快照的实时告警。
  *
- * <p>对外 DTO 由接口票（FGR-03）映射，本模型只服务应用层与后续控制器。
+ * <p><b>仅供应用层内部使用，不直接序列化。</b>FGR-03 控制器必须映射为响应 DTO
+ * （java-rules §5「不把实体直接序列化给前端」），避免把 {@code isDeleted} 等持久化字段暴露到 wire。
  */
 public record FixedGroupCycleDetail(
         FixedGroupCycle cycle,

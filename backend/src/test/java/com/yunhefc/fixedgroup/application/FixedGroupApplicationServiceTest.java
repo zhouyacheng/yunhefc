@@ -31,6 +31,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 
@@ -39,7 +40,6 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
-import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -131,6 +131,29 @@ class FixedGroupApplicationServiceTest {
 
         assertCode(() -> service.generate("2027Q1", false), ErrorCode.FIXED_GROUP_ROSTER_INVALID);
         verify(cycleMapper, never()).insert(any(FixedGroupCycle.class));
+    }
+
+    @Test
+    void concurrentGenerationIsMappedToConfirmRequired() {
+        when(cycleMapper.selectByTeamAndQuarter(TEAM_ID, "2027Q1")).thenReturn(null);
+        when(statisticsService.compute(WINDOW, null)).thenReturn(statistics(32));
+        when(cycleMapper.insert(any(FixedGroupCycle.class)))
+                .thenThrow(new DuplicateKeyException("uk_fixed_group_cycle_team_quarter"));
+
+        assertCode(() -> service.generate("2027Q1", false), ErrorCode.CONFIRM_REQUIRED);
+    }
+
+    @Test
+    void scheduledGenerationSkipsConcurrentDuplicateCycle() {
+        when(teamReadPort.currentTeamId()).thenReturn(TEAM_ID);
+        when(cycleMapper.selectByTeamAndQuarter(TEAM_ID, "2027Q1")).thenReturn(null);
+        when(statisticsService.compute(WINDOW, null)).thenReturn(statistics(32));
+        when(cycleMapper.insert(any(FixedGroupCycle.class)))
+                .thenThrow(new DuplicateKeyException("uk_fixed_group_cycle_team_quarter"));
+
+        service.generateScheduled("2027Q1");
+
+        verifyNoInteractions(auditRecorder);
     }
 
     @Test
@@ -328,12 +351,9 @@ class FixedGroupApplicationServiceTest {
             cycle.setId(CYCLE_ID);
             return 1;
         });
-        AtomicLong nextGroupId = new AtomicLong(1000L);
-        when(groupMapper.insert(any(FixedGroup.class))).thenAnswer(invocation -> {
-            FixedGroup group = invocation.getArgument(0);
-            group.setId(nextGroupId.incrementAndGet());
-            return 1;
-        });
+        when(groupMapper.insertBatch(any())).thenAnswer(invocation ->
+                ((List<?>) invocation.getArgument(0)).size());
+        when(groupMapper.selectByCycleId(CYCLE_ID)).thenReturn(groups());
         when(memberMapper.insertBatch(any())).thenAnswer(invocation ->
                 ((List<?>) invocation.getArgument(0)).size());
     }

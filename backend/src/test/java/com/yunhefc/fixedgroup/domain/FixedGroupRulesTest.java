@@ -2,10 +2,11 @@ package com.yunhefc.fixedgroup.domain;
 
 import com.yunhefc.common.error.BusinessException;
 import com.yunhefc.common.error.ErrorCode;
-import com.yunhefc.contracts.player.Position;
 import org.junit.jupiter.api.Test;
 
+import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -27,16 +28,24 @@ class FixedGroupRulesTest {
 
     @Test
     void flagsFixedMembersWithIncompleteOrDuplicatePositions() {
-        FixedGroupMember complete = member(1L, 10L, Position.DEFENDER,
-                Position.MIDFIELDER, Position.FORWARD);
-        FixedGroupMember missing = member(2L, 10L, Position.DEFENDER, null, null);
-        FixedGroupMember duplicate = member(3L, 10L, Position.DEFENDER,
-                Position.DEFENDER, Position.FORWARD);
-        FixedGroupMember pool = member(4L, null, Position.DEFENDER, null, null);
+        List<FixedGroupMembership> members = List.of(
+                new FixedGroupMembership(1, 1L),
+                new FixedGroupMembership(1, 2L),
+                new FixedGroupMembership(1, 3L));
+        Map<Long, FixedGroupPlayerStat> stats = Map.of(
+                1L, stat(1L, 1, 2, 3),
+                2L, stat(2L, 1, null, null),
+                3L, stat(3L, 1, 1, 3));
 
-        assertThat(FixedGroupRules.missingThreePositions(
-                List.of(complete, missing, duplicate, pool)))
+        assertThat(FixedGroupRules.missingThreePositions(members, stats))
                 .containsExactly(2L, 3L);
+    }
+
+    @Test
+    void nullFirstPositionCountsAsIncompleteInsteadOfThrowing() {
+        assertThat(FixedGroupRules.hasCompleteThreePositions(null, 2, 3)).isFalse();
+        assertThat(FixedGroupRules.hasCompleteThreePositions(1, null, 3)).isFalse();
+        assertThat(FixedGroupRules.hasCompleteThreePositions(1, 2, 3)).isTrue();
     }
 
     @Test
@@ -74,14 +83,9 @@ class FixedGroupRulesTest {
                 List.of(4L), members, 2);
     }
 
-    private static FixedGroupMember member(long playerId, Long groupId, Position position,
-                                           Position secondary, Position third) {
-        FixedGroupMember member = new FixedGroupMember();
-        member.setPlayerId(playerId);
-        member.setGroupId(groupId);
-        member.setPosition(position);
-        member.setSecondaryPosition(secondary);
-        member.setThirdPosition(third);
-        return member;
+    private static FixedGroupPlayerStat stat(long playerId, int position,
+                                             Integer secondary, Integer third) {
+        return new FixedGroupPlayerStat(playerId, 0, 0, BigDecimal.ZERO,
+                new BigDecimal("3.00"), null, 0, 0, position, secondary, third);
     }
 }

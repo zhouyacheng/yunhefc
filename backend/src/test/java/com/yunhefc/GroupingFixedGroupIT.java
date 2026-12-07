@@ -9,8 +9,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
-import com.yunhefc.common.time.ShanghaiTime;
 import com.yunhefc.fixedgroup.domain.FixedGroupFingerprint;
+import com.yunhefc.fixedgroup.domain.FixedGroupWindow;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
@@ -18,6 +18,7 @@ import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 
 import java.time.Duration;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -29,8 +30,10 @@ import java.util.UUID;
  */
 class GroupingFixedGroupIT extends AccountITSupport {
 
-    private static final String SEASON = "2026";
     private static final String QUARTER = "2027Q1";
+    private static final String SEASON = QUARTER.substring(0, 4);
+    private static final LocalDate QUARTER_START =
+            FixedGroupWindow.ofQuarter(QUARTER).quarterStart();
 
     @Test
     void strategyTwoRequiresPublishedCycleAndValidGroupSelection() throws Exception {
@@ -243,6 +246,75 @@ class GroupingFixedGroupIT extends AccountITSupport {
                 .andExpect(jsonPath("$.code").value(40301));
     }
 
+    @Test
+    void fillsAbsentFixedMembersFromNewlyJoinedActivePlayers() throws Exception {
+        Cookie admin = bLogin("13910005071", "ADMIN");
+        List<Long> players = players(17);
+        Long matchId = lockedMatch("固定小组新入队补位");
+        // 周期只包含前 16 人；第 17 人是生成后新入队的正式 ACTIVE 球员。
+        seedPublishedCycle(List.of(
+                players.subList(0, 4), players.subList(4, 8),
+                players.subList(8, 12), players.subList(12, 16)), List.of());
+        // 1 号缺席，A 侧缺 1 人；其余固定组成员与新入队球员均确认报名。
+        for (int index = 1; index < 17; index++) {
+            register(matchId, players.get(index), 1);
+        }
+
+        MvcResult result = generate(admin, matchId, body(List.of(1L, 2L), List.of(3L, 4L)), key())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.grouping.fills.length()").value(1))
+                .andReturn();
+
+        List<Integer> fillPlayers = JsonPath.read(result.getResponse().getContentAsString(),
+                "$.data.grouping.fills[*].playerId");
+        assertThat(fillPlayers).containsExactly(players.get(16).intValue());
+    }
+
+    @Test
+    void strategyTwoRejectsWhenMatchQuarterHasNoPublishedCycle() throws Exception {
+        Cookie admin = bLogin("13910005081", "ADMIN");
+        List<Long> players = players(16);
+        Long matchId = lockedMatch("固定小组跨季度",
+                QUARTER_START.plusMonths(3).plusDays(14).atTime(19, 0));
+        seedPublishedCycle(List.of(
+                players.subList(0, 4), players.subList(4, 8),
+                players.subList(8, 12), players.subList(12, 16)), List.of());
+        for (Long playerId : players) {
+            register(matchId, playerId, 1);
+        }
+
+        generate(admin, matchId, body(List.of(1L, 2L), List.of(3L, 4L)), key())
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value(40922));
+    }
+
+    @Test
+    void selectsThePublishedCycleForTheMatchQuarter() throws Exception {
+        Cookie admin = bLogin("13910005091", "ADMIN");
+        List<Long> players = players(16);
+        List<List<Long>> groups = List.of(
+                players.subList(0, 4), players.subList(4, 8),
+                players.subList(8, 12), players.subList(12, 16));
+        seedPublishedCycle("2026Q4", groups, List.of());
+        Long currentCycle = seedPublishedCycle(QUARTER, groups, List.of());
+        Long matchId = lockedMatch("固定小组按比赛季度选组");
+        for (Long playerId : players) {
+            register(matchId, playerId, 1);
+        }
+        List<Long> currentGroups = jdbc.queryForList(
+                "SELECT id FROM fixed_group WHERE cycle_id = ? ORDER BY group_no",
+                Long.class, currentCycle);
+
+        generate(admin, matchId,
+                body(List.of(currentGroups.get(0), currentGroups.get(1)),
+                        List.of(currentGroups.get(2), currentGroups.get(3))), key())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.grouping.fixedGroups.A[0].id")
+                        .value(currentGroups.get(0).intValue()))
+                .andExpect(jsonPath("$.data.grouping.fixedGroups.B[0].id")
+                        .value(currentGroups.get(2).intValue()));
+    }
+
     // ---------------------------------------------------------------- fixtures
 
     private List<Long> players(int count) {
@@ -268,16 +340,22 @@ class GroupingFixedGroupIT extends AccountITSupport {
     }
 
     private Long seedPublishedCycle(List<List<Long>> groups, List<Long> pool) {
+        return seedPublishedCycle(QUARTER, groups, pool);
+    }
+
+    private Long seedPublishedCycle(String quarter, List<List<Long>> groups, List<Long> pool) {
         List<Long> roster = new ArrayList<>();
         groups.forEach(roster::addAll);
         roster.addAll(pool);
+        FixedGroupWindow window = FixedGroupWindow.ofQuarter(quarter);
         jdbc.update("""
                 INSERT INTO fixed_group_cycle (team_id, quarter, stats_window_start, stats_window_end,
                     status, seed, roster_fingerprint, generated_at, published_at)
-                VALUES (1, '2027Q1', '2026-10-01', '2026-12-15', 1, 42, ?, NOW(3), NOW(3))
-                """, FixedGroupFingerprint.of(roster));
+                VALUES (1, ?, ?, ?, 1, 42, ?, NOW(3), NOW(3))
+                """, quarter, window.windowStart(), window.statsDate(),
+                FixedGroupFingerprint.of(roster));
         Long cycleId = jdbc.queryForObject(
-                "SELECT id FROM fixed_group_cycle WHERE quarter = '2027Q1'", Long.class);
+                "SELECT id FROM fixed_group_cycle WHERE quarter = ?", Long.class, quarter);
         int rank = 1;
         for (int groupIndex = 0; groupIndex < groups.size(); groupIndex++) {
             int groupNo = groupIndex + 1;
@@ -311,7 +389,11 @@ class GroupingFixedGroupIT extends AccountITSupport {
     }
 
     private Long lockedMatch(String title) {
-        LocalDateTime start = ShanghaiTime.now().plus(Duration.ofDays(2));
+        // 周期固定为 2027Q1，比赛开赛日从周期季度推导，B06 才能按比赛季度找到已公示周期。
+        return lockedMatch(title, QUARTER_START.plusDays(14).atTime(19, 0));
+    }
+
+    private Long lockedMatch(String title, LocalDateTime start) {
         LocalDateTime end = start.plus(Duration.ofHours(2));
         long seasonNo = jdbc.queryForObject("""
                 SELECT COALESCE(MAX(season_match_no), 0) + 1

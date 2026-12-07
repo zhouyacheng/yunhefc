@@ -61,6 +61,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.security.SecureRandom;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -144,7 +145,7 @@ public class GroupingApplicationService {
         Map<String, Object> before = visible ? auditSnapshot(existing, existingPlayers) : null;
 
         FixedGroupSelection fixedSelection = strategy == GroupingStrategy.FIXED_GROUPS
-                ? selectFixedGroups(principal.teamId(), candidates, fixedGroups) : null;
+                ? selectFixedGroups(principal.teamId(), match, candidates, fixedGroups) : null;
         GroupingAssignment assignment = fixedSelection == null
                 ? autoAssign(matchId, candidates, strategy)
                 : fixedSelection.assignment();
@@ -208,7 +209,7 @@ public class GroupingApplicationService {
     /**
      * GRP-03 策略 2：每侧 1–4 个已公示固定组（P-193），按本场 CONFIRMED 名单判定缺席并从机动池补位。
      */
-    private FixedGroupSelection selectFixedGroups(Long teamId,
+    private FixedGroupSelection selectFixedGroups(Long teamId, MatchSnapshot match,
                                                   List<GroupingCandidate> candidates,
                                                   GroupingFixedGroupsRequest request) {
         if (request == null || request.teamA() == null || request.teamB() == null) {
@@ -227,9 +228,14 @@ public class GroupingApplicationService {
         if (selected.size() != sideAIds.size() + sideBIds.size()) {
             throw validate("固定组不能重复选择");
         }
-        FixedGroupCycleSnapshot cycle = fixedGroupReadPort.findPublishedCycle(teamId)
+        if (match.startAt() == null) {
+            throw new BusinessException(ErrorCode.BUSINESS_RULE_VIOLATION,
+                    "比赛开赛时间缺失，无法按固定小组生成");
+        }
+        LocalDate matchDate = match.startAt().toLocalDate();
+        FixedGroupCycleSnapshot cycle = fixedGroupReadPort.findPublishedCycle(teamId, matchDate)
                 .orElseThrow(() -> new BusinessException(ErrorCode.FIXED_GROUP_NOT_PUBLISHED,
-                        "当前季度固定小组未公示或不存在已公示周期"));
+                        "比赛所在季度固定小组未公示或不存在已公示周期"));
         Map<Long, FixedGroupDefinition> groupById = cycle.groups().stream()
                 .collect(Collectors.toMap(FixedGroupDefinition::id, Function.identity()));
         if (!groupById.keySet().containsAll(selected)) {

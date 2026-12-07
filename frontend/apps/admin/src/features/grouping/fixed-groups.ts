@@ -1,5 +1,12 @@
 /** B06 策略 2「按固定小组」的选组校验与组对历史提示（02 §6.8、05 GRP-03/FGR-08）。 */
-import type { FixedGroupPairing } from '@yunhefc/shared';
+import type {
+  FixedGroupCycleDetail,
+  FixedGroupCycleSummary,
+  FixedGroupPairing,
+  FixedGroupPairings,
+  Page,
+} from '@yunhefc/shared';
+import { fixedGroupQuarterOf } from '@yunhefc/shared';
 
 export interface FixedGroupSelection {
   A: number[];
@@ -51,4 +58,58 @@ export function pairingUsageCount(
 /** 组对历史提示：从未搭配过时标注「较少搭配」。 */
 export function pairingHint(count: number): string {
   return count === 0 ? '较少搭配' : `已搭配 ${count} 次`;
+}
+
+export interface FixedGroupLoadDecision {
+  quarter: string | null;
+  error: string;
+}
+
+/**
+ * B06 策略 2 按比赛开赛日所在季度加载（P-195）；开赛时间缺失时不回退到最新已公示周期。
+ */
+export function decideFixedGroupLoad(
+  hasMatch: boolean,
+  startAt: string | null | undefined,
+): FixedGroupLoadDecision {
+  if (!hasMatch) {
+    return { quarter: null, error: '' };
+  }
+  const quarter = fixedGroupQuarterOf(startAt);
+  return quarter
+    ? { quarter, error: '' }
+    : { quarter: null, error: '比赛开赛时间缺失，无法加载固定小组。' };
+}
+
+export interface FixedGroupCycleLoader {
+  listCycles: (query: {
+    status: number;
+    quarter: string;
+    page: number;
+    pageSize: number;
+  }) => Promise<Page<FixedGroupCycleSummary>>;
+  getCycle: (id: number) => Promise<FixedGroupCycleDetail>;
+  listPairings: (id: number) => Promise<FixedGroupPairings>;
+}
+
+export interface FixedGroupCycleLoad {
+  cycle: FixedGroupCycleDetail | null;
+  pairings: FixedGroupPairing[];
+}
+
+/** FGR-02 按季度取最新已公示周期，再取详情（FGR-03）与组对历史（FGR-08）。 */
+export async function loadPublishedFixedGroups(
+  quarter: string,
+  loader: FixedGroupCycleLoader,
+): Promise<FixedGroupCycleLoad> {
+  const page = await loader.listCycles({ status: 1, quarter, page: 1, pageSize: 10 });
+  const latest = page.items[0];
+  if (!latest) {
+    return { cycle: null, pairings: [] };
+  }
+  const [cycle, pairings] = await Promise.all([
+    loader.getCycle(latest.id),
+    loader.listPairings(latest.id),
+  ]);
+  return { cycle, pairings: pairings.items };
 }

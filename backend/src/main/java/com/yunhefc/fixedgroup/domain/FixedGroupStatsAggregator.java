@@ -33,8 +33,8 @@ import java.util.TreeMap;
  */
 public final class FixedGroupStatsAggregator {
 
-    private static final BigDecimal DEFAULT_STAR = new BigDecimal("3.00");
-    private static final BigDecimal ZERO_RATE = BigDecimal.ZERO.setScale(4);
+    public static final BigDecimal DEFAULT_STAR = new BigDecimal("3.00");
+    public static final BigDecimal ZERO_RATE = BigDecimal.ZERO.setScale(4);
     private static final int RATE_SCALE = 4;
     private static final int STAR_SCALE = 2;
 

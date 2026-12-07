@@ -11,6 +11,7 @@ import {
   fixedGroupMembersMissingPositions,
   fixedGroupName,
   fixedGroupOutfieldCoverage,
+  fixedGroupQuarterOf,
   fixedGroupRateText,
   fixedGroupSideText,
   fixedGroupStatusText,
@@ -140,5 +141,17 @@ describe('grouping display helpers', () => {
 
   it('sums goals and assists as one stat', () => {
     expect(fixedGroupGoalsAssists({ goals: 3, assists: 2 })).toBe(5);
+  });
+
+  it('derives the natural quarter from a match start date', () => {
+    expect(fixedGroupQuarterOf('2027-01-15T19:00:00')).toBe('2027Q1');
+    expect(fixedGroupQuarterOf('2027-03-31')).toBe('2027Q1');
+    expect(fixedGroupQuarterOf('2027-04-01')).toBe('2027Q2');
+    expect(fixedGroupQuarterOf('2026-12-31T00:00:00')).toBe('2026Q4');
+    expect(fixedGroupQuarterOf(null)).toBeNull();
+    expect(fixedGroupQuarterOf(undefined)).toBeNull();
+    expect(fixedGroupQuarterOf('')).toBeNull();
+    expect(fixedGroupQuarterOf('bad')).toBeNull();
+    expect(fixedGroupQuarterOf('2027-13-01')).toBeNull();
   });
 });

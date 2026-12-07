@@ -1,5 +1,6 @@
 package com.yunhefc.contracts.fixedgroup;
 
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.Optional;
 
@@ -11,9 +12,12 @@ import java.util.Optional;
 public interface FixedGroupReadPort {
 
     /**
-     * 当前已公示周期（quarter、id 倒序最新一条）；没有任何已公示周期返回空。
+     * 比赛开赛日所在自然季度的已公示周期；没有则返回空。
+     *
+     * <p>返回快照的机动池会动态补入季度内新入队的正式 ACTIVE 球员（建档日期不晚于季度末）；
+     * 草稿不补入。
      */
-    Optional<FixedGroupCycleSnapshot> findPublishedCycle(Long teamId);
+    Optional<FixedGroupCycleSnapshot> findPublishedCycle(Long teamId, LocalDate matchDate);
 
     /**
      * 包含全部给定固定组的周期；用于按已落库的侧别映射回读组名、成员与机动池。

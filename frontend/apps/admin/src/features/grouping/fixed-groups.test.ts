@@ -1,6 +1,12 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
-import { fixedGroupSelectionError, pairingHint, pairingUsageCount } from './fixed-groups';
+import {
+  decideFixedGroupLoad,
+  fixedGroupSelectionError,
+  loadPublishedFixedGroups,
+  pairingHint,
+  pairingUsageCount,
+} from './fixed-groups';
 
 const groups = [1, 2, 3, 4, 5, 6].map((id) => ({ id }));
 
@@ -37,6 +43,62 @@ describe('fixedGroupSelectionError', () => {
     expect(fixedGroupSelectionError({ A: [1], B: [2] }, groups)).toBeNull();
     expect(fixedGroupSelectionError({ A: [1, 2], B: [3, 4] }, groups)).toBeNull();
     expect(fixedGroupSelectionError({ A: [1, 2, 3], B: [4, 5, 6] }, groups)).toBeNull();
+  });
+});
+
+describe('decideFixedGroupLoad', () => {
+  it('uses the match start date quarter', () => {
+    expect(decideFixedGroupLoad(true, '2027-02-01 10:00:00')).toEqual({
+      quarter: '2027Q1',
+      error: '',
+    });
+  });
+
+  it('does not fall back when the match start time is missing', () => {
+    expect(decideFixedGroupLoad(true, null)).toEqual({
+      quarter: null,
+      error: '比赛开赛时间缺失，无法加载固定小组。',
+    });
+  });
+
+  it('is idle when no match is selected', () => {
+    expect(decideFixedGroupLoad(false, null)).toEqual({ quarter: null, error: '' });
+  });
+});
+
+describe('loadPublishedFixedGroups', () => {
+  it('loads the latest published cycle of the requested quarter and its pairings', async () => {
+    const listCycles = vi.fn().mockResolvedValue({ items: [{ id: 7 }] });
+    const getCycle = vi.fn().mockResolvedValue({ id: 7 });
+    const listPairings = vi.fn().mockResolvedValue({ items: [{ matchId: 3 }] });
+
+    const result = await loadPublishedFixedGroups('2027Q1', {
+      listCycles,
+      getCycle,
+      listPairings,
+    });
+
+    expect(listCycles).toHaveBeenCalledWith({
+      status: 1,
+      quarter: '2027Q1',
+      page: 1,
+      pageSize: 10,
+    });
+    expect(getCycle).toHaveBeenCalledWith(7);
+    expect(listPairings).toHaveBeenCalledWith(7);
+    expect(result).toEqual({ cycle: { id: 7 }, pairings: [{ matchId: 3 }] });
+  });
+
+  it('returns an empty cycle without detail reads when the quarter has none', async () => {
+    const listCycles = vi.fn().mockResolvedValue({ items: [] });
+    const getCycle = vi.fn();
+    const listPairings = vi.fn();
+
+    await expect(
+      loadPublishedFixedGroups('2027Q1', { listCycles, getCycle, listPairings }),
+    ).resolves.toEqual({ cycle: null, pairings: [] });
+    expect(getCycle).not.toHaveBeenCalled();
+    expect(listPairings).not.toHaveBeenCalled();
   });
 });
 

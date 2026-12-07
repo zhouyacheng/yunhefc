@@ -61,6 +61,17 @@ public interface FixedGroupCycleMapper extends BaseMapper<FixedGroupCycle> {
             """)
     FixedGroupCycle selectLatestPublished(@Param("teamId") Long teamId);
 
+    /** 指定季度的已公示周期；用于 B06 按比赛开赛日所在季度校验。 */
+    @Select("""
+            SELECT id, team_id, quarter, stats_window_start, stats_window_end, status, seed,
+                   roster_fingerprint, generated_by, generated_at, published_by, published_at,
+                   created_at, updated_at, is_deleted
+            FROM fixed_group_cycle
+            WHERE team_id = #{teamId} AND quarter = #{quarter} AND status = 1 AND is_deleted = 0
+            """)
+    FixedGroupCycle selectPublishedByQuarter(@Param("teamId") Long teamId,
+                                             @Param("quarter") String quarter);
+
     /** 覆盖草稿：窗口、种子、指纹与生成人整体重写，公示字段保持为空。 */
     @Update("""
             UPDATE fixed_group_cycle

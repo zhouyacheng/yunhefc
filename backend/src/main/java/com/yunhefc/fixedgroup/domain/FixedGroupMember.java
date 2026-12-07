@@ -40,4 +40,26 @@ public class FixedGroupMember {
     private LocalDateTime updatedAt;
     @TableLogic
     private Integer isDeleted;
+
+    /**
+     * 已公示周期动态补入机动池的新入队成员：无窗口统计快照，出勤/进球+助攻为 0、胜率为空。
+     */
+    public static FixedGroupMember poolEntrant(FixedGroupCycle cycle, FixedGroupPoolEntrant entrant) {
+        FixedGroupMember member = new FixedGroupMember();
+        member.setTeamId(cycle.getTeamId());
+        member.setCycleId(cycle.getId());
+        member.setPlayerId(entrant.playerId());
+        member.setRankNo(entrant.rankNo());
+        member.setAttendancePresent(0);
+        member.setAttendanceTotal(0);
+        member.setAttendanceRate(FixedGroupStatsAggregator.ZERO_RATE);
+        member.setStar(entrant.star());
+        member.setGoals(0);
+        member.setAssists(0);
+        member.setPosition(entrant.position());
+        member.setSecondaryPosition(entrant.secondaryPosition());
+        member.setThirdPosition(entrant.thirdPosition());
+        member.setIsDeleted(0);
+        return member;
+    }
 }

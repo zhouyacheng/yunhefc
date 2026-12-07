@@ -41,7 +41,9 @@ import MatchPicker from '../components/MatchPicker.vue';
 import SkillStars from '../components/SkillStars.vue';
 import { getCycle, listCycles, listPairings } from '../features/fixedgroup/api';
 import {
+  decideFixedGroupLoad,
   fixedGroupSelectionError,
+  loadPublishedFixedGroups,
   MAX_FIXED_GROUPS_PER_SIDE,
   pairingHint,
   pairingUsageCount,
@@ -76,6 +78,7 @@ const publishedPairings = ref<FixedGroupPairing[]>([]);
 const loadingFixedGroups = ref(false);
 const fixedGroupsError = ref('');
 const fixedGroupsLoaded = ref(false);
+const fixedGroupsQuarter = ref<string | null>(null);
 const rulesVisible = ref(false);
 const error = ref('');
 const groupingError = ref('');
@@ -341,49 +344,86 @@ async function refreshSelected(): Promise<void> {
   rosterError.value = '';
   actionError.value = '';
   if (matchId === null) {
+    resetFixedGroups();
     return;
+  }
+  if (selectedStrategy.value === 2) {
+    void loadFixedGroups();
   }
   await Promise.all([loadGrouping(matchId), loadRoster(matchId)]);
 }
 
-/** 当前已公示周期（FGR-02 → FGR-03）与组对历史（FGR-08）；团队级数据只取一次，并发调用复用同一请求。 */
+/**
+ * 按比赛开赛日所在季度加载已公示周期（FGR-02 → FGR-03）与组对历史（FGR-08）。
+ * 并发调用复用同一请求；换季度或清空选择时递增请求序号，迟到的旧响应不再回填。
+ */
 let fixedGroupsTask: Promise<void> | null = null;
+let fixedGroupsTaskQuarter: string | null = null;
+let fixedGroupsRequest = 0;
+
+function resetFixedGroups(): void {
+  fixedGroupsRequest += 1;
+  fixedGroupsTask = null;
+  fixedGroupsTaskQuarter = null;
+  loadingFixedGroups.value = false;
+  publishedCycle.value = null;
+  publishedPairings.value = [];
+  fixedGroupsError.value = '';
+  fixedGroupsLoaded.value = false;
+  fixedGroupsQuarter.value = null;
+}
 
 function loadFixedGroups(force = false): Promise<void> {
-  if (fixedGroupsTask) {
-    return fixedGroupsTask;
-  }
-  if (fixedGroupsLoaded.value && !force) {
+  const decision = decideFixedGroupLoad(
+    selectedMatch.value !== null,
+    selectedMatch.value?.startAt ?? null,
+  );
+  const quarter = decision.quarter;
+  if (!quarter) {
+    resetFixedGroups();
+    fixedGroupsLoaded.value = true;
+    fixedGroupsError.value = decision.error;
     return Promise.resolve();
   }
+  if (fixedGroupsTask && fixedGroupsTaskQuarter === quarter) {
+    return fixedGroupsTask;
+  }
+  if (fixedGroupsLoaded.value && !force && fixedGroupsQuarter.value === quarter) {
+    return Promise.resolve();
+  }
+  const request = (fixedGroupsRequest += 1);
+  fixedGroupsTaskQuarter = quarter;
   fixedGroupsTask = (async () => {
     loadingFixedGroups.value = true;
     fixedGroupsError.value = '';
     try {
-      const page = await listCycles({ status: 1, page: 1, pageSize: 10 });
-      const latest = page.items[0];
-      if (!latest) {
-        publishedCycle.value = null;
-        publishedPairings.value = [];
-      } else {
-        const [detail, pairings] = await Promise.all([
-          getCycle(latest.id),
-          listPairings(latest.id),
-        ]);
-        publishedCycle.value = detail;
-        publishedPairings.value = pairings.items;
+      const result = await loadPublishedFixedGroups(quarter, {
+        listCycles,
+        getCycle,
+        listPairings,
+      });
+      if (request !== fixedGroupsRequest) {
+        return;
       }
+      publishedCycle.value = result.cycle;
+      publishedPairings.value = result.pairings;
+      fixedGroupsQuarter.value = quarter;
       fixedGroupsLoaded.value = true;
     } catch (caught) {
+      if (request !== fixedGroupsRequest) {
+        return;
+      }
       publishedCycle.value = null;
       publishedPairings.value = [];
       fixedGroupsError.value = isApiError(caught) ? caught.message : '固定小组加载失败，请稍后重试';
     } finally {
-      loadingFixedGroups.value = false;
+      if (request === fixedGroupsRequest) {
+        loadingFixedGroups.value = false;
+        fixedGroupsTask = null;
+        fixedGroupsTaskQuarter = null;
+      }
     }
-  })().finally(() => {
-    fixedGroupsTask = null;
-  });
+  })();
   return fixedGroupsTask;
 }
 
@@ -491,7 +531,7 @@ async function fixedSelectionPrecondition(): Promise<string | null> {
   await loadFixedGroups();
   return publishedCycle.value
     ? fixedGroupSelectionError(fixedSelection.value, publishedGroups.value)
-    : fixedGroupsError.value || '当前季度固定小组尚未公示，无法使用按固定小组策略。';
+    : fixedGroupsError.value || '比赛所在季度固定小组尚未公示，无法使用按固定小组策略。';
 }
 
 async function generate(confirm = false): Promise<void> {
@@ -961,7 +1001,7 @@ function retryGrouping(): void {
             type="warning"
             :closable="false"
             show-icon
-            title="当前季度固定小组尚未公示，无法使用按固定小组策略。"
+            title="比赛所在季度固定小组尚未公示，无法使用按固定小组策略。"
           />
 
           <template v-else>

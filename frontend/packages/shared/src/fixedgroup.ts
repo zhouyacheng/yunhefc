@@ -21,6 +21,22 @@ export function fixedGroupName(groupNo: number): string {
   return GROUP_NAMES[groupNo] ?? `${groupNo}组`;
 }
 
+/** 比赛开赛日（YYYY-MM-DD 前缀）所在自然季度，如 2027-02-01 → 2027Q1。 */
+export function fixedGroupQuarterOf(date: string | null | undefined): string | null {
+  if (!date) {
+    return null;
+  }
+  const match = /^(\d{4})-(\d{2})/.exec(date);
+  if (!match) {
+    return null;
+  }
+  const month = Number(match[2]);
+  if (month < 1 || month > 12) {
+    return null;
+  }
+  return `${match[1]}Q${Math.floor((month - 1) / 3) + 1}`;
+}
+
 /** 统计窗口：起（含）与统计日（含），格式 YYYY-MM-DD。 */
 export interface FixedGroupStatsWindow {
   start: string;

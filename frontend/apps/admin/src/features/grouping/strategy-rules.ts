@@ -3,9 +3,6 @@ import type { GroupingStrategy } from '@yunhefc/shared';
 /** 默认分组策略：按球员星级均衡（06 §212）。 */
 export const DEFAULT_GROUPING_STRATEGY: GroupingStrategy = 0;
 
-/** B06 生成区可选策略；策略 2「按固定小组」需先选 4 个固定组，选组 UI 未落地前不在此列出。 */
-export const GENERATE_GROUPING_STRATEGIES: readonly GroupingStrategy[] = [0, 1];
-
 export interface GroupingStrategyStep {
   title: string;
   detail: string;
@@ -77,6 +74,22 @@ export const GROUPING_STRATEGY_RULES: readonly GroupingStrategyRule[] = [
         detail:
           '以「位置差优先于总分差」的比较顺序反复取最优跨队交换，直到无严格更优或达到轮数上限；只交换不移动，人数差保持不变。',
       },
+    ],
+  },
+  {
+    code: 2,
+    summary: '沿用已公示的季度固定小组：每队选 2 组，缺席成员从机动池自动补位。',
+    points: [
+      '仅队内赛/训练赛且当前季度固定小组已公示时可用。',
+      'A/B 两侧各选 2 个固定组，共 4 个互不重叠；组对历史只做提示，不阻止选择。',
+      '固定组成员缺席时，从机动池按缺位的外场位置优先补入，其次补入次数少者，最后按周期排名。',
+      '生成后仍按球员级 A/B 调整与保存；侧别映射只用于展示补位来源。',
+    ],
+    steps: [
+      { title: '选择固定组', detail: '为 A/B 各选 2 个已公示固定组，共 4 个互不重叠。' },
+      { title: '缺席判定', detail: '按本场确认名单判定固定组成员是否在场。' },
+      { title: '机动池补位', detail: '按缺位位置、较少被补入与周期排名依次从机动池补入。' },
+      { title: '调整与保存', detail: '可拖拽调整补位球员；保存仍写球员级 A/B 与侧别映射。' },
     ],
   },
 ];

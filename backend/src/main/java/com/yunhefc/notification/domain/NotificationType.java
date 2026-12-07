@@ -21,7 +21,8 @@ public enum NotificationType implements CodedEnum {
     ACTIVITY_CANCELLED(13),
     CONTENT_REPORTED(14),
     VOTE_CREATED(15),
-    VOTE_CANCELLED(16);
+    VOTE_CANCELLED(16),
+    FIXED_GROUP_PUBLISHED(17);
 
     @EnumValue
     private final int code;

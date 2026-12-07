@@ -11,7 +11,7 @@ export const ADMIN_NAV_GROUPS = [
     label: '运营',
     sections: ['matches', 'registrations', 'events', 'activities', 'votes', 'sponsors'],
   },
-  { label: '战术', sections: ['lineup', 'grouping'] },
+  { label: '战术', sections: ['lineup', 'grouping', 'fixedgroups'] },
   { label: '球队', sections: ['players', 'roles', 'ledger'] },
   { label: '系统', sections: ['invites', 'settings', 'audit'] },
 ] as const satisfies readonly AdminNavGroup[];
@@ -31,4 +31,5 @@ export const SECTION_LABELS: Record<AdminSection, string> = {
   ledger: '账本管理',
   votes: '投票管理',
   sponsors: '赞助管理',
+  fixedgroups: '固定小组',
 };

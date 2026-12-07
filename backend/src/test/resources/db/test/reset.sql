@@ -1,4 +1,4 @@
--- 每个集成测试方法前执行：清空可变业务数据，随后由 Flyway V3 重建角色/授权/系统配置，执行 V10 伪删除分组权重，再由 V17 重建活动/账本权限与内置分类，V21 重建内容权限，V23 重建投票权限。
+-- 每个集成测试方法前执行：清空可变业务数据，随后由 Flyway V3 重建角色/授权/系统配置，执行 V10 伪删除分组权重，再由 V17 重建活动/账本权限与内置分类，V21 重建内容权限，V23 重建投票权限，V26 重建赞助权限，V29 重建固定小组权限。
 -- 不复制种子数据，避免与迁移脚本漂移。
 SET NAMES utf8mb4;
 
@@ -32,6 +32,11 @@ TRUNCATE TABLE vote_selection;
 TRUNCATE TABLE vote_option;
 TRUNCATE TABLE vote;
 TRUNCATE TABLE sponsor;
+TRUNCATE TABLE match_grouping_fixed_group;
+TRUNCATE TABLE fixed_group_swap;
+TRUNCATE TABLE fixed_group_member;
+TRUNCATE TABLE fixed_group;
+TRUNCATE TABLE fixed_group_cycle;
 TRUNCATE TABLE player_stats_summary;
 TRUNCATE TABLE notification;
 TRUNCATE TABLE audit_log;

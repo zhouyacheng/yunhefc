@@ -46,7 +46,7 @@ class FlywayMigrationIT {
 
     @Test
     void migratesEmptyDatabaseAndSeedsReferenceData() {
-        assertThat(count("SELECT COUNT(*) FROM flyway_schema_history WHERE success = 1")).isEqualTo(26);
+        assertThat(count("SELECT COUNT(*) FROM flyway_schema_history WHERE success = 1")).isEqualTo(28);
         assertThat(count("""
                 SELECT COUNT(*) FROM team
                 WHERE id = 1 AND ABS(TIMESTAMPDIFF(MINUTE, created_at, NOW())) <= 5
@@ -56,7 +56,7 @@ class FlywayMigrationIT {
                 WHERE table_schema = DATABASE()
                   AND table_name <> 'flyway_schema_history'
                   AND table_name NOT LIKE 'QRTZ\\_%'
-                """)).isEqualTo(40);
+                """)).isEqualTo(45);
         assertThat(count("""
                 SELECT COUNT(*) FROM information_schema.tables
                 WHERE table_schema = DATABASE() AND table_name LIKE 'QRTZ_%'
@@ -98,7 +98,7 @@ class FlywayMigrationIT {
                   AND index_name <> 'PRIMARY'
                   AND table_name <> 'flyway_schema_history'
                   AND table_name NOT LIKE 'QRTZ\\_%'
-                """)).isEqualTo(86);
+                """)).isEqualTo(94);
 
         assertThat(count("""
                 SELECT COUNT(*) FROM information_schema.tables
@@ -138,8 +138,8 @@ class FlywayMigrationIT {
 
         assertThat(count("SELECT COUNT(*) FROM team")).isEqualTo(1);
         assertThat(count("SELECT COUNT(*) FROM app_role")).isEqualTo(3);
-        assertThat(count("SELECT COUNT(*) FROM permission")).isEqualTo(41);
-        assertThat(count("SELECT COUNT(*) FROM role_permission")).isEqualTo(59);
+        assertThat(count("SELECT COUNT(*) FROM permission")).isEqualTo(43);
+        assertThat(count("SELECT COUNT(*) FROM role_permission")).isEqualTo(62);
         assertThat(count("SELECT COUNT(*) FROM permission WHERE code LIKE 'vote:%'")).isEqualTo(3);
         assertThat(count("""
                 SELECT COUNT(*) FROM role_permission rp
@@ -162,6 +162,7 @@ class FlywayMigrationIT {
                   AND column_name = 'type'
                   AND column_comment LIKE '%12-活动创建%' AND column_comment LIKE '%13-活动取消%'
                   AND column_comment LIKE '%15-投票发布%' AND column_comment LIKE '%16-投票取消%'
+                  AND column_comment LIKE '%17-固定小组公示%'
                 """)).isEqualTo(1);
         assertThat(count("""
                 SELECT COUNT(*) FROM information_schema.tables
@@ -190,6 +191,40 @@ class FlywayMigrationIT {
                 WHERE p.code = 'sponsor:manage:any'
                   AND rp.role_id = (SELECT id FROM app_role WHERE code = 'ADMIN')
                 """)).isEqualTo(1);
+        assertThat(count("""
+                SELECT COUNT(*) FROM information_schema.tables
+                WHERE table_schema = DATABASE()
+                  AND table_name IN ('fixed_group_cycle', 'fixed_group', 'fixed_group_member',
+                                     'fixed_group_swap', 'match_grouping_fixed_group')
+                """)).isEqualTo(5);
+        assertThat(count("""
+                SELECT COUNT(DISTINCT index_name) FROM information_schema.statistics
+                WHERE table_schema = DATABASE()
+                  AND table_name IN ('fixed_group_cycle', 'fixed_group', 'fixed_group_member',
+                                     'fixed_group_swap', 'match_grouping_fixed_group')
+                  AND index_name <> 'PRIMARY'
+                """)).isEqualTo(8);
+        assertThat(count("""
+                SELECT COUNT(*) FROM permission WHERE code LIKE 'fixedgroup:%'
+                """)).isEqualTo(2);
+        assertThat(count("""
+                SELECT COUNT(*) FROM role_permission rp
+                JOIN permission p ON p.id = rp.permission_id
+                WHERE p.code LIKE 'fixedgroup:%'
+                  AND rp.role_id = (SELECT id FROM app_role WHERE code = 'ADMIN')
+                """)).isEqualTo(2);
+        assertThat(count("""
+                SELECT COUNT(*) FROM role_permission rp
+                JOIN permission p ON p.id = rp.permission_id
+                WHERE p.code = 'fixedgroup:view:any'
+                  AND rp.role_id = (SELECT id FROM app_role WHERE code = 'PLAYER')
+                """)).isEqualTo(1);
+        assertThat(count("""
+                SELECT COUNT(*) FROM role_permission rp
+                JOIN permission p ON p.id = rp.permission_id
+                WHERE p.code LIKE 'fixedgroup:%'
+                  AND rp.role_id = (SELECT id FROM app_role WHERE code = 'GUEST')
+                """)).isZero();
         assertThat(count("SELECT COUNT(*) FROM system_setting WHERE is_deleted = 0")).isEqualTo(3);
         assertThat(count("SELECT COUNT(*) FROM formation_template WHERE is_preset = 1")).isEqualTo(8);
         assertThat(count("SELECT COUNT(*) FROM formation_slot")).isEqualTo(64);

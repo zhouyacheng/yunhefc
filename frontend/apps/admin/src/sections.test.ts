@@ -12,7 +12,7 @@ describe('ADMIN_NAV_GROUPS', () => {
         label: '运营',
         sections: ['matches', 'registrations', 'events', 'activities', 'votes', 'sponsors'],
       },
-      { label: '战术', sections: ['lineup', 'grouping'] },
+      { label: '战术', sections: ['lineup', 'grouping', 'fixedgroups'] },
       { label: '球队', sections: ['players', 'roles', 'ledger'] },
       { label: '系统', sections: ['invites', 'settings', 'audit'] },
     ]);

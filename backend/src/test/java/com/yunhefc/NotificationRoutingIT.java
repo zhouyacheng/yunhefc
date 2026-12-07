@@ -61,7 +61,9 @@ class NotificationRoutingIT extends IntegrationTestSupport {
                         "{\"voteId\":906,\"voteTitle\":\"球衣配色\","
                                 + "\"deadlineAt\":\"2026-12-01T18:00:00\"}"),
                 new Event(EventTypes.VOTE_CANCELLED, "VOTE",
-                        "{\"voteId\":906,\"voteTitle\":\"球衣配色\"}"));
+                        "{\"voteId\":906,\"voteTitle\":\"球衣配色\"}"),
+                new Event(EventTypes.FIXED_GROUP_PUBLISHED, "FIXED_GROUP",
+                        "{\"cycleId\":907,\"quarter\":\"2027Q1\"}"));
 
         assertThat(events.stream().map(Event::eventType).collect(Collectors.toSet()))
                 .as("每种通知事件都必须在此端到端覆盖")
@@ -94,6 +96,10 @@ class NotificationRoutingIT extends IntegrationTestSupport {
         for (Long userId : new Long[]{player, admin}) {
             assertNotification(userId, 15, "VOTE", 906L, "新投票", "球衣配色");
             assertNotification(userId, 16, "VOTE", 906L, "投票取消", "球衣配色");
+        }
+        // 固定小组公示广播正式球员与管理员。
+        for (Long userId : new Long[]{player, admin}) {
+            assertNotification(userId, 17, "FIXED_GROUP", 907L, "固定小组已公示", "2027Q1");
         }
 
         // 旧载荷缺赛季字段时仍生成原文案，且落点类型不变。

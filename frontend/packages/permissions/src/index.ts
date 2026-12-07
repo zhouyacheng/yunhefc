@@ -17,6 +17,8 @@ export const EVENT_CREATE_OWN = 'event:create:own' as const;
 export const EVENT_DELETE_ANY = 'event:delete:any' as const;
 export const EVENT_EDIT_ANY = 'event:edit:any' as const;
 export const EVENT_EDIT_OWN = 'event:edit:own' as const;
+export const FIXEDGROUP_MANAGE_ANY = 'fixedgroup:manage:any' as const;
+export const FIXEDGROUP_VIEW_ANY = 'fixedgroup:view:any' as const;
 export const GROUPING_GENERATE_ANY = 'grouping:generate:any' as const;
 export const GROUPING_VIEW_ANY = 'grouping:view:any' as const;
 export const INVITE_CREATE_MATCH = 'invite:create:match' as const;
@@ -60,6 +62,8 @@ export const PERMISSIONS = {
   EVENT_DELETE_ANY,
   EVENT_EDIT_ANY,
   EVENT_EDIT_OWN,
+  FIXEDGROUP_MANAGE_ANY,
+  FIXEDGROUP_VIEW_ANY,
   GROUPING_GENERATE_ANY,
   GROUPING_VIEW_ANY,
   INVITE_CREATE_MATCH,
@@ -120,6 +124,7 @@ export const ADMIN_SECTIONS = [
   'ledger',
   'votes',
   'sponsors',
+  'fixedgroups',
 ] as const;
 
 export type AdminSection = (typeof ADMIN_SECTIONS)[number];
@@ -144,6 +149,7 @@ export const ADMIN_SECTION_PERMISSIONS: Record<AdminSection, readonly Permission
   ledger: [LEDGER_VIEW_ANY],
   votes: [VOTE_MANAGE_ANY],
   sponsors: [SPONSOR_MANAGE_ANY],
+  fixedgroups: [FIXEDGROUP_MANAGE_ANY],
 };
 
 export function hasPermission(

@@ -96,7 +96,7 @@ Page({
       quickEntries.push({ icon: '🗳️', title: '投票', url: '/pages/votes/index' });
     }
     this.setData({
-      canEnterAdmin: hasBackendPermission(permissions),
+      canEnterAdmin: hasBackendPermission(permissions, user?.roles),
       quickEntries,
     });
     await this.load(true);

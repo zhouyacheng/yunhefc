@@ -88,12 +88,27 @@ describe('admin sections', () => {
   });
 
   it('separates backend permissions from C-only permissions', () => {
-    expect(hasBackendPermission(['registration:create:own'])).toBe(false);
-    expect(hasBackendPermission(['activity:signup:own'])).toBe(false);
-    expect(hasBackendPermission(['content:create:own'])).toBe(false);
-    expect(hasBackendPermission(['content:view:any'])).toBe(true);
-    expect(hasBackendPermission(['activity:view:any'])).toBe(true);
-    expect(hasBackendPermission(['match:view:any'])).toBe(true);
-    expect(hasBackendPermission([])).toBe(false);
+    expect(hasBackendPermission(['registration:create:own'], ['PLAYER'])).toBe(false);
+    expect(hasBackendPermission(['activity:signup:own'], ['PLAYER'])).toBe(false);
+    expect(hasBackendPermission(['content:create:own'], ['PLAYER'])).toBe(false);
+    expect(hasBackendPermission(['content:view:any'], ['PLAYER'])).toBe(true);
+    expect(hasBackendPermission(['activity:view:any'], ['PLAYER'])).toBe(true);
+    expect(hasBackendPermission(['match:view:any'], [])).toBe(true);
+    expect(hasBackendPermission([], [])).toBe(false);
+  });
+
+  it('excludes guests from backend access even with view permissions', () => {
+    expect(
+      hasBackendPermission(
+        ['attendance:view:any', 'lineup:view:any', 'grouping:view:any'],
+        ['GUEST'],
+      ),
+    ).toBe(false);
+    expect(
+      hasBackendPermission(
+        ['attendance:view:any', 'lineup:view:any', 'grouping:view:any'],
+        ['PLAYER'],
+      ),
+    ).toBe(true);
   });
 });

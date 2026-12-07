@@ -79,10 +79,12 @@ class AttendanceAdminIT extends IntegrationTestSupport {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value(40001));
 
+        // P-196：外挂可查看全队考勤。
         Cookie guest = cLogin("13900003503", "Guest123!");
         mockMvc.perform(get("/api/v1/c/matches/" + matchId + "/attendance").cookie(guest))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value(40301));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(0))
+                .andExpect(jsonPath("$.data.total").value(3));
         mockMvc.perform(get("/api/v1/c/matches/" + matchId + "/attendance"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value(40101));

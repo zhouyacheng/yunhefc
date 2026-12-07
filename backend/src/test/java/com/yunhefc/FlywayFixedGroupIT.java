@@ -17,8 +17,8 @@ import java.sql.ResultSet;
 import java.sql.Statement;
 
 /**
- * 必须使用全新空库：从生产当前版本 V27 升到最新（V31），验证 V28（固定小组五表 + 8 索引 + 注释）
- * 与 V29/V30/V31（固定小组权限、正式球员事件权限、固定小组权限文案）纯增量、不动存量数据，
+ * 必须使用全新空库：从生产当前版本 V27 升到最新（V32），验证 V28（固定小组五表 + 8 索引 + 注释）
+ * 与 V29/V30/V31/V32（固定小组权限、正式球员事件权限、固定小组权限文案、外挂查看权限）纯增量、不动存量数据，
  * 并验证重复 migrate 幂等。
  */
 @Testcontainers
@@ -45,11 +45,11 @@ class FlywayFixedGroupIT {
         assertThat(repeat.migrationsExecuted).as("重复 migrate 应为空转").isZero();
 
         try (Connection connection = connect()) {
-            assertThat(schemaVersion(connection)).isEqualTo("31");
+            assertThat(schemaVersion(connection)).isEqualTo("32");
             assertThat(countOf(connection, """
                     SELECT COUNT(*) FROM flyway_schema_history
-                    WHERE success = 1 AND version IN ('28', '29', '31')
-                    """)).isEqualTo(3);
+                    WHERE success = 1 AND version IN ('28', '29', '31', '32')
+                    """)).isEqualTo(4);
             assertThat(countOf(connection, """
                     SELECT COUNT(*) FROM permission
                     WHERE code = 'fixedgroup:view:any'
@@ -118,7 +118,7 @@ class FlywayFixedGroupIT {
                     """)).isEqualTo(1);
 
             assertThat(countOf(connection, "SELECT COUNT(*) FROM permission")).isEqualTo(43);
-            assertThat(countOf(connection, "SELECT COUNT(*) FROM role_permission")).isEqualTo(64);
+            assertThat(countOf(connection, "SELECT COUNT(*) FROM role_permission")).isEqualTo(67);
             assertThat(countOf(connection, """
                     SELECT COUNT(*) FROM permission WHERE code LIKE 'fixedgroup:%'
                     """)).isEqualTo(2);

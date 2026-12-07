@@ -2,6 +2,7 @@
  * 05 §5.1 权限码目录。后端 `AUTH-10` / `AUTH-17` 返回的 permissions 与 sections 是唯一权威，
  * 前端只用于导航与渲染判断。
  */
+const GUEST_ROLE = 'GUEST' as const;
 export const ACTIVITY_MANAGE_ANY = 'activity:manage:any' as const;
 export const ACTIVITY_SIGNUP_OWN = 'activity:signup:own' as const;
 export const ACTIVITY_VIEW_ANY = 'activity:view:any' as const;
@@ -164,7 +165,14 @@ export function hasPermission(
   return requiredList.every((code) => pool.has(code));
 }
 
-export function hasBackendPermission(granted: PermissionGrant): boolean {
+/** 外挂（GUEST 角色）不具备后台准入，即使持有查看类后台权限码（P-196）。 */
+export function hasBackendPermission(
+  granted: PermissionGrant,
+  roles: readonly string[] | null | undefined,
+): boolean {
+  if (roles?.includes(GUEST_ROLE)) {
+    return false;
+  }
   if (!granted) {
     return false;
   }

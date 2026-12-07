@@ -165,7 +165,7 @@ com.yunhefc.<domain>/
 ## 9. 安全与权限
 
 - Spring Security 会话认证；C/B 会话由路径前缀选择 `YHFC_C`/`YHFC_B`。
-- 权限判断使用权限码，不按角色代码硬编码；提供 `PermissionChecker`/注解统一校验。
+- 权限判断使用权限码，不按角色代码硬编码；提供 `PermissionChecker`/注解统一校验。例外：后台准入判定需排除 GUEST 角色（P-196），`BackendPermissions` 可读取角色集合；除该例外外，业务权限判断仍只用权限码。
 - B 端接口额外校验后台分区权限；无权限返回 403，未登录返回 401。
 - 密码使用 BCrypt；不记录密码、验证码、会话 ID、CSRF token、openid、手机号明文。
 - CSRF token 从响应体获取，写请求通过 `X-XSRF-TOKEN`；登录后轮换会话与 token。
@@ -232,7 +232,7 @@ com.yunhefc.<domain>/
 - 把实体直接作为 API 响应；把数据库字段随意改名。
 - 静默吞异常、只记录 `e.getMessage()` 不带堆栈。
 - 在 domain 直接使用 Redis/OSS/Spring Web。
-- 按角色代码硬编码权限；在日志中输出手机号、openid、token。
+- 按角色代码硬编码权限（P-196 后台准入排除 GUEST 的角色判定除外）；在日志中输出手机号、openid、token。
 - 为一次性需求增加通用抽象或配置开关。
 
 ## 17. 代码审查清单

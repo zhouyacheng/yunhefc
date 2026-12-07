@@ -1,4 +1,5 @@
 // 05 §5.1 权限码；只用于小程序入口渲染，服务端仍是权威校验。
+const GUEST_ROLE = 'GUEST' as const;
 export const ACTIVITY_MANAGE_ANY = 'activity:manage:any' as const;
 export const ACTIVITY_SIGNUP_OWN = 'activity:signup:own' as const;
 export const ACTIVITY_VIEW_ANY = 'activity:view:any' as const;
@@ -41,8 +42,14 @@ const C_ONLY_PERMISSIONS: ReadonlySet<string> = new Set([
   CONTENT_CREATE_OWN,
 ]);
 
-/** 含任一后台权限时展示「管理后台」入口；与 C 端 `hasBackendPermission` 同口径。 */
-export function hasBackendPermission(permissions: readonly string[] | null | undefined): boolean {
+/** 含任一后台权限时展示「管理后台」入口；外挂（GUEST 角色）不具备后台准入（P-196）。 */
+export function hasBackendPermission(
+  permissions: readonly string[] | null | undefined,
+  roles: readonly string[] | null | undefined,
+): boolean {
+  if (roles?.includes(GUEST_ROLE)) {
+    return false;
+  }
   return Boolean(permissions && permissions.some((code) => !C_ONLY_PERMISSIONS.has(code)));
 }
 

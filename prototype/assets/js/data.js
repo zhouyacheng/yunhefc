@@ -562,8 +562,8 @@
     { code: 'fixedgroup:manage:any', label: '管理季度固定小组（生成/调整/公示/互换）', group: '固定小组' }
   ];
 
-  const guestPermissions = ['player:edit:own', 'registration:create:own', 'attendance:checkin:own'];
-  const playerPermissions = guestPermissions.concat(['attendance:view:any', 'lineup:view:any', 'grouping:view:any', 'event:create:own', 'event:edit:own', 'event:edit:any', 'event:delete:any', 'invite:create:match', 'activity:signup:own', 'activity:view:any', 'ledger:view:any', 'content:view:any', 'content:create:own', 'vote:view:any', 'fixedgroup:view:any']);
+  const guestPermissions = ['player:edit:own', 'registration:create:own', 'attendance:checkin:own', 'attendance:view:any', 'lineup:view:any', 'grouping:view:any'];
+  const playerPermissions = guestPermissions.concat(['event:create:own', 'event:edit:own', 'event:edit:any', 'event:delete:any', 'invite:create:match', 'activity:signup:own', 'activity:view:any', 'ledger:view:any', 'content:view:any', 'content:create:own', 'vote:view:any', 'fixedgroup:view:any']);
 
   const roles = [
     { code: 'GUEST', name: '外挂球员', isDefault: true, permissions: guestPermissions },

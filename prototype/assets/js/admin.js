@@ -32,7 +32,7 @@
       <ul class="muted small" style="margin:6px 0 10px;padding-left:18px">${points.map((point) => `<li>${point}</li>`).join('')}</ul>
       <ol class="small" style="margin:0;padding-left:18px;line-height:1.7">${steps.map(([title, detail]) => `<li><strong>${title}</strong><br><span class="muted">${detail}</span></li>`).join('')}</ol>
     </section>`;
-    return `<p class="muted small">分数口径为球员星级快照，不使用出场率、进球、助攻或权重配置。两种策略共用四阶段流程，差异在「有效位置」的取法与目标优先级；策略随分组落库，调整保持当前策略，切换策略须重新生成。</p>
+    return `<p class="muted small">分数口径为球员星级快照，不使用出场率、进球、助攻或权重配置。各策略目标不同；策略随分组落库，调整保持当前策略，切换策略须重新生成。</p>
       ${card(0, '以球员星级为主要依据，让两队整体实力尽量接近。', [
         '有效位置直接取第一位置，不按第二/第三位置补位。',
         '位置内排序使用「星级 + 小幅随机噪声」，星级差明显大于噪声时星级起决定作用，近似同分的球员顺序随机。',
@@ -52,6 +52,17 @@
         ['逐位置蛇形', '按有效位置依次处理门将→后卫→中场→前锋；位置内按「星级 + 噪声」降序，以 A,B,B,A 蛇形分入两队，起始队随机。'],
         ['修平与门将修复', '人数差 > 1 时移动最低分外场球员；候选池 ≥ 2 名门将时保证每队至少 1 名。'],
         ['局部搜索', '以「位置差优先于总分差」的比较顺序反复取最优跨队交换，直到无严格更优或达到轮数上限；只交换不移动，人数差保持不变。'],
+      ])}
+      ${card(2, '沿用已公示的季度固定小组：每队选 2 组，缺席成员从机动池自动补位。', [
+        '仅队内赛/训练赛且当前季度固定小组已公示时可用。',
+        'A/B 两侧各选 2 个固定组，共 4 个互不重叠；组对历史只做提示，不阻止选择。',
+        '固定组成员缺席时，从机动池按缺位的外场位置优先补入，其次补入次数少者，最后按周期排名。',
+        '生成后仍按球员级 A/B 调整与保存；侧别映射只用于展示补位来源。',
+      ], [
+        ['选择固定组', '为 A/B 各选 2 个已公示固定组，共 4 个互不重叠。'],
+        ['缺席判定', '按本场确认名单判定固定组成员是否在场。'],
+        ['机动池补位', '按缺位位置、较少被补入与周期排名依次从机动池补入。'],
+        ['调整与保存', '可拖拽调整补位球员；保存仍写球员级 A/B 与侧别映射。'],
       ])}`;
   }
 
@@ -1267,6 +1278,10 @@
     }
 
     /* ---------------- Grouping ---------------- */
+    function fixedSideText(side, refs) {
+      return refs && refs.length ? `${side} = ${refs.map((group) => group.name).join(' + ')}` : '';
+    }
+
     function renderGrouping(host) {
       const candidates = Y.state.matches.filter((match) => Y.INTERNAL_TYPES.includes(match.type));
       if (!candidates.length) {
@@ -1280,7 +1295,7 @@
       }
       const grouping = match.grouping;
       const currentStrategy = Y.normalizeGroupingStrategy(grouping ? grouping.strategy : groupingStrategyCode);
-      const fixedCycle = (Y.state.fixedGroupCycles || []).find((item) => item.status === 'PUBLISHED');
+      const fixedCycle = (Y.state.fixedGroupCycles || []).find((item) => Number(item.status) === 1);
       const fixedGroups = fixedCycle ? fixedCycle.groups || [] : [];
       const defaultFixedGroupNos = { A: [1, 5], B: [2, 6] }; // 1-based 组号
       const fixedGroupOptions = (side, index) => {
@@ -1330,8 +1345,8 @@
       ${locked ? '' : '<div class="banner banner-warn">只有锁定状态才能进行分组；如需清除或重新分组，请先把比赛状态重置为“锁定”。</div>'}
       ${rosterDiff.changed ? `<div class="banner banner-warn">名单已变化，建议重新生成。新增：${rosterDiff.addedIds.map(nameOf).join('、') || '无'}；移除：${rosterDiff.removedIds.map(nameOf).join('、') || '无'}。</div>` : ''}
       ${warnings.length ? `<div class="banner banner-warn">${warnings.map(esc).join('；')}</div>` : ''}
-      <p class="muted small">参与分组 ${eligibleCount} 人 · 策略：${Y.groupingStrategyLabel(currentStrategy)}${summary ? ` · 总分差 ${summary.diff.toFixed(2)}` : ''}${grouping && currentStrategy === 2 && grouping.fixedGroups ? ` · ${Y.groupingTeamName(match, 'A')}=${grouping.fixedGroups.A.map((group) => group.name).join('+')} / ${Y.groupingTeamName(match, 'B')}=${grouping.fixedGroups.B.map((group) => group.name).join('+')}` : ''}</p>
-      ${grouping && grouping.fills && grouping.fills.length ? `<div class="banner">自动补位：${grouping.fills.map((fill) => `${esc(fill.name)}（${esc(fill.positionLabel)}）`).join('、')}</div>` : ''}
+      <p class="muted small">参与分组 ${eligibleCount} 人 · 策略：${Y.groupingStrategyLabel(currentStrategy)}${summary ? ` · 总分差 ${summary.diff.toFixed(2)}` : ''}${grouping && currentStrategy === 2 && grouping.fixedGroups ? ` · ${fixedSideText('A', grouping.fixedGroups.A)} · ${fixedSideText('B', grouping.fixedGroups.B)}` : ''}</p>
+      ${grouping && grouping.fills && grouping.fills.length ? `<div class="banner">自动补位（机动池）：${grouping.fills.map((fill) => `${fill.groupNo}：${esc(fill.name)}（${esc(fill.positionLabel)} · ${fill.reason === 'POSITION_MATCH' ? '位置补位' : '较少补入'}）`).join('；')}</div>` : ''}
       ${grouping
         ? `<div class="group-admin-grid">${['A', 'B'].map((team) => groupAdminColumn(match, team, summary, grouping)).join('')}</div>
            <div class="card" style="margin-top:14px"><div class="between"><span class="muted small">保存后不随报名变化自动重算；名单变化时提示重新生成。</span>${canGenerate ? `<button class="btn btn-primary btn-sm" data-action="save-grouping"${locked ? '' : ' disabled'}>保存分组</button>` : '<span class="muted small">只读</span>'}</div></div>`
@@ -2541,7 +2556,7 @@
 
     /* ---------------- Quarterly fixed groups (B16) ---------------- */
     function fixedGroupStatusLabel(status) {
-      return status === 'PUBLISHED' ? '已公示' : '草稿';
+      return Number(status) === 1 ? '已公示' : '草稿';
     }
 
     function nextQuarter(quarter) {
@@ -2552,9 +2567,69 @@
       return index === 4 ? `${year + 1}Q1` : `${year}Q${index + 1}`;
     }
 
+    function fixedPercent(value) {
+      return value == null ? '—' : `${(Number(value) * 100).toFixed(1)}%`;
+    }
+
+    function fixedPositionsComplete(member) {
+      const positions = [member.position, member.secondaryPosition, member.thirdPosition].filter(Boolean);
+      return positions.length === 3 && new Set(positions).size === 3;
+    }
+
+    function fixedMemberRole(member) {
+      return [member.positionLabel || Y.positionLabel(member.position), member.secondaryPosition, member.thirdPosition]
+        .filter(Boolean)
+        .map((item, index) => (index === 0 ? item : Y.positionLabel(item)))
+        .join('/');
+    }
+
+    function fixedMemberStats(member) {
+      return `出勤 ${fixedPercent(member.attendanceRate)}（${member.attendancePresent}/${member.attendanceTotal}） · ★${Number(member.star).toFixed(2)} · 胜率 ${fixedPercent(member.winRate)} · 进球+助攻 ${member.goals + member.assists} · 排名 ${member.rankNo}`;
+    }
+
+    function fixedMemberCard(member, selected) {
+      return `<div class="reg-admin-row" data-fg-player="${member.playerId}" style="cursor:pointer;${selected ? 'outline:2px solid var(--brand);border-radius:8px' : ''}">
+        <div class="grow"><strong>${esc(member.name)}</strong><small>#${member.jersey == null ? '—' : member.jersey} · ${esc(fixedMemberRole(member))}</small></div>
+        <span class="badge ${fixedPositionsComplete(member) ? 'badge-muted' : 'badge-type'}">${fixedPositionsComplete(member) ? '三级位置齐全' : '三级位置未齐'}</span>
+      </div>
+      <div class="muted small" style="padding:0 0 6px 4px">${fixedMemberStats(member)}</div>`;
+    }
+
+    function removeFixedMember(cycle, playerId) {
+      let found = null;
+      (cycle.groups || []).forEach((group) => {
+        group.members = group.members.filter((member) => {
+          if (Number(member.playerId) === Number(playerId)) {
+            found = member;
+            return false;
+          }
+          return true;
+        });
+      });
+      cycle.pool = (cycle.pool || []).filter((member) => {
+        if (Number(member.playerId) === Number(playerId)) {
+          found = member;
+          return false;
+        }
+        return true;
+      });
+      return found;
+    }
+
+    function addFixedMember(cycle, member, targetGroupNo) {
+      if (targetGroupNo === null) {
+        cycle.pool = [...(cycle.pool || []), member].sort((a, b) => a.rankNo - b.rankNo);
+        return;
+      }
+      const group = (cycle.groups || []).find((item) => Number(item.groupNo) === Number(targetGroupNo));
+      if (!group) return;
+      group.members = [...group.members, member].sort((a, b) => a.rankNo - b.rankNo);
+    }
+
     function renderFixedGroups(host) {
       const cycles = Y.state.fixedGroupCycles || [];
       let selectedId = cycles[0] ? cycles[0].id : null;
+      let selectedPlayerId = null;
 
       function selected() {
         return cycles.find((item) => Number(item.id) === Number(selectedId)) || cycles[0] || null;
@@ -2572,11 +2647,11 @@
             <thead><tr><th>季度</th><th>状态</th><th>统计窗口</th><th>生成时间</th><th>公示时间</th><th>操作</th></tr></thead>
             <tbody>${list.map((item) => `<tr>
               <td><b>${esc(item.quarter)}</b></td>
-              <td><span class="badge ${item.status === 'PUBLISHED' ? 'badge-open' : 'badge-type'}">${fixedGroupStatusLabel(item.status)}</span></td>
+              <td><span class="badge ${Number(item.status) === 1 ? 'badge-open' : 'badge-type'}">${fixedGroupStatusLabel(item.status)}</span></td>
               <td class="muted small">${esc(item.statsWindow.start)} ~ ${esc(item.statsWindow.end)}</td>
               <td class="muted small">${esc(item.generatedAt || '—')}</td>
               <td class="muted small">${esc(item.publishedAt || '—')}</td>
-              <td><button class="btn btn-ghost btn-sm" data-fg-view="${item.id}">查看</button></td>
+              <td><button class="btn btn-ghost btn-sm" data-fg-view="${item.id}">${Number(item.status) === 0 ? '编辑草稿' : '查看'}</button></td>
             </tr>`).join('')}</tbody>
           </table>` : '<div class="empty-state card"><p>暂无季度分组，点击右上角生成草稿。</p></div>'}
           ${cycle ? cycleDetail(cycle) : ''}
@@ -2587,45 +2662,110 @@
       function cycleDetail(cycle) {
         const groups = cycle.groups || [];
         const pool = cycle.pool || [];
+        const draft = Number(cycle.status) === 0;
+        const missing = groups.flatMap((group) => group.members).filter((member) => !fixedPositionsComplete(member));
+        const warnings = [...(cycle.warnings || [])];
+        if (missing.length) warnings.push(`固定组成员三级位置未齐：${missing.map((member) => member.name).join('、')}`);
+        const snapshot = [...groups.flatMap((group) => group.members.map((member) => ({ ...member, groupLabel: group.name })))]
+          .concat(pool.map((member) => ({ ...member, groupLabel: '机动池' })))
+          .sort((a, b) => a.rankNo - b.rankNo || a.playerId - b.playerId);
+        const pairings = cycle.pairings || [];
         return `<section style="margin-top:16px">
           <div class="section-head">
-            <div><h2>${esc(cycle.quarter)} · ${fixedGroupStatusLabel(cycle.status)}</h2><p class="muted">seed ${esc(cycle.seed)} · 名单指纹 ${esc(cycle.rosterFingerprint)}</p></div>
-            <div style="display:flex;gap:8px">${cycle.status === 'DRAFT'
-              ? '<button class="btn btn-primary btn-sm" data-fg-publish>公示</button><button class="btn btn-ghost btn-sm" data-fg-regenerate>重新生成</button>'
-              : '<button class="btn btn-ghost btn-sm" data-fg-swap>等额互换</button>'}</div>
+            <div><h2>${esc(cycle.quarter)} · ${fixedGroupStatusLabel(cycle.status)}</h2>
+              <p class="muted small">统计窗口 ${esc(cycle.statsWindow.start)} ~ ${esc(cycle.statsWindow.end)} · 生成 ${esc(cycle.generatedAt || '—')} · 公示 ${esc(cycle.publishedAt || '—')} · seed ${esc(cycle.seed)} · 名单指纹 ${esc(cycle.rosterFingerprint)}</p>
+            </div>
+            <div style="display:flex;gap:8px">
+              ${draft
+                ? '<button class="btn btn-ghost btn-sm" data-fg-regenerate>重新生成</button><button class="btn btn-ghost btn-sm" data-fg-save>保存草稿</button><button class="btn btn-primary btn-sm" data-fg-publish>公示</button>'
+                : '<button class="btn btn-ghost btn-sm" data-fg-swap>等额互换</button>'}
+            </div>
           </div>
+          ${warnings.length ? `<div class="banner banner-warn" style="margin-bottom:12px">${warnings.map(esc).join('；')}</div>` : ''}
+          ${draft ? `<p class="muted small">点选球员后点目标组（或机动池）调整；保存需覆盖全部固定组与机动池，公示后锁定。</p>` : ''}
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px">
-            ${groups.map((group) => `<article class="card" style="padding:10px">
+            ${groups.map((group) => `<article class="card" data-fg-group="${group.groupNo}" style="padding:10px;${draft ? 'cursor:pointer;' : ''}">
               <div style="display:flex;justify-content:space-between"><b>${esc(group.name)}</b><span class="muted small">${group.members.length} 人</span></div>
-              ${group.members.map((member) => `<div class="muted small" style="display:flex;justify-content:space-between;gap:6px;padding:3px 0">${esc(member.name)} · ${esc(Y.positionLabel(member.position))}<span>#${member.rankNo} · ${Math.round(member.attendanceRate * 100)}% ★${Number(member.star).toFixed(2)} · ${member.winRate == null ? '胜—' : `胜${Math.round(member.winRate * 100)}%`} · 进${member.goals}助${member.assists}</span></div>`).join('')}
+              ${group.members.map((member) => fixedMemberCard(member, selectedPlayerId === Number(member.playerId))).join('') || '<div class="muted small">暂无成员</div>'}
             </article>`).join('')}
           </div>
-          <p class="muted small" style="margin-top:10px">机动池 ${pool.length} 人：${pool.map((member) => esc(member.name)).join('、') || '—'}</p>
-          <p class="muted small">组对历史（演示）：一组 + 五组、二组 + 六组、三组 + 七组；一组 + 二组标注「较少搭配」。</p>
+          <article class="card" data-fg-pool style="padding:10px;margin-top:10px;${draft ? 'cursor:pointer;' : ''}">
+            <div style="display:flex;justify-content:space-between"><b>机动池</b><span class="muted small">${pool.length} 人</span></div>
+            <p class="muted small">比赛选组时按缺位位置与较少补入优先从机动池自动补位。</p>
+            ${pool.map((member) => fixedMemberCard(member, selectedPlayerId === Number(member.playerId))).join('') || '<div class="muted small">机动池为空</div>'}
+          </article>
+          <h3 style="margin:16px 0 8px">统计快照</h3>
+          <table class="table">
+            <thead><tr><th>排名</th><th>球员</th><th>组别</th><th>出勤率</th><th>星级</th><th>胜率</th><th>进球+助攻</th></tr></thead>
+            <tbody>${snapshot.map((member) => `<tr>
+              <td>${member.rankNo}</td>
+              <td>${esc(member.name)}（${member.jersey == null ? '—' : `${member.jersey}号`}）</td>
+              <td>${esc(member.groupLabel)}</td>
+              <td>${fixedPercent(member.attendanceRate)} <span class="muted small">（${member.attendancePresent}/${member.attendanceTotal}）</span></td>
+              <td>${Number(member.star).toFixed(2)}</td>
+              <td>${fixedPercent(member.winRate)}</td>
+              <td>${member.goals + member.assists}</td>
+            </tr>`).join('')}</tbody>
+          </table>
+          <h3 style="margin:16px 0 8px">组对历史</h3>
+          ${pairings.length ? `<p class="muted small">本季度已用组对：${pairings.map((item) => `${esc(item.matchTitle)}（${item.sideA.map((no) => `${no}组`).join('+')} vs ${item.sideB.map((no) => `${no}组`).join('+')}）`).join('；')}</p>` : '<p class="muted small">本季度暂无组对记录。</p>'}
         </section>`;
       }
 
       function bind() {
         $$('[data-fg-view]', host).forEach((button) => button.addEventListener('click', () => {
           selectedId = Number(button.dataset.fgView);
+          selectedPlayerId = null;
           draw();
         }));
+        $$('[data-fg-player]', host).forEach((row) => row.addEventListener('click', (event) => {
+          event.stopPropagation();
+          const cycle = selected();
+          if (!cycle || Number(cycle.status) !== 0) return;
+          const playerId = Number(row.dataset.fgPlayer);
+          selectedPlayerId = selectedPlayerId === playerId ? null : playerId;
+          draw();
+        }));
+        $$('[data-fg-group]', host).forEach((card) => card.addEventListener('click', () => {
+          const cycle = selected();
+          if (!cycle || Number(cycle.status) !== 0 || !selectedPlayerId) return;
+          const member = removeFixedMember(cycle, selectedPlayerId);
+          if (member) addFixedMember(cycle, member, Number(card.dataset.fgGroup));
+          selectedPlayerId = null;
+          Y.save();
+          Y.toast('草稿已调整（演示）');
+          draw();
+        }));
+        const pool = $('[data-fg-pool]', host);
+        if (pool) pool.addEventListener('click', () => {
+          const cycle = selected();
+          if (!cycle || Number(cycle.status) !== 0 || !selectedPlayerId) return;
+          const member = removeFixedMember(cycle, selectedPlayerId);
+          if (member) addFixedMember(cycle, member, null);
+          selectedPlayerId = null;
+          Y.save();
+          Y.toast('已移入机动池（演示）');
+          draw();
+        });
         const generate = $('[data-fg-generate]', host);
         if (generate) generate.addEventListener('click', () => {
-          const base = cycles.find((item) => item.status === 'PUBLISHED') || cycles[0];
+          const base = cycles.find((item) => Number(item.status) === 1) || cycles[0];
           if (!base) { Y.toast('暂无可复制的分组'); return; }
           const targetQuarter = nextQuarter(base.quarter);
           if (!targetQuarter) { Y.toast('季度格式无法推导下一季度'); return; }
           if (cycles.some((item) => item.quarter === targetQuarter)) {
-            Y.toast(`${targetQuarter} 草稿已存在`);
+            Y.toast(`${targetQuarter} 草稿或公示已存在`);
             return;
           }
           const draft = JSON.parse(JSON.stringify(base));
           draft.id = Math.max(0, ...cycles.map((item) => Number(item.id))) + 1;
           draft.quarter = targetQuarter;
-          draft.status = 'DRAFT';
+          draft.status = 0;
+          draft.statusLabel = '草稿';
           draft.generatedAt = new Date().toISOString().slice(0, 16).replace('T', ' ');
           draft.publishedAt = null;
+          draft.warnings = [];
+          draft.pairings = [];
           cycles.push(draft);
           selectedId = draft.id;
           Y.save();
@@ -2633,12 +2773,26 @@
           draw();
         });
         const regenerate = $('[data-fg-regenerate]', host);
-        if (regenerate) regenerate.addEventListener('click', () => { Y.toast('已重新生成草稿（演示，统计快照不变）'); });
+        if (regenerate) regenerate.addEventListener('click', () => {
+          const cycle = selected();
+          if (!cycle) return;
+          if (!window.confirm(`将按当前在册名单重新统计并覆盖「${cycle.quarter}」草稿，是否继续？`)) return;
+          Y.toast('已重新生成草稿（演示，统计快照不变）');
+        });
+        const save = $('[data-fg-save]', host);
+        if (save) save.addEventListener('click', () => { Y.save(); Y.toast('草稿已保存（演示）'); });
         const publish = $('[data-fg-publish]', host);
         if (publish) publish.addEventListener('click', () => {
           const cycle = selected();
           if (!cycle) return;
-          cycle.status = 'PUBLISHED';
+          const missing = (cycle.groups || []).flatMap((group) => group.members).filter((member) => !fixedPositionsComplete(member));
+          if (missing.length) {
+            Y.openModal('无法公示', `<p class="muted small">以下固定组成员三级位置未齐，无法公示：${missing.map((member) => esc(member.name)).join('、')}</p>`, '<button class="btn btn-primary" data-close-modal>知道了</button>');
+            return;
+          }
+          if (!window.confirm(`公示「${cycle.quarter}」后名单锁定，仅允许固定组梯队内跨组等额互换，并通知全体正式球员与管理员。是否继续？`)) return;
+          cycle.status = 1;
+          cycle.statusLabel = '已公示';
           cycle.publishedAt = new Date().toISOString().slice(0, 16).replace('T', ' ');
           Y.save();
           Y.toast('已公示并广播通知 17（演示）');

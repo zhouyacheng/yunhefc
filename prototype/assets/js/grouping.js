@@ -230,7 +230,7 @@
     if (match.status !== 'LOCKED') {
       return { ok: false, message: '只有锁定状态才能生成分组' };
     }
-    const cycle = (Y.state.fixedGroupCycles || []).find((item) => item.status === 'PUBLISHED');
+    const cycle = (Y.state.fixedGroupCycles || []).find((item) => Number(item.status) === 1);
     if (!cycle) return { ok: false, message: '当前季度固定小组未公示' };
     const aNos = (aGroupNos || []).map(Number);
     const bNos = (bGroupNos || []).map(Number);

@@ -83,6 +83,13 @@ VALUES
   (1022, @team_id, 1022, '测试管理员02', 47, 1, 0, NULL, NULL, '上海', NULL, 4),
   (1023, @team_id, 1023, '测试只读球员', 48, 1, 1, NULL, NULL, '上海', NULL, 3);
 
+-- P-191 固定小组公示前置：正式球员三级位置齐全且互不相同，供 B16 生成→公示 Playwright 走查。
+UPDATE player
+SET secondary_position = CASE position WHEN 0 THEN 1 WHEN 1 THEN 2 WHEN 2 THEN 3 WHEN 3 THEN 1 END,
+    third_position = CASE position WHEN 0 THEN 2 WHEN 1 THEN 3 WHEN 2 THEN 1 WHEN 3 THEN 2 END
+WHERE team_id = @team_id AND type = 1 AND is_deleted = 0
+  AND user_id IN (SELECT id FROM app_user WHERE status = 1);
+
 -- 用户角色：正式 -> PLAYER，外挂 -> GUEST；1001 叠加 ADMIN，用于后台审核/管理联调
 INSERT IGNORE INTO user_role (user_id, role_id)
 SELECT u.id, @player_role_id FROM app_user u WHERE u.id BETWEEN 1001 AND 1015;

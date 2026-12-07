@@ -347,10 +347,10 @@ ON DUPLICATE KEY UPDATE
 INSERT INTO player
   (id, team_id, user_id, name, jersey, type, position, secondary_position, third_position, region,
    avatar_url, skill)
-VALUES (1021, @team_id, 1021, '测试待审核01', NULL, 0, 2, NULL, NULL, '上海', NULL, 3)
+VALUES (1021, @team_id, 1021, '测试待审核01', NULL, 0, 2, 3, 0, '上海', NULL, 3)
 ON DUPLICATE KEY UPDATE
   name = VALUES(name), jersey = VALUES(jersey), type = 0, position = 2,
-  secondary_position = NULL, third_position = NULL, region = '上海', avatar_url = NULL, skill = 3.00, is_deleted = 0;
+  secondary_position = 3, third_position = 0, region = '上海', avatar_url = NULL, skill = 3.00, is_deleted = 0;
 
 DELETE FROM user_role WHERE user_id = 1021 AND role_id <> @guest_role_id;
 INSERT INTO user_role (user_id, role_id, is_deleted)

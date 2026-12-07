@@ -370,6 +370,11 @@
             <text class="stat-tile__label">分差</text>
           </view>
         </view>
+        <text
+          wx:for="{{groupingBoard.sideRefs}}"
+          wx:key="*this"
+          class="grouping-fixed-side muted small"
+        >{{item}}</text>
       </view>
 
       <view class="card grouping-panel">
@@ -382,6 +387,11 @@
         <block wx:else>
           <view wx:if="{{groupingBoard.warnings.length}}" class="grouping-warnings">
             <text wx:for="{{groupingBoard.warnings}}" wx:key="*this" class="grouping-warning">{{item}}</text>
+          </view>
+
+          <view wx:if="{{groupingBoard.fills.length}}" class="grouping-fills">
+            <text class="muted small">自动补位（机动池）</text>
+            <text wx:for="{{groupingBoard.fills}}" wx:key="*this" class="small">{{item}}</text>
           </view>
 
           <view class="grouping-board">

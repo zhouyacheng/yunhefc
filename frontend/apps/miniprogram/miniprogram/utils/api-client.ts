@@ -23,6 +23,7 @@ import type {
   EventCreate,
   EventTimeline,
   EventUpdate,
+  FixedGroupPublic,
   GroupingView,
   InviteAcceptResult,
   InviteCreated,
@@ -762,4 +763,11 @@ export function withdrawVoteBallot(id: number): Promise<{ withdrawn: boolean }> 
 /** SPA-01：公开赞助墙，免登录；只返回非空等级分组。 */
 export function listSponsors(): Promise<SponsorPublicList> {
   return request<SponsorPublicList>('GET', '/sponsors');
+}
+
+// ---- 季度固定小组（M20，05 §3.21 FGR-01） ----
+
+/** FGR-01：当前已公示周期；无已公示时 quarter=null、groups/pool 为空。 */
+export function fetchCurrentFixedGroups(): Promise<FixedGroupPublic> {
+  return request<FixedGroupPublic>('GET', '/fixed-groups/current');
 }

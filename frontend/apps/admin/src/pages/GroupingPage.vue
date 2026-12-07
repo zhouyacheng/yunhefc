@@ -36,6 +36,7 @@ import MatchPicker from '../components/MatchPicker.vue';
 import SkillStars from '../components/SkillStars.vue';
 import {
   DEFAULT_GROUPING_STRATEGY,
+  GENERATE_GROUPING_STRATEGIES,
   GROUPING_STRATEGY_RULES,
 } from '../features/grouping/strategy-rules';
 import { useSessionStore } from '../stores/session';
@@ -727,10 +728,14 @@ function retryGrouping(): void {
               aria-label="分组策略"
             >
               <el-option
-                v-for="(label, code) in GROUPING_STRATEGY_TEXT"
+                v-for="code in GENERATE_GROUPING_STRATEGIES"
                 :key="code"
-                :value="Number(code)"
-                :label="Number(code) === DEFAULT_GROUPING_STRATEGY ? `${label}（默认）` : label"
+                :value="code"
+                :label="
+                  code === DEFAULT_GROUPING_STRATEGY
+                    ? `${GROUPING_STRATEGY_TEXT[code]}（默认）`
+                    : GROUPING_STRATEGY_TEXT[code]
+                "
               />
             </el-select>
             <el-button link type="primary" @click="rulesVisible = true">规则说明</el-button>

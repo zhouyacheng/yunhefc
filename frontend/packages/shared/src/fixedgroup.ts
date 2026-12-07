@@ -33,7 +33,7 @@ export interface FixedGroupMember {
   name: string;
   jersey: number | null;
   position: number | null;
-  positionLabel: string;
+  positionLabel: string | null;
   secondaryPosition: number | null;
   thirdPosition: number | null;
   avatarUrl: string | null;
@@ -53,6 +53,38 @@ export interface FixedGroup {
   groupNo: number;
   name: string;
   members: FixedGroupMember[];
+}
+
+/** FGR-01 当前公示（05 §4）；无已公示周期时 quarter/publishedAt/statsWindow 为 null、groups/pool 为空。 */
+export interface FixedGroupPublic {
+  quarter: string | null;
+  publishedAt: string | null;
+  statsWindow: FixedGroupStatsWindow | null;
+  groups: FixedGroup[];
+  pool: FixedGroupMember[];
+}
+
+/** 分组视图中的侧别固定组（05 §4 FixedGroupRef）。 */
+export interface FixedGroupRef {
+  id: number;
+  groupNo: number;
+  name: string;
+}
+
+/** 自动补位来源（05 §4 FixedGroupFill）；groupNo 为侧别字母 A/B。 */
+export interface FixedGroupFill {
+  playerId: number;
+  name: string;
+  position: number | null;
+  positionLabel: string | null;
+  groupNo: string;
+  reason: string;
+}
+
+/** 分组视图的 A/B 侧别固定组（GRP-01/02/05，仅 strategy=2 返回）。 */
+export interface GroupingFixedGroups {
+  A: FixedGroupRef[];
+  B: FixedGroupRef[];
 }
 
 export interface FixedGroupCycleSummary {
@@ -152,4 +184,61 @@ export function fixedGroupRateText(rate: number | null | undefined): string {
 /** 组号列表 → 中文组名列表，如 [1, 5] →「一组、五组」。 */
 export function fixedGroupLabels(groupNos: readonly number[]): string {
   return groupNos.map(fixedGroupName).join('、');
+}
+
+/** 侧别固定组文案，如「A = 一组 + 五组」；空列表返回空串（C03/MP04）。 */
+export function fixedGroupSideText(side: string, refs: readonly FixedGroupRef[]): string {
+  return refs.length ? `${side} = ${refs.map((ref) => ref.name).join(' + ')}` : '';
+}
+
+/** 自动补位来源文案（05 §4 FixedGroupFill.reason）。 */
+export const FIXED_GROUP_FILL_REASON_TEXT: Readonly<Record<string, string>> = {
+  POSITION_MATCH: '位置补位',
+  LEAST_FILLED: '较少补入',
+};
+
+export function fixedGroupFillReasonText(reason: string): string {
+  return FIXED_GROUP_FILL_REASON_TEXT[reason] ?? reason;
+}
+
+/** 自动补位行，如「A：张三（前锋 · 位置补位）」。 */
+export function fixedGroupFillText(fill: FixedGroupFill): string {
+  const position = fill.positionLabel || '—';
+  return `${fill.groupNo}：${fill.name}（${position} · ${fixedGroupFillReasonText(fill.reason)}）`;
+}
+
+const OUTFIELD_POSITIONS = [
+  { code: 1, label: '后卫' },
+  { code: 2, label: '中场' },
+  { code: 3, label: '前锋' },
+] as const;
+
+export interface FixedGroupCoverage {
+  present: string[];
+  missing: string[];
+}
+
+/** 外场位置覆盖：按第一位置统计后卫/中场/前锋；门将不参与（比赛选组时按两队合计校验）。 */
+export function fixedGroupOutfieldCoverage(
+  members: readonly Pick<FixedGroupMember, 'position'>[],
+): FixedGroupCoverage {
+  const positions = new Set(members.map((member) => member.position));
+  const present: string[] = [];
+  const missing: string[] = [];
+  for (const { code, label } of OUTFIELD_POSITIONS) {
+    (positions.has(code) ? present : missing).push(label);
+  }
+  return { present, missing };
+}
+
+/** 位置缺口文案，如「缺少中场、前锋」；无缺口返回空串。 */
+export function fixedGroupGapText(coverage: FixedGroupCoverage): string {
+  return coverage.missing.length ? `缺少${coverage.missing.join('、')}` : '';
+}
+
+/** 进球+助攻合并展示口径（C17 四项统计之一）。 */
+export function fixedGroupGoalsAssists(
+  member: Pick<FixedGroupMember, 'goals' | 'assists'>,
+): number {
+  return member.goals + member.assists;
 }

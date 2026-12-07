@@ -3,6 +3,9 @@ import type { GroupingStrategy } from '@yunhefc/shared';
 /** 默认分组策略：按球员星级均衡（06 §212）。 */
 export const DEFAULT_GROUPING_STRATEGY: GroupingStrategy = 0;
 
+/** B06 生成区可选策略；策略 2「按固定小组」需先选 4 个固定组，选组 UI 未落地前不在此列出。 */
+export const GENERATE_GROUPING_STRATEGIES: readonly GroupingStrategy[] = [0, 1];
+
 export interface GroupingStrategyStep {
   title: string;
   detail: string;

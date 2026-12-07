@@ -102,9 +102,14 @@ describe('enum helpers', () => {
   });
 
   it('maps grouping strategies to Chinese labels with a safe fallback', () => {
-    expect(GROUPING_STRATEGY_TEXT).toEqual({ 0: '按球员星级均衡', 1: '按位置均衡' });
+    expect(GROUPING_STRATEGY_TEXT).toEqual({
+      0: '按球员星级均衡',
+      1: '按位置均衡',
+      2: '按固定小组',
+    });
     expect(groupingStrategyText(0)).toBe('按球员星级均衡');
     expect(groupingStrategyText(1)).toBe('按位置均衡');
+    expect(groupingStrategyText(2)).toBe('按固定小组');
     expect(groupingStrategyText(null)).toBe('—');
     expect(groupingStrategyText(9, 'POSITION_BALANCED')).toBe('POSITION_BALANCED');
   });

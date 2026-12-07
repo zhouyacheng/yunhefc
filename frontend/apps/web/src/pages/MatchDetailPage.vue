@@ -84,6 +84,7 @@ import SkillStars from '../components/SkillStars.vue';
 import { adminUrl, openAdmin } from '../features/admin-handoff/admin-handoff';
 import { isPending } from '../features/auth/user-status';
 import { usePhotoEntry } from '../features/content/usePhotoEntry';
+import { groupingFillRows, groupingSideRefs } from '../features/match-detail/grouping';
 import InviteDialog from '../features/match-detail/InviteDialog.vue';
 import { type MatchInvitePayload } from '../features/match-detail/invite';
 import { cancelState, promotionText, signupState } from '../features/match-detail/registration';
@@ -1263,6 +1264,10 @@ function openGroupingTab(): void {
   }
 }
 
+/** 策略 2 才返回侧别固定组与补位来源（GRP-01）；策略 0/1 保持原样。 */
+const groupingFixedSides = computed(() => groupingSideRefs(grouping.value?.fixedGroups));
+const groupingFills = computed(() => groupingFillRows(grouping.value?.fills));
+
 const canViewLineup = computed(
   () => session.isAuthenticated && hasPermission(session.permissions, LINEUP_VIEW_ANY),
 );
@@ -1902,6 +1907,9 @@ onBeforeUnmount(() => {
               ><span>分差</span>
             </div>
           </div>
+          <p v-for="side in groupingFixedSides" :key="side" class="grouping-fixed-side small">
+            {{ side }}
+          </p>
           <a
             v-if="canManageGrouping"
             class="ghost-link"
@@ -1933,6 +1941,11 @@ onBeforeUnmount(() => {
               >
                 {{ warning }}
               </p>
+            </div>
+
+            <div v-if="groupingFills.length" class="grouping-fills">
+              <p class="small muted">自动补位（机动池）</p>
+              <p v-for="fill in groupingFills" :key="fill" class="small">{{ fill }}</p>
             </div>
 
             <div class="grouping-board">

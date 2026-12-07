@@ -1,4 +1,10 @@
-import type { GroupedPlayer, GroupingView, MatchSummary } from '../types/api';
+import type {
+  FixedGroupFill,
+  FixedGroupRef,
+  GroupedPlayer,
+  GroupingView,
+  MatchSummary,
+} from '../types/api';
 import { positionText } from './presentation';
 import { starParts, type SkillStarMark } from './skill';
 
@@ -34,6 +40,10 @@ export interface GroupingBoardView {
   hasGrouping: boolean;
   statusText: string;
   strategyText: string;
+  /** 策略 2 的侧别固定组，如「A = 一组 + 五组」。 */
+  sideRefs: string[];
+  /** 策略 2 的自动补位来源，如「A：张三（前锋 · 位置补位）」。 */
+  fills: string[];
   diffText: string;
   warnings: string[];
   columns: GroupingColumnView[];
@@ -43,7 +53,23 @@ export interface GroupingBoardView {
 const STRATEGY_TEXT: Readonly<Record<number, string>> = {
   0: '按球员星级均衡',
   1: '按位置均衡',
+  2: '按固定小组',
 };
+
+const FILL_REASON_TEXT: Readonly<Record<string, string>> = {
+  POSITION_MATCH: '位置补位',
+  LEAST_FILLED: '较少补入',
+};
+
+function sideRef(side: string, refs: FixedGroupRef[]): string {
+  return refs.length ? `${side} = ${refs.map((ref) => ref.name).join(' + ')}` : '';
+}
+
+function fillText(fill: FixedGroupFill): string {
+  const position = fill.positionLabel || '—';
+  const reason = FILL_REASON_TEXT[fill.reason] ?? fill.reason;
+  return `${fill.groupNo}：${fill.name}（${position} · ${reason}）`;
+}
 
 const BUCKETS = [
   { key: 0, label: positionText(0) },
@@ -96,9 +122,15 @@ export function buildGroupingBoard(
     hasGrouping,
     statusText: hasGrouping ? (grouping.savedAt ? '已保存' : '草稿') : '尚未生成',
     strategyText:
-      hasGrouping && (grouping.strategy === 0 || grouping.strategy === 1)
-        ? STRATEGY_TEXT[grouping.strategy]
+      hasGrouping && grouping.strategy !== null && grouping.strategy !== undefined
+        ? (STRATEGY_TEXT[grouping.strategy] ?? '')
         : '',
+    sideRefs: grouping.fixedGroups
+      ? [sideRef('A', grouping.fixedGroups.A), sideRef('B', grouping.fixedGroups.B)].filter(
+          (text) => text.length > 0,
+        )
+      : [],
+    fills: (grouping.fills ?? []).map(fillText),
     diffText: (grouping.diff ?? 0).toFixed(2),
     warnings: grouping.warnings ?? [],
     columns: [

@@ -3,6 +3,7 @@ package com.yunhefc.player.application;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.yunhefc.contracts.player.PlayerPublicSnapshot;
 import com.yunhefc.contracts.player.PlayerReadPort;
+import com.yunhefc.contracts.player.PlayerRosterSnapshot;
 import com.yunhefc.contracts.player.PlayerSnapshot;
 import com.yunhefc.contracts.player.PlayerType;
 import com.yunhefc.contracts.player.Position;
@@ -86,6 +87,27 @@ public class PlayerReadAdapter implements PlayerReadPort {
         return players.stream()
                 .filter(player -> activeUserIds.contains(player.getUserId()))
                 .map(this::toPublicSnapshot)
+                .toList();
+    }
+
+    @Override
+    public List<PlayerRosterSnapshot> findActiveRoster(Long teamId) {
+        List<Player> players = playerMapper.selectList(new LambdaQueryWrapper<Player>()
+                .eq(Player::getTeamId, teamId)
+                .eq(Player::getType, PlayerType.PLAYER));
+        if (players.isEmpty()) {
+            return List.of();
+        }
+        Set<Long> activeUserIds = userAccountReadPort.findUserIds(ACTIVE, null);
+        return players.stream()
+                .filter(player -> activeUserIds.contains(player.getUserId()))
+                .map(player -> new PlayerRosterSnapshot(
+                        player.getId(),
+                        player.getSkill(),
+                        player.getPosition().code(),
+                        Position.codeOrNull(player.getSecondaryPosition()),
+                        Position.codeOrNull(player.getThirdPosition()),
+                        player.getCreatedAt()))
                 .toList();
     }
 

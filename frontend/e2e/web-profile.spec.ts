@@ -83,7 +83,20 @@ test('C06 个人中心：资料编辑、通知与我的报名', async ({ page })
   await expect(badge).toHaveCount(0);
 
   // MATCH 类通知进入比赛详情（4007 → refId 1003）。
-  await page.locator('.notification-item[data-id="4007"]').click();
+  // 前序用例会为 1002 生成新通知，种子 4007 可能不在首个分页（每页 10 条）内，按需加载更多。
+  const unreadTarget = page.locator('.notification-item[data-id="4007"]');
+  const moreButton = page.getByRole('button', { name: '加载更多' });
+  for (let i = 0; i < 6 && (await unreadTarget.count()) === 0 && (await moreButton.count()) > 0; i += 1) {
+    const loaded = page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname === '/api/v1/c/notifications' &&
+        response.request().method() === 'GET',
+    );
+    await moreButton.click();
+    await loaded;
+  }
+  await expect(unreadTarget).toBeVisible();
+  await unreadTarget.click();
   await expect(page).toHaveURL(/\/matches\/1003$/);
   await expect(page.locator('.match-hero')).toBeVisible();
 

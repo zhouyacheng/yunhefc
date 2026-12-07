@@ -1,3 +1,5 @@
+import type { FixedGroupFill, GroupingFixedGroups } from './fixedgroup';
+
 export type MatchType = 0 | 1 | 2 | 3;
 export type MatchStatus = 0 | 1 | 2 | 3 | 4 | 5 | 6;
 
@@ -268,18 +270,19 @@ export interface PromotionResult {
 
 export type GroupingTeam = 'A' | 'B';
 
-export type GroupingStrategy = 0 | 1;
+export type GroupingStrategy = 0 | 1 | 2;
 
 export const GROUPING_STRATEGY_TEXT: Readonly<Record<GroupingStrategy, string>> = {
   0: '按球员星级均衡',
   1: '按位置均衡',
+  2: '按固定小组',
 };
 
 export function groupingStrategyText(
   code: number | null | undefined,
   fallbackLabel?: string | null,
 ): string {
-  if (code === 0 || code === 1) {
+  if (code === 0 || code === 1 || code === 2) {
     return GROUPING_STRATEGY_TEXT[code];
   }
   return fallbackLabel || '—';
@@ -309,6 +312,10 @@ export interface GroupingView {
   savedAt?: string | null;
   strategy?: number | null;
   strategyLabel?: string | null;
+  /** 仅 strategy=2 返回：A/B 两侧的固定组（GRP-01）。 */
+  fixedGroups?: GroupingFixedGroups | null;
+  /** 仅 strategy=2 返回：从机动池自动补位的来源。 */
+  fills?: FixedGroupFill[] | null;
 }
 
 export interface GroupingScores {
@@ -332,9 +339,16 @@ export interface GroupingAdmin extends GroupingView {
   rosterDiff: GroupingRosterDiff;
 }
 
+export interface GroupingFixedGroupsRequest {
+  A: number[];
+  B: number[];
+}
+
 export interface GroupingGenerateRequest {
   confirm?: boolean;
   strategy?: GroupingStrategy;
+  /** 仅 strategy=2 必填：每侧恰 2 个固定组、共 4 个互不重叠。 */
+  fixedGroups?: GroupingFixedGroupsRequest;
 }
 
 export interface GroupingTeamsRequest {
@@ -359,6 +373,8 @@ export interface GroupingSnapshot {
   teams: GroupingTeams;
   strategy: GroupingStrategy;
   strategyLabel: string;
+  fixedGroups?: GroupingFixedGroups | null;
+  fills?: FixedGroupFill[] | null;
 }
 
 export interface GroupingSaveResponse {

@@ -31,4 +31,9 @@ public interface PlayerReadPort {
      * 公开名单计数（VOT 应投口径）：口径同 {@link #findPublicRoster}，不构造快照。
      */
     int countPublicRoster(Long teamId);
+
+    /**
+     * 季度统计的在册名单：正式且账号 ACTIVE，附建档时间用于「在册期间」口径。
+     */
+    List<PlayerRosterSnapshot> findActiveRoster(Long teamId);
 }

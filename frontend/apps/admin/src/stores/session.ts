@@ -5,6 +5,7 @@ import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
 
 import { api } from '../api/client';
+import { adminSectionPath } from '../sections';
 
 export const useSessionStore = defineStore('admin-session', () => {
   const user = ref<User | null>(null);
@@ -15,7 +16,7 @@ export const useSessionStore = defineStore('admin-session', () => {
 
   const homePath = computed(() => {
     const first = ADMIN_SECTIONS.find((section) => sections.value.includes(section));
-    return first ? `/${first}` : '/forbidden';
+    return first ? adminSectionPath(first) : '/forbidden';
   });
 
   let pending: Promise<void> | null = null;

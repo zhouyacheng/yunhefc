@@ -1,7 +1,7 @@
 import { ADMIN_SECTIONS } from '@yunhefc/permissions';
 import { describe, expect, it } from 'vitest';
 
-import { ADMIN_NAV_GROUPS, SECTION_LABELS } from './sections';
+import { ADMIN_NAV_GROUPS, SECTION_LABELS, adminSectionPath } from './sections';
 
 describe('ADMIN_NAV_GROUPS', () => {
   it('按设计文档分组并保持组内顺序', () => {
@@ -12,7 +12,7 @@ describe('ADMIN_NAV_GROUPS', () => {
         label: '运营',
         sections: ['matches', 'registrations', 'events', 'activities', 'votes', 'sponsors'],
       },
-      { label: '战术', sections: ['lineup', 'grouping'] },
+      { label: '战术', sections: ['lineup', 'grouping', 'fixedgroups'] },
       { label: '球队', sections: ['players', 'roles', 'ledger'] },
       { label: '系统', sections: ['invites', 'settings', 'audit'] },
     ]);
@@ -32,5 +32,11 @@ describe('ADMIN_NAV_GROUPS', () => {
         expect(SECTION_LABELS[section]).toBeTruthy();
       }
     }
+  });
+
+  it('固定小组分区路由为 /fixed-groups，其余与分区同名（02 §2.4）', () => {
+    expect(adminSectionPath('fixedgroups')).toBe('/fixed-groups');
+    expect(adminSectionPath('sponsors')).toBe('/sponsors');
+    expect(adminSectionPath('grouping')).toBe('/grouping');
   });
 });

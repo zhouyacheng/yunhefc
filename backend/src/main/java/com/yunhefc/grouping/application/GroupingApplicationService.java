@@ -5,16 +5,24 @@ import com.yunhefc.audit.application.AuditRecorder;
 import com.yunhefc.common.error.BusinessException;
 import com.yunhefc.common.error.ErrorCode;
 import com.yunhefc.common.security.CurrentUser;
+import com.yunhefc.contracts.fixedgroup.FixedGroupCycleMember;
+import com.yunhefc.contracts.fixedgroup.FixedGroupCycleSnapshot;
+import com.yunhefc.contracts.fixedgroup.FixedGroupDefinition;
+import com.yunhefc.contracts.fixedgroup.FixedGroupMatchPort;
+import com.yunhefc.contracts.fixedgroup.FixedGroupReadPort;
+import com.yunhefc.contracts.fixedgroup.FixedGroupRef;
 import com.yunhefc.contracts.match.MatchReadPort;
 import com.yunhefc.contracts.match.MatchSnapshot;
 import com.yunhefc.contracts.player.PlayerReadPort;
 import com.yunhefc.contracts.player.PlayerSnapshot;
+import com.yunhefc.contracts.player.Position;
 import com.yunhefc.contracts.registration.ConfirmedRegistration;
 import com.yunhefc.contracts.registration.RegistrationReadPort;
 import com.yunhefc.contracts.security.AuthPrincipal;
 import com.yunhefc.contracts.security.UserAccountReadPort;
 import com.yunhefc.contracts.security.UserAccountSnapshot;
 import com.yunhefc.grouping.domain.AssignedPlayer;
+import com.yunhefc.grouping.domain.FixedGroupFillPlanner;
 import com.yunhefc.grouping.domain.GroupingAlgorithm;
 import com.yunhefc.grouping.domain.GroupingAssignment;
 import com.yunhefc.grouping.domain.GroupingCandidate;
@@ -27,10 +35,14 @@ import com.yunhefc.grouping.domain.GroupingWarnings;
 import com.yunhefc.grouping.domain.MatchGrouping;
 import com.yunhefc.grouping.domain.MatchGroupingPlayer;
 import com.yunhefc.grouping.domain.RosterFingerprint;
+import com.yunhefc.grouping.dto.GroupingDtos.FixedGroupFillView;
+import com.yunhefc.grouping.dto.GroupingDtos.FixedGroupRefView;
 import com.yunhefc.grouping.dto.GroupingDtos.GroupedPlayerView;
 import com.yunhefc.grouping.dto.GroupingDtos.GroupingAdjustRequest;
 import com.yunhefc.grouping.dto.GroupingDtos.GroupingAdminView;
 import com.yunhefc.grouping.dto.GroupingDtos.GroupingClearResponse;
+import com.yunhefc.grouping.dto.GroupingDtos.GroupingFixedGroupsRequest;
+import com.yunhefc.grouping.dto.GroupingDtos.GroupingFixedGroupsView;
 import com.yunhefc.grouping.dto.GroupingDtos.GroupingRosterDiffView;
 import com.yunhefc.grouping.dto.GroupingDtos.GroupingSaveRequest;
 import com.yunhefc.grouping.dto.GroupingDtos.GroupingSaveResponse;
@@ -52,15 +64,18 @@ import java.security.SecureRandom;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 @Service
 @RequiredArgsConstructor
@@ -82,13 +97,16 @@ public class GroupingApplicationService {
     private final RegistrationReadPort registrationReadPort;
     private final PlayerReadPort playerReadPort;
     private final UserAccountReadPort userAccountReadPort;
+    private final FixedGroupReadPort fixedGroupReadPort;
+    private final FixedGroupMatchPort fixedGroupMatchPort;
     private final AuditRecorder auditRecorder;
 
     @Transactional(readOnly = true)
     public GroupingView viewForPlayer(Long matchId) {
         ReadModel model = readModel(matchId);
         return new GroupingView(model.teams(), model.diff(),
-                model.warnings(), model.savedAt(), model.strategy(), model.strategyLabel());
+                model.warnings(), model.savedAt(), model.strategy(), model.strategyLabel(),
+                model.fixedGroups(), model.fills());
     }
 
     @Transactional(readOnly = true)
@@ -97,14 +115,15 @@ public class GroupingApplicationService {
         return new GroupingAdminView(model.teams(), model.diff(),
                 model.warnings(), model.savedAt(), model.scores(), model.rosterFingerprint(),
                 model.generatedAt(), model.ungroupedPlayerIds(), model.rosterDiff(),
-                model.strategy(), model.strategyLabel());
+                model.strategy(), model.strategyLabel(), model.fixedGroups(), model.fills());
     }
 
     /**
      * GRP-03：仅锁定状态的队内/训练赛；候选不足、覆盖确认与状态门按固定优先级校验。
      */
     @Transactional
-    public GroupingAdminView generate(Long matchId, Boolean confirm, Integer strategyCode) {
+    public GroupingAdminView generate(Long matchId, Boolean confirm, Integer strategyCode,
+                                      GroupingFixedGroupsRequest fixedGroups) {
         GroupingStrategy strategy = parseStrategy(strategyCode);
         AuthPrincipal principal = CurrentUser.principal();
         MatchSnapshot match = lockGroupingMatch(matchId);
@@ -124,17 +143,11 @@ public class GroupingApplicationService {
                 ? groupingPlayerMapper.selectByGroupingId(existing.getId()) : List.of();
         Map<String, Object> before = visible ? auditSnapshot(existing, existingPlayers) : null;
 
-        List<GroupingScore> scores = GroupingScoreCalculator.calculate(candidates);
-        Map<Long, GroupingScore> scoreByPlayer = scores.stream()
-                .collect(Collectors.toMap(GroupingScore::playerId, Function.identity()));
-        List<AssignedPlayer> players = candidates.stream()
-                .map(candidate -> new AssignedPlayer(candidate, scoreByPlayer.get(candidate.playerId())))
-                .toList();
-
-        long seed = SECURE_RANDOM.nextLong();
-        log.debug("grouping generate matchId={} seed={}", matchId, seed);
-        GroupingAssignment assignment = GroupingAlgorithm.assign(
-                players, GroupingRandom.seeded(seed), strategy);
+        FixedGroupSelection fixedSelection = strategy == GroupingStrategy.FIXED_GROUPS
+                ? selectFixedGroups(principal.teamId(), candidates, fixedGroups) : null;
+        GroupingAssignment assignment = fixedSelection == null
+                ? autoAssign(matchId, candidates, strategy)
+                : fixedSelection.assignment();
         List<String> warnings = GroupingWarnings.compute(
                 assignment.teamA(), assignment.teamB(), candidates);
         String fingerprint = RosterFingerprint.of(candidateIds(candidates));
@@ -142,11 +155,22 @@ public class GroupingApplicationService {
 
         MatchGrouping grouping = persist(existing, matchId, fingerprint, now,
                 principal.userId(), assignment, strategy);
+        if (fixedSelection == null) {
+            fixedGroupMatchPort.deleteSides(grouping.getId());
+        } else {
+            fixedGroupMatchPort.replaceSides(principal.teamId(), grouping.getId(),
+                    fixedSelection.groupIdsBySide());
+        }
         List<MatchGroupingPlayer> rows = groupingPlayerMapper.selectByGroupingId(grouping.getId());
         auditRecorder.recordCurrent("grouping.generate", "team_match", matchId,
                 before, auditSnapshot(grouping, rows));
-        log.info("grouping generated, matchId={}, candidates={}, warnings={}, operator={}",
-                matchId, candidates.size(), warnings.size(), principal.userId());
+        log.info("grouping generated, matchId={}, candidates={}, strategy={}, warnings={}, operator={}",
+                matchId, candidates.size(), strategy, warnings.size(), principal.userId());
+
+        if (fixedSelection != null) {
+            // 侧别组与补位来源从落库映射回读，保证响应与后续 C03/MP04 展示一致。
+            return adminView(matchId);
+        }
 
         BigDecimal sumA = sum(assignment.teamA());
         BigDecimal sumB = sum(assignment.teamB());
@@ -162,7 +186,123 @@ public class GroupingApplicationService {
                 List.of(),
                 new GroupingRosterDiffView(false, List.of(), List.of()),
                 strategy.code(),
-                strategy.label());
+                strategy.label(),
+                null,
+                null);
+    }
+
+    private static GroupingAssignment autoAssign(Long matchId,
+                                                 List<GroupingCandidate> candidates,
+                                                 GroupingStrategy strategy) {
+        List<GroupingScore> scores = GroupingScoreCalculator.calculate(candidates);
+        Map<Long, GroupingScore> scoreByPlayer = scores.stream()
+                .collect(Collectors.toMap(GroupingScore::playerId, Function.identity()));
+        List<AssignedPlayer> players = candidates.stream()
+                .map(candidate -> new AssignedPlayer(candidate, scoreByPlayer.get(candidate.playerId())))
+                .toList();
+        long seed = SECURE_RANDOM.nextLong();
+        log.debug("grouping generate matchId={} seed={}", matchId, seed);
+        return GroupingAlgorithm.assign(players, GroupingRandom.seeded(seed), strategy);
+    }
+
+    /**
+     * GRP-03 策略 2：每侧 2 个已公示固定组，按本场 CONFIRMED 名单判定缺席并从机动池补位。
+     */
+    private FixedGroupSelection selectFixedGroups(Long teamId,
+                                                  List<GroupingCandidate> candidates,
+                                                  GroupingFixedGroupsRequest request) {
+        if (request == null || request.teamA() == null || request.teamB() == null) {
+            throw validate("按固定小组生成时必须选择固定组");
+        }
+        List<Long> sideAIds = request.teamA().stream()
+                .filter(Objects::nonNull).distinct().toList();
+        List<Long> sideBIds = request.teamB().stream()
+                .filter(Objects::nonNull).distinct().toList();
+        if (sideAIds.size() != 2 || sideBIds.size() != 2) {
+            throw validate("每队需选择 2 个固定组");
+        }
+        Set<Long> selected = new LinkedHashSet<>(sideAIds);
+        selected.addAll(sideBIds);
+        if (selected.size() != 4) {
+            throw validate("四个固定组不能重复");
+        }
+        FixedGroupCycleSnapshot cycle = fixedGroupReadPort.findPublishedCycle(teamId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.FIXED_GROUP_NOT_PUBLISHED,
+                        "当前季度固定小组未公示或不存在已公示周期"));
+        Map<Long, FixedGroupDefinition> groupById = cycle.groups().stream()
+                .collect(Collectors.toMap(FixedGroupDefinition::id, Function.identity()));
+        if (!groupById.keySet().containsAll(selected)) {
+            throw validate("固定组不属于当前已公示周期");
+        }
+        Map<Long, GroupingCandidate> candidateById = candidates.stream()
+                .collect(Collectors.toMap(GroupingCandidate::playerId, Function.identity()));
+
+        SideSeed sideA = sideSeed(groupById, sideAIds, candidateById);
+        SideSeed sideB = sideSeed(groupById, sideBIds, candidateById);
+        Set<Long> used = sideA.members().stream()
+                .map(FixedGroupFillPlanner.Member::playerId)
+                .collect(Collectors.toCollection(HashSet::new));
+        sideB.members().stream().map(FixedGroupFillPlanner.Member::playerId).forEach(used::add);
+        List<FixedGroupFillPlanner.Member> pool = cycle.pool().stream()
+                .filter(member -> candidateById.containsKey(member.playerId()))
+                .filter(member -> !used.contains(member.playerId()))
+                .map(GroupingApplicationService::toFillMember)
+                .toList();
+        FixedGroupFillPlanner.Selection selection = FixedGroupFillPlanner.plan(
+                sideA.members(), sideB.members(), sideA.total(), sideB.total(), pool);
+        if (selection.sideA().size() < 2 || selection.sideB().size() < 2) {
+            throw new BusinessException(ErrorCode.BUSINESS_RULE_VIOLATION, "两队人数不足");
+        }
+        return new FixedGroupSelection(
+                assignment(selection.sideA(), selection.sideB(), candidateById),
+                Map.of(TEAM_A, sideAIds, TEAM_B, sideBIds));
+    }
+
+    private static SideSeed sideSeed(Map<Long, FixedGroupDefinition> groupById,
+                                     List<Long> groupIds,
+                                     Map<Long, GroupingCandidate> candidates) {
+        Map<Long, FixedGroupCycleMember> members = new LinkedHashMap<>();
+        for (Long groupId : groupIds) {
+            for (FixedGroupCycleMember member : groupById.get(groupId).members()) {
+                members.putIfAbsent(member.playerId(), member);
+            }
+        }
+        List<FixedGroupFillPlanner.Member> seed = members.values().stream()
+                .filter(member -> candidates.containsKey(member.playerId()))
+                .map(GroupingApplicationService::toFillMember)
+                .toList();
+        return new SideSeed(members.size(), seed);
+    }
+
+    private static FixedGroupFillPlanner.Member toFillMember(FixedGroupCycleMember member) {
+        return new FixedGroupFillPlanner.Member(
+                member.playerId(), member.rankNo(), member.position(),
+                member.secondaryPosition(), member.thirdPosition());
+    }
+
+    private static GroupingAssignment assignment(List<Long> sideAIds, List<Long> sideBIds,
+                                                 Map<Long, GroupingCandidate> candidates) {
+        List<GroupingCandidate> chosen = Stream.concat(
+                        sideAIds.stream(), sideBIds.stream())
+                .distinct()
+                .map(candidates::get)
+                .filter(Objects::nonNull)
+                .toList();
+        Map<Long, GroupingScore> scoreByPlayer = GroupingScoreCalculator.calculate(chosen).stream()
+                .collect(Collectors.toMap(GroupingScore::playerId, Function.identity()));
+        return new GroupingAssignment(
+                assigned(sideAIds, candidates, scoreByPlayer),
+                assigned(sideBIds, candidates, scoreByPlayer));
+    }
+
+    private static List<AssignedPlayer> assigned(List<Long> playerIds,
+                                                 Map<Long, GroupingCandidate> candidates,
+                                                 Map<Long, GroupingScore> scores) {
+        return playerIds.stream()
+                .filter(candidates::containsKey)
+                .sorted()
+                .map(id -> new AssignedPlayer(candidates.get(id), scores.get(id)))
+                .toList();
     }
 
     /**
@@ -188,12 +328,18 @@ public class GroupingApplicationService {
 
         List<Long> teamAIds = request.teams().teamA();
         List<Long> teamBIds = request.teams().teamB();
-        validatePartition(candidateIds, teamAIds, teamBIds);
+        // 策略 2 只分组所选固定组成员与补位，玩家级 A/B 调整以当前分组名单为边界。
+        boolean fixedGroups = GroupingStrategy.fromStoredCode(grouping.getStrategy())
+                == GroupingStrategy.FIXED_GROUPS;
+        List<Long> partitionIds = fixedGroups
+                ? rows.stream().map(MatchGroupingPlayer::getPlayerId).distinct().sorted().toList()
+                : candidateIds;
+        validatePartition(partitionIds, teamAIds, teamBIds);
 
         Map<Long, Integer> currentTeams = rows.stream().collect(Collectors.toMap(
                 MatchGroupingPlayer::getPlayerId, MatchGroupingPlayer::getTeam));
-        if (currentTeams.size() != candidateIds.size()
-                || !currentTeams.keySet().containsAll(candidateIds)) {
+        if (currentTeams.size() != partitionIds.size()
+                || !currentTeams.keySet().containsAll(partitionIds)) {
             throw new BusinessException(ErrorCode.BUSINESS_RULE_VIOLATION,
                     "分组数据与当前名单不一致，请重新生成分组");
         }
@@ -258,9 +404,13 @@ public class GroupingApplicationService {
         log.info("grouping saved, matchId={}, operator={}",
                 matchId, CurrentUser.principal().userId());
         GroupingStrategy strategy = GroupingStrategy.fromStoredCode(grouping.getStrategy());
+        FixedGroupDetail fixedGroupDetail = strategy == GroupingStrategy.FIXED_GROUPS
+                ? fixedGroupDetail(match.teamId(), grouping, rows, players) : null;
         return new GroupingSaveResponse(now, new GroupingSnapshotView(
                 now, grouping.getRosterFingerprint(), toTeamsView(rows, players),
-                strategy.code(), strategy.label()));
+                strategy.code(), strategy.label(),
+                fixedGroupDetail == null ? null : fixedGroupDetail.fixedGroups(),
+                fixedGroupDetail == null ? null : fixedGroupDetail.fills()));
     }
 
     /**
@@ -275,6 +425,7 @@ public class GroupingApplicationService {
         }
         List<MatchGroupingPlayer> rows = groupingPlayerMapper.selectByGroupingId(grouping.getId());
         Map<String, Object> before = visible(grouping) ? auditSnapshot(grouping, rows) : null;
+        fixedGroupMatchPort.deleteSides(grouping.getId());
         groupingPlayerMapper.deleteByGroupingId(grouping.getId());
         groupingMapper.deletePhysical(grouping.getId());
         if (before != null) {
@@ -294,6 +445,7 @@ public class GroupingApplicationService {
         if (grouping == null) {
             return;
         }
+        fixedGroupMatchPort.deleteSides(grouping.getId());
         groupingPlayerMapper.deleteByGroupingId(grouping.getId());
         groupingMapper.deletePhysical(grouping.getId());
     }
@@ -415,6 +567,8 @@ public class GroupingApplicationService {
         BigDecimal diff = sumA.subtract(sumB).abs().setScale(2, RoundingMode.HALF_UP);
         GroupingStrategy strategy = visible
                 ? GroupingStrategy.fromStoredCode(grouping.getStrategy()) : null;
+        FixedGroupDetail fixedGroupDetail = visible && strategy == GroupingStrategy.FIXED_GROUPS
+                ? fixedGroupDetail(match.teamId(), grouping, rows, players) : null;
 
         return new ReadModel(
                 visible ? toTeamsView(rows, players) : emptyTeams(),
@@ -430,7 +584,122 @@ public class GroupingApplicationService {
                         ? new GroupingRosterDiffView(changed, added, removed)
                         : new GroupingRosterDiffView(false, List.of(), List.of()),
                 strategy == null ? null : strategy.code(),
-                strategy == null ? null : strategy.label());
+                strategy == null ? null : strategy.label(),
+                fixedGroupDetail == null ? null : fixedGroupDetail.fixedGroups(),
+                fixedGroupDetail == null ? null : fixedGroupDetail.fills());
+    }
+
+    /**
+     * 读侧侧别固定组与补位来源：侧别映射来自落库；补位球员由当前分组行与所选固定组成员比对得出，
+     * 原因按同一补位规则重放（位置缺口优先于较少补入）。
+     */
+    private FixedGroupDetail fixedGroupDetail(Long teamId, MatchGrouping grouping,
+                                              List<MatchGroupingPlayer> rows,
+                                              Map<Long, PlayerSnapshot> players) {
+        Map<Integer, List<FixedGroupRef>> sides =
+                fixedGroupMatchPort.findSides(teamId, grouping.getId());
+        if (sides.isEmpty()) {
+            return new FixedGroupDetail(new GroupingFixedGroupsView(List.of(), List.of()), List.of());
+        }
+        GroupingFixedGroupsView view = new GroupingFixedGroupsView(
+                refViews(sides.get(TEAM_A)), refViews(sides.get(TEAM_B)));
+        Set<Long> groupIds = sides.values().stream().flatMap(List::stream)
+                .map(FixedGroupRef::id).collect(Collectors.toCollection(LinkedHashSet::new));
+        Optional<FixedGroupCycleSnapshot> cycle =
+                fixedGroupReadPort.findCycleByGroupIds(teamId, groupIds);
+        if (cycle.isEmpty()) {
+            return new FixedGroupDetail(view, List.of());
+        }
+        Map<Long, FixedGroupCycleMember> memberById = new HashMap<>();
+        for (FixedGroupDefinition group : cycle.get().groups()) {
+            group.members().forEach(member -> memberById.put(member.playerId(), member));
+        }
+        cycle.get().pool().forEach(member -> memberById.putIfAbsent(member.playerId(), member));
+        Map<Long, Set<Long>> groupMembers = cycle.get().groups().stream()
+                .collect(Collectors.toMap(FixedGroupDefinition::id, group -> group.members().stream()
+                        .map(FixedGroupCycleMember::playerId)
+                        .collect(Collectors.toCollection(LinkedHashSet::new))));
+
+        List<MatchGroupingPlayer> sideARows = sideRows(rows, TEAM_A);
+        List<MatchGroupingPlayer> sideBRows = sideRows(rows, TEAM_B);
+        // 侧别映射里的固定组成员一律视为“固定”，其余分组球员即为机动池补位。
+        Set<Long> fixedIds = unionMembers(groupMembers, sides.get(TEAM_A));
+        fixedIds.addAll(unionMembers(groupMembers, sides.get(TEAM_B)));
+
+        List<FixedGroupFillPlanner.Member> poolRows = rows.stream()
+                .filter(row -> !fixedIds.contains(row.getPlayerId()))
+                .map(row -> fillMember(row.getPlayerId(), memberById, players))
+                .toList();
+        FixedGroupFillPlanner.Selection selection = FixedGroupFillPlanner.plan(
+                seedMembers(sideARows, fixedIds, memberById, players),
+                seedMembers(sideBRows, fixedIds, memberById, players),
+                sideARows.size(), sideBRows.size(), new ArrayList<>(poolRows));
+        Map<Long, Integer> teamByPlayer = rows.stream()
+                .collect(Collectors.toMap(MatchGroupingPlayer::getPlayerId,
+                        MatchGroupingPlayer::getTeam, (first, second) -> first));
+        List<FixedGroupFillView> fills = selection.fills().stream()
+                .map(fill -> {
+                    Integer position = memberById.containsKey(fill.playerId())
+                            ? memberById.get(fill.playerId()).position() : null;
+                    int side = teamByPlayer.getOrDefault(fill.playerId(), fill.side());
+                    return new FixedGroupFillView(
+                            fill.playerId(),
+                            playerName(fill.playerId(), players),
+                            position,
+                            position == null ? null : Position.labelOf(position),
+                            side == TEAM_A ? "A" : "B",
+                            fill.reason());
+                })
+                .toList();
+        return new FixedGroupDetail(view, fills);
+    }
+
+    private static List<FixedGroupRefView> refViews(List<FixedGroupRef> refs) {
+        return refs == null ? List.of()
+                : refs.stream().map(ref -> new FixedGroupRefView(
+                        ref.id(), ref.groupNo(), ref.name())).toList();
+    }
+
+    private static List<MatchGroupingPlayer> sideRows(List<MatchGroupingPlayer> rows, int side) {
+        return rows.stream().filter(row -> row.getTeam() == side).toList();
+    }
+
+    private static Set<Long> unionMembers(Map<Long, Set<Long>> groupMembers,
+                                          List<FixedGroupRef> refs) {
+        Set<Long> members = new HashSet<>();
+        if (refs != null) {
+            refs.forEach(ref -> members.addAll(groupMembers.getOrDefault(ref.id(), Set.of())));
+        }
+        return members;
+    }
+
+    private static List<FixedGroupFillPlanner.Member> seedMembers(
+            List<MatchGroupingPlayer> rows, Set<Long> groupMembers,
+            Map<Long, FixedGroupCycleMember> memberById,
+            Map<Long, PlayerSnapshot> players) {
+        return rows.stream()
+                .filter(row -> groupMembers.contains(row.getPlayerId()))
+                .map(row -> fillMember(row.getPlayerId(), memberById, players))
+                .toList();
+    }
+
+    private static FixedGroupFillPlanner.Member fillMember(
+            Long playerId, Map<Long, FixedGroupCycleMember> memberById,
+            Map<Long, PlayerSnapshot> players) {
+        FixedGroupCycleMember member = memberById.get(playerId);
+        if (member != null) {
+            return toFillMember(member);
+        }
+        PlayerSnapshot player = players.get(playerId);
+        return new FixedGroupFillPlanner.Member(playerId, Integer.MAX_VALUE,
+                player == null ? -1 : player.position(),
+                player == null ? null : player.secondaryPosition(),
+                player == null ? null : player.thirdPosition());
+    }
+
+    private static String playerName(Long playerId, Map<Long, PlayerSnapshot> players) {
+        PlayerSnapshot player = players.get(playerId);
+        return player == null ? "球员#" + playerId : player.name();
     }
 
     private List<GroupingCandidate> loadCandidates(MatchSnapshot match) {
@@ -585,15 +854,34 @@ public class GroupingApplicationService {
             List<Long> ungroupedPlayerIds,
             GroupingRosterDiffView rosterDiff,
             Integer strategy,
-            String strategyLabel) {
+            String strategyLabel,
+            GroupingFixedGroupsView fixedGroups,
+            List<FixedGroupFillView> fills) {
     }
 
-    /** DTO 已做 0/1 校验；这里兜底直接调用应用服务的非法输入。 */
+    /** 策略 2 生成结果：球员级 A/B 与侧别固定组映射。 */
+    private record FixedGroupSelection(GroupingAssignment assignment,
+                                       Map<Integer, List<Long>> groupIdsBySide) {
+    }
+
+    /** 一侧的固定组编制人数（含缺席）与已确认成员。 */
+    private record SideSeed(int total, List<FixedGroupFillPlanner.Member> members) {
+    }
+
+    private record FixedGroupDetail(GroupingFixedGroupsView fixedGroups,
+                                    List<FixedGroupFillView> fills) {
+    }
+
+    /** DTO 已做 0/2 校验；这里兜底直接调用应用服务的非法输入。 */
     private static GroupingStrategy parseStrategy(Integer code) {
         try {
             return GroupingStrategy.fromCodeOrDefault(code);
         } catch (IllegalArgumentException exception) {
             throw new BusinessException(ErrorCode.VALIDATION_FAILED, "非法分组策略");
         }
+    }
+
+    private static BusinessException validate(String message) {
+        return new BusinessException(ErrorCode.VALIDATION_FAILED, message);
     }
 }

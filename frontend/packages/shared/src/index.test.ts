@@ -102,9 +102,14 @@ describe('enum helpers', () => {
   });
 
   it('maps grouping strategies to Chinese labels with a safe fallback', () => {
-    expect(GROUPING_STRATEGY_TEXT).toEqual({ 0: '按球员星级均衡', 1: '按位置均衡' });
+    expect(GROUPING_STRATEGY_TEXT).toEqual({
+      0: '按球员星级均衡',
+      1: '按位置均衡',
+      2: '按固定小组',
+    });
     expect(groupingStrategyText(0)).toBe('按球员星级均衡');
     expect(groupingStrategyText(1)).toBe('按位置均衡');
+    expect(groupingStrategyText(2)).toBe('按固定小组');
     expect(groupingStrategyText(null)).toBe('—');
     expect(groupingStrategyText(9, 'POSITION_BALANCED')).toBe('POSITION_BALANCED');
   });
@@ -411,6 +416,8 @@ describe('role permissions', () => {
     'event:delete:any',
     'event:edit:any',
     'event:edit:own',
+    'fixedgroup:manage:any',
+    'fixedgroup:view:any',
     'grouping:generate:any',
     'grouping:view:any',
     'invite:create:match',
@@ -443,13 +450,13 @@ describe('role permissions', () => {
     return { id: CODES.indexOf(code) + 1, code, name: code, resource, action: '', scope: '' };
   }
 
-  it('maps the 41 permission codes into the 12 B08 groups', () => {
-    expect(CODES).toHaveLength(41);
+  it('maps the 43 permission codes into the 13 B08 groups', () => {
+    expect(CODES).toHaveLength(43);
 
     const groups = groupPermissions(CODES.map((code) => permission(code)));
 
     expect(groups.map((group) => group.label)).toEqual([...PERMISSION_GROUP_LABELS]);
-    expect(groups.reduce((count, group) => count + group.items.length, 0)).toBe(41);
+    expect(groups.reduce((count, group) => count + group.items.length, 0)).toBe(43);
     expect(groups.find((group) => group.label === '比赛')?.items).toHaveLength(4);
     expect(groups.find((group) => group.label === '球员/权限')?.items).toHaveLength(9);
     expect(groups.find((group) => group.label === '活动')?.items).toHaveLength(3);
@@ -457,6 +464,7 @@ describe('role permissions', () => {
     expect(groups.find((group) => group.label === '内容')?.items).toHaveLength(4);
     expect(groups.find((group) => group.label === '投票')?.items).toHaveLength(3);
     expect(groups.find((group) => group.label === '赞助')?.items).toHaveLength(1);
+    expect(groups.find((group) => group.label === '固定小组')?.items).toHaveLength(2);
   });
 
   it('falls back to the resource for unknown permission codes and keeps it last', () => {

@@ -12,7 +12,6 @@
   function initSponsors() {
     const host = $('#sponsor-content');
     if (!host) return;
-    Y.renderHeader();
 
     function render() {
       const sponsors = (Y.state.sponsors || [])

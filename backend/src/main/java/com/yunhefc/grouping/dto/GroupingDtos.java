@@ -32,13 +32,36 @@ public final class GroupingDtos {
             @JsonProperty("B") List<GroupedPlayerView> teamB) {
     }
 
+    public record FixedGroupRefView(
+            Long id,
+            Integer groupNo,
+            String name) {
+    }
+
+    public record GroupingFixedGroupsView(
+            @JsonProperty("A") List<FixedGroupRefView> teamA,
+            @JsonProperty("B") List<FixedGroupRefView> teamB) {
+    }
+
+    /** 自动补位来源；groupNo 为侧别字母（A/B），补位球员来自机动池而非固定组。 */
+    public record FixedGroupFillView(
+            Long playerId,
+            String name,
+            Integer position,
+            String positionLabel,
+            String groupNo,
+            String reason) {
+    }
+
     public record GroupingView(
             GroupingTeamsView teams,
             BigDecimal diff,
             List<String> warnings,
             LocalDateTime savedAt,
             Integer strategy,
-            String strategyLabel) {
+            String strategyLabel,
+            GroupingFixedGroupsView fixedGroups,
+            List<FixedGroupFillView> fills) {
     }
 
     public record GroupingScoresView(
@@ -64,12 +87,21 @@ public final class GroupingDtos {
             List<Long> ungroupedPlayerIds,
             GroupingRosterDiffView rosterDiff,
             Integer strategy,
-            String strategyLabel) {
+            String strategyLabel,
+            GroupingFixedGroupsView fixedGroups,
+            List<FixedGroupFillView> fills) {
+    }
+
+    /** 策略 2 的侧别固定组选择：每侧恰 2 个、共 4 个互不重叠。 */
+    public record GroupingFixedGroupsRequest(
+            @JsonProperty("A") @Size(max = 8) List<@NotNull Long> teamA,
+            @JsonProperty("B") @Size(max = 8) List<@NotNull Long> teamB) {
     }
 
     public record GroupingGenerateRequest(
             Boolean confirm,
-            @Min(0) @Max(1) Integer strategy) {
+            @Min(0) @Max(2) Integer strategy,
+            @Valid GroupingFixedGroupsRequest fixedGroups) {
     }
 
     public record GroupingTeamsRequest(
@@ -93,7 +125,9 @@ public final class GroupingDtos {
             String rosterFingerprint,
             GroupingTeamsView teams,
             Integer strategy,
-            String strategyLabel) {
+            String strategyLabel,
+            GroupingFixedGroupsView fixedGroups,
+            List<FixedGroupFillView> fills) {
     }
 
     public record GroupingSaveResponse(

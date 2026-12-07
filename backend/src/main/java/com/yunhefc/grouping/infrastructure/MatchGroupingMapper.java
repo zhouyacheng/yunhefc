@@ -49,6 +49,19 @@ public interface MatchGroupingMapper extends BaseMapper<MatchGrouping> {
             """)
     List<MatchGrouping> selectSavedByMatchIds(@Param("matchIds") Collection<Long> matchIds);
 
+    @Select("""
+            <script>
+            SELECT id, match_id, strategy, manual_weight, auto_weight, roster_fingerprint, generated_at,
+                   saved_at, created_by, created_at, updated_at, is_deleted
+            FROM match_grouping
+            WHERE id IN
+            <foreach collection="groupingIds" item="groupingId" open="(" separator="," close=")">
+                #{groupingId}
+            </foreach>
+            </script>
+            """)
+    List<MatchGrouping> selectRowsByIds(@Param("groupingIds") Collection<Long> groupingIds);
+
     @Update("""
             UPDATE match_grouping
             SET strategy = #{strategy},

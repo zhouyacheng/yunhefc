@@ -6,6 +6,7 @@ import com.yunhefc.grouping.application.GroupingApplicationService;
 import com.yunhefc.grouping.dto.GroupingDtos.GroupingAdjustRequest;
 import com.yunhefc.grouping.dto.GroupingDtos.GroupingAdminView;
 import com.yunhefc.grouping.dto.GroupingDtos.GroupingClearResponse;
+import com.yunhefc.grouping.dto.GroupingDtos.GroupingFixedGroupsRequest;
 import com.yunhefc.grouping.dto.GroupingDtos.GroupingGenerateRequest;
 import com.yunhefc.grouping.dto.GroupingDtos.GroupingResponse;
 import com.yunhefc.grouping.dto.GroupingDtos.GroupingSaveRequest;
@@ -43,8 +44,9 @@ public class GroupingAdminController {
             @Valid @RequestBody(required = false) GroupingGenerateRequest request) {
         Boolean confirm = request == null ? null : request.confirm();
         Integer strategy = request == null ? null : request.strategy();
-        return ApiResponse.ok(new GroupingResponse(
-                groupingApplicationService.generate(matchId, confirm, strategy)));
+        GroupingFixedGroupsRequest fixedGroups = request == null ? null : request.fixedGroups();
+        return ApiResponse.ok(new GroupingResponse(groupingApplicationService.generate(
+                matchId, confirm, strategy, fixedGroups)));
     }
 
     @PatchMapping

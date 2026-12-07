@@ -11,6 +11,7 @@ export const CONTENT_VIEW_ANY = 'content:view:any' as const;
 export const EVENT_CREATE_OWN = 'event:create:own' as const;
 export const EVENT_EDIT_ANY = 'event:edit:any' as const;
 export const EVENT_EDIT_OWN = 'event:edit:own' as const;
+export const FIXEDGROUP_VIEW_ANY = 'fixedgroup:view:any' as const;
 export const GROUPING_VIEW_ANY = 'grouping:view:any' as const;
 export const INVITE_CREATE_MATCH = 'invite:create:match' as const;
 export const INVITE_MANAGE_ANY = 'invite:manage:any' as const;

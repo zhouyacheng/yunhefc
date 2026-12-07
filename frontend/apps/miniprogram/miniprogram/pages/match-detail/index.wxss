@@ -622,6 +622,19 @@
   font-size: 22rpx;
 }
 
+.grouping-fixed-side {
+  display: block;
+  margin-top: 12rpx;
+  color: var(--yh-muted);
+}
+
+.grouping-fills {
+  display: flex;
+  flex-direction: column;
+  gap: 8rpx;
+  margin-bottom: 24rpx;
+}
+
 .grouping-warnings {
   display: flex;
   flex-direction: column;

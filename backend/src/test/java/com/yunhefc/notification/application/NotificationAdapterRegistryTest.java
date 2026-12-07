@@ -107,6 +107,7 @@ class NotificationAdapterRegistryTest {
                 new ContentReportedAdapter(accounts),
                 new VoteCreatedAdapter(accounts),
                 new VoteCancelledAdapter(accounts),
+                new FixedGroupPublishedAdapter(accounts),
                 new AccountApprovedAdapter(),
                 new AccountDisabledAdapter(),
                 new RoleChangedAdapter());

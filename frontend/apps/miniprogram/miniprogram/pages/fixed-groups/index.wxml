@@ -1,0 +1,101 @@
+<template name="fixed-member">
+  <view class="fixed-member">
+    <view class="fixed-member__head">
+      <view class="fixed-member__id">
+        <text class="fixed-member__name">{{name}}</text>
+        <text class="muted small">{{jerseyText}} · {{positionText}}</text>
+      </view>
+      <text class="muted small">{{rankText}}</text>
+    </view>
+    <view class="fixed-member__stats small">
+      <view class="fixed-member__stars">
+        <view class="skill-stars">
+          <view
+            wx:for="{{stars}}"
+            wx:for-item="mark"
+            wx:key="key"
+            class="skill-star skill-star--{{mark.part}}"
+          ></view>
+        </view>
+        <text>{{star}}</text>
+      </view>
+      <text>出勤 {{attendanceText}}</text>
+      <text>胜率 {{winRateText}}</text>
+      <text>进球+助攻 {{goalsAssistsText}}</text>
+    </view>
+  </view>
+</template>
+
+<view class="container fixed-page">
+  <view wx:if="{{access === 'loading'}}" class="state">
+    <van-loading size="20px">加载中…</van-loading>
+  </view>
+
+  <view wx:elif="{{access === 'guest'}}" class="state card">
+    <van-empty description="登录后查看季度固定小组" />
+    <text class="muted">固定小组仅对球队成员开放。</text>
+    <view class="btn btn--primary btn--small" bindtap="goLogin" hover-class="btn--pressed">去登录</view>
+  </view>
+
+  <view wx:elif="{{access === 'pending'}}" class="state card">
+    <van-empty description="账号待审核，暂不能查看固定小组" />
+    <text class="muted">通过审核后即可查看固定小组。</text>
+  </view>
+
+  <view wx:elif="{{access === 'blocked'}}" class="state card">
+    <van-empty description="季度固定小组仅正式球员与管理员可见" />
+  </view>
+
+  <block wx:else>
+    <view wx:if="{{loading}}" class="state">
+      <van-loading size="20px">加载中…</van-loading>
+    </view>
+
+    <view wx:elif="{{error}}" class="state card">
+      <text class="muted">{{error}}</text>
+      <view class="btn btn--primary btn--small" bindtap="retry" hover-class="btn--pressed">重试</view>
+    </view>
+
+    <van-empty wx:elif="{{!board || !board.hasPublished}}" description="本季度分组尚未公示" />
+
+    <block wx:else>
+      <view class="card fixed-quarter">
+        <view class="fixed-quarter__head">
+          <text class="fixed-quarter__title">{{board.quarterText}}</text>
+          <text class="muted small">公示 {{board.publishedText}}</text>
+        </view>
+        <text class="muted small">统计窗口 {{board.windowText}} · 统计为公示时快照</text>
+      </view>
+
+      <view class="fixed-groups">
+        <view class="card fixed-group" wx:for="{{board.groups}}" wx:key="id">
+          <view class="fixed-group__head">
+            <text class="fixed-group__title">{{item.name}}</text>
+            <view class="fixed-group__coverage">
+              <text wx:if="{{item.coverageText}}" class="coverage-chip">{{item.coverageText}}</text>
+              <text wx:if="{{item.gapText}}" class="gap-badge">{{item.gapText}}</text>
+            </view>
+          </view>
+          <block wx:for="{{item.members}}" wx:for-item="member" wx:key="playerId">
+            <template is="fixed-member" data="{{...member}}" />
+          </block>
+        </view>
+      </view>
+
+      <view class="card fixed-pool">
+        <view class="fixed-group__head">
+          <text class="fixed-group__title">机动池</text>
+          <text class="muted small">{{board.poolCountText}}</text>
+        </view>
+        <text wx:if="{{board.pool.length === 0}}" class="muted small">无机动池成员</text>
+        <block wx:for="{{board.pool}}" wx:for-item="member" wx:key="playerId">
+          <template is="fixed-member" data="{{...member}}" />
+        </block>
+      </view>
+
+      <text class="muted small fixed-footnote">
+        门将不要求每组一名；比赛选两组时按两队合计校验。固定小组成员公示后仅支持跨组等额互换。
+      </text>
+    </block>
+  </block>
+</view>

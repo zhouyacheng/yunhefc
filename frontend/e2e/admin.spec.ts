@@ -1426,8 +1426,9 @@ test('B 端：B07 筛选 → 编辑 → 头像', async ({ page }) => {
   expect(body.name).toBe('测试待审核01改');
   expect(body.region).toBe('E2E上海');
   expect(body.skill).toBe(4.25);
-  expect(body.secondaryPosition).toBeNull();
-  expect(body.thirdPosition).toBeNull();
+  // 种子为 1021 预置三级位置（2/3/0，供 z-invite-accept 转正后固定小组可公示）；编辑姓名/地区/星级/头像不改动位置。
+  expect(body.secondaryPosition).toBe(3);
+  expect(body.thirdPosition).toBe(0);
   // 1021 无号码；未填写时不提交 jersey，后端保留 NULL。
   expect(body.jersey).toBeUndefined();
   expect(String(body.avatarUrl)).toMatch(/^avatar\/1021\/[0-9A-HJKMNP-TV-Z]{26}\.jpg$/);
@@ -1517,8 +1518,8 @@ test('B 端：B08 新建角色 → 勾选权限 → 保存 → 重载 → 重命
   await page.goto('/admin/roles');
   await expect(page).toHaveURL(/\/admin\/roles$/);
   await expect(page.getByRole('heading', { level: 2, name: '角色权限' })).toBeVisible();
-  // 12 组对应 02 §6.10 的 41 个权限码（含活动、账本、内容、投票、赞助五组）。
-  await expect(page.locator('.permission-group')).toHaveCount(12);
+  // 13 组对应 02 §6.10 的 43 个权限码（含活动、账本、内容、投票、赞助、固定小组六组）。
+  await expect(page.locator('.permission-group')).toHaveCount(13);
 
   const code = `E2E_${Date.now()}`;
   await page.getByRole('button', { name: '新建角色' }).click();

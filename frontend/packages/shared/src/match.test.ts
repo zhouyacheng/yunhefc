@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   capacityDefaults,
   DEFAULT_CAPACITY_DEFAULTS,
+  groupingStrategyText,
   matchStatusCommandOptions,
   seasonMatchText,
 } from './index';
@@ -140,6 +141,16 @@ describe('matchStatusCommandOptions', () => {
         );
       }
     }
+  });
+});
+
+describe('groupingStrategyText', () => {
+  it('maps the three strategies and falls back to the server label', () => {
+    expect(groupingStrategyText(0)).toBe('按球员星级均衡');
+    expect(groupingStrategyText(1)).toBe('按位置均衡');
+    expect(groupingStrategyText(2)).toBe('按固定小组');
+    expect(groupingStrategyText(9, 'FIXED_GROUPS')).toBe('FIXED_GROUPS');
+    expect(groupingStrategyText(null)).toBe('—');
   });
 });
 

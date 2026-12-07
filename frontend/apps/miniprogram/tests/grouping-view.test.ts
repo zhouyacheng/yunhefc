@@ -60,4 +60,49 @@ describe('buildGroupingBoard', () => {
     ).toBe('按球员星级均衡');
     expect(buildGroupingBoard({ ...grouping, strategy: null }, match()).strategyText).toBe('');
   });
+
+  it('shows side fixed groups and auto-fill sources for strategy 2', () => {
+    const board = buildGroupingBoard(
+      {
+        ...grouping,
+        strategy: 2,
+        strategyLabel: 'FIXED_GROUPS',
+        fixedGroups: {
+          A: [
+            { id: 1, groupNo: 1, name: '一组' },
+            { id: 5, groupNo: 5, name: '五组' },
+          ],
+          B: [{ id: 2, groupNo: 2, name: '二组' }],
+        },
+        fills: [
+          {
+            playerId: 9,
+            name: '张三',
+            position: 3,
+            positionLabel: '前锋',
+            groupNo: 'B',
+            reason: 'POSITION_MATCH',
+          },
+          {
+            playerId: 10,
+            name: '李四',
+            position: 2,
+            positionLabel: '中场',
+            groupNo: 'A',
+            reason: 'LEAST_FILLED',
+          },
+        ],
+      },
+      match(),
+    );
+
+    expect(board.strategyText).toBe('按固定小组');
+    expect(board.sideRefs).toEqual(['A = 一组 + 五组', 'B = 二组']);
+    expect(board.fills).toEqual(['B：张三（前锋 · 位置补位）', 'A：李四（中场 · 较少补入）']);
+  });
+
+  it('keeps side refs and fills empty for strategies 0/1', () => {
+    expect(buildGroupingBoard(grouping, match()).sideRefs).toEqual([]);
+    expect(buildGroupingBoard(grouping, match()).fills).toEqual([]);
+  });
 });

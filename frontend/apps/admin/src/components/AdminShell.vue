@@ -4,7 +4,7 @@ import { useRoute, useRouter } from 'vue-router';
 
 import beianUrl from '../assets/beian.png';
 import logoUrl from '../assets/logo.png';
-import { ADMIN_NAV_GROUPS, SECTION_LABELS } from '../sections';
+import { ADMIN_NAV_GROUPS, SECTION_LABELS, adminSectionPath } from '../sections';
 import { useSessionStore } from '../stores/session';
 import { webUrl } from '../web-url';
 
@@ -22,7 +22,7 @@ const navGroups = computed(() =>
       .map((section) => ({
         section,
         label: SECTION_LABELS[section],
-        path: `/${section}`,
+        path: adminSectionPath(section),
       })),
   })).filter((group) => group.items.length > 0),
 );

@@ -23,7 +23,9 @@
       settings: clone(DATA.settings),
       invites: clone(DATA.invites || []),
       customFormations: clone(DATA.customFormations || []),
-      sponsors: clone(DATA.sponsors || [])
+      sponsors: clone(DATA.sponsors || []),
+      fixedGroupCycles: clone(DATA.fixedGroupCycles || []),
+      fixedGroupPairings: clone(DATA.fixedGroupPairings || [])
     };
   }
 
@@ -77,7 +79,7 @@
     let changed = false;
     const mark = () => { changed = true; };
     const defaults = defaultState();
-    ['players', 'matches', 'roles', 'permissions', 'notifications', 'audit', 'invites', 'sponsors'].forEach((key) => {
+    ['players', 'matches', 'roles', 'permissions', 'notifications', 'audit', 'invites', 'sponsors', 'fixedGroupCycles', 'fixedGroupPairings'].forEach((key) => {
       if (!Array.isArray(loaded[key])) {
         loaded[key] = defaults[key];
         mark();
@@ -363,7 +365,8 @@
     audit: 'audit:view:any',
     invites: 'invite:manage:any',
     votes: 'vote:manage:any',
-    sponsors: 'sponsor:manage:any'
+    sponsors: 'sponsor:manage:any',
+    fixedgroups: 'fixedgroup:manage:any'
   };
 
   const ADMIN_ENTRY_PERMISSIONS = [

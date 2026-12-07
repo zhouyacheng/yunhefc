@@ -347,10 +347,10 @@ ON DUPLICATE KEY UPDATE
 INSERT INTO player
   (id, team_id, user_id, name, jersey, type, position, secondary_position, third_position, region,
    avatar_url, skill)
-VALUES (1021, @team_id, 1021, '测试待审核01', NULL, 0, 2, NULL, NULL, '上海', NULL, 3)
+VALUES (1021, @team_id, 1021, '测试待审核01', NULL, 0, 2, 3, 0, '上海', NULL, 3)
 ON DUPLICATE KEY UPDATE
   name = VALUES(name), jersey = VALUES(jersey), type = 0, position = 2,
-  secondary_position = NULL, third_position = NULL, region = '上海', avatar_url = NULL, skill = 3.00, is_deleted = 0;
+  secondary_position = 3, third_position = 0, region = '上海', avatar_url = NULL, skill = 3.00, is_deleted = 0;
 
 DELETE FROM user_role WHERE user_id = 1021 AND role_id <> @guest_role_id;
 INSERT INTO user_role (user_id, role_id, is_deleted)
@@ -582,6 +582,30 @@ VALUES
   (1057, @team_id, 1057, '测试正式球员18', 66, 1, 3, NULL, NULL, '杭州', NULL, 3.00),
   (1058, @team_id, 1058, '测试正式球员19', 67, 1, 3, NULL, NULL, '南通', NULL, 2.75),
   (1059, @team_id, 1059, '测试正式球员20', 68, 1, 3, NULL, NULL, '嘉兴', NULL, 4.25);
+
+-- P-191 固定小组公示前置：全部正式球员插入后补齐缺失的三级位置（互不相同），保留已有值。
+UPDATE player
+SET secondary_position = CASE position WHEN 0 THEN 1 WHEN 1 THEN 2 WHEN 2 THEN 3 WHEN 3 THEN 1 END
+WHERE team_id = @team_id AND type = 1 AND is_deleted = 0 AND secondary_position IS NULL
+  AND user_id IN (SELECT id FROM app_user WHERE status = 1);
+
+UPDATE player
+SET third_position = CASE
+    WHEN position = 0 AND secondary_position = 1 THEN 2
+    WHEN position = 0 AND secondary_position = 2 THEN 1
+    WHEN position = 0 AND secondary_position = 3 THEN 1
+    WHEN position = 1 AND secondary_position = 0 THEN 2
+    WHEN position = 1 AND secondary_position = 2 THEN 0
+    WHEN position = 1 AND secondary_position = 3 THEN 0
+    WHEN position = 2 AND secondary_position = 0 THEN 1
+    WHEN position = 2 AND secondary_position = 1 THEN 0
+    WHEN position = 2 AND secondary_position = 3 THEN 0
+    WHEN position = 3 AND secondary_position = 0 THEN 1
+    WHEN position = 3 AND secondary_position = 1 THEN 0
+    WHEN position = 3 AND secondary_position = 2 THEN 0
+    ELSE 0 END
+WHERE team_id = @team_id AND type = 1 AND is_deleted = 0 AND third_position IS NULL
+  AND user_id IN (SELECT id FROM app_user WHERE status = 1);
 
 INSERT IGNORE INTO user_role (user_id, role_id)
 SELECT id, @player_role_id FROM app_user WHERE id BETWEEN 1040 AND 1059;

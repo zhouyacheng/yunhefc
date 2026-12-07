@@ -54,7 +54,7 @@ description: MySQL 表结构、命名、枚举、伪删除、索引、约束与 
 
 1. 每张业务表必须有表级中文 `COMMENT`；所有字段必须带中文 `COMMENT`；枚举/布尔字段的 COMMENT 同时写明数字与含义。
 2. 枚举编码以 `04.数据库设计.md` §2.4 为唯一事实源；API 返回 code + `*Label`，请求只接受数字 code。
-3. 40 张业务表（含 P-142 内容 4 张，已由 V20 与 `schema.sql` 同步；P-175 投票批 3 张 `vote`/`vote_option`/`vote_selection` 已由 V22 与 `schema.sql` 同步；P-187 赞助批 1 张 `sponsor` 已由 V25 同步）均包含：
+3. 45 张业务表（含 P-142 内容 4 张，已由 V20 与 `schema.sql` 同步；P-175 投票批 3 张 `vote`/`vote_option`/`vote_selection` 已由 V22 与 `schema.sql` 同步；P-187 赞助批 1 张 `sponsor` 已由 V25 同步；P-191 固定小组批 5 张已由 V28 同步）均包含：
 
 ```sql
 is_deleted TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '0-未删除;1-伪删除'
@@ -72,7 +72,7 @@ is_deleted TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '0-未删除;1-伪删除'
 1. 高频查询、分页排序、逻辑关联字段建立索引；索引以实际查询与执行计划为依据。
 2. 列表分页优先使用 `(过滤列, 排序列)` 组合索引，并带稳定 tie-breaker。
 3. 唯一约束由唯一索引实现；不要为同一列重复建普通索引。
-4. 业务表现有 86 条 KEY/UNIQUE 定义（P-74 V13 新增 `uk_user_mp_openid`；V14 排行榜仅加列不建索引；V16 活动与账本新增 12 条后为 72；V18 新增 `idx_activity_image_activity` 后为 73；V15（待批准）删除旧 `openid` 后为 79；P-142 内容 4 表新增 7 条后为 80；P-175 投票批 3 表新增 5 条后为 85；P-187 赞助 1 表新增 `idx_sponsor_team_tier_sort` 后为 86）；复核未发现完全重复或前缀可覆盖项，不重复建可覆盖索引（P-66 新增 `idx_audit_team_operated`）。
+4. 业务表当前 94 条 KEY/UNIQUE 定义（P-74 V13 新增 `uk_user_mp_openid`；V14 排行榜仅加列不建索引；V16 活动与账本新增 12 条后为 72；V18 新增 `idx_activity_image_activity` 后为 73；V15（待批准）删除旧 `openid` 后为 79；P-142 内容 4 表新增 7 条后为 80；P-175 投票批 3 表新增 5 条后为 85；P-187 赞助 1 表新增 `idx_sponsor_team_tier_sort` 后为 86；P-191 固定小组 5 表新增 8 条后为 94）；复核未发现完全重复或前缀可覆盖项，不重复建可覆盖索引（P-66 新增 `idx_audit_team_operated`）。
 5. `is_deleted` 作为通用过滤条件，不单独建低选择性索引；查询在现有索引前缀后附加 `is_deleted=0`。
 6. Quartz 官方索引随框架保留，不做业务索引收敛。
 7. 索引变更通过 Flyway 迁移；不在生产环境手工 `CREATE INDEX`。
@@ -98,7 +98,7 @@ is_deleted TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '0-未删除;1-伪删除'
 
 1. 所有 DDL 通过 Flyway 迁移，随应用启动执行；禁止手工改表。
 2. 基线顺序：
-   - `V1__baseline_schema.sql`：27 张业务表（基线；V16 后共 31 张，V18 后共 32 张，V20 后共 36 张，V22 后共 39 张，V25 后共 40 张）；
+   - `V1__baseline_schema.sql`：27 张业务表（基线；V16 后共 31 张，V18 后共 32 张，V20 后共 36 张，V22 后共 39 张，V25 后共 40 张，V28 后共 45 张）；
    - `V2__quartz_schema.sql`：11 张 Quartz 表；
    - `V3__seed_team_roles_permissions_settings.sql`：球队、角色、28 权限、9 项配置（V10 删除其中 6 项分组权重）；
    - `V4__seed_formation_templates.sql`：8 套阵型、64 个槽位；
@@ -125,6 +125,8 @@ is_deleted TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '0-未删除;1-伪删除'
    - `V25__sponsor.sql`（P-187，已实施）：新增 `sponsor` 表与 1 条索引（表 39→40、索引 85→86），DDL 与 04 §5.40 逐字一致；`schema.sql` 已同步。已于 2026-12-06 在生产执行。
    - `V26__seed_sponsor_permissions.sql`（P-187，已实施）：新增 `sponsor:manage:any` 与 ADMIN 授权（PLAYER/GUEST 不授）。已于 2026-12-06 在生产执行。
   - `V27__grouping_strategy.sql`（P-188，已实施）：`match_grouping` 新增 `strategy TINYINT UNSIGNED NOT NULL DEFAULT 0`（0-按球员星级均衡/1-按位置均衡），历史行按 0 回填；表 40、索引 86 不变。迁移文件与 `schema.sql` 已创建，本地 dev 已迁移至 V27，已于 2026-12-06 在生产执行。
+   - `V28__fixed_group.sql`（P-191，已实施）：新增 `fixed_group_cycle`、`fixed_group`、`fixed_group_member`、`fixed_group_swap`、`match_grouping_fixed_group` 五表与 8 条索引（表 40→45、索引 86→94）；`match_grouping.strategy` 注释扩为 0/1/2，`notification.type` 注释补 17-固定小组公示；DDL 与 04 §5.41–§5.45 逐字一致，`schema.sql` 已同步。
+   - `V29__seed_fixedgroup_permissions.sql`（P-191，已实施）：新增 `fixedgroup:view:any`、`fixedgroup:manage:any` 与角色授权（ADMIN 全授、PLAYER 授 `view`、GUEST 不授）。
 3. 迁移保持小步、向后兼容；采用 expand/contract：先加兼容字段，再切读写，最后清理旧字段。单部署单元不存在新旧版本并行的滚动窗口时，允许在同一迁移完成加列/建表/回填/删列，但必须在 04 §9 记录该例外（如 V18）。
 4. 不做逆向迁移；回滚优先回滚代码，不兼容变更人工修复或从手工 `mysqldump` 恢复（生产无自动备份、无 PITR，P-168）。
 5. 启动健康检查覆盖迁移结果；迁移失败阻断启动。
@@ -169,13 +171,13 @@ is_deleted TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '0-未删除;1-伪删除'
 - [ ] 表名/字段 snake_case、单数、避开保留字
 - [ ] 主键/关联字段类型与命名正确，关联表使用复合主键
 - [ ] 枚举字段为 TINYINT UNSIGNED，COMMENT 含数字映射
-- [ ] 40 张业务表有表级中文 COMMENT；所有字段有中文 COMMENT
-- [ ] 40 张业务表均有 `is_deleted`，查询默认过滤
+- [ ] 45 张业务表有表级中文 COMMENT；所有字段有中文 COMMENT
+- [ ] 45 张业务表均有 `is_deleted`，查询默认过滤
 - [ ] `registration.active` 0/1，`active_unique` 参与唯一键
 - [ ] 业务表 0 物理外键；Quartz 5 框架外键保留
 - [ ] 数据库无 CHECK（永久禁用）；应用层校验清单（04 §8.1）已实现并被测试覆盖
 - [ ] 索引覆盖查询，无重复/可覆盖索引；`is_deleted` 不单独建索引
 - [ ] 时间存 Asia/Shanghai 墙钟、`DATETIME(3)`；业务边界直接在 Asia/Shanghai 推导
 - [ ] 唯一约束、`version` 乐观锁、批量写入正确
-- [ ] Flyway V1–V27 顺序正确、可重复、无环境硬编码（V15 为空号；V22/V23 随投票批实施票 02 创建，已于 2026-11-29 在生产执行；V24 随 P-186 创建，已于 2026-12-06 在生产执行；V25/V26 随 P-187 赞助批实施票创建，已于 2026-12-06 在生产执行；V27 随 P-188 创建，已于 2026-12-06 在生产执行）
+- [ ] Flyway V1–V29 顺序正确、可重复、无环境硬编码（V15 为空号；V22/V23 随投票批实施票 02 创建，已于 2026-11-29 在生产执行；V24 随 P-186 创建，已于 2026-12-06 在生产执行；V25/V26 随 P-187 赞助批实施票创建，已于 2026-12-06 在生产执行；V27 随 P-188 创建，已于 2026-12-06 在生产执行；V28/V29 随 P-191 实施票 02 创建，生产待发布窗口执行）
 - [ ] 未执行生产 DDL、未手工改表

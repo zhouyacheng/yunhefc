@@ -462,6 +462,69 @@ export interface GroupingView {
   savedAt?: string | null;
   strategy?: number | null;
   strategyLabel?: string | null;
+  /** 仅 strategy=2 返回：A/B 两侧的固定组（GRP-01）。 */
+  fixedGroups?: { A: FixedGroupRef[]; B: FixedGroupRef[] } | null;
+  /** 仅 strategy=2 返回：从机动池自动补位的来源。 */
+  fills?: FixedGroupFill[] | null;
+}
+
+// ---- M20 季度固定小组（05 §3.21 FGR-01）----
+
+/** 统计窗口：起（含）与统计日（含），格式 YYYY-MM-DD。 */
+export interface FixedGroupStatsWindow {
+  start: string;
+  end: string;
+}
+
+/** FGR-01 成员快照；四项统计为生成时快照。 */
+export interface FixedGroupMember {
+  playerId: number;
+  name: string;
+  jersey: number | null;
+  position: number | null;
+  positionLabel: string | null;
+  secondaryPosition: number | null;
+  thirdPosition: number | null;
+  avatarUrl: string | null;
+  rankNo: number;
+  attendancePresent: number;
+  attendanceTotal: number;
+  attendanceRate: number;
+  star: number;
+  winRate: number | null;
+  goals: number;
+  assists: number;
+}
+
+export interface FixedGroup {
+  id: number;
+  groupNo: number;
+  name: string;
+  members: FixedGroupMember[];
+}
+
+/** 无已公示周期时 quarter/publishedAt/statsWindow 为 null、groups/pool 为空。 */
+export interface FixedGroupPublic {
+  quarter: string | null;
+  publishedAt: string | null;
+  statsWindow: FixedGroupStatsWindow | null;
+  groups: FixedGroup[];
+  pool: FixedGroupMember[];
+}
+
+export interface FixedGroupRef {
+  id: number;
+  groupNo: number;
+  name: string;
+}
+
+export interface FixedGroupFill {
+  playerId: number;
+  name: string;
+  position: number | null;
+  positionLabel: string | null;
+  groupNo: string;
+  reason: string;
 }
 
 export interface AvatarUploadView {

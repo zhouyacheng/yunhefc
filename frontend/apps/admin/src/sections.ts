@@ -11,10 +11,15 @@ export const ADMIN_NAV_GROUPS = [
     label: '运营',
     sections: ['matches', 'registrations', 'events', 'activities', 'votes', 'sponsors'],
   },
-  { label: '战术', sections: ['lineup', 'grouping'] },
+  { label: '战术', sections: ['lineup', 'grouping', 'fixedgroups'] },
   { label: '球队', sections: ['players', 'roles', 'ledger'] },
   { label: '系统', sections: ['invites', 'settings', 'audit'] },
 ] as const satisfies readonly AdminNavGroup[];
+
+/** 02 §2.4 路由路径：fixedgroups 分区固定为 /fixed-groups，其余与分区同名。 */
+export function adminSectionPath(section: AdminSection): string {
+  return section === 'fixedgroups' ? '/fixed-groups' : `/${section}`;
+}
 
 export const SECTION_LABELS: Record<AdminSection, string> = {
   matches: '比赛管理',
@@ -31,4 +36,5 @@ export const SECTION_LABELS: Record<AdminSection, string> = {
   ledger: '账本管理',
   votes: '投票管理',
   sponsors: '赞助管理',
+  fixedgroups: '固定小组',
 };

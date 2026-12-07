@@ -47,6 +47,14 @@ describe('writeConflict 分类矩阵', () => {
     expect(writeConflict(apiError(40921), 'ledger')).toBeNull();
   });
 
+  it('fixedgroup 域：40923/40924/40925 state、40922 不入集合返回 null', () => {
+    expect(writeConflict(apiError(40923), 'fixedgroup')).toEqual({ kind: 'state', code: 40923 });
+    expect(writeConflict(apiError(40924), 'fixedgroup')).toEqual({ kind: 'state', code: 40924 });
+    expect(writeConflict(apiError(40925), 'fixedgroup')).toEqual({ kind: 'state', code: 40925 });
+    // 40922 仅 GRP-03 策略 2 使用，B16 写操作不产生。
+    expect(writeConflict(apiError(40922), 'fixedgroup')).toBeNull();
+  });
+
   it('跨域隔离：40921∉match、40905∉vote、40902∉activity', () => {
     expect(writeConflict(apiError(40921), 'match')).toBeNull();
     expect(writeConflict(apiError(40905), 'vote')).toBeNull();
@@ -62,7 +70,16 @@ describe('writeConflict 分类矩阵', () => {
 
   it('家族外码全域 null', () => {
     const outsiders = [40001, 40401, 40904, 40907, 40913, 40915, 42201, 42203, 42901];
-    const domains = ['match', 'activity', 'vote', 'event', 'lineup', 'grouping', 'ledger'] as const;
+    const domains = [
+      'match',
+      'activity',
+      'vote',
+      'event',
+      'lineup',
+      'grouping',
+      'ledger',
+      'fixedgroup',
+    ] as const;
     for (const domain of domains) {
       for (const code of outsiders) {
         expect(writeConflict(apiError(code), domain), `${domain}/${code}`).toBeNull();

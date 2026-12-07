@@ -1546,6 +1546,22 @@ textarea {
   margin-top: 10px;
 }
 
+.grouping-fixed-side {
+  margin: 8px 0 0;
+  color: var(--yh-muted);
+}
+
+.grouping-fills {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 12px;
+}
+
+.grouping-fills p {
+  margin: 0;
+}
+
 .grouping-warnings {
   display: flex;
   flex-direction: column;

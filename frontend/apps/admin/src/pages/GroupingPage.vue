@@ -2,6 +2,9 @@
 import { ERROR_CODES, isApiError, newIdempotencyKey, writeConflict } from '@yunhefc/api-client';
 import { GROUPING_GENERATE_ANY, hasPermission } from '@yunhefc/permissions';
 import type {
+  FixedGroupCycleDetail,
+  FixedGroupPairing,
+  FixedGroupRef,
   GroupedPlayer,
   GroupingAdjustRequest,
   GroupingAdmin,
@@ -21,6 +24,8 @@ import {
   GROUPING_STRATEGY_TEXT,
   MATCH_STATUS_LOCKED,
   MATCH_STATUS_TEXT,
+  fixedGroupFillText,
+  fixedGroupSideText,
   formatDateTime,
   formatSkill,
   groupingStrategyText,
@@ -34,6 +39,13 @@ import { computed, h, ref, watch } from 'vue';
 import { api } from '../api/client';
 import MatchPicker from '../components/MatchPicker.vue';
 import SkillStars from '../components/SkillStars.vue';
+import { getCycle, listCycles, listPairings } from '../features/fixedgroup/api';
+import {
+  fixedGroupSelectionError,
+  pairingHint,
+  pairingUsageCount,
+  type FixedGroupSelection,
+} from '../features/grouping/fixed-groups';
 import {
   DEFAULT_GROUPING_STRATEGY,
   GROUPING_STRATEGY_RULES,
@@ -56,6 +68,13 @@ const clearing = ref(false);
 const draftTeams = ref<GroupingTeams>({ A: [], B: [] });
 const selectedPlayer = ref<{ playerId: number; team: GroupingTeam } | null>(null);
 const selectedStrategy = ref<GroupingStrategy>(DEFAULT_GROUPING_STRATEGY);
+const fixedSideA = ref<number[]>([]);
+const fixedSideB = ref<number[]>([]);
+const publishedCycle = ref<FixedGroupCycleDetail | null>(null);
+const publishedPairings = ref<FixedGroupPairing[]>([]);
+const loadingFixedGroups = ref(false);
+const fixedGroupsError = ref('');
+const fixedGroupsLoaded = ref(false);
 const rulesVisible = ref(false);
 const error = ref('');
 const groupingError = ref('');
@@ -96,8 +115,80 @@ const statusLabel = computed(() =>
 const groupingTeams: GroupingTeam[] = ['A', 'B'];
 
 function normalizeStrategy(value: number | null | undefined): GroupingStrategy {
-  return value === 1 ? 1 : 0;
+  return value === 1 ? 1 : value === 2 ? 2 : 0;
 }
+
+const publishedGroups = computed(() => publishedCycle.value?.groups ?? []);
+
+const fixedSelection = computed<FixedGroupSelection>(() => ({
+  A: fixedSideA.value,
+  B: fixedSideB.value,
+}));
+
+const fixedSelectionError = computed(() => {
+  if (selectedStrategy.value !== 2 || !publishedCycle.value) {
+    return null;
+  }
+  return fixedGroupSelectionError(fixedSelection.value, publishedGroups.value);
+});
+
+/** 未开始选择时把同一提示当说明文案，避免红色告警。 */
+const fixedSelectionTouched = computed(() => fixedSideA.value.length + fixedSideB.value.length > 0);
+
+function selectedGroupRefs(ids: number[]): FixedGroupRef[] {
+  const byId = new Map(publishedGroups.value.map((group) => [group.id, group]));
+  return ids
+    .map((id) => byId.get(id))
+    .filter((group): group is NonNullable<typeof group> => group !== undefined);
+}
+
+const fixedSideTextsDraft = computed(() =>
+  [
+    fixedGroupSideText('A', selectedGroupRefs(fixedSideA.value)),
+    fixedGroupSideText('B', selectedGroupRefs(fixedSideB.value)),
+  ].filter((text) => text.length > 0),
+);
+
+function selectedGroupNos(ids: number[]): number[] {
+  return selectedGroupRefs(ids).map((group) => group.groupNo);
+}
+
+const fixedPairingCount = computed(() =>
+  pairingUsageCount(
+    publishedPairings.value,
+    selectedGroupNos(fixedSideA.value),
+    selectedGroupNos(fixedSideB.value),
+  ),
+);
+
+/** 选组面板的组对提示：选满 4 组后才显示。 */
+const fixedDraftPairingText = computed(() =>
+  fixedSideA.value.length === 2 && fixedSideB.value.length === 2
+    ? pairingHint(fixedPairingCount.value)
+    : '',
+);
+
+const fixedSideTexts = computed(() => {
+  const fixed = grouping.value?.fixedGroups;
+  if (!fixed) {
+    return [];
+  }
+  return [fixedGroupSideText('A', fixed.A), fixedGroupSideText('B', fixed.B)].filter(
+    (text) => text.length > 0,
+  );
+});
+const fixedFillTexts = computed(() => (grouping.value?.fills ?? []).map(fixedGroupFillText));
+
+/** 生成后按已落库的侧别固定组给出组对历史提示，不受当前勾选变化影响。 */
+const fixedPairingText = computed(() => {
+  const fixed = grouping.value?.fixedGroups;
+  if (!fixed || !fixedGroupsLoaded.value) {
+    return '';
+  }
+  const sideA = fixed.A.map((group) => group.groupNo);
+  const sideB = fixed.B.map((group) => group.groupNo);
+  return pairingHint(pairingUsageCount(publishedPairings.value, sideA, sideB));
+});
 
 const confirmedRoster = computed(() => {
   const seen = new Set<number>();
@@ -243,6 +334,8 @@ async function refreshSelected(): Promise<void> {
   const matchId = selectedMatchId.value;
   grouping.value = null;
   roster.value = [];
+  fixedSideA.value = [];
+  fixedSideB.value = [];
   groupingError.value = '';
   rosterError.value = '';
   actionError.value = '';
@@ -251,6 +344,74 @@ async function refreshSelected(): Promise<void> {
   }
   await Promise.all([loadGrouping(matchId), loadRoster(matchId)]);
 }
+
+/** 当前已公示周期（FGR-02 → FGR-03）与组对历史（FGR-08）；团队级数据只取一次，并发调用复用同一请求。 */
+let fixedGroupsTask: Promise<void> | null = null;
+
+function loadFixedGroups(force = false): Promise<void> {
+  if (fixedGroupsTask) {
+    return fixedGroupsTask;
+  }
+  if (fixedGroupsLoaded.value && !force) {
+    return Promise.resolve();
+  }
+  fixedGroupsTask = (async () => {
+    loadingFixedGroups.value = true;
+    fixedGroupsError.value = '';
+    try {
+      const page = await listCycles({ status: 1, page: 1, pageSize: 10 });
+      const latest = page.items[0];
+      if (!latest) {
+        publishedCycle.value = null;
+        publishedPairings.value = [];
+      } else {
+        const [detail, pairings] = await Promise.all([
+          getCycle(latest.id),
+          listPairings(latest.id),
+        ]);
+        publishedCycle.value = detail;
+        publishedPairings.value = pairings.items;
+      }
+      fixedGroupsLoaded.value = true;
+    } catch (caught) {
+      publishedCycle.value = null;
+      publishedPairings.value = [];
+      fixedGroupsError.value = isApiError(caught) ? caught.message : '固定小组加载失败，请稍后重试';
+    } finally {
+      loadingFixedGroups.value = false;
+    }
+  })().finally(() => {
+    fixedGroupsTask = null;
+  });
+  return fixedGroupsTask;
+}
+
+function onFixedSideChange(side: GroupingTeam, values: Array<string | number | boolean>): void {
+  const next = values.map((value) => Number(value));
+  const target = side === 'A' ? fixedSideA : fixedSideB;
+  if (next.length > 2) {
+    ElMessage.warning('每队最多选择 2 个固定组');
+    target.value = next.slice(0, 2);
+    return;
+  }
+  target.value = next;
+}
+
+/** 读取已落库的侧别固定组，回填选组与组对提示（策略 2 才返回）。 */
+function syncFixedSelection(view: GroupingAdmin | null): void {
+  const fixed = view?.fixedGroups;
+  if (!fixed) {
+    return;
+  }
+  fixedSideA.value = fixed.A.map((group) => group.id);
+  fixedSideB.value = fixed.B.map((group) => group.id);
+}
+
+watch(selectedStrategy, (value) => {
+  if (value === 2 && selectedMatchId.value !== null) {
+    void loadFixedGroups();
+  }
+});
 
 function onMatchChange(match: MatchSummary | null): void {
   error.value = '';
@@ -266,6 +427,7 @@ async function loadGrouping(matchId: number): Promise<void> {
     if (matchId === selectedMatchId.value) {
       grouping.value = result;
       selectedStrategy.value = normalizeStrategy(result.strategy);
+      syncFixedSelection(result);
     }
   } catch (caught) {
     if (matchId === selectedMatchId.value) {
@@ -320,17 +482,36 @@ async function confirmOverwrite(): Promise<boolean> {
   }
 }
 
+/** 策略 2 生成前置：加载已公示周期并校验选组；其他策略返回 null。 */
+async function fixedSelectionPrecondition(): Promise<string | null> {
+  if (selectedStrategy.value !== 2) {
+    return null;
+  }
+  await loadFixedGroups();
+  return publishedCycle.value
+    ? fixedGroupSelectionError(fixedSelection.value, publishedGroups.value)
+    : fixedGroupsError.value || '当前季度固定小组尚未公示，无法使用按固定小组策略。';
+}
+
 async function generate(confirm = false): Promise<void> {
   const matchId = selectedMatchId.value;
   if (matchId === null || generating.value || !canGenerate.value) {
     return;
   }
-  generating.value = true;
   actionError.value = '';
+  const selectionError = await fixedSelectionPrecondition();
+  if (selectionError) {
+    actionError.value = selectionError;
+    return;
+  }
+  generating.value = true;
   try {
     const body: GroupingGenerateRequest = {
       strategy: selectedStrategy.value,
       ...(confirm ? { confirm: true } : {}),
+      ...(selectedStrategy.value === 2
+        ? { fixedGroups: { A: [...fixedSideA.value], B: [...fixedSideB.value] } }
+        : {}),
     };
     const response = await api.post<GroupingResponse>(
       `/matches/${matchId}/grouping/generate`,
@@ -340,6 +521,7 @@ async function generate(confirm = false): Promise<void> {
     if (matchId === selectedMatchId.value) {
       grouping.value = response.grouping;
       selectedStrategy.value = normalizeStrategy(response.grouping.strategy);
+      syncFixedSelection(response.grouping);
       ElMessage.success(confirm ? '分组已重新生成' : '分组已生成');
     }
   } catch (caught) {
@@ -367,6 +549,12 @@ async function generate(confirm = false): Promise<void> {
 }
 
 async function startGenerate(): Promise<void> {
+  // 先校验选组，避免选组不合法时仍弹出覆盖确认。
+  const selectionError = await fixedSelectionPrecondition();
+  if (selectionError) {
+    actionError.value = selectionError;
+    return;
+  }
   if (hasGrouping.value && !(await confirmOverwrite())) {
     return;
   }
@@ -745,6 +933,76 @@ function retryGrouping(): void {
           </div>
         </section>
 
+        <section v-if="selectedStrategy === 2" class="card fixed-group-panel">
+          <div class="fixed-group-panel__head">
+            <h3>按固定小组</h3>
+            <span v-if="publishedCycle" class="muted small">
+              {{ publishedCycle.quarter }} · 公示
+              {{ formatDateTime(publishedCycle.publishedAt) }}
+            </span>
+          </div>
+          <p class="muted small">
+            为 A/B 各选 2 个固定组（共 4
+            个互不重叠）；固定组成员缺席时从机动池按位置自动补位，生成后仍可拖拽调整。
+          </p>
+
+          <p v-if="loadingFixedGroups" class="muted">固定小组加载中…</p>
+          <el-alert
+            v-else-if="fixedGroupsError"
+            type="error"
+            :closable="false"
+            show-icon
+            :title="fixedGroupsError"
+          >
+            <el-button size="small" @click="loadFixedGroups(true)">重试</el-button>
+          </el-alert>
+          <el-alert
+            v-else-if="!publishedCycle"
+            type="warning"
+            :closable="false"
+            show-icon
+            title="当前季度固定小组尚未公示，无法使用按固定小组策略。"
+          />
+
+          <template v-else>
+            <div class="fixed-side-grid">
+              <div v-for="side in groupingTeams" :key="side" class="fixed-side">
+                <h4>{{ side }} 队 · {{ groupingTeamName(selectedMatch, side) }}</h4>
+                <el-checkbox-group
+                  :model-value="side === 'A' ? fixedSideA : fixedSideB"
+                  :disabled="!canGenerate"
+                  @change="
+                    (values: Array<string | number | boolean>) => onFixedSideChange(side, values)
+                  "
+                >
+                  <el-checkbox
+                    v-for="group in publishedGroups"
+                    :key="group.id"
+                    :value="group.id"
+                    :disabled="(side === 'A' ? fixedSideB : fixedSideA).includes(group.id)"
+                    class="fixed-group-option"
+                  >
+                    <strong>{{ group.name }}</strong>
+                    <span class="muted small">
+                      {{ group.members.map((member) => member.name).join('、') }}
+                    </span>
+                  </el-checkbox>
+                </el-checkbox-group>
+              </div>
+            </div>
+            <p v-if="fixedSideTextsDraft.length" class="muted small">
+              {{ fixedSideTextsDraft.join('；') }} · 组对历史：
+              {{ fixedDraftPairingText || '待选满 4 组' }}
+            </p>
+            <p
+              v-if="fixedSelectionError"
+              :class="fixedSelectionTouched ? 'fixed-selection-error' : 'muted small'"
+            >
+              {{ fixedSelectionError }}
+            </p>
+          </template>
+        </section>
+
         <el-alert
           v-if="generateDisabledReason"
           class="notice"
@@ -805,6 +1063,21 @@ function retryGrouping(): void {
           show-icon
           :title="warning"
         />
+
+        <section v-if="fixedSideTexts.length" class="card fixed-result">
+          <div class="fixed-group-panel__head">
+            <h3>侧别固定组</h3>
+            <span v-if="fixedPairingText" class="muted small">
+              组对历史：{{ fixedPairingText }}
+            </span>
+          </div>
+          <p v-for="text in fixedSideTexts" :key="text">{{ text }}</p>
+          <div v-if="fixedFillTexts.length" class="fixed-fill-list">
+            <span class="muted small">自动补位（机动池）：</span>
+            <span v-for="fill in fixedFillTexts" :key="fill" class="fixed-fill">{{ fill }}</span>
+          </div>
+          <p v-else class="muted small">无自动补位（所选固定组成员均在场）。</p>
+        </section>
 
         <div v-loading="loadingGrouping" class="page-body">
           <el-alert
@@ -989,7 +1262,7 @@ function retryGrouping(): void {
       class="grouping-rules"
     >
       <p class="muted small rules-note">
-        分数口径为球员星级快照，不使用出场率、进球、助攻或权重配置。两种策略共用四阶段流程，差异在「有效位置」的取法与目标优先级；策略随分组落库，调整保持当前策略，切换策略须重新生成。
+        分数口径为球员星级快照，不使用出场率、进球、助攻或权重配置。星级均衡与位置均衡共用四阶段流程，差异在「有效位置」的取法与目标优先级；按固定小组沿已公示固定组选组并从机动池补位。策略随分组落库，调整保持当前策略，切换策略须重新生成。
       </p>
       <article
         v-for="rule in GROUPING_STRATEGY_RULES"
@@ -1061,6 +1334,69 @@ function retryGrouping(): void {
 .notice,
 .warning-line {
   margin-bottom: 4px;
+}
+
+.fixed-group-panel,
+.fixed-result {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.fixed-group-panel__head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.fixed-group-panel > p,
+.fixed-result > p {
+  margin: 0;
+}
+
+.fixed-side-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.fixed-side h4 {
+  margin: 0 0 8px;
+  font-size: 13px;
+}
+
+.fixed-group-option {
+  display: flex;
+  align-items: flex-start;
+  width: 100%;
+  height: auto;
+  margin-right: 0;
+}
+
+.fixed-group-option :deep(.el-checkbox__label) {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  white-space: normal;
+}
+
+.fixed-selection-error {
+  color: var(--el-color-danger);
+  font-size: 12px;
+}
+
+.fixed-fill-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  align-items: baseline;
+}
+
+.fixed-fill {
+  color: var(--yh-muted);
+  font-size: 12px;
 }
 
 .summary-grid {

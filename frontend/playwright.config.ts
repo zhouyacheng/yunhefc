@@ -26,8 +26,13 @@ export default defineConfig({
     },
     {
       name: 'admin',
-      // admin-vote 为票 04 B14 冒烟；显式两式避免误匹配 web-admin-handoff.spec.ts。
-      testMatch: [/admin\.spec\.ts/, /admin-vote\.spec\.ts/, /admin-sponsor\.spec\.ts/],
+      // admin-vote 为票 04 B14 冒烟；admin-fixedgroup 为 P-191 B16/B06 冒烟；显式列举避免误匹配 web-admin-handoff.spec.ts。
+      testMatch: [
+        /admin\.spec\.ts/,
+        /admin-vote\.spec\.ts/,
+        /admin-sponsor\.spec\.ts/,
+        /admin-fixedgroup\.spec\.ts/,
+      ],
       use: { ...devices['Desktop Chrome'], baseURL: 'http://localhost:5274' },
     },
   ],

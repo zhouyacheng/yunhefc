@@ -8,6 +8,7 @@ import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 
+import java.util.Collection;
 import java.util.List;
 
 /**
@@ -23,6 +24,20 @@ public interface FixedGroupMapper extends BaseMapper<FixedGroup> {
             ORDER BY group_no
             """)
     List<FixedGroup> selectByCycleId(@Param("cycleId") Long cycleId);
+
+    @Select("""
+            <script>
+            SELECT id, team_id, cycle_id, group_no, name, created_at, updated_at, is_deleted
+            FROM fixed_group
+            WHERE team_id = #{teamId} AND is_deleted = 0 AND id IN
+            <foreach collection="ids" item="id" open="(" separator="," close=")">
+                #{id}
+            </foreach>
+            ORDER BY group_no
+            </script>
+            """)
+    List<FixedGroup> selectRowsByIds(@Param("teamId") Long teamId,
+                                     @Param("ids") Collection<Long> ids);
 
     @Insert("""
             <script>

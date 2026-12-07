@@ -49,6 +49,18 @@ public interface FixedGroupCycleMapper extends BaseMapper<FixedGroupCycle> {
             """)
     FixedGroupCycle selectByIdAndTeam(@Param("id") Long id, @Param("teamId") Long teamId);
 
+    /** C 端「当前」公示：按季度倒序取最新一条已公示周期。 */
+    @Select("""
+            SELECT id, team_id, quarter, stats_window_start, stats_window_end, status, seed,
+                   roster_fingerprint, generated_by, generated_at, published_by, published_at,
+                   created_at, updated_at, is_deleted
+            FROM fixed_group_cycle
+            WHERE team_id = #{teamId} AND status = 1 AND is_deleted = 0
+            ORDER BY quarter DESC, id DESC
+            LIMIT 1
+            """)
+    FixedGroupCycle selectLatestPublished(@Param("teamId") Long teamId);
+
     /** 覆盖草稿：窗口、种子、指纹与生成人整体重写，公示字段保持为空。 */
     @Update("""
             UPDATE fixed_group_cycle

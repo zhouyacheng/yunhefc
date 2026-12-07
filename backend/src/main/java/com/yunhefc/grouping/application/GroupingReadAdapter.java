@@ -39,6 +39,16 @@ public class GroupingReadAdapter implements GroupingReadPort {
     }
 
     @Override
+    public Map<Long, Long> findMatchIdsByGroupingIds(Collection<Long> groupingIds) {
+        if (groupingIds == null || groupingIds.isEmpty()) {
+            return Map.of();
+        }
+        return groupingMapper.selectRowsByIds(groupingIds).stream()
+                .filter(grouping -> grouping.getIsDeleted() == null || grouping.getIsDeleted() == 0)
+                .collect(Collectors.toMap(MatchGrouping::getId, MatchGrouping::getMatchId));
+    }
+
+    @Override
     public Map<Long, SavedGroupingSnapshot> findSavedByMatchIds(Collection<Long> matchIds) {
         if (matchIds == null || matchIds.isEmpty()) {
             return Map.of();

@@ -32,7 +32,7 @@
       <ul class="muted small" style="margin:6px 0 10px;padding-left:18px">${points.map((point) => `<li>${point}</li>`).join('')}</ul>
       <ol class="small" style="margin:0;padding-left:18px;line-height:1.7">${steps.map(([title, detail]) => `<li><strong>${title}</strong><br><span class="muted">${detail}</span></li>`).join('')}</ol>
     </section>`;
-    return `<p class="muted small">分数口径为球员星级快照，不使用出场率、进球、助攻或权重配置。各策略目标不同；策略随分组落库，调整保持当前策略，切换策略须重新生成。</p>
+    return `<p class="muted small">分数口径为球员星级快照，不使用出场率、进球、助攻或权重配置。星级均衡与位置均衡共用四阶段流程，差异在「有效位置」的取法与目标优先级；按固定小组沿已公示固定组选组并从机动池补位。策略随分组落库，调整保持当前策略，切换策略须重新生成。</p>
       ${card(0, '以球员星级为主要依据，让两队整体实力尽量接近。', [
         '有效位置直接取第一位置，不按第二/第三位置补位。',
         '位置内排序使用「星级 + 小幅随机噪声」，星级差明显大于噪声时星级起决定作用，近似同分的球员顺序随机。',
@@ -2577,10 +2577,11 @@
     }
 
     function fixedMemberRole(member) {
-      return [member.positionLabel || Y.positionLabel(member.position), member.secondaryPosition, member.thirdPosition]
-        .filter(Boolean)
-        .map((item, index) => (index === 0 ? item : Y.positionLabel(item)))
-        .join('/');
+      return [
+        member.positionLabel || Y.positionLabel(member.position),
+        member.secondaryPosition ? Y.positionLabel(member.secondaryPosition) : '',
+        member.thirdPosition ? Y.positionLabel(member.thirdPosition) : ''
+      ].filter(Boolean).join('/');
     }
 
     function fixedMemberStats(member) {
@@ -2630,18 +2631,46 @@
       const cycles = Y.state.fixedGroupCycles || [];
       let selectedId = cycles[0] ? cycles[0].id : null;
       let selectedPlayerId = null;
+      let statusFilter = '';
+      let quarterFilter = '';
+      let page = 1;
+      const pageSize = 10;
 
       function selected() {
         return cycles.find((item) => Number(item.id) === Number(selectedId)) || cycles[0] || null;
       }
 
+      function filteredCycles() {
+        const quarter = quarterFilter.trim().toUpperCase();
+        return cycles
+          .filter((item) => !statusFilter || Number(item.status) === Number(statusFilter))
+          .filter((item) => !quarter || String(item.quarter).toUpperCase() === quarter)
+          .sort((a, b) => String(b.quarter).localeCompare(String(a.quarter)));
+      }
+
       function draw() {
         const cycle = selected();
-        const list = cycles.slice().sort((a, b) => String(b.quarter).localeCompare(String(a.quarter)));
+        const filtered = filteredCycles();
+        const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+        page = Math.min(page, totalPages);
+        const list = filtered.slice((page - 1) * pageSize, page * pageSize);
         host.innerHTML = `
           <div class="admin-page-head">
             <div><h2>季度固定小组</h2><p class="muted">分区 \`fixedgroups\`，准入 \`fixedgroup:manage:any\`；每季度重新分组，公示即锁定（P-191）。</p></div>
             <button class="btn btn-primary btn-sm" data-fg-generate>生成下一季度草稿</button>
+          </div>
+          <div class="toolbar" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px">
+            <select class="input input-sm" data-fg-filter-status>
+              <option value="">全部状态</option>
+              <option value="0" ${statusFilter === '0' ? 'selected' : ''}>草稿</option>
+              <option value="1" ${statusFilter === '1' ? 'selected' : ''}>已公示</option>
+            </select>
+            <input class="input input-sm" data-fg-filter-quarter placeholder="季度筛选，如 2027Q1" value="${esc(quarterFilter)}">
+            <button class="btn btn-ghost btn-sm" data-fg-filter-apply>查询</button>
+            <button class="btn btn-ghost btn-sm" data-fg-filter-reset>重置</button>
+            <span class="muted small">共 ${filtered.length} 条 · 第 ${page}/${totalPages} 页</span>
+            <button class="btn btn-ghost btn-sm" data-fg-page="prev" ${page <= 1 ? 'disabled' : ''}>上一页</button>
+            <button class="btn btn-ghost btn-sm" data-fg-page="next" ${page >= totalPages ? 'disabled' : ''}>下一页</button>
           </div>
           ${list.length ? `<table class="table">
             <thead><tr><th>季度</th><th>状态</th><th>统计窗口</th><th>生成时间</th><th>公示时间</th><th>操作</th></tr></thead>
@@ -2653,7 +2682,7 @@
               <td class="muted small">${esc(item.publishedAt || '—')}</td>
               <td><button class="btn btn-ghost btn-sm" data-fg-view="${item.id}">${Number(item.status) === 0 ? '编辑草稿' : '查看'}</button></td>
             </tr>`).join('')}</tbody>
-          </table>` : '<div class="empty-state card"><p>暂无季度分组，点击右上角生成草稿。</p></div>'}
+          </table>` : `<div class="empty-state card"><p>${cycles.length ? '当前筛选下暂无周期' : '暂无季度分组，点击右上角生成草稿。'}</p></div>`}
           ${cycle ? cycleDetail(cycle) : ''}
         `;
         bind();
@@ -2669,7 +2698,7 @@
         const snapshot = [...groups.flatMap((group) => group.members.map((member) => ({ ...member, groupLabel: group.name })))]
           .concat(pool.map((member) => ({ ...member, groupLabel: '机动池' })))
           .sort((a, b) => a.rankNo - b.rankNo || a.playerId - b.playerId);
-        const pairings = cycle.pairings || [];
+        const pairings = (Y.state.fixedGroupPairings || []).filter((item) => Number(item.cycleId) === Number(cycle.id));
         return `<section style="margin-top:16px">
           <div class="section-head">
             <div><h2>${esc(cycle.quarter)} · ${fixedGroupStatusLabel(cycle.status)}</h2>
@@ -2713,6 +2742,34 @@
       }
 
       function bind() {
+        const statusSelect = $('[data-fg-filter-status]', host);
+        if (statusSelect) statusSelect.addEventListener('change', (event) => {
+          statusFilter = event.target.value;
+          page = 1;
+          draw();
+        });
+        const quarterInput = $('[data-fg-filter-quarter]', host);
+        const applyFilter = () => {
+          quarterFilter = quarterInput ? quarterInput.value : '';
+          page = 1;
+          draw();
+        };
+        const applyButton = $('[data-fg-filter-apply]', host);
+        if (applyButton) applyButton.addEventListener('click', applyFilter);
+        if (quarterInput) quarterInput.addEventListener('keydown', (event) => {
+          if (event.key === 'Enter') applyFilter();
+        });
+        const resetButton = $('[data-fg-filter-reset]', host);
+        if (resetButton) resetButton.addEventListener('click', () => {
+          statusFilter = '';
+          quarterFilter = '';
+          page = 1;
+          draw();
+        });
+        $$('[data-fg-page]', host).forEach((button) => button.addEventListener('click', () => {
+          page += button.dataset.fgPage === 'next' ? 1 : -1;
+          draw();
+        }));
         $$('[data-fg-view]', host).forEach((button) => button.addEventListener('click', () => {
           selectedId = Number(button.dataset.fgView);
           selectedPlayerId = null;
@@ -2765,7 +2822,6 @@
           draft.generatedAt = new Date().toISOString().slice(0, 16).replace('T', ' ');
           draft.publishedAt = null;
           draft.warnings = [];
-          draft.pairings = [];
           cycles.push(draft);
           selectedId = draft.id;
           Y.save();

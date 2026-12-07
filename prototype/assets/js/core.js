@@ -24,7 +24,8 @@
       invites: clone(DATA.invites || []),
       customFormations: clone(DATA.customFormations || []),
       sponsors: clone(DATA.sponsors || []),
-      fixedGroupCycles: clone(DATA.fixedGroupCycles || [])
+      fixedGroupCycles: clone(DATA.fixedGroupCycles || []),
+      fixedGroupPairings: clone(DATA.fixedGroupPairings || [])
     };
   }
 
@@ -78,7 +79,7 @@
     let changed = false;
     const mark = () => { changed = true; };
     const defaults = defaultState();
-    ['players', 'matches', 'roles', 'permissions', 'notifications', 'audit', 'invites', 'sponsors', 'fixedGroupCycles'].forEach((key) => {
+    ['players', 'matches', 'roles', 'permissions', 'notifications', 'audit', 'invites', 'sponsors', 'fixedGroupCycles', 'fixedGroupPairings'].forEach((key) => {
       if (!Array.isArray(loaded[key])) {
         loaded[key] = defaults[key];
         mark();

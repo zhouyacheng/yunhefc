@@ -100,8 +100,14 @@ test('B 端：B16 生成草稿 → 公示 → 等额互换与错误分支', asyn
   await expect(swap.getByText('请选择换出与换入的固定组及球员')).toBeVisible();
 
   // 默认换出/换入为两个不同固定组；各选第一名球员完成互换。
-  await chooseElOption(swap.locator('.el-select').nth(1), page);
-  await chooseElOption(swap.locator('.el-select').nth(3), page);
+  await chooseElOption(
+    swap.getByRole('group', { name: '换出' }).locator('.el-select').nth(1),
+    page,
+  );
+  await chooseElOption(
+    swap.getByRole('group', { name: '换入' }).locator('.el-select').nth(1),
+    page,
+  );
   await swap.getByRole('button', { name: '确认互换' }).click();
   await expect(page.getByText('已互换并留痕')).toBeVisible();
   await expect(swap).toBeHidden();
@@ -335,6 +341,92 @@ test('B 端：B06 策略 2 选组 → 生成 → 补位展示', async ({ page })
   await expect(result).toContainText('B = 二组 + 六组');
   await expect(result).toContainText('组对历史：已搭配 1 次');
   await expect(result).toContainText('A：补位球员（前锋 · 位置补位）');
+
+  expect(errors).toEqual([]);
+});
+
+test('B 端：B16 公示前置校验列出三级位置未齐球员', async ({ page }) => {
+  const errors = collectConsoleErrors(page);
+  const draft = {
+    ...FIXED_GROUP_DETAIL,
+    id: 502,
+    quarter: '2028Q1',
+    status: 0,
+    statusLabel: 'DRAFT',
+    publishedAt: null,
+    groups: FIXED_GROUP_DETAIL.groups.slice(0, 2).map((group, index) =>
+      index === 0
+        ? {
+            ...group,
+            members: group.members.map((member, memberIndex) =>
+              memberIndex === 0 ? { ...member, thirdPosition: null } : member,
+            ),
+          }
+        : group,
+    ),
+  };
+  await page.route(
+    (url) => url.pathname === '/api/v1/b/fixed-groups/cycles',
+    (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          code: 0,
+          message: 'ok',
+          data: {
+            items: [
+              {
+                id: 502,
+                quarter: '2028Q1',
+                status: 0,
+                statusLabel: 'DRAFT',
+                statsWindow: { start: '2026-10-01', end: '2026-12-15' },
+                publishedAt: null,
+                generatedAt: '2026-12-15T00:00:00+08:00',
+              },
+            ],
+            page: 1,
+            pageSize: 10,
+            total: 1,
+          },
+        }),
+      }),
+  );
+  await page.route(
+    (url) => url.pathname === '/api/v1/b/fixed-groups/cycles/502',
+    (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ code: 0, message: 'ok', data: draft }),
+      }),
+  );
+  await page.route(
+    (url) => url.pathname === '/api/v1/b/fixed-groups/cycles/502/pairings',
+    (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ code: 0, message: 'ok', data: { items: [] } }),
+      }),
+  );
+
+  await loginAdmin(page);
+  await openFixedGroups(page);
+  await page
+    .locator('.el-table__row')
+    .filter({ hasText: '2028Q1' })
+    .getByRole('button', { name: '编辑草稿' })
+    .click();
+  const drawer = page.locator('.el-drawer');
+  await expect(drawer.getByRole('heading', { name: '2028Q1 · 草稿' })).toBeVisible();
+  await drawer.getByRole('button', { name: '公示' }).click();
+
+  const alert = page.locator('.el-message-box').filter({ hasText: '无法公示' });
+  await expect(alert).toBeVisible();
+  await expect(alert).toContainText('固定成员1（20号）');
+  await alert.getByRole('button', { name: '知道了' }).click();
 
   expect(errors).toEqual([]);
 });

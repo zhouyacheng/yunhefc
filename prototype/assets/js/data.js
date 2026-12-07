@@ -658,13 +658,11 @@
   // 演示周期快照补齐三级位置，便于演示公示；真实数据以球员资料为准（P-186）。
   function completedPositions(position, secondary, third) {
     const order = ['GOALKEEPER', 'DEFENDER', 'MIDFIELDER', 'FORWARD'];
-    const distinct = position && secondary && third &&
-      new Set([position, secondary, third]).size === 3;
-    if (distinct) return [secondary, third];
     const second = secondary && secondary !== position
-      ? secondary : order.filter((code) => code !== position)[0];
-    const thirdCode = order.filter((code) => code !== position && code !== second)[0];
-    return [second, third === thirdCode ? third : thirdCode];
+      ? secondary : order.find((code) => code !== position);
+    const validThird = third && third !== position && third !== second
+      ? third : order.find((code) => code !== position && code !== second);
+    return [second, validThird];
   }
   const fixedPositionLabels = {
     GOALKEEPER: '门将', DEFENDER: '后卫', MIDFIELDER: '中场', FORWARD: '前锋'
@@ -695,7 +693,7 @@
     id: 1,
     quarter: '2027Q1',
     status: 1,
-    statusLabel: '已公示',
+    statusLabel: 'PUBLISHED',
     statsWindow: { start: '2026-10-01', end: '2026-12-15' },
     generatedAt: '2026-12-15 00:00',
     publishedAt: '2026-12-15 09:30',
@@ -711,19 +709,20 @@
         .filter(Boolean)
         .map(fixedMemberView)
     })),
-    pool: fixedRanked.slice(fixedN).map(fixedMemberView),
-    // FGR-08 组对历史演示：本季度比赛已用固定组搭配。
-    pairings: [
-      { matchId: 'm1', matchTitle: '联赛第 12 轮', startAt: '2026-11-08 20:00', sideA: [1, 5], sideB: [2, 6] },
-      { matchId: 'm2', matchTitle: '训练赛', startAt: '2026-11-22 19:30', sideA: [1, 2], sideB: [3, 4] }
-    ]
+    pool: fixedRanked.slice(fixedN).map(fixedMemberView)
   }];
+  // FGR-08 组对历史演示（独立于 FGR-01/03 周期对象）。
+  const fixedGroupPairings = [
+    { cycleId: 1, matchId: 101, matchTitle: '联赛第 12 轮', startAt: '2026-11-08 20:00', sideA: [1, 5], sideB: [2, 6] },
+    { cycleId: 1, matchId: 102, matchTitle: '训练赛', startAt: '2026-11-22 19:30', sideA: [1, 2], sideB: [3, 4] }
+  ];
 
   window.YHFC_DATA = {
     players,
     matches,
     teamSeasons,
     fixedGroupCycles,
+    fixedGroupPairings,
     teamSeasonStats,
     formations,
     permissions,

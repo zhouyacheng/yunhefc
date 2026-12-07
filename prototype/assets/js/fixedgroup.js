@@ -41,7 +41,7 @@
         <div>
           <h2>季度固定小组 · ${esc(cycle.quarter)}</h2>
           <p class="muted">统计窗口 ${esc(cycle.statsWindow.start)} 至 ${esc(cycle.statsWindow.end)} · 公示于 ${esc(cycle.publishedAt)}</p>
-          <p class="muted small">统计为公示时快照，不随球员后续资料变化</p>
+          <p class="muted small">统计为生成时快照，不随球员后续资料变化</p>
         </div>
       </header>
       <div class="card" style="padding:12px 16px;margin-bottom:16px">

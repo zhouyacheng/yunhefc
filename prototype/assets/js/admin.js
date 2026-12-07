@@ -87,6 +87,7 @@
       ['sponsors', '🤝', '赞助管理'],
       ['lineup', '🧩', '阵容'],
       ['grouping', '⚖️', '队内分组'],
+      ['fixedgroups', '🗂️', '季度固定小组'],
       ['players', '👥', '球员'],
       ['roles', '🔐', '角色权限'],
       ['invites', '✉️', '邀请管理'],
@@ -96,7 +97,7 @@
     // 02 §2.4：侧栏按运营 / 战术 / 球队 / 系统分组。
     const navGroups = [
       ['运营', ['matches', 'registrations', 'events', 'votes', 'sponsors']],
-      ['战术', ['lineup', 'grouping']],
+      ['战术', ['lineup', 'grouping', 'fixedgroups']],
       ['球队', ['players', 'roles']],
       ['系统', ['invites', 'settings', 'audit']]
     ];
@@ -165,6 +166,7 @@
         if (section === 'sponsors') renderSponsors(host);
         if (section === 'lineup') renderLineup(host);
         if (section === 'grouping') renderGrouping(host);
+        if (section === 'fixedgroups') renderFixedGroups(host);
         if (section === 'players') renderPlayers(host);
         if (section === 'roles') renderRoles(host);
         if (section === 'invites') renderInvites(host);
@@ -1277,6 +1279,15 @@
         groupingMatchId = match.id;
       }
       const grouping = match.grouping;
+      const currentStrategy = Y.normalizeGroupingStrategy(grouping ? grouping.strategy : groupingStrategyCode);
+      const fixedCycle = (Y.state.fixedGroupCycles || []).find((item) => item.status === 'PUBLISHED');
+      const fixedGroups = fixedCycle ? fixedCycle.groups || [] : [];
+      const defaultFixedGroupNos = { A: [1, 5], B: [2, 6] }; // 1-based 组号
+      const fixedGroupOptions = (side, index) => {
+        const selected = defaultFixedGroupNos[side][index - 1];
+        return fixedGroups.map((group) => `<option value="${group.groupNo}" ${Number(group.groupNo) === selected ? 'selected' : ''}>${esc(group.name)}</option>`).join('')
+          || '<option value="">未公示</option>';
+      };
       const locked = match.status === 'LOCKED';
       const canGenerate = Y.hasPermission('grouping:generate:any');
       const summary = grouping ? Y.groupingSummary(match, grouping) : null;
@@ -1304,14 +1315,23 @@
         <div class="table-actions">
           <select class="input input-sm" data-group-match>${candidates.map((item) => `<option value="${item.id}" ${item.id === match.id ? 'selected' : ''}>第${item.seasonMatchNo}场（累计${item.totalMatchNo}场） · ${esc(item.title)} · ${Y.formatDate(item.start)}</option>`).join('')}</select>
           <button class="btn btn-ghost btn-sm" data-action="grouping-rules">规则说明</button>
-          ${canGenerate ? `<select class="input input-sm" data-group-strategy title="分组策略">${[0, 1].map((code) => `<option value="${code}" ${(grouping ? (Number(grouping.strategy) === 1 ? 1 : 0) : groupingStrategyCode) === code ? 'selected' : ''}>${Y.groupingStrategyLabel(code)}${code === 0 ? '（默认）' : ''}</option>`).join('')}</select>` : ''}
+          ${canGenerate ? `<select class="input input-sm" data-group-strategy title="分组策略">${[0, 1, 2].map((code) => `<option value="${code}" ${(grouping ? Number(grouping.strategy) : groupingStrategyCode) === code ? 'selected' : ''}>${Y.groupingStrategyLabel(code)}${code === 0 ? '（默认）' : ''}</option>`).join('')}</select>` : ''}
           ${canGenerate ? `<button class="btn btn-primary btn-sm" data-action="generate-grouping"${locked ? '' : ' disabled title="仅锁定状态可生成/重新分组"'}>${grouping ? '重新分组' : '生成分组'}</button>${grouping ? `<button class="btn btn-ghost btn-sm" data-action="clear-grouping"${locked ? '' : ' disabled title="仅锁定状态可清除分组"'}>清除分组</button>` : ''}` : '<span class="muted small">只读</span>'}
         </div>
       </div>
+      ${canGenerate ? `<div class="card" data-fg-selector style="margin-top:12px;display:${currentStrategy === 2 ? 'block' : 'none'};padding:10px 12px">
+        <div class="muted small" style="margin-bottom:8px">按固定小组：每队选择 2 个固定组（当前季度已公示；缺席从机动池自动补位）</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          ${['A', 'B'].map((side) => `<div style="display:flex;gap:6px;align-items:center">${side} 队
+            ${[1, 2].map((index) => `<select class="input input-sm" data-fg-${side.toLowerCase()}${index}>${fixedGroupOptions(side, index)}</select>`).join('')}
+          </div>`).join('')}
+        </div>
+      </div>` : ''}
       ${locked ? '' : '<div class="banner banner-warn">只有锁定状态才能进行分组；如需清除或重新分组，请先把比赛状态重置为“锁定”。</div>'}
       ${rosterDiff.changed ? `<div class="banner banner-warn">名单已变化，建议重新生成。新增：${rosterDiff.addedIds.map(nameOf).join('、') || '无'}；移除：${rosterDiff.removedIds.map(nameOf).join('、') || '无'}。</div>` : ''}
       ${warnings.length ? `<div class="banner banner-warn">${warnings.map(esc).join('；')}</div>` : ''}
-      <p class="muted small">参与分组 ${eligibleCount} 人 · 策略：${Y.groupingStrategyLabel(grouping ? grouping.strategy : groupingStrategyCode)}${summary ? ` · 总分差 ${summary.diff.toFixed(2)}` : ''}</p>
+      <p class="muted small">参与分组 ${eligibleCount} 人 · 策略：${Y.groupingStrategyLabel(currentStrategy)}${summary ? ` · 总分差 ${summary.diff.toFixed(2)}` : ''}${grouping && currentStrategy === 2 && grouping.fixedGroups ? ` · ${Y.groupingTeamName(match, 'A')}=${grouping.fixedGroups.A.map((group) => group.name).join('+')} / ${Y.groupingTeamName(match, 'B')}=${grouping.fixedGroups.B.map((group) => group.name).join('+')}` : ''}</p>
+      ${grouping && grouping.fills && grouping.fills.length ? `<div class="banner">自动补位：${grouping.fills.map((fill) => `${esc(fill.name)}（${esc(fill.positionLabel)}）`).join('、')}</div>` : ''}
       ${grouping
         ? `<div class="group-admin-grid">${['A', 'B'].map((team) => groupAdminColumn(match, team, summary, grouping)).join('')}</div>
            <div class="card" style="margin-top:14px"><div class="between"><span class="muted small">保存后不随报名变化自动重算；名单变化时提示重新生成。</span>${canGenerate ? `<button class="btn btn-primary btn-sm" data-action="save-grouping"${locked ? '' : ' disabled'}>保存分组</button>` : '<span class="muted small">只读</span>'}</div></div>`
@@ -1331,13 +1351,15 @@
         groupingMatchId = event.target.value;
         const nextMatch = Y.matchById(groupingMatchId);
         groupingStrategyCode = nextMatch && nextMatch.grouping
-          ? (Number(nextMatch.grouping.strategy) === 1 ? 1 : 0) : 0;
+          ? Y.normalizeGroupingStrategy(nextMatch.grouping.strategy) : 0;
         render();
       });
       const strategySelect = $('[data-group-strategy]', host);
       if (strategySelect) {
         strategySelect.addEventListener('change', (event) => {
-          groupingStrategyCode = Number(event.target.value) === 1 ? 1 : 0;
+          groupingStrategyCode = Y.normalizeGroupingStrategy(event.target.value);
+          const selector = $('[data-fg-selector]', host);
+          if (selector) selector.style.display = groupingStrategyCode === 2 ? 'block' : 'none';
         });
       }
       const generate = $('[data-action="generate-grouping"]', host);
@@ -1348,8 +1370,14 @@
             return;
           }
           if (match.grouping && !window.confirm('重新生成会覆盖当前分组，继续？')) return;
-          const strategyCode = Number($('[data-group-strategy]', host)?.value) === 1 ? 1 : 0;
-          const result = Y.buildGrouping(match, strategyCode);
+          const strategyCode = Y.normalizeGroupingStrategy($('[data-group-strategy]', host)?.value);
+          const result = strategyCode === 2
+            ? Y.buildFixedGrouping(
+              match,
+              [Number($('[data-fg-a1]', host)?.value), Number($('[data-fg-a2]', host)?.value)],
+              [Number($('[data-fg-b1]', host)?.value), Number($('[data-fg-b2]', host)?.value)]
+            )
+            : Y.buildGrouping(match, strategyCode);
           if (!result.ok) {
             Y.toast(result.message);
             return;
@@ -2504,6 +2532,167 @@
           Y.save();
           Y.closeModal();
           Y.toast(editing ? '已保存' : '已新增');
+          draw();
+        });
+      }
+
+      draw();
+    }
+
+    /* ---------------- Quarterly fixed groups (B16) ---------------- */
+    function fixedGroupStatusLabel(status) {
+      return status === 'PUBLISHED' ? '已公示' : '草稿';
+    }
+
+    function nextQuarter(quarter) {
+      const match = /^(\d{4})Q([1-4])$/.exec(String(quarter || ''));
+      if (!match) return '';
+      const year = Number(match[1]);
+      const index = Number(match[2]);
+      return index === 4 ? `${year + 1}Q1` : `${year}Q${index + 1}`;
+    }
+
+    function renderFixedGroups(host) {
+      const cycles = Y.state.fixedGroupCycles || [];
+      let selectedId = cycles[0] ? cycles[0].id : null;
+
+      function selected() {
+        return cycles.find((item) => Number(item.id) === Number(selectedId)) || cycles[0] || null;
+      }
+
+      function draw() {
+        const cycle = selected();
+        const list = cycles.slice().sort((a, b) => String(b.quarter).localeCompare(String(a.quarter)));
+        host.innerHTML = `
+          <div class="admin-page-head">
+            <div><h2>季度固定小组</h2><p class="muted">分区 \`fixedgroups\`，准入 \`fixedgroup:manage:any\`；每季度重新分组，公示即锁定（P-191）。</p></div>
+            <button class="btn btn-primary btn-sm" data-fg-generate>生成下一季度草稿</button>
+          </div>
+          ${list.length ? `<table class="table">
+            <thead><tr><th>季度</th><th>状态</th><th>统计窗口</th><th>生成时间</th><th>公示时间</th><th>操作</th></tr></thead>
+            <tbody>${list.map((item) => `<tr>
+              <td><b>${esc(item.quarter)}</b></td>
+              <td><span class="badge ${item.status === 'PUBLISHED' ? 'badge-open' : 'badge-type'}">${fixedGroupStatusLabel(item.status)}</span></td>
+              <td class="muted small">${esc(item.statsWindow.start)} ~ ${esc(item.statsWindow.end)}</td>
+              <td class="muted small">${esc(item.generatedAt || '—')}</td>
+              <td class="muted small">${esc(item.publishedAt || '—')}</td>
+              <td><button class="btn btn-ghost btn-sm" data-fg-view="${item.id}">查看</button></td>
+            </tr>`).join('')}</tbody>
+          </table>` : '<div class="empty-state card"><p>暂无季度分组，点击右上角生成草稿。</p></div>'}
+          ${cycle ? cycleDetail(cycle) : ''}
+        `;
+        bind();
+      }
+
+      function cycleDetail(cycle) {
+        const groups = cycle.groups || [];
+        const pool = cycle.pool || [];
+        return `<section style="margin-top:16px">
+          <div class="section-head">
+            <div><h2>${esc(cycle.quarter)} · ${fixedGroupStatusLabel(cycle.status)}</h2><p class="muted">seed ${esc(cycle.seed)} · 名单指纹 ${esc(cycle.rosterFingerprint)}</p></div>
+            <div style="display:flex;gap:8px">${cycle.status === 'DRAFT'
+              ? '<button class="btn btn-primary btn-sm" data-fg-publish>公示</button><button class="btn btn-ghost btn-sm" data-fg-regenerate>重新生成</button>'
+              : '<button class="btn btn-ghost btn-sm" data-fg-swap>等额互换</button>'}</div>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px">
+            ${groups.map((group) => `<article class="card" style="padding:10px">
+              <div style="display:flex;justify-content:space-between"><b>${esc(group.name)}</b><span class="muted small">${group.members.length} 人</span></div>
+              ${group.members.map((member) => `<div class="muted small" style="display:flex;justify-content:space-between;gap:6px;padding:3px 0">${esc(member.name)} · ${esc(Y.positionLabel(member.position))}<span>#${member.rankNo} · ${Math.round(member.attendanceRate * 100)}% ★${Number(member.star).toFixed(2)} · ${member.winRate == null ? '胜—' : `胜${Math.round(member.winRate * 100)}%`} · 进${member.goals}助${member.assists}</span></div>`).join('')}
+            </article>`).join('')}
+          </div>
+          <p class="muted small" style="margin-top:10px">机动池 ${pool.length} 人：${pool.map((member) => esc(member.name)).join('、') || '—'}</p>
+          <p class="muted small">组对历史（演示）：一组 + 五组、二组 + 六组、三组 + 七组；一组 + 二组标注「较少搭配」。</p>
+        </section>`;
+      }
+
+      function bind() {
+        $$('[data-fg-view]', host).forEach((button) => button.addEventListener('click', () => {
+          selectedId = Number(button.dataset.fgView);
+          draw();
+        }));
+        const generate = $('[data-fg-generate]', host);
+        if (generate) generate.addEventListener('click', () => {
+          const base = cycles.find((item) => item.status === 'PUBLISHED') || cycles[0];
+          if (!base) { Y.toast('暂无可复制的分组'); return; }
+          const targetQuarter = nextQuarter(base.quarter);
+          if (!targetQuarter) { Y.toast('季度格式无法推导下一季度'); return; }
+          if (cycles.some((item) => item.quarter === targetQuarter)) {
+            Y.toast(`${targetQuarter} 草稿已存在`);
+            return;
+          }
+          const draft = JSON.parse(JSON.stringify(base));
+          draft.id = Math.max(0, ...cycles.map((item) => Number(item.id))) + 1;
+          draft.quarter = targetQuarter;
+          draft.status = 'DRAFT';
+          draft.generatedAt = new Date().toISOString().slice(0, 16).replace('T', ' ');
+          draft.publishedAt = null;
+          cycles.push(draft);
+          selectedId = draft.id;
+          Y.save();
+          Y.toast(`已生成 ${targetQuarter} 草稿（演示）`);
+          draw();
+        });
+        const regenerate = $('[data-fg-regenerate]', host);
+        if (regenerate) regenerate.addEventListener('click', () => { Y.toast('已重新生成草稿（演示，统计快照不变）'); });
+        const publish = $('[data-fg-publish]', host);
+        if (publish) publish.addEventListener('click', () => {
+          const cycle = selected();
+          if (!cycle) return;
+          cycle.status = 'PUBLISHED';
+          cycle.publishedAt = new Date().toISOString().slice(0, 16).replace('T', ' ');
+          Y.save();
+          Y.toast('已公示并广播通知 17（演示）');
+          draw();
+        });
+        const swap = $('[data-fg-swap]', host);
+        if (swap) swap.addEventListener('click', () => openSwap(selected()));
+      }
+
+      function openSwap(cycle) {
+        if (!cycle) return;
+        const groups = cycle.groups || [];
+        const groupOptions = groups.map((group) => `<option value="${group.groupNo}">${esc(group.name)}</option>`).join('');
+        const defaultIn = groups[1] ? groups[1].groupNo : (groups[0] ? groups[0].groupNo : '');
+        const modal = Y.openModal('等额互换', `<form class="form">
+          <label>换出固定组<select class="input" data-fg-swap-out-group>${groupOptions}</select></label>
+          <label>换出球员<select class="input" data-fg-swap-out></select></label>
+          <label>换入固定组<select class="input" data-fg-swap-in-group>${groupOptions}</select></label>
+          <label>换入球员<select class="input" data-fg-swap-in></select></label>
+          <p class="muted small">仅固定组梯队内跨组互换：两个不同固定组各出一人，交换所属组；管理员代录并留痕，不发通知（演示）。</p>
+        </form>`, '<button class="btn btn-primary" id="fg-swap-ok">确认互换</button><button class="btn btn-ghost" data-close-modal>取消</button>');
+        const outGroupSelect = modal.querySelector('[data-fg-swap-out-group]');
+        const inGroupSelect = modal.querySelector('[data-fg-swap-in-group]');
+        const outSelect = modal.querySelector('[data-fg-swap-out]');
+        const inSelect = modal.querySelector('[data-fg-swap-in]');
+        function membersOf(groupNo) {
+          const group = groups.find((item) => String(item.groupNo) === String(groupNo));
+          return group ? group.members : [];
+        }
+        function fillPlayers() {
+          outSelect.innerHTML = membersOf(outGroupSelect.value).map((member) => `<option value="${member.playerId}">${esc(member.name)}</option>`).join('');
+          inSelect.innerHTML = membersOf(inGroupSelect.value).map((member) => `<option value="${member.playerId}">${esc(member.name)}</option>`).join('');
+        }
+        if (defaultIn !== '') inGroupSelect.value = String(defaultIn);
+        outGroupSelect.addEventListener('change', fillPlayers);
+        inGroupSelect.addEventListener('change', fillPlayers);
+        fillPlayers();
+        modal.querySelector('#fg-swap-ok').addEventListener('click', () => {
+          if (String(outGroupSelect.value) === String(inGroupSelect.value)) {
+            Y.toast('请选择两个不同的固定组');
+            return;
+          }
+          const outGroup = groups.find((item) => String(item.groupNo) === String(outGroupSelect.value));
+          const inGroup = groups.find((item) => String(item.groupNo) === String(inGroupSelect.value));
+          if (!outGroup || !inGroup) return;
+          const outIndex = outGroup.members.findIndex((member) => String(member.playerId) === String(outSelect.value));
+          const inIndex = inGroup.members.findIndex((member) => String(member.playerId) === String(inSelect.value));
+          if (outIndex < 0 || inIndex < 0) { Y.toast('请选择两名球员'); return; }
+          const outMember = outGroup.members[outIndex];
+          outGroup.members[outIndex] = inGroup.members[inIndex];
+          inGroup.members[inIndex] = outMember;
+          Y.save();
+          Y.closeModal();
+          Y.toast('已跨组等额互换并留痕（演示）');
           draw();
         });
       }

@@ -827,6 +827,7 @@ render();
     }
 
     function render() {
+      const canViewFixedGroups = !Y.isVisitor() && !Y.isPending() && ['PLAYER', 'ADMIN'].includes(Y.userRole());
       const groups = positionOrder.map((position) => ({
         position,
         label: Y.positionLabel(position),
@@ -842,6 +843,7 @@ render();
             <select id="team-season" aria-label="赛季">${seasonOptions().map((item) => `<option value="${item}"${item === season ? ' selected' : ''}>${item}</option>`).join('')}</select>
             <span class="badge badge-open">${season} 赛季数据 · 最多延迟 1 分钟</span>
             <a class="link team-season__leaderboard" href="leaderboard.html?season=${season}">排行榜 →</a>
+            ${canViewFixedGroups ? '<a class="link team-season__leaderboard" href="fixed-group.html">固定小组 →</a>' : ''}
           </div>
         </div>
         ${groups.length ? groups.map((group) => `<section class="team-position">

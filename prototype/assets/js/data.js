@@ -557,11 +557,13 @@
     { code: 'vote:view:any', label: '浏览投票/投票·改票·撤票', group: '投票' },
     { code: 'vote:create:any', label: '发起投票/修文字/传选项图', group: '投票' },
     { code: 'vote:manage:any', label: '管理投票（改截止/取消/删除/实名明细）', group: '投票' },
-    { code: 'sponsor:manage:any', label: '管理赞助商（创建/编辑/删除/排序/Logo）', group: '赞助' }
+    { code: 'sponsor:manage:any', label: '管理赞助商（创建/编辑/删除/排序/Logo）', group: '赞助' },
+    { code: 'fixedgroup:view:any', label: '浏览季度固定小组公示与组对历史', group: '固定小组' },
+    { code: 'fixedgroup:manage:any', label: '管理季度固定小组（生成/调整/公示/互换）', group: '固定小组' }
   ];
 
   const guestPermissions = ['player:edit:own', 'registration:create:own', 'attendance:checkin:own'];
-  const playerPermissions = guestPermissions.concat(['attendance:view:any', 'lineup:view:any', 'grouping:view:any', 'event:create:own', 'event:edit:own', 'invite:create:match', 'activity:signup:own', 'activity:view:any', 'ledger:view:any', 'content:view:any', 'content:create:own', 'vote:view:any']);
+  const playerPermissions = guestPermissions.concat(['attendance:view:any', 'lineup:view:any', 'grouping:view:any', 'event:create:own', 'event:edit:own', 'invite:create:match', 'activity:signup:own', 'activity:view:any', 'ledger:view:any', 'content:view:any', 'content:create:own', 'vote:view:any', 'fixedgroup:view:any']);
 
   const roles = [
     { code: 'GUEST', name: '外挂球员', isDefault: true, permissions: guestPermissions },
@@ -615,10 +617,88 @@
     }
   };
 
+  // P-191 季度固定小组演示数据：只取正式 ACTIVE 球员；用合成的出勤/胜率快照按
+  // 出勤率→星级→胜率→进球助攻排序，前 N=min(32, floor(人数/4)*4) 名蛇形分入固定组，其余进机动池。
+  const fixedEligible = players.filter((player) => player.type === 'PLAYER' && player.status === 'ACTIVE');
+  function fixedStat(player) {
+    const total = 8 + (player.appearances % 5);
+    const present = Math.min(total, Math.round(total * (0.55 + (player.appearances % 9) / 20)));
+    return {
+      playerId: player.id,
+      attendancePresent: present,
+      attendanceTotal: total,
+      attendanceRate: Number((present / total).toFixed(4)),
+      star: Number(player.skill),
+      winRate: Number((0.35 + (player.goals % 6) / 20).toFixed(4)),
+      goals: player.goals,
+      assists: player.assists
+    };
+  }
+  const fixedRanked = fixedEligible.map((player) => ({ player, stat: fixedStat(player) }))
+    .sort((a, b) => b.stat.attendanceRate - a.stat.attendanceRate
+      || b.stat.star - a.stat.star
+      || b.stat.winRate - a.stat.winRate
+      || (b.stat.goals + b.stat.assists) - (a.stat.goals + a.stat.assists)
+      || a.player.id - b.player.id)
+    .map((item, index) => ({ ...item.stat, rankNo: index + 1, player: item.player }));
+  const fixedN = Math.min(32, Math.floor(fixedRanked.length / 4) * 4);
+  const fixedGroupCount = Math.floor(fixedN / 4);
+  const fixedGroupNames = ['一', '二', '三', '四', '五', '六', '七', '八'];
+  const fixedGroups = Array.from({ length: fixedGroupCount }, (_, index) => ({
+    groupNo: index + 1,
+    name: fixedGroupNames[index] + '组',
+    memberIds: []
+  }));
+  fixedRanked.slice(0, fixedN).forEach((member, index) => {
+    const round = Math.floor(index / fixedGroupCount);
+    const slot = index % fixedGroupCount;
+    const target = round % 2 === 0 ? slot : fixedGroupCount - 1 - slot;
+    fixedGroups[target].memberIds.push(member.playerId);
+  });
+  function fixedMemberView(member) {
+    return {
+      playerId: member.player.id,
+      name: member.player.name,
+      jersey: member.player.jersey,
+      position: member.player.position,
+      secondaryPosition: member.player.secondary,
+      thirdPosition: member.player.third,
+      rankNo: member.rankNo,
+      attendancePresent: member.attendancePresent,
+      attendanceTotal: member.attendanceTotal,
+      attendanceRate: member.attendanceRate,
+      star: member.star,
+      winRate: member.winRate,
+      goals: member.goals,
+      assists: member.assists,
+      fillCount: Number(member.fillCount || 0)
+    };
+  }
+  const fixedGroupCycles = [{
+    id: 1,
+    quarter: '2027Q1',
+    status: 'PUBLISHED',
+    statsWindow: { start: '2026-10-01', end: '2026-12-15' },
+    generatedAt: '2026-12-15 00:00',
+    publishedAt: '2026-12-15 09:30',
+    seed: 20261215,
+    rosterFingerprint: 'demo-fixed-group',
+    groups: fixedGroups.map((group) => ({
+      groupNo: group.groupNo,
+      name: group.name,
+      members: group.memberIds
+        .map((id) => fixedRanked.find((member) => member.playerId === id))
+        .filter(Boolean)
+        .map(fixedMemberView)
+    })),
+    pool: fixedRanked.slice(fixedN).map(fixedMemberView)
+  }];
+
   window.YHFC_DATA = {
     players,
     matches,
     teamSeasons,
+    fixedGroupCycles,
     teamSeasonStats,
     formations,
     permissions,

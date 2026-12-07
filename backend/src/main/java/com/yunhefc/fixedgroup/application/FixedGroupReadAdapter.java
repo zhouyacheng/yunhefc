@@ -4,16 +4,20 @@ import com.yunhefc.contracts.fixedgroup.FixedGroupCycleMember;
 import com.yunhefc.contracts.fixedgroup.FixedGroupCycleSnapshot;
 import com.yunhefc.contracts.fixedgroup.FixedGroupDefinition;
 import com.yunhefc.contracts.fixedgroup.FixedGroupReadPort;
+import com.yunhefc.contracts.player.PlayerReadPort;
 import com.yunhefc.contracts.player.Position;
 import com.yunhefc.fixedgroup.domain.FixedGroup;
 import com.yunhefc.fixedgroup.domain.FixedGroupCycle;
 import com.yunhefc.fixedgroup.domain.FixedGroupMember;
+import com.yunhefc.fixedgroup.domain.FixedGroupWindow;
 import com.yunhefc.fixedgroup.infrastructure.FixedGroupCycleMapper;
 import com.yunhefc.fixedgroup.infrastructure.FixedGroupMapper;
 import com.yunhefc.fixedgroup.infrastructure.FixedGroupMemberMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
+import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
@@ -31,10 +35,12 @@ public class FixedGroupReadAdapter implements FixedGroupReadPort {
     private final FixedGroupCycleMapper cycleMapper;
     private final FixedGroupMapper groupMapper;
     private final FixedGroupMemberMapper memberMapper;
+    private final PlayerReadPort playerReadPort;
 
     @Override
-    public Optional<FixedGroupCycleSnapshot> findPublishedCycle(Long teamId) {
-        return Optional.ofNullable(cycleMapper.selectLatestPublished(teamId))
+    public Optional<FixedGroupCycleSnapshot> findPublishedCycle(Long teamId, LocalDate matchDate) {
+        return Optional.ofNullable(cycleMapper.selectPublishedByQuarter(teamId,
+                        FixedGroupWindow.quarterOf(matchDate)))
                 .map(this::snapshot);
     }
 
@@ -71,13 +77,16 @@ public class FixedGroupReadAdapter implements FixedGroupReadPort {
                                 .map(FixedGroupReadAdapter::toMember)
                                 .toList()))
                 .toList();
-        List<FixedGroupCycleMember> pool = members.stream()
+        List<FixedGroupCycleMember> pool = new ArrayList<>(members.stream()
                 .filter(member -> member.getGroupId() == null)
                 .sorted(Comparator.comparingInt(FixedGroupMember::getRankNo))
                 .map(FixedGroupReadAdapter::toMember)
-                .toList();
+                .toList());
+        // 已公示周期补入季度内新入队球员；草稿保持生成快照。
+        FixedGroupPoolAugmenter.resolvePoolMembers(cycle, members, playerReadPort)
+                .forEach(member -> pool.add(toMember(member)));
         return new FixedGroupCycleSnapshot(cycle.getId(), cycle.getQuarter(),
-                cycle.getStatus().code(), definitions, pool);
+                cycle.getStatus().code(), definitions, List.copyOf(pool));
     }
 
     private static FixedGroupCycleMember toMember(FixedGroupMember member) {

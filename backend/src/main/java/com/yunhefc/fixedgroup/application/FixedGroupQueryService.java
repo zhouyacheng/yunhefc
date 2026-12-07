@@ -74,15 +74,20 @@ public class FixedGroupQueryService {
         }
         List<FixedGroup> groups = groupMapper.selectByCycleId(cycle.getId());
         List<FixedGroupMember> members = memberMapper.selectByCycleId(cycle.getId());
-        Map<Long, PlayerSnapshot> players = loadPlayers(cycle.getTeamId(), members);
+        List<FixedGroupMember> extra =
+                FixedGroupPoolAugmenter.resolvePoolMembers(cycle, members, playerReadPort);
+        List<FixedGroupMember> allMembers = new ArrayList<>(members);
+        allMembers.addAll(extra);
+        Map<Long, PlayerSnapshot> players = loadPlayers(cycle.getTeamId(), allMembers);
+        List<FixedGroupMember> pool = mergePool(members.stream()
+                .filter(member -> member.getGroupId() == null)
+                .toList(), extra);
         return new FixedGroupPublicView(
                 cycle.getQuarter(),
                 cycle.getPublishedAt(),
                 new FixedGroupStatsWindow(cycle.getStatsWindowStart(), cycle.getStatsWindowEnd()),
                 groupViews(groups, members, players),
-                memberViews(members.stream().filter(member -> member.getGroupId() == null)
-                        .sorted(Comparator.comparingInt(FixedGroupMember::getRankNo)).toList(),
-                        players));
+                memberViews(pool, players));
     }
 
     /** FGR-02：周期列表，草稿与历史均返回。 */
@@ -162,23 +167,36 @@ public class FixedGroupQueryService {
      */
     public FixedGroupCycleDetailView toDetailView(FixedGroupCycleDetail detail) {
         FixedGroupCycle cycle = detail.cycle();
-        List<FixedGroupMember> members = new ArrayList<>();
-        detail.groups().forEach(group -> members.addAll(group.members()));
-        members.addAll(detail.pool());
-        Map<Long, PlayerSnapshot> players = loadPlayers(cycle.getTeamId(), members);
+        List<FixedGroupMember> persisted = new ArrayList<>();
+        detail.groups().forEach(group -> persisted.addAll(group.members()));
+        persisted.addAll(detail.pool());
+        List<FixedGroupMember> extra =
+                FixedGroupPoolAugmenter.resolvePoolMembers(cycle, persisted, playerReadPort);
+        List<FixedGroupMember> allMembers = new ArrayList<>(persisted);
+        allMembers.addAll(extra);
+        Map<Long, PlayerSnapshot> players = loadPlayers(cycle.getTeamId(), allMembers);
         List<FixedGroupView> groups = detail.groups().stream()
                 .map(group -> new FixedGroupView(group.id(), group.groupNo(), group.name(),
                         memberViews(group.members().stream()
                                 .sorted(Comparator.comparing(FixedGroupMember::getPlayerId))
                                 .toList(), players)))
                 .toList();
+        List<FixedGroupMember> pool = mergePool(detail.pool(), extra);
         return new FixedGroupCycleDetailView(
                 cycle.getId(), cycle.getQuarter(),
                 cycle.getStatus().code(), cycle.getStatus().label(),
                 cycle.getPublishedAt(), cycle.getGeneratedAt(),
                 new FixedGroupStatsWindow(cycle.getStatsWindowStart(), cycle.getStatsWindowEnd()),
                 cycle.getSeed(), cycle.getRosterFingerprint(), detail.warnings(),
-                groups, memberViews(detail.pool(), players));
+                groups, memberViews(pool, players));
+    }
+
+    private static List<FixedGroupMember> mergePool(List<FixedGroupMember> persisted,
+                                                    List<FixedGroupMember> extra) {
+        List<FixedGroupMember> pool = new ArrayList<>(persisted);
+        pool.addAll(extra);
+        pool.sort(Comparator.comparingInt(FixedGroupMember::getRankNo));
+        return pool;
     }
 
     private List<FixedGroupView> groupViews(List<FixedGroup> groups,

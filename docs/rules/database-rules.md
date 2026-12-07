@@ -128,6 +128,7 @@ is_deleted TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '0-未删除;1-伪删除'
    - `V28__fixed_group.sql`（P-191，已实施）：新增 `fixed_group_cycle`、`fixed_group`、`fixed_group_member`、`fixed_group_swap`、`match_grouping_fixed_group` 五表与 8 条索引（表 40→45、索引 86→94）；`match_grouping.strategy` 注释扩为 0/1/2，`notification.type` 注释补 17-固定小组公示；DDL 与 04 §5.41–§5.45 逐字一致，`schema.sql` 已同步。
    - `V29__seed_fixedgroup_permissions.sql`（P-191，已实施）：新增 `fixedgroup:view:any`、`fixedgroup:manage:any` 与角色授权（ADMIN 全授、PLAYER 授 `view`、GUEST 不授）。
    - `V30__grant_player_event_permissions.sql`（P-194，已实施）：不新增权限码，补授 PLAYER 角色 `event:edit:any`、`event:delete:any`（正式球员事件修改/删除与管理员同权）；表 45、索引 94、权限码 43 均不变；本地 dev 已于 2026-12-07 执行，生产待发布窗口执行。
+   - `V31__align_fixedgroup_permission_name.sql`（P-195，已实施）：仅把 `fixedgroup:view:any` 的权限名称改为「浏览季度固定小组公示、B 端周期读取与组对历史」，与 FGR-01 返回最新已公示周期的口径一致；表 45、索引 94、权限码 43 均不变；生产待发布窗口执行。
 3. 迁移保持小步、向后兼容；采用 expand/contract：先加兼容字段，再切读写，最后清理旧字段。单部署单元不存在新旧版本并行的滚动窗口时，允许在同一迁移完成加列/建表/回填/删列，但必须在 04 §9 记录该例外（如 V18）。
 4. 不做逆向迁移；回滚优先回滚代码，不兼容变更人工修复或从手工 `mysqldump` 恢复（生产无自动备份、无 PITR，P-168）。
 5. 启动健康检查覆盖迁移结果；迁移失败阻断启动。

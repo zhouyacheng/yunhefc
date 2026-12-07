@@ -45,6 +45,24 @@ class FixedGroupWindowTest {
     }
 
     @Test
+    void derivesQuarterOfDate() {
+        assertThat(FixedGroupWindow.quarterOf(LocalDate.of(2026, 10, 1))).isEqualTo("2026Q4");
+        assertThat(FixedGroupWindow.quarterOf(LocalDate.of(2026, 12, 31))).isEqualTo("2026Q4");
+        assertThat(FixedGroupWindow.quarterOf(LocalDate.of(2027, 1, 1))).isEqualTo("2027Q1");
+        assertThat(FixedGroupWindow.quarterOf(LocalDate.of(2027, 3, 31))).isEqualTo("2027Q1");
+        assertThatThrownBy(() -> FixedGroupWindow.quarterOf(null))
+                .isInstanceOf(BusinessException.class);
+    }
+
+    @Test
+    void exposesTargetQuarterBoundaries() {
+        FixedGroupWindow window = FixedGroupWindow.ofQuarter("2027Q1");
+
+        assertThat(window.quarterStart()).isEqualTo(LocalDate.of(2027, 1, 1));
+        assertThat(window.quarterEnd()).isEqualTo(LocalDate.of(2027, 3, 31));
+    }
+
+    @Test
     void containsIncludesBothWindowBoundaries() {
         FixedGroupWindow window = FixedGroupWindow.ofQuarter("2027Q1");
 

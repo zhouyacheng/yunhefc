@@ -12,7 +12,7 @@
     if (document.body.dataset.page === 'fixedgroup') initFixedGroup();
   });
 
-  // 原型演示（02 §5.18 C17）：当前季度固定小组公示，仅正式球员与管理员可见；
+  // 原型演示（02 §5.18 C17）：最新已公示季度固定小组，仅正式球员与管理员可见；
   // 一组…八组 + 机动池，四项统计为生成时快照；纯只读（P-191）。
   function initFixedGroup() {
     const host = $('#fixedgroup-content');

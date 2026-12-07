@@ -18,6 +18,6 @@ public class FixedGroupDraftApplicationService {
      * @param quarter 目标季度；为空表示按统计日推导下一自然季度
      */
     public void generateDraft(String quarter) {
-        log.info("季度固定小组草稿生成入口触发，quarter={}", quarter);
+        log.debug("季度固定小组草稿生成入口触发，quarter={}", quarter);
     }
 }

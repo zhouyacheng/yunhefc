@@ -7,7 +7,7 @@ import com.yunhefc.common.enums.CodedEnum;
  *
  * <p>{@link #STAR_BALANCED} 为默认策略，按球员星级均衡；{@link #POSITION_BALANCED}
  * 以第一位置分桶、第二/第三位置补位，局部搜索位置差优先于总分差；
- * {@link #FIXED_GROUPS} 按季度固定小组选组并从机动池补位（P-191，生成接线随实施票 05 落地）。
+ * {@link #FIXED_GROUPS} 按季度固定小组选组并从机动池补位（P-191，GRP-03 策略 2 接线随实施票 05 落地）。
  */
 public enum GroupingStrategy implements CodedEnum {
 

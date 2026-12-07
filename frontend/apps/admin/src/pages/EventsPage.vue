@@ -10,6 +10,7 @@ import {
   EVENT_DELETE_ANY,
   EVENT_EDIT_ANY,
   GROUPING_VIEW_ANY,
+  MATCH_VIEW_ANY,
   hasPermission,
 } from '@yunhefc/permissions';
 import type {
@@ -23,6 +24,7 @@ import type {
   EventUpdate,
   GroupingAdmin,
   MatchAdmin,
+  MatchDetail,
   MatchEvent,
   MatchSummary,
   Page,
@@ -52,7 +54,9 @@ import { useSessionStore } from '../stores/session';
 const session = useSessionStore();
 
 const pickerRef = ref<InstanceType<typeof MatchPicker> | null>(null);
-const selectedMatch = ref<MatchAdmin | null>(null);
+/** 事件页只依赖 MatchSummary 字段；version 由 MAT-09/MAT-03 详情补齐（公开列表不带）。 */
+type EventMatch = MatchSummary & { version?: number };
+const selectedMatch = ref<EventMatch | null>(null);
 const selectedMatchId = ref<number | null>(null);
 const loadingMatches = ref(true);
 const error = ref('');
@@ -92,6 +96,11 @@ const form = reactive({
 
 const canEdit = computed(() => hasPermission(session.permissions, EVENT_EDIT_ANY));
 const canDelete = computed(() => hasPermission(session.permissions, EVENT_DELETE_ANY));
+/** 无 match:view:any 的事件管理者（正式球员）走公开赛程与 MAT-03 详情取 version。 */
+const canViewAdminMatches = computed(() => hasPermission(session.permissions, MATCH_VIEW_ANY));
+const matchSource = computed<'public' | 'admin'>(() =>
+  canViewAdminMatches.value ? 'admin' : 'public',
+);
 const readOnly = computed(
   () =>
     selectedMatch.value?.status === MATCH_STATUS_CANCELLED ||
@@ -223,7 +232,10 @@ async function refreshSelectedMatchSummary(): Promise<void> {
     return;
   }
   try {
-    const detail = await api.get<MatchAdmin>(`/matches/${matchId}`);
+    // 无 match:view:any 的事件管理者走公开详情（MAT-03），其 version 与比分可直接使用。
+    const detail: EventMatch = canViewAdminMatches.value
+      ? await api.get<MatchAdmin>(`/matches/${matchId}`)
+      : await publicApi.get<MatchDetail>(`/matches/${matchId}`);
     if (matchId !== selectedMatchId.value) {
       return;
     }
@@ -245,11 +257,15 @@ async function refreshSelected(): Promise<void> {
   rosterError.value = '';
   grouping.value = null;
   await Promise.all([loadTimeline(), loadRoster(), loadGrouping()]);
+  if (!canViewAdminMatches.value) {
+    // 公开赛程列表不带 version，切换后补一次详情，比分录入才能带对乐观锁版本。
+    await refreshSelectedMatchSummary();
+  }
 }
 
 function onMatchChange(match: MatchSummary | null): void {
   error.value = '';
-  selectedMatch.value = match as MatchAdmin | null;
+  selectedMatch.value = match;
   void refreshSelected();
 }
 
@@ -331,7 +347,13 @@ async function loadGrouping(): Promise<void> {
 
 async function saveScore(): Promise<void> {
   const match = selectedMatch.value;
-  if (!match || readOnly.value || hasScoringEvents.value || scoreSaving.value) {
+  if (
+    !match ||
+    typeof match.version !== 'number' ||
+    readOnly.value ||
+    hasScoringEvents.value ||
+    scoreSaving.value
+  ) {
     return;
   }
   const home = scoreHome.value;
@@ -556,7 +578,7 @@ async function deleteEvent(event: MatchEvent): Promise<void> {
     <MatchPicker
       ref="pickerRef"
       v-model="selectedMatchId"
-      source="admin"
+      :source="matchSource"
       @change="onMatchChange"
       @update:loading="loadingMatches = $event"
       @load-error="error = $event"

@@ -127,6 +127,7 @@ is_deleted TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '0-未删除;1-伪删除'
   - `V27__grouping_strategy.sql`（P-188，已实施）：`match_grouping` 新增 `strategy TINYINT UNSIGNED NOT NULL DEFAULT 0`（0-按球员星级均衡/1-按位置均衡），历史行按 0 回填；表 40、索引 86 不变。迁移文件与 `schema.sql` 已创建，本地 dev 已迁移至 V27，已于 2026-12-06 在生产执行。
    - `V28__fixed_group.sql`（P-191，已实施）：新增 `fixed_group_cycle`、`fixed_group`、`fixed_group_member`、`fixed_group_swap`、`match_grouping_fixed_group` 五表与 8 条索引（表 40→45、索引 86→94）；`match_grouping.strategy` 注释扩为 0/1/2，`notification.type` 注释补 17-固定小组公示；DDL 与 04 §5.41–§5.45 逐字一致，`schema.sql` 已同步。
    - `V29__seed_fixedgroup_permissions.sql`（P-191，已实施）：新增 `fixedgroup:view:any`、`fixedgroup:manage:any` 与角色授权（ADMIN 全授、PLAYER 授 `view`、GUEST 不授）。
+   - `V30__grant_player_event_permissions.sql`（P-194，已实施）：不新增权限码，补授 PLAYER 角色 `event:edit:any`、`event:delete:any`（正式球员事件修改/删除与管理员同权）；表 45、索引 94、权限码 43 均不变；本地 dev 已于 2026-12-07 执行，生产待发布窗口执行。
 3. 迁移保持小步、向后兼容；采用 expand/contract：先加兼容字段，再切读写，最后清理旧字段。单部署单元不存在新旧版本并行的滚动窗口时，允许在同一迁移完成加列/建表/回填/删列，但必须在 04 §9 记录该例外（如 V18）。
 4. 不做逆向迁移；回滚优先回滚代码，不兼容变更人工修复或从手工 `mysqldump` 恢复（生产无自动备份、无 PITR，P-168）。
 5. 启动健康检查覆盖迁移结果；迁移失败阻断启动。
@@ -179,5 +180,5 @@ is_deleted TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '0-未删除;1-伪删除'
 - [ ] 索引覆盖查询，无重复/可覆盖索引；`is_deleted` 不单独建索引
 - [ ] 时间存 Asia/Shanghai 墙钟、`DATETIME(3)`；业务边界直接在 Asia/Shanghai 推导
 - [ ] 唯一约束、`version` 乐观锁、批量写入正确
-- [ ] Flyway V1–V29 顺序正确、可重复、无环境硬编码（V15 为空号；V22/V23 随投票批实施票 02 创建，已于 2026-11-29 在生产执行；V24 随 P-186 创建，已于 2026-12-06 在生产执行；V25/V26 随 P-187 赞助批实施票创建，已于 2026-12-06 在生产执行；V27 随 P-188 创建，已于 2026-12-06 在生产执行；V28/V29 随 P-191 实施票 02 创建，生产待发布窗口执行）
+- [ ] Flyway V1–V30 顺序正确、可重复、无环境硬编码（V15 为空号；V22/V23 随投票批实施票 02 创建，已于 2026-11-29 在生产执行；V24 随 P-186 创建，已于 2026-12-06 在生产执行；V25/V26 随 P-187 赞助批实施票创建，已于 2026-12-06 在生产执行；V27 随 P-188 创建，已于 2026-12-06 在生产执行；V28/V29 随 P-191 实施票 02 创建，V30 随 P-194 创建，本地 dev 已执行，生产待发布窗口执行）
 - [ ] 未执行生产 DDL、未手工改表

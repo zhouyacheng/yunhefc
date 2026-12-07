@@ -197,6 +197,7 @@ class EventCoreIT extends IntegrationTestSupport {
 
     @Test
     void createRespectsWindowTeamLockAndSubstitutionPermission() throws Exception {
+        revokePlayerEventAdminPermissions();
         Cookie player = playerLogin("13900002606", "事件窗口");
         Cookie teammate = playerLogin("13900002607", "事件窗口队友");
         Long playerId = playerId("13900002606");
@@ -314,6 +315,7 @@ class EventCoreIT extends IntegrationTestSupport {
 
     @Test
     void updateChecksOwnershipWindowVersionAndMatchState() throws Exception {
+        revokePlayerEventAdminPermissions();
         Cookie player = playerLogin("13900002615", "事件修改本人");
         Cookie other = playerLogin("13900002616", "事件修改他人");
         Cookie admin = adminLogin("13900002617", "事件修改管理员");
@@ -554,6 +556,20 @@ class EventCoreIT extends IntegrationTestSupport {
     private Long userId(String phone) {
         return jdbc.queryForObject(
                 "SELECT id FROM app_user WHERE phone = ?", Long.class, phone);
+    }
+
+    /**
+     * P-194 起 PLAYER 默认持有事件 any 权限；验证受限视图的用例在登录前撤销这两项授权，
+     * 保留 own 分支（本人事件、24h 窗口、换人仅 any）的回归覆盖。release reset 会在下个用例前恢复。
+     */
+    private void revokePlayerEventAdminPermissions() {
+        jdbc.update("""
+                DELETE rp FROM role_permission rp
+                JOIN permission p ON p.id = rp.permission_id
+                JOIN app_role r ON r.id = rp.role_id
+                WHERE r.team_id = 1 AND r.code = 'PLAYER'
+                  AND p.code IN ('event:edit:any', 'event:delete:any')
+                """);
     }
 
     private Cookie playerLogin(String phone, String name) throws Exception {

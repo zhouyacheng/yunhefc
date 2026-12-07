@@ -42,6 +42,7 @@ import SkillStars from '../components/SkillStars.vue';
 import { getCycle, listCycles, listPairings } from '../features/fixedgroup/api';
 import {
   fixedGroupSelectionError,
+  MAX_FIXED_GROUPS_PER_SIDE,
   pairingHint,
   pairingUsageCount,
   type FixedGroupSelection,
@@ -161,9 +162,9 @@ const fixedPairingCount = computed(() =>
   ),
 );
 
-/** 选组面板的组对提示：选满 4 组后才显示。 */
+/** 选组面板的组对提示：A/B 均选组后显示。 */
 const fixedDraftPairingText = computed(() =>
-  fixedSideA.value.length === 2 && fixedSideB.value.length === 2
+  fixedSideA.value.length > 0 && fixedSideB.value.length > 0
     ? pairingHint(fixedPairingCount.value)
     : '',
 );
@@ -389,9 +390,9 @@ function loadFixedGroups(force = false): Promise<void> {
 function onFixedSideChange(side: GroupingTeam, values: Array<string | number | boolean>): void {
   const next = values.map((value) => Number(value));
   const target = side === 'A' ? fixedSideA : fixedSideB;
-  if (next.length > 2) {
-    ElMessage.warning('每队最多选择 2 个固定组');
-    target.value = next.slice(0, 2);
+  if (next.length > MAX_FIXED_GROUPS_PER_SIDE) {
+    ElMessage.warning(`每队最多选择 ${MAX_FIXED_GROUPS_PER_SIDE} 个固定组`);
+    target.value = next.slice(0, MAX_FIXED_GROUPS_PER_SIDE);
     return;
   }
   target.value = next;
@@ -942,8 +943,7 @@ function retryGrouping(): void {
             </span>
           </div>
           <p class="muted small">
-            为 A/B 各选 2 个固定组（共 4
-            个互不重叠）；固定组成员缺席时从机动池按位置自动补位，生成后仍可拖拽调整。
+            为 A/B 各选 1–{{ MAX_FIXED_GROUPS_PER_SIDE }} 个固定组（两侧互不重叠）；固定组成员缺席时从机动池按位置自动补位，生成后仍可拖拽调整。
           </p>
 
           <p v-if="loadingFixedGroups" class="muted">固定小组加载中…</p>
@@ -992,7 +992,7 @@ function retryGrouping(): void {
             </div>
             <p v-if="fixedSideTextsDraft.length" class="muted small">
               {{ fixedSideTextsDraft.join('；') }} · 组对历史：
-              {{ fixedDraftPairingText || '待选满 4 组' }}
+              {{ fixedDraftPairingText || 'A/B 均选组后显示' }}
             </p>
             <p
               v-if="fixedSelectionError"

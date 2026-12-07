@@ -8,10 +8,11 @@ const STAR_PATH =
 const props = defineProps<{ skill: number }>();
 
 const parts = computed(() => skillStarParts(props.skill));
+const label = computed(() => skillAriaLabel(props.skill));
 </script>
 
 <template>
-  <span class="skill-stars" role="img" :aria-label="skillAriaLabel(skill)">
+  <span class="skill-stars" role="img" :aria-label="label" :title="label">
     <svg
       v-for="(part, index) in parts"
       :key="index"

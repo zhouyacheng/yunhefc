@@ -164,9 +164,11 @@ const FIXED_GROUP_DETAIL = {
   pool: [],
 };
 
-test('B 端：B06 策略 2 选组 → 生成 → 补位展示', async ({ page }) => {
-  const errors = collectConsoleErrors(page);
-
+/** B06 策略 2 的固定小组读接口与生成接口 mock；`capture` 接收生成请求体。 */
+async function mockB06Apis(
+  page: Page,
+  capture: (body: Record<string, unknown>) => void = () => {},
+): Promise<void> {
   await page.route(
     (url) =>
       url.pathname === '/api/v1/b/fixed-groups/cycles' && url.searchParams.get('status') === '1',
@@ -228,12 +230,10 @@ test('B 端：B06 策略 2 选组 → 生成 → 补位展示', async ({ page })
         }),
       }),
   );
-
-  let generateBody: Record<string, unknown> | null = null;
   await page.route(
     (url) => url.pathname === '/api/v1/b/matches/1001/grouping/generate',
     async (route) => {
-      generateBody = route.request().postDataJSON() as Record<string, unknown>;
+      capture(route.request().postDataJSON() as Record<string, unknown>);
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
@@ -289,6 +289,15 @@ test('B 端：B06 策略 2 选组 → 生成 → 补位展示', async ({ page })
       });
     },
   );
+}
+
+test('B 端：B06 策略 2 选组 → 生成 → 补位展示', async ({ page }) => {
+  const errors = collectConsoleErrors(page);
+
+  let generateBody: Record<string, unknown> | null = null;
+  await mockB06Apis(page, (body) => {
+    generateBody = body;
+  });
 
   await loginAdmin(page);
   await page.goto('/admin/grouping?match=1001');
@@ -341,6 +350,54 @@ test('B 端：B06 策略 2 选组 → 生成 → 补位展示', async ({ page })
   await expect(result).toContainText('B = 二组 + 六组');
   await expect(result).toContainText('组对历史：已搭配 1 次');
   await expect(result).toContainText('A：补位球员（前锋 · 位置补位）');
+
+  expect(errors).toEqual([]);
+});
+
+test('B 端：B06 策略 2 每队可选 1–4 组且上限截断', async ({ page }) => {
+  const errors = collectConsoleErrors(page);
+  let generateBody: Record<string, unknown> | null = null;
+  await mockB06Apis(page, (body) => {
+    generateBody = body;
+  });
+
+  await loginAdmin(page);
+  await page.goto('/admin/grouping?match=1001');
+  await expect(page.getByText('队内分组')).toBeVisible();
+
+  await page.locator('.strategy-select').click();
+  await page.getByRole('option', { name: '按固定小组' }).click();
+
+  const panel = page.locator('.fixed-group-panel');
+  const sideA = page.locator('.fixed-side').nth(0);
+  const sideB = page.locator('.fixed-side').nth(1);
+  for (const name of ['一组', '二组', '三组', '四组']) {
+    await sideA.locator('.el-checkbox').filter({ hasText: name }).click();
+  }
+  // 第 5 组触发上限提示，勾选回退为 4 组。
+  await sideA.locator('.el-checkbox').filter({ hasText: '七组' }).click();
+  await expect(page.getByText('每队最多选择 4 个固定组')).toBeVisible();
+  for (const name of ['五组', '六组', '七组', '八组']) {
+    await sideB.locator('.el-checkbox').filter({ hasText: name }).click();
+  }
+  await expect(panel).toContainText(
+    'A = 一组 + 二组 + 三组 + 四组；B = 五组 + 六组 + 七组 + 八组',
+  );
+  await expect(panel).toContainText('较少搭配');
+
+  await page
+    .locator('.toolbar')
+    .getByRole('button', { name: /生成分组|重新生成/ })
+    .click();
+  const overwrite = page.locator('.el-message-box');
+  if (await overwrite.isVisible().catch(() => false)) {
+    await overwrite.getByRole('button', { name: /重新生成|确定/ }).click();
+  }
+  await expect.poll(() => generateBody).not.toBeNull();
+  expect(generateBody).toMatchObject({
+    strategy: 2,
+    fixedGroups: { A: [11, 12, 13, 14], B: [15, 16, 17, 18] },
+  });
 
   expect(errors).toEqual([]);
 });

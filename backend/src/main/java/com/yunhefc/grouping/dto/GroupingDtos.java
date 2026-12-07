@@ -92,10 +92,10 @@ public final class GroupingDtos {
             List<FixedGroupFillView> fills) {
     }
 
-    /** 策略 2 的侧别固定组选择：每侧恰 2 个、共 4 个互不重叠。 */
+    /** 策略 2 的侧别固定组选择：每侧 1–4 个、两侧互不重叠（P-193）。 */
     public record GroupingFixedGroupsRequest(
-            @JsonProperty("A") @Size(max = 8) List<@NotNull Long> teamA,
-            @JsonProperty("B") @Size(max = 8) List<@NotNull Long> teamB) {
+            @JsonProperty("A") @Size(max = 4) List<@NotNull Long> teamA,
+            @JsonProperty("B") @Size(max = 4) List<@NotNull Long> teamB) {
     }
 
     public record GroupingGenerateRequest(

@@ -16,13 +16,13 @@ import {
   fixedGroupStatusText,
   fixedGroupStatusTone,
   formatDateTime,
-  formatSkill,
   positionText,
 } from '@yunhefc/shared';
 import { usePagedFeed } from '@yunhefc/shared/use-paged-feed';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { computed, onMounted, reactive, ref } from 'vue';
 
+import SkillStars from '../components/SkillStars.vue';
 import {
   adjustCycle,
   generateCycle,
@@ -701,7 +701,8 @@ async function submitSwap(): Promise<void> {
                   <div class="fg-player__stats muted small">
                     出勤 {{ fixedGroupRateText(player.attendanceRate) }}（{{
                       player.attendancePresent
-                    }}/{{ player.attendanceTotal }}） · ★{{ formatSkill(player.star) }} · 胜率
+                    }}/{{ player.attendanceTotal }}） ·
+                    <SkillStars :skill="player.star" /> · 胜率
                     {{ fixedGroupRateText(player.winRate) }} · 进球+助攻
                     {{ player.goals + player.assists }} · 排名 {{ player.rankNo }}
                   </div>
@@ -738,9 +739,8 @@ async function submitSwap(): Promise<void> {
                   <span class="muted small">{{ memberRole(player) }}</span>
                 </div>
                 <div class="fg-player__stats muted small">
-                  出勤 {{ fixedGroupRateText(player.attendanceRate) }} · ★{{
-                    formatSkill(player.star)
-                  }}
+                  出勤 {{ fixedGroupRateText(player.attendanceRate) }} ·
+                  <SkillStars :skill="player.star" />
                   · 胜率 {{ fixedGroupRateText(player.winRate) }} · 排名 {{ player.rankNo }}
                 </div>
               </div>
@@ -764,7 +764,9 @@ async function submitSwap(): Promise<void> {
               </template>
             </el-table-column>
             <el-table-column label="星级" width="90">
-              <template #default="{ row }">{{ formatSkill(row.star) }}</template>
+              <template #default="{ row }">
+                <SkillStars :skill="row.star" />
+              </template>
             </el-table-column>
             <el-table-column label="胜率" width="90">
               <template #default="{ row }">{{ fixedGroupRateText(row.winRate) }}</template>

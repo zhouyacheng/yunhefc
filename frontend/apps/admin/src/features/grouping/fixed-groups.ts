@@ -6,20 +6,25 @@ export interface FixedGroupSelection {
   B: number[];
 }
 
-/** 与后端 GRP-03 同口径：每侧恰 2 个、共 4 个互不重叠且属于当前已公示周期。 */
+/** 每侧最多可选固定组数，与后端 GRP-03 / `@Size(max=4)` 同口径（P-193）。 */
+export const MAX_FIXED_GROUPS_PER_SIDE = 4;
+
+/** 与后端 GRP-03 同口径：每侧 1–4 个、两侧互不重叠且属于当前已公示周期（P-193）。 */
 export function fixedGroupSelectionError(
   selection: FixedGroupSelection,
   groups: readonly { id: number }[],
 ): string | null {
-  if (groups.length < 4) {
-    return '当前周期固定组不足 4 个，无法使用按固定小组策略。';
+  if (groups.length < 2) {
+    return '当前周期固定组不足 2 个，无法使用按固定小组策略。';
   }
-  if (selection.A.length !== 2 || selection.B.length !== 2) {
-    return '每队需选择 2 个固定组（共 4 个）。';
+  const withinLimit = (ids: readonly number[]) =>
+    ids.length >= 1 && ids.length <= MAX_FIXED_GROUPS_PER_SIDE;
+  if (!withinLimit(selection.A) || !withinLimit(selection.B)) {
+    return `每队需选择 1–${MAX_FIXED_GROUPS_PER_SIDE} 个固定组。`;
   }
   const all = [...selection.A, ...selection.B];
-  if (new Set(all).size !== 4) {
-    return '四个固定组不能重复。';
+  if (new Set(all).size !== all.length) {
+    return '固定组不能重复选择。';
   }
   const known = new Set(groups.map((group) => group.id));
   if (!all.every((id) => known.has(id))) {

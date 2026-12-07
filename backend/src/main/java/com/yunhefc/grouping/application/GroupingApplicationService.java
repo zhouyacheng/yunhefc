@@ -206,7 +206,7 @@ public class GroupingApplicationService {
     }
 
     /**
-     * GRP-03 策略 2：每侧 2 个已公示固定组，按本场 CONFIRMED 名单判定缺席并从机动池补位。
+     * GRP-03 策略 2：每侧 1–4 个已公示固定组（P-193），按本场 CONFIRMED 名单判定缺席并从机动池补位。
      */
     private FixedGroupSelection selectFixedGroups(Long teamId,
                                                   List<GroupingCandidate> candidates,
@@ -215,16 +215,17 @@ public class GroupingApplicationService {
             throw validate("按固定小组生成时必须选择固定组");
         }
         List<Long> sideAIds = request.teamA().stream()
-                .filter(Objects::nonNull).distinct().toList();
+                .filter(Objects::nonNull).toList();
         List<Long> sideBIds = request.teamB().stream()
-                .filter(Objects::nonNull).distinct().toList();
-        if (sideAIds.size() != 2 || sideBIds.size() != 2) {
-            throw validate("每队需选择 2 个固定组");
+                .filter(Objects::nonNull).toList();
+        if (sideAIds.isEmpty() || sideAIds.size() > 4
+                || sideBIds.isEmpty() || sideBIds.size() > 4) {
+            throw validate("每队需选择 1–4 个固定组");
         }
         Set<Long> selected = new LinkedHashSet<>(sideAIds);
         selected.addAll(sideBIds);
-        if (selected.size() != 4) {
-            throw validate("四个固定组不能重复");
+        if (selected.size() != sideAIds.size() + sideBIds.size()) {
+            throw validate("固定组不能重复选择");
         }
         FixedGroupCycleSnapshot cycle = fixedGroupReadPort.findPublishedCycle(teamId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.FIXED_GROUP_NOT_PUBLISHED,

@@ -46,8 +46,17 @@ class GroupingFixedGroupIT extends AccountITSupport {
 
         seedPublishedCycle(List.of(players.subList(0, 4), players.subList(4, 8),
                 players.subList(8, 12), players.subList(12, 16)), List.of());
+        for (Long playerId : players.subList(2, players.size())) {
+            register(matchId, playerId, 1);
+        }
 
-        generate(admin, matchId, body(List.of(1L), List.of(3L)), key())
+        generate(admin, matchId, body(List.of(), List.of(3L)), key())
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(40001));
+        generate(admin, matchId, body(List.of(1L, 2L, 3L, 4L, 5L), List.of()), key())
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(40001));
+        generate(admin, matchId, body(List.of(1L, 1L), List.of(3L)), key())
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value(40001));
         generate(admin, matchId, body(List.of(1L, 2L), List.of(2L, 3L)), key())
@@ -56,6 +65,33 @@ class GroupingFixedGroupIT extends AccountITSupport {
         generate(admin, matchId, body(List.of(1L, 2L), List.of(3L, 99L)), key())
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value(40001));
+        // P-193：每侧 1–4 组均为合法选择，单组也可生成。
+        generate(admin, matchId, body(List.of(1L), List.of(3L)), key())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.grouping.fixedGroups.A.length()").value(1))
+                .andExpect(jsonPath("$.data.grouping.fixedGroups.B.length()").value(1));
+    }
+
+    @Test
+    void strategyTwoAcceptsFourGroupsPerSide() throws Exception {
+        Cookie admin = bLogin("13910005061", "ADMIN");
+        List<Long> players = players(34);
+        Long matchId = lockedMatch("固定小组每队四组");
+        List<List<Long>> groups = new ArrayList<>();
+        for (int index = 0; index < 8; index++) {
+            groups.add(players.subList(index * 4, index * 4 + 4));
+        }
+        seedPublishedCycle(groups, players.subList(32, 34));
+        for (Long playerId : players) {
+            register(matchId, playerId, 1);
+        }
+
+        generate(admin, matchId, body(List.of(1L, 2L, 3L, 4L), List.of(5L, 6L, 7L, 8L)), key())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.grouping.fixedGroups.A.length()").value(4))
+                .andExpect(jsonPath("$.data.grouping.fixedGroups.B.length()").value(4))
+                .andExpect(jsonPath("$.data.grouping.teams.A.length()").value(16))
+                .andExpect(jsonPath("$.data.grouping.teams.B.length()").value(16));
     }
 
     @Test

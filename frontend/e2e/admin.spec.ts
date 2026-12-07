@@ -695,6 +695,28 @@ test('B 端：只读球员可查看分组但不能生成', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test('B 端：正式球员可管理事件（公开赛程选择器）', async ({ page }) => {
+  const errors = collectConsoleErrors(page);
+
+  await page.goto('/admin/login');
+  await page.getByPlaceholder('请输入手机号').fill('13910000023');
+  await page.getByPlaceholder('请输入密码').fill('Passw0rd!');
+  await page.getByRole('button', { name: '登录' }).click();
+  await expect(page.locator('.admin-sidebar')).toBeVisible();
+
+  await page.goto('/admin/events');
+  await expect(page).toHaveURL(/\/admin\/events$/);
+
+  // 无 match:view:any：比赛选择器走公开 MAT-02，比分版本经 MAT-03 补齐。
+  await pickMatch(page, 'M06事件联调赛');
+  await expect(
+    page.locator('.event-row').first().or(page.getByText('还没有事件记录')),
+  ).toBeVisible();
+  await expect(page.getByRole('button', { name: /录入事件/ })).toBeEnabled();
+
+  expect(errors).toEqual([]);
+});
+
 test('B 端：B04 有计分事件只读推导比分，无计分事件录入比分', async ({ page }) => {
   const errors = collectConsoleErrors(page);
 

@@ -106,7 +106,7 @@ public class EventApplicationService {
     }
 
     /**
-     * EVT-02：仅进行中/已结束；球员创建限进行中或赛后 24h，换人仅管理员；
+     * EVT-02：仅进行中/已结束；未持 event:edit:any 的球员创建限进行中或赛后 24h，换人仅 event:edit:any；
      * 对外比赛锁定本人所属队与本人事件，队内/训练赛可为本场任意球员创建。
      */
     @Transactional
@@ -135,7 +135,7 @@ public class EventApplicationService {
         if (!admin) {
             requirePlayerCreateWindow(match);
             if (fields.type() == EventType.SUBSTITUTION) {
-                throw new BusinessException(ErrorCode.FORBIDDEN, "换人事件仅管理员可录入");
+                throw new BusinessException(ErrorCode.FORBIDDEN, "换人事件仅持事件修改权限的账号可录入");
             }
             if (!match.internalOrTraining()) {
                 requireOwnTeamAndPlayer(match, principal, fields);
@@ -163,7 +163,7 @@ public class EventApplicationService {
 
     /**
      * EVT-03：合并后的有效事件参与字段矩阵与选人校验；球员仅改自己的事件且赛后 24h，
-     * 管理员不限；换人仅管理员；已取消/已延期 40905；版本冲突 40901。
+     * 持有 event:edit:any 不限；换人仅 event:edit:any；已取消/已延期 40905；版本冲突 40901。
      */
     @Transactional
     public EventView update(Long eventId, EventUpdateRequest request) {
@@ -285,7 +285,7 @@ public class EventApplicationService {
     private void requireOwnEvent(MatchSnapshot match, AuthPrincipal principal, MatchEvent event,
                                  EventRules.EventFields merged) {
         if (event.getType() == EventType.SUBSTITUTION || merged.type() == EventType.SUBSTITUTION) {
-            throw new BusinessException(ErrorCode.FORBIDDEN, "换人事件仅管理员可修改");
+            throw new BusinessException(ErrorCode.FORBIDDEN, "换人事件仅持事件修改权限的账号可修改");
         }
         PlayerSnapshot own = requireOwnPlayer(principal, ErrorCode.FORBIDDEN,
                 "只能修改自己的事件");

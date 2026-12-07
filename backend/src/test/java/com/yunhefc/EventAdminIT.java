@@ -90,14 +90,53 @@ class EventAdminIT extends IntegrationTestSupport {
     }
 
     @Test
-    void playerCannotUseAdminEventEndpoints() throws Exception {
+    void playerWithEventPermissionsUsesAdminEventEndpoints() throws Exception {
         playerLogin("13900002708", "普通球员");
         Long matchId = insertMatch("M06后台权限", 1, null, 3,
                 ShanghaiTime.now().minus(Duration.ofHours(1)), ShanghaiTime.now().plus(Duration.ofHours(1)));
         Long playerId = playerId("13900002708");
         register(matchId, playerId, 0);
-        // 正式球员有 attendance:view:any，可登录后台但不具备事件写权限。
+        // P-194 起正式球员默认持有 event:edit:any/event:delete:any，可走 B04 事件与比分端点。
         Cookie backendPlayer = backendLogin("13900002708");
+
+        // 无计分事件时可直接修正兜底比分。
+        mockMvc.perform(patch("/api/v1/b/matches/" + matchId + "/score")
+                        .cookie(backendPlayer)
+                        .with(csrf())
+                        .header("Idempotency-Key", UUID.randomUUID().toString())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"scoreHome\":1,\"scoreAway\":0,\"version\":0}"))
+                .andExpect(status().isOk());
+        adminCreate(backendPlayer, matchId, goalJson(playerId))
+                .andExpect(status().isOk());
+        Long eventId = insertEvent(matchId, 0, 0, playerId, null, null, null, 10, 0, false);
+        mockMvc.perform(patch("/api/v1/b/events/" + eventId)
+                        .cookie(backendPlayer)
+                        .with(csrf())
+                        .header("Idempotency-Key", UUID.randomUUID().toString())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"minute\":11,\"version\":0}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.event.minute").value(11));
+        mockMvc.perform(delete("/api/v1/b/events/" + eventId)
+                        .cookie(backendPlayer)
+                        .with(csrf())
+                        .header("Idempotency-Key", UUID.randomUUID().toString())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"version\":1}"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void playerWithoutEventPermissionsIsForbiddenOnAdminEventEndpoints() throws Exception {
+        // 反转 P-194 的默认授权，验证 B04 事件/比分端点的权限守卫仍拒绝无 any 权限的账号。
+        revokePlayerEventAdminPermissions();
+        playerLogin("13900002716", "受限球员");
+        Long matchId = insertMatch("M06后台权限拒绝", 1, null, 3,
+                ShanghaiTime.now().minus(Duration.ofHours(1)), ShanghaiTime.now().plus(Duration.ofHours(1)));
+        Long playerId = playerId("13900002716");
+        register(matchId, playerId, 0);
+        Cookie backendPlayer = backendLogin("13900002716");
         Long eventId = insertEvent(matchId, 0, 0, playerId, null, null, null, 10, 0, false);
 
         adminCreate(backendPlayer, matchId, goalJson(playerId))
@@ -511,6 +550,17 @@ class EventAdminIT extends IntegrationTestSupport {
     private Long userId(String phone) {
         return jdbc.queryForObject(
                 "SELECT id FROM app_user WHERE phone = ?", Long.class, phone);
+    }
+
+    /** 反转 P-194 默认授权：删除 PLAYER 的事件 any 权限，验证受限分支（须在登录前调用）。 */
+    private void revokePlayerEventAdminPermissions() {
+        jdbc.update("""
+                DELETE rp FROM role_permission rp
+                JOIN permission p ON p.id = rp.permission_id
+                JOIN app_role r ON r.id = rp.role_id
+                WHERE r.team_id = 1 AND r.code = 'PLAYER'
+                  AND p.code IN ('event:edit:any', 'event:delete:any')
+                """);
     }
 
     private Cookie playerLogin(String phone, String name) throws Exception {

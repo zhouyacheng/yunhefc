@@ -166,11 +166,11 @@ export function fixedGroupMembersMissingPositions(
     .sort((a, b) => a.rankNo - b.rankNo || a.playerId - b.playerId);
 }
 
-/** 球员展示名：优先「姓名（号码号）」，无号码仅姓名。 */
+/** 球员展示名：优先「姓名 #号码」，无号码仅姓名。 */
 export function fixedGroupMemberLabel(member: Pick<FixedGroupMember, 'name' | 'jersey'>): string {
   return member.jersey === null || member.jersey === undefined
     ? member.name
-    : `${member.name}（${member.jersey}号）`;
+    : `${member.name} #${member.jersey}`;
 }
 
 /** 比率 0–1 → 一位小数百分比；null（无出场）展示「—」。 */

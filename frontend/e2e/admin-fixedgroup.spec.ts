@@ -73,7 +73,7 @@ test('B 端：B16 生成草稿 → 公示 → 等额互换与错误分支', asyn
   if (!title.includes('已公示')) {
     // 草稿：统计快照、warnings 与 seed/指纹可见后公示。
     await expect(drawer.getByRole('heading', { name: '统计快照' })).toBeVisible();
-    await expect(drawer).toContainText('seed');
+    await expect(drawer).toContainText('随机种子');
     await expect(drawer).toContainText('名单指纹');
     await drawer.getByRole('button', { name: '公示' }).click();
     await confirmMessageBox(page, '公示');
@@ -425,7 +425,7 @@ test('B 端：B16 公示前置校验列出三级位置未齐球员', async ({ pa
 
   const alert = page.locator('.el-message-box').filter({ hasText: '无法公示' });
   await expect(alert).toBeVisible();
-  await expect(alert).toContainText('固定成员1（20号）');
+  await expect(alert).toContainText('固定成员1 #20');
   await alert.getByRole('button', { name: '知道了' }).click();
 
   expect(errors).toEqual([]);

@@ -34,6 +34,10 @@ import { computed, h, ref, watch } from 'vue';
 import { api } from '../api/client';
 import MatchPicker from '../components/MatchPicker.vue';
 import SkillStars from '../components/SkillStars.vue';
+import {
+  DEFAULT_GROUPING_STRATEGY,
+  GROUPING_STRATEGY_RULES,
+} from '../features/grouping/strategy-rules';
 import { useSessionStore } from '../stores/session';
 
 const session = useSessionStore();
@@ -51,7 +55,8 @@ const saving = ref(false);
 const clearing = ref(false);
 const draftTeams = ref<GroupingTeams>({ A: [], B: [] });
 const selectedPlayer = ref<{ playerId: number; team: GroupingTeam } | null>(null);
-const selectedStrategy = ref<GroupingStrategy>(0);
+const selectedStrategy = ref<GroupingStrategy>(DEFAULT_GROUPING_STRATEGY);
+const rulesVisible = ref(false);
 const error = ref('');
 const groupingError = ref('');
 const rosterError = ref('');
@@ -717,7 +722,7 @@ function retryGrouping(): void {
             <el-select
               v-model="selectedStrategy"
               class="strategy-select"
-              style="width: 168px"
+              style="width: 208px"
               :disabled="!canGenerate || saving || generating"
               aria-label="分组策略"
             >
@@ -725,9 +730,10 @@ function retryGrouping(): void {
                 v-for="(label, code) in GROUPING_STRATEGY_TEXT"
                 :key="code"
                 :value="Number(code)"
-                :label="label"
+                :label="Number(code) === DEFAULT_GROUPING_STRATEGY ? `${label}（默认）` : label"
               />
             </el-select>
+            <el-button link type="primary" @click="rulesVisible = true">规则说明</el-button>
             <el-button
               type="primary"
               :disabled="!canGenerate || saving"
@@ -975,6 +981,46 @@ function retryGrouping(): void {
         </section>
       </template>
     </div>
+
+    <el-dialog
+      v-model="rulesVisible"
+      title="分组规则说明"
+      width="min(820px, 92vw)"
+      class="grouping-rules"
+    >
+      <p class="muted small rules-note">
+        分数口径为球员星级快照，不使用出场率、进球、助攻或权重配置。两种策略共用四阶段流程，差异在「有效位置」的取法与目标优先级；策略随分组落库，调整保持当前策略，切换策略须重新生成。
+      </p>
+      <article
+        v-for="rule in GROUPING_STRATEGY_RULES"
+        :key="rule.code"
+        class="rule-card"
+        :class="{ 'is-active': selectedStrategy === rule.code }"
+      >
+        <header class="rule-head">
+          <h4>{{ GROUPING_STRATEGY_TEXT[rule.code] }}</h4>
+          <el-tag v-if="rule.code === DEFAULT_GROUPING_STRATEGY" size="small" effect="plain">
+            默认
+          </el-tag>
+          <el-tag v-if="selectedStrategy === rule.code" size="small" type="success" effect="plain">
+            当前选择
+          </el-tag>
+        </header>
+        <p class="rule-summary">{{ rule.summary }}</p>
+        <ul class="rule-points">
+          <li v-for="point in rule.points" :key="point">{{ point }}</li>
+        </ul>
+        <ol class="rule-chain">
+          <li v-for="(step, index) in rule.steps" :key="step.title">
+            <span class="chain-index">{{ index + 1 }}</span>
+            <div class="chain-body">
+              <strong>{{ step.title }}</strong>
+              <small>{{ step.detail }}</small>
+            </div>
+          </li>
+        </ol>
+      </article>
+    </el-dialog>
   </section>
 </template>
 
@@ -1214,5 +1260,104 @@ function retryGrouping(): void {
     flex-direction: column;
     align-items: stretch;
   }
+}
+
+.rules-note {
+  margin: 0 0 14px;
+  line-height: 1.6;
+}
+
+.rule-card {
+  padding: 14px 16px;
+  border: 1px solid var(--yh-line);
+  border-radius: var(--yh-radius);
+}
+
+.rule-card + .rule-card {
+  margin-top: 12px;
+}
+
+.rule-card.is-active {
+  border-color: var(--el-color-primary);
+  background: var(--el-color-primary-light-9);
+}
+
+.rule-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.rule-head h4 {
+  margin: 0;
+  font-size: 14px;
+}
+
+.rule-summary {
+  margin: 8px 0;
+  font-size: 13px;
+}
+
+.rule-points {
+  margin: 0 0 12px;
+  padding-left: 18px;
+  color: var(--yh-muted);
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.rule-chain {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rule-chain li {
+  position: relative;
+  display: flex;
+  gap: 10px;
+  padding-bottom: 10px;
+}
+
+.rule-chain li:last-child {
+  padding-bottom: 0;
+}
+
+.rule-chain li:not(:last-child)::before {
+  position: absolute;
+  top: 26px;
+  bottom: 0;
+  left: 11px;
+  width: 1px;
+  background: var(--yh-line);
+  content: '';
+}
+
+.chain-index {
+  display: inline-flex;
+  flex: 0 0 23px;
+  align-items: center;
+  justify-content: center;
+  width: 23px;
+  height: 23px;
+  color: var(--el-color-primary);
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--el-color-primary-light-9);
+  border: 1px solid var(--el-color-primary-light-7);
+  border-radius: 50%;
+}
+
+.chain-body strong {
+  display: block;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.chain-body small {
+  display: block;
+  color: var(--yh-muted);
+  font-size: 12px;
+  line-height: 1.6;
 }
 </style>

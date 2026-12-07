@@ -25,6 +25,36 @@
     $('[data-become-admin]', app).addEventListener('click', () => Y.setUser(1));
   }
 
+  function groupingRulesHtml() {
+    const card = (code, summary, points, steps) => `<section class="card" style="margin-top:12px">
+      <div class="between"><h4 style="margin:0">${Y.groupingStrategyLabel(code)}</h4>${code === 0 ? '<span class="badge badge-open">默认</span>' : ''}</div>
+      <p class="muted small">${summary}</p>
+      <ul class="muted small" style="margin:6px 0 10px;padding-left:18px">${points.map((point) => `<li>${point}</li>`).join('')}</ul>
+      <ol class="small" style="margin:0;padding-left:18px;line-height:1.7">${steps.map(([title, detail]) => `<li><strong>${title}</strong><br><span class="muted">${detail}</span></li>`).join('')}</ol>
+    </section>`;
+    return `<p class="muted small">分数口径为球员星级快照，不使用出场率、进球、助攻或权重配置。两种策略共用四阶段流程，差异在「有效位置」的取法与目标优先级；策略随分组落库，调整保持当前策略，切换策略须重新生成。</p>
+      ${card(0, '以球员星级为主要依据，让两队整体实力尽量接近。', [
+        '有效位置直接取第一位置，不按第二/第三位置补位。',
+        '位置内排序使用「星级 + 小幅随机噪声」，星级差明显大于噪声时星级起决定作用，近似同分的球员顺序随机。',
+        '目标优先级：缺门将（候选池 ≥ 2 名门将时判定）→ 人数差 > 1 → 两队星级总分差 → 外场位置差（后卫/中场/前锋）。',
+      ], [
+        ['逐位置蛇形', '按第一位置依次处理门将→后卫→中场→前锋；位置内按「星级 + 噪声」降序，以 A,B,B,A 蛇形分入两队，起始队随机。'],
+        ['人数修平', '两队人数差 > 1 时，从人多一队移走最低分外场球员直到差 ≤ 1；门将仅在无外场球员可移时才移动。'],
+        ['门将修复', '候选池 ≥ 2 名门将时交换保证每队至少 1 名；0/1 名门将只提示不阻断。'],
+        ['局部搜索', '反复取使目标严格变优的最优跨队交换，直到无改进或达到轮数上限；只交换不移动，人数差保持不变。'],
+      ])}
+      ${card(1, '以第一位置分桶，用第二/第三位置补位，让两队各位置对位尽量齐全。', [
+        '有效位置仍以第一位置为准；某位置不足 2 人时，从第二/第三位置包含该位置、且当前所在位置人数 ≥ 3 的球员中补位。',
+        '补位按门将→后卫→中场→前锋顺序，第二位置优先于第三位置，同级按球员 ID 升序；每名球员最多改派一次。',
+        '目标优先级：缺门将（候选池 ≥ 2 名门将时判定）→ 人数差 > 1 → 位置差（含门将）→ 两队星级总分差。',
+      ], [
+        ['有效位置计算', '先按第一位置统计各位置人数；不足 2 人的位置从第二/第三位置补位，补位后的有效位置用于后续全部阶段。'],
+        ['逐位置蛇形', '按有效位置依次处理门将→后卫→中场→前锋；位置内按「星级 + 噪声」降序，以 A,B,B,A 蛇形分入两队，起始队随机。'],
+        ['修平与门将修复', '人数差 > 1 时移动最低分外场球员；候选池 ≥ 2 名门将时保证每队至少 1 名。'],
+        ['局部搜索', '以「位置差优先于总分差」的比较顺序反复取最优跨队交换，直到无严格更优或达到轮数上限；只交换不移动，人数差保持不变。'],
+      ])}`;
+  }
+
   function initAdmin() {
     const app = $('#admin-app');
     const params = new URLSearchParams(location.search);
@@ -1273,7 +1303,8 @@
         <div><h1>队内分组</h1><p class="muted">按所选策略均衡；仅锁定状态可生成、调整和保存。</p></div>
         <div class="table-actions">
           <select class="input input-sm" data-group-match>${candidates.map((item) => `<option value="${item.id}" ${item.id === match.id ? 'selected' : ''}>第${item.seasonMatchNo}场（累计${item.totalMatchNo}场） · ${esc(item.title)} · ${Y.formatDate(item.start)}</option>`).join('')}</select>
-          ${canGenerate ? `<select class="input input-sm" data-group-strategy title="分组策略">${[0, 1].map((code) => `<option value="${code}" ${(grouping ? (Number(grouping.strategy) === 1 ? 1 : 0) : groupingStrategyCode) === code ? 'selected' : ''}>${Y.groupingStrategyLabel(code)}</option>`).join('')}</select>` : ''}
+          <button class="btn btn-ghost btn-sm" data-action="grouping-rules">规则说明</button>
+          ${canGenerate ? `<select class="input input-sm" data-group-strategy title="分组策略">${[0, 1].map((code) => `<option value="${code}" ${(grouping ? (Number(grouping.strategy) === 1 ? 1 : 0) : groupingStrategyCode) === code ? 'selected' : ''}>${Y.groupingStrategyLabel(code)}${code === 0 ? '（默认）' : ''}</option>`).join('')}</select>` : ''}
           ${canGenerate ? `<button class="btn btn-primary btn-sm" data-action="generate-grouping"${locked ? '' : ' disabled title="仅锁定状态可生成/重新分组"'}>${grouping ? '重新分组' : '生成分组'}</button>${grouping ? `<button class="btn btn-ghost btn-sm" data-action="clear-grouping"${locked ? '' : ' disabled title="仅锁定状态可清除分组"'}>清除分组</button>` : ''}` : '<span class="muted small">只读</span>'}
         </div>
       </div>
@@ -1293,6 +1324,9 @@
         ${ungrouped.length ? `<div style="margin-top:12px"><h3>未分组 / 不参与</h3><div class="group-roster-list">${ungrouped.map(rosterRow).join('')}</div></div>` : ''}`
         : `<div class="group-roster-list">${registrations.map(rosterRow).join('') || '<div class="empty-inline">本场暂无确认报名球员</div>'}</div>`}
       </section>`;
+      $('[data-action="grouping-rules"]', host).addEventListener('click', () => {
+        Y.openModal('分组规则说明', groupingRulesHtml());
+      });
       $('[data-group-match]', host).addEventListener('change', (event) => {
         groupingMatchId = event.target.value;
         const nextMatch = Y.matchById(groupingMatchId);

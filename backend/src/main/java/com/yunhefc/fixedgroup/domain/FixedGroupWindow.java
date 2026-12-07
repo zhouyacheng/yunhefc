@@ -71,6 +71,20 @@ public record FixedGroupWindow(String quarter, LocalDate windowStart, LocalDate 
         return new FixedGroupWindow(targetYear + "Q" + targetQuarter, windowStart, statsDate);
     }
 
+    /**
+     * 由任意日期推导下一自然季度；用于手动生成与定时任务缺省目标季度。
+     */
+    public static FixedGroupWindow ofNextQuarter(LocalDate date) {
+        if (date == null) {
+            throw invalid("日期不能为空");
+        }
+        int quarterNo = (date.getMonthValue() - 1) / 3 + 1;
+        String next = quarterNo == 4
+                ? (date.getYear() + 1) + "Q1"
+                : date.getYear() + "Q" + (quarterNo + 1);
+        return ofQuarter(next);
+    }
+
     public boolean contains(LocalDate date) {
         return date != null && !date.isBefore(windowStart) && !date.isAfter(statsDate);
     }

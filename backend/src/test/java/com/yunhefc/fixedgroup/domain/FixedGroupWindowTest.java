@@ -35,6 +35,16 @@ class FixedGroupWindowTest {
     }
 
     @Test
+    void derivesNextQuarterFromArbitraryDate() {
+        assertWindow(FixedGroupWindow.ofNextQuarter(LocalDate.of(2026, 12, 7)),
+                "2027Q1", LocalDate.of(2026, 10, 1), LocalDate.of(2026, 12, 15));
+        assertWindow(FixedGroupWindow.ofNextQuarter(LocalDate.of(2027, 1, 5)),
+                "2027Q2", LocalDate.of(2027, 1, 1), LocalDate.of(2027, 3, 15));
+        assertWindow(FixedGroupWindow.ofNextQuarter(LocalDate.of(2027, 9, 30)),
+                "2027Q4", LocalDate.of(2027, 7, 1), LocalDate.of(2027, 9, 15));
+    }
+
+    @Test
     void containsIncludesBothWindowBoundaries() {
         FixedGroupWindow window = FixedGroupWindow.ofQuarter("2027Q1");
 

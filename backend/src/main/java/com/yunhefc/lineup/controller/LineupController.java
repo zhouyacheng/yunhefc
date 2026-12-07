@@ -18,7 +18,7 @@ public class LineupController {
     private final LineupApplicationService lineupApplicationService;
 
     /**
-     * LIN-01：正式球员只读；外挂无 lineup:view:any 权限。对手方仅阵型与空槽位。
+     * LIN-01：正式球员与外挂只读（P-196）；对手方仅阵型与空槽位。
      */
     @GetMapping("/{side}")
     @PreAuthorize("hasAuthority('lineup:view:any')")

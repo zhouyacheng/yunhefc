@@ -51,10 +51,12 @@ class LineupBoardIT extends IntegrationTestSupport {
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value(40101));
 
+        // P-196：外挂可只读查看阵容。
         Cookie guest = playerLogin("13900004102", "阵容外挂", 0, 4402, 3);
         mockMvc.perform(get("/api/v1/c/matches/" + matchId + "/lineups/0").cookie(guest))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value(40301));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(0))
+                .andExpect(jsonPath("$.data.side").value(0));
 
         getAdmin(admin, matchId, HOME)
                 .andExpect(status().isOk())

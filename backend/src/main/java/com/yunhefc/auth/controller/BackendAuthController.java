@@ -80,6 +80,7 @@ public class BackendAuthController {
     public ApiResponse<BMeView> me() {
         AuthPrincipal principal = CurrentUser.principal();
         AuthResult result = authService.meResult(principal.userId());
-        return ApiResponse.ok(new BMeView(result.user(), result.permissions(), authService.sections(result.permissions())));
+        return ApiResponse.ok(new BMeView(result.user(), result.permissions(),
+                authService.sections(result.user().roles(), result.permissions())));
     }
 }

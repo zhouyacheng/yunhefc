@@ -616,8 +616,8 @@ function ownRosterPlayer() {
   };
 }
 
-/** 外挂无 attendance:view:any：只用 REG-04 构造本人单行名单。 */
-function guestOwnRoster(): RosterSections {
+/** 无 attendance:view:any（待审核或自定义只读角色）：只用 REG-04 构造本人单行名单。 */
+function ownRoster(): RosterSections {
   const mine = registration.value;
   const player = ownRosterPlayer();
   if (!mine || !player) {
@@ -663,7 +663,7 @@ async function loadOverviewRoster(seq: number): Promise<void> {
       return;
     }
     if (!canViewFullRoster.value) {
-      overviewRoster.value = guestOwnRoster();
+      overviewRoster.value = ownRoster();
       return;
     }
     const attendancePromise = fetchAllPages<AttendanceRow>(
@@ -1680,7 +1680,7 @@ onBeforeUnmount(() => {
                 <p class="muted">账号待审核，暂不可查看全队名单。</p>
               </section>
               <template v-else>
-                <p class="hint roster-hint">外挂仅显示本人报名。</p>
+                <p class="hint roster-hint">无全队查看权限，仅显示本人报名。</p>
                 <RosterList
                   :sections="overviewRoster"
                   :loading="overviewRosterLoading"

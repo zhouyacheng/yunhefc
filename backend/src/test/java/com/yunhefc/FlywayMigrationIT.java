@@ -46,7 +46,7 @@ class FlywayMigrationIT {
 
     @Test
     void migratesEmptyDatabaseAndSeedsReferenceData() {
-        assertThat(count("SELECT COUNT(*) FROM flyway_schema_history WHERE success = 1")).isEqualTo(30);
+        assertThat(count("SELECT COUNT(*) FROM flyway_schema_history WHERE success = 1")).isEqualTo(31);
         assertThat(count("""
                 SELECT COUNT(*) FROM team
                 WHERE id = 1 AND ABS(TIMESTAMPDIFF(MINUTE, created_at, NOW())) <= 5
@@ -139,13 +139,19 @@ class FlywayMigrationIT {
         assertThat(count("SELECT COUNT(*) FROM team")).isEqualTo(1);
         assertThat(count("SELECT COUNT(*) FROM app_role")).isEqualTo(3);
         assertThat(count("SELECT COUNT(*) FROM permission")).isEqualTo(43);
-        assertThat(count("SELECT COUNT(*) FROM role_permission")).isEqualTo(64);
+        assertThat(count("SELECT COUNT(*) FROM role_permission")).isEqualTo(67);
         assertThat(count("""
                 SELECT COUNT(*) FROM role_permission rp
                 JOIN permission p ON p.id = rp.permission_id
                 WHERE p.code IN ('event:edit:any', 'event:delete:any')
                   AND rp.role_id = (SELECT id FROM app_role WHERE code = 'PLAYER')
                 """)).isEqualTo(2);
+        assertThat(count("""
+                SELECT COUNT(*) FROM role_permission rp
+                JOIN permission p ON p.id = rp.permission_id
+                WHERE p.code IN ('attendance:view:any', 'lineup:view:any', 'grouping:view:any')
+                  AND rp.role_id = (SELECT id FROM app_role WHERE code = 'GUEST')
+                """)).isEqualTo(3);
         assertThat(count("SELECT COUNT(*) FROM permission WHERE code LIKE 'vote:%'")).isEqualTo(3);
         assertThat(count("""
                 SELECT COUNT(*) FROM role_permission rp

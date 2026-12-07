@@ -40,7 +40,7 @@ useNotificationPolling();
 
 /** 后台入口仅对具备任一后台权限的账号显示（02 §2.4）。 */
 const canEnterAdmin = computed(
-  () => session.isAuthenticated && hasBackendPermission(session.permissions),
+  () => session.isAuthenticated && hasBackendPermission(session.permissions, session.user?.roles),
 );
 const adminEntryUrl = computed(() => adminUrl({ path: '/' }));
 

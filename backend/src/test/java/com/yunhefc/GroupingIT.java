@@ -56,10 +56,12 @@ class GroupingIT extends IntegrationTestSupport {
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value(40101));
 
+        // P-196：外挂可只读查看分组。
         Cookie guest = playerLogin("13900002804", "外挂访客", 0, 1, 3);
         mockMvc.perform(get("/api/v1/c/matches/" + matchId + "/grouping").cookie(guest))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value(40301));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(0))
+                .andExpect(jsonPath("$.data.teams.A.length()").value(0));
 
         Cookie player = cLogin("13900002802", "Player123!");
         mockMvc.perform(get("/api/v1/c/matches/" + matchId + "/grouping").cookie(player))

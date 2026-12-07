@@ -29,7 +29,7 @@ const router = useRouter();
 
 /** 后台入口仅对具备任一后台权限的账号显示；与顶部导航入口共用同一套票据跳转。 */
 const canEnterAdmin = computed(
-  () => session.isAuthenticated && hasBackendPermission(session.permissions),
+  () => session.isAuthenticated && hasBackendPermission(session.permissions, session.user?.roles),
 );
 const adminEntryUrl = computed(() => adminUrl({ path: '/' }));
 /** 动态入口：仅登录的正式球员与管理员可见，待审核与外挂不展示（P-142）。 */

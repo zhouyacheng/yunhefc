@@ -187,7 +187,8 @@ public class AuthService implements UserAccessPort {
         if (user.getStatus() == UserStatus.PENDING) {
             throw new BusinessException(ErrorCode.ACCOUNT_PENDING);
         }
-        if (!BackendPermissions.hasBackendPermission(permissions)) {
+        Set<String> roles = new LinkedHashSet<>(userRoleMapper.findRoleCodes(user.getId()));
+        if (!BackendPermissions.hasBackendPermission(roles, permissions)) {
             throw new BusinessException(ErrorCode.FORBIDDEN, "账号没有后台权限");
         }
     }
@@ -319,7 +320,10 @@ public class AuthService implements UserAccessPort {
         return new LinkedHashSet<>(List.of(value.split(",")));
     }
 
-    public List<String> sections(Set<String> permissions) {
+    public List<String> sections(Set<String> roles, Set<String> permissions) {
+        if (BackendPermissions.isGuest(roles)) {
+            return List.of();
+        }
         List<String> sections = new ArrayList<>();
         addSection(sections, permissions, "matches", "match:view:any");
         addSection(sections, permissions, "registrations", "attendance:view:any");

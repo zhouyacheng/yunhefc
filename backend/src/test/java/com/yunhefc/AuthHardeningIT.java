@@ -11,12 +11,19 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import com.yunhefc.auth.application.AuthService;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MvcResult;
 
+import java.util.Set;
+
 class AuthHardeningIT extends IntegrationTestSupport {
+
+    @Autowired
+    AuthService authService;
 
     @Test
     void guestCannotLoginToBackendOrObtainBackendSession() throws Exception {
@@ -34,6 +41,14 @@ class AuthHardeningIT extends IntegrationTestSupport {
                 .andReturn();
 
         assertThat(result.getResponse().getCookie("YHFC_B")).isNull();
+    }
+
+    @Test
+    void guestGetsNoBackendSectionsEvenWithViewPermissions() {
+        assertThat(authService.sections(Set.of("GUEST"),
+                Set.of("attendance:view:any", "lineup:view:any", "grouping:view:any"))).isEmpty();
+        assertThat(authService.sections(Set.of("PLAYER"), Set.of("attendance:view:any")))
+                .containsExactly("registrations");
     }
 
     @Test

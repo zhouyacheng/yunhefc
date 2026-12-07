@@ -185,7 +185,7 @@
             </view>
             <block wx:else>
               <text wx:if="{{attendanceError}}" class="roster-warning">{{attendanceError}}</text>
-              <view wx:if="{{!canViewRoster && roster && roster.total > 0}}" class="hint">外挂仅显示本人报名。</view>
+              <view wx:if="{{!canViewRoster && roster && roster.total > 0}}" class="hint">无全队查看权限，仅显示本人报名。</view>
 
               <view class="roster-section">
                 <view class="roster-section__head">

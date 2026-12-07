@@ -1,5 +1,6 @@
 package com.yunhefc;
 
+import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -74,16 +75,23 @@ class RegistrationRosterIT extends IntegrationTestSupport {
     }
 
     @Test
-    void guestCannotReadRoster() throws Exception {
+    void guestCanReadRoster() throws Exception {
         Cookie admin = bAdminLogin("13900001305");
         Cookie guest = guestLogin("13900001306", "名单外挂二");
+        playerLogin("13900001314", "名单正式二");
         Long matchId = createMatch(admin, "M04名单外挂", "2099-09-02T20:00:00");
-        insertRegistration(matchId, playerId("13900001306"), 0, 0,
+        Long guestId = insertRegistration(matchId, playerId("13900001306"), 0, 0,
                 "2099-09-02 10:00:00", null);
+        Long formalId = insertRegistration(matchId, playerId("13900001314"), 1, 0,
+                "2099-09-02 10:00:01", null);
 
+        // P-196：外挂可查看全队报名（含其他球员的行）。
         mockMvc.perform(get("/api/v1/c/matches/" + matchId + "/registrations").cookie(guest))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value(40301));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(0))
+                .andExpect(jsonPath("$.data.total").value(2))
+                .andExpect(jsonPath("$.data.items[*].player.id", hasItem(guestId.intValue())))
+                .andExpect(jsonPath("$.data.items[*].player.id", hasItem(formalId.intValue())));
     }
 
     @Test

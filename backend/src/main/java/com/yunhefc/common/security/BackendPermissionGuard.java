@@ -13,6 +13,6 @@ public class BackendPermissionGuard {
     public boolean hasBackendPermission(Authentication authentication) {
         return authentication != null
                 && authentication.getPrincipal() instanceof AuthPrincipal principal
-                && BackendPermissions.hasBackendPermission(principal.permissions());
+                && BackendPermissions.hasBackendPermission(principal.roles(), principal.permissions());
     }
 }

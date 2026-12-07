@@ -11,7 +11,7 @@ export interface PermissionView {
   scope: string;
 }
 
-/** B08 权限勾选的 12 个展示分组，顺序与原型一致。 */
+/** B08 权限勾选的 13 个展示分组，顺序与原型一致。 */
 export const PERMISSION_GROUP_LABELS = [
   '比赛',
   '报名',

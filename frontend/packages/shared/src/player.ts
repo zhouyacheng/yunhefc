@@ -1,4 +1,4 @@
-import { PHONE_PATTERN } from './auth';
+import { PHONE_PATTERN, type PlayerPublic } from './auth';
 
 /** 04 §2.4 球员类型。 */
 export const PLAYER_TYPE = {
@@ -167,6 +167,31 @@ export function remarkError(remark: string | null | undefined): string | null {
   return (remark ?? '').trim().length > MAX_REMARK_LENGTH
     ? `备注最多 ${MAX_REMARK_LENGTH} 个字符`
     : null;
+}
+
+/** PLR-10 公开球员身份字段；与 PLR-01 的 PlayerPublic 同源，仅去掉类型与出场数。 */
+export type PlayerIdentity = Omit<PlayerPublic, 'type' | 'appearances'>;
+
+/** PLR-10 单场个人数据；比分为有效比分，缺失时为 null。 */
+export interface PlayerMatchRecord {
+  matchId: number;
+  startAt: string;
+  season: string;
+  seasonMatchNo: number;
+  totalMatchNo: number;
+  homeTeamName: string;
+  awayTeamName: string;
+  scoreHome: number | null;
+  scoreAway: number | null;
+  goals: number;
+  assists: number;
+}
+
+/** PLR-10 响应：球员身份 + 所选赛季逐场记录（不分页）。 */
+export interface PlayerMatchesView {
+  player: PlayerIdentity;
+  season: string;
+  items: PlayerMatchRecord[];
 }
 
 export interface PlayerProfileInput {

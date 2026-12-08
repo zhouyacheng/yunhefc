@@ -29,10 +29,11 @@ public record MatchSummarySnapshot(
         Integer seasonMatchNo,
         Integer capacity,
         Integer guestCapacity,
-        Integer waitlistCapacity) {
+        Integer waitlistCapacity) implements MatchSeasonStatus {
 
     public boolean finishedOrCancelled() {
         return status != null && (status == MatchStatusCodes.FINISHED
                 || status == MatchStatusCodes.CANCELLED);
     }
+
 }

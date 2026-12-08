@@ -3,6 +3,7 @@ import type { PlayerPublic, PlayerStats } from '@yunhefc/shared';
 /** PLR-01 TeamPlayerView（05 §3.3）：公开名单字段 + 本赛季出场数。 */
 export interface TeamPlayer extends PlayerPublic {
   appearances: number;
+  matchCount: number;
   typeLabel?: string;
 }
 

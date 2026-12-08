@@ -3,6 +3,7 @@
     "pages/home/index",
     "pages/schedule/index",
     "pages/team/index",
+    "pages/team-player/index",
     "pages/profile/index",
     "pages/match-detail/index",
     "pages/login/index",

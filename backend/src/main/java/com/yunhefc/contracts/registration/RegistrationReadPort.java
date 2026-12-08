@@ -41,4 +41,9 @@ public interface RegistrationReadPort {
      * 比赛 CONFIRMED 报名名单（playerId + 报名类型），按 playerId 升序去重。
      */
     List<ConfirmedRegistration> findConfirmedRoster(Long matchId);
+
+    /**
+     * 批量读取比赛的 CONFIRMED 报名 playerId；key=matchId。
+     */
+    Map<Long, List<Long>> findConfirmedPlayerIdsByMatchIds(Collection<Long> matchIds);
 }

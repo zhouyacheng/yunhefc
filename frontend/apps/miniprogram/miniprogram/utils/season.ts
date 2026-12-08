@@ -1,3 +1,4 @@
+import { listMatchSeasons } from './api-client';
 import { currentShanghaiMonth } from './datetime';
 
 /** 与 Web currentShanghaiSeason 一致：Asia/Shanghai 当前年份。 */
@@ -19,4 +20,18 @@ export function mergeSeasonOptions(
     }
   }
   return [...seasons].sort((a, b) => b.localeCompare(a));
+}
+
+/** 读取 MAT-14 赛季选项并合并当前/已选赛季；失败时仍保留本地兜底。 */
+export async function fetchSeasonOptions(
+  selected: string,
+  now: number | Date = Date.now(),
+): Promise<string[]> {
+  let items: string[] = [];
+  try {
+    items = await listMatchSeasons();
+  } catch {
+    // 选项失败不阻塞名单/列表；至少保留当前年份与已选赛季。
+  }
+  return mergeSeasonOptions(items, selected, now);
 }

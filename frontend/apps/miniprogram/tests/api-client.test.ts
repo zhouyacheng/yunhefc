@@ -29,6 +29,7 @@ import {
   fetchInvite,
   fetchFullRoster,
   fetchLeaderboards,
+  fetchPlayerMatches,
   fetchLedgerSummary,
   fetchMatchDetail,
   fetchMe,
@@ -272,6 +273,13 @@ describe('notifications, me and team queries', () => {
     mocks.request.mockResolvedValue({ season: '2026', items: [] });
     await fetchTeamStats('2026');
     expect(mocks.request).toHaveBeenCalledWith('GET', '/team/stats?season=2026');
+
+    mocks.request.mockResolvedValue({ player: { id: 1002 }, season: '2026', items: [] });
+    await fetchPlayerMatches(1002, '2026');
+    expect(mocks.request).toHaveBeenCalledWith(
+      'GET',
+      '/team/players/1002/matches?season=2026',
+    );
   });
 
   it('requests leaderboards per season and career scope', async () => {

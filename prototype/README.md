@@ -16,6 +16,7 @@ python3 -m http.server 4173 --directory prototype
 - 赛程：http://localhost:4173/matches.html
 - 比赛详情：http://localhost:4173/match.html?id=m1
 - 球队页：http://localhost:4173/team.html
+- 球员个人比赛数据：http://localhost:4173/player.html?id=10&season=2026
 - 排行榜：http://localhost:4173/leaderboard.html
 - 活动：http://localhost:4173/activity.html
 - 动态与相册：http://localhost:4173/content.html
@@ -100,6 +101,7 @@ python3 -m http.server 4173 --directory prototype
 - `assets/js/content.js`：动态与相册（时间线、相册、点赞、举报）演示交互
 - `assets/js/vote.js`：投票 C15（列表/详情、投票/改票/撤票、范围分段、分级可见与终态只读）演示交互；B14 并入 `admin.js`
 - `assets/js/sponsor.js`：赞助墙 C16（三级分组、大小卡布局、简介展示与空态）演示交互；B15 并入 `admin.js`
+- `assets/js/player.js`：球员个人比赛数据 C18（赛季切换、逐场日期/赛季场次、对阵比分、进球与助攻）演示交互
 - `assets/js/public.js` / `assets/js/admin.js`：页面渲染与交互
 
 ## 数据与重置

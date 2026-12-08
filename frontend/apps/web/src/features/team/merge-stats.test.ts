@@ -21,6 +21,7 @@ function player(overrides: Partial<TeamPlayer> = {}): TeamPlayer {
     skill: 4,
     type: 1,
     appearances: 3,
+    matchCount: 3,
     ...overrides,
   };
 }

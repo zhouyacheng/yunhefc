@@ -51,6 +51,7 @@ import type {
   NotificationUnreadCount,
   Page,
   PlayerProfileUpdate,
+  PlayerMatchesView,
   PlayerPublic,
   PlayerView,
   PostLikeResult,
@@ -402,6 +403,17 @@ export async function listTeamPlayers(query: TeamPlayersQuery = {}): Promise<Pla
 /** STA-01 赛季统计；缺省当前年份。 */
 export function fetchTeamStats(season?: string): Promise<TeamStats> {
   return request<TeamStats>('GET', `/team/stats${queryString({ season })}`);
+}
+
+/** PLR-10 球员个人比赛数据；season 缺省由服务端取当前上海年份。 */
+export function fetchPlayerMatches(
+  playerId: number,
+  season?: string,
+): Promise<PlayerMatchesView> {
+  return request<PlayerMatchesView>(
+    'GET',
+    `/team/players/${playerId}/matches${queryString({ season })}`,
+  );
 }
 
 export interface LeaderboardsQuery {

@@ -3,8 +3,8 @@ import { isApiError } from '@yunhefc/api-client';
 import type { PlayerStats, TeamStats } from '@yunhefc/shared';
 import { positionText } from '@yunhefc/shared';
 import { Button, Empty, Loading } from 'vant';
-import { computed, onMounted, ref, watch } from 'vue';
-import { useRoute, useRouter } from 'vue-router';
+import { computed, ref, watch } from 'vue';
+import { useRoute } from 'vue-router';
 
 import { api } from '../api/client';
 import SkillStars from '../components/SkillStars.vue';
@@ -16,13 +16,11 @@ import {
   type TeamPlayer,
   type TeamPlayersView,
 } from '../features/team/merge-stats';
-import { mergeSeasonOptions, parseTeamSeason, serializeTeamSeason } from '../features/team/query';
+import { playerMatchesPath } from '../features/team/query';
+import { useTeamSeason } from '../features/team/use-season';
 
 const route = useRoute();
-const router = useRouter();
-
-const season = ref(parseTeamSeason(route.query.season));
-const seasonOptions = ref(mergeSeasonOptions([], season.value));
+const { season, seasonOptions, syncSeason, changeSeason } = useTeamSeason();
 const roster = ref<TeamPlayer[]>([]);
 const stats = ref<PlayerStats[]>([]);
 const loading = ref(true);
@@ -40,7 +38,7 @@ async function load(): Promise<void> {
   failedAvatars.value = [];
   stats.value = [];
 
-  // 统计允许延迟：不参与首屏等待，缺失时降级为 PLR-01 出场数与「—」。
+  // 统计允许延迟：不参与首屏等待，缺失时降级为 PLR-01 场次数与「—」。
   const statsRequest = api
     .get<TeamStats>('/team/stats', {
       query: { season: requestedSeason },
@@ -77,34 +75,10 @@ async function load(): Promise<void> {
   }
 }
 
-async function loadSeasonOptions(): Promise<void> {
-  try {
-    const result = await api.get<{ items: string[] }>('/matches/seasons', {
-      redirectOnUnauthorized: false,
-    });
-    seasonOptions.value = mergeSeasonOptions(result.items, season.value);
-  } catch {
-    // 选项失败不阻塞名单与统计；至少保留当前年份与已选赛季。
-    seasonOptions.value = mergeSeasonOptions([], season.value);
-  }
-}
-
-function changeSeason(event: Event): void {
-  const next = (event.target as HTMLSelectElement).value;
-  if (next === season.value) {
-    return;
-  }
-  void router.replace({ query: serializeTeamSeason(next) });
-}
-
 watch(
   () => route.query.season,
   (raw) => {
-    const next = parseTeamSeason(raw);
-    season.value = next;
-    if (!seasonOptions.value.includes(next)) {
-      seasonOptions.value = mergeSeasonOptions(seasonOptions.value, next);
-    }
+    syncSeason(raw);
     void load();
   },
   { immediate: true },
@@ -120,9 +94,6 @@ function showAvatar(player: TeamPlayer): boolean {
   return avatarSrc(player.avatarUrl) !== null && !failedAvatars.value.includes(player.id);
 }
 
-onMounted(() => {
-  void loadSeasonOptions();
-});
 </script>
 
 <template>
@@ -166,7 +137,13 @@ onMounted(() => {
           </div>
 
           <div class="team-roster">
-            <article v-for="player in group.players" :key="player.id" class="player-card">
+            <RouterLink
+              v-for="player in group.players"
+              :key="player.id"
+              class="player-card"
+              :to="playerMatchesPath(player.id, season)"
+              :aria-label="`${player.name} 的比赛数据`"
+            >
               <div class="player-card__top">
                 <img
                   v-if="showAvatar(player)"
@@ -198,12 +175,12 @@ onMounted(() => {
                 </div>
 
                 <div class="player-card__stats small">
-                  <span>出场 {{ player.appearances }}</span>
+                  <span>出场 {{ player.matchCount }}</span>
                   <span>进球 {{ player.goals ?? '—' }}</span>
                   <span>助攻 {{ player.assists ?? '—' }}</span>
                 </div>
               </div>
-            </article>
+            </RouterLink>
           </div>
         </section>
       </div>
@@ -290,10 +267,18 @@ onMounted(() => {
   flex-direction: column;
   gap: 10px;
   padding: 16px;
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
   background: var(--yh-surface);
   border: 1px solid var(--yh-line);
   border-radius: var(--yh-radius);
   box-shadow: var(--yh-shadow-sm);
+}
+
+.player-card:hover,
+.player-card:focus-visible {
+  border-color: var(--yh-green);
 }
 
 .player-card__top {

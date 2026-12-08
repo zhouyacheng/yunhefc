@@ -2,6 +2,17 @@
   const DATA = window.YHFC_DATA;
   const STORAGE_KEY = 'yunhefc_prototype_v1';
   const clone = (value) => JSON.parse(JSON.stringify(value));
+  // 赛季归属统一按 Asia/Shanghai 年份，避免原型在非 CST 浏览器下漂移。
+  const SHANGHAI_YEAR = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Asia/Shanghai',
+    year: 'numeric'
+  });
+  const shanghaiYear = (value) => {
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return '';
+    return SHANGHAI_YEAR.formatToParts(date).find((part) => part.type === 'year')?.value
+      || String(date.getFullYear());
+  };
   const DEMO_SEED_BATCH = 3;
   const range = (from, to) => Array.from({ length: to - from + 1 }, (_, index) => from + index);
   const DEMO_SEED_PLAYER_IDS = range(22, 51);
@@ -46,7 +57,11 @@
 
   function seasonKeyOf(match) {
     const explicit = String(match.season || '').match(/\d{4}/);
-    return explicit ? explicit[0] : String(new Date(match.start).getFullYear());
+    return explicit ? explicit[0] : shanghaiYear(match.start);
+  }
+
+  function currentSeason() {
+    return shanghaiYear(new Date());
   }
 
   function defaultDeadlines(start) {
@@ -565,7 +580,7 @@
     if (!match) return '';
     if (!match.seasonMatchNo && !match.totalMatchNo) return '';
     const seasonYear = match.season && match.season.match(/\d{4}/);
-    const year = seasonYear ? seasonYear[0] : new Date(match.start).getFullYear();
+    const year = seasonYear ? seasonYear[0] : shanghaiYear(match.start);
     return `${year}赛季第${match.seasonMatchNo ?? '—'}场（累计${match.totalMatchNo ?? '—'}场）`;
   }
 
@@ -1136,6 +1151,7 @@
     paginationHtml,
     inferOurSide,
     seasonKeyOf,
+    currentSeason,
     defaultDeadlines,
     updatePlayer,
     updateProfile,

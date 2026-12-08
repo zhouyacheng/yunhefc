@@ -14,6 +14,7 @@ function player(overrides: Partial<PlayerPublic> = {}): PlayerPublic {
     skill: 4.5,
     type: 1,
     appearances: 2,
+    matchCount: 3,
     ...overrides,
   };
 }
@@ -40,12 +41,14 @@ describe('buildTeamGroups', () => {
     expect(byId.get(1)).toMatchObject({
       jerseyText: '#7',
       appearances: 5,
+      matchCount: 3,
       goalsText: '3',
       assistsText: '1',
     });
     expect(byId.get(2)).toMatchObject({
       jerseyText: '#—',
       appearances: 2,
+      matchCount: 3,
       goalsText: '—',
       assistsText: '—',
     });

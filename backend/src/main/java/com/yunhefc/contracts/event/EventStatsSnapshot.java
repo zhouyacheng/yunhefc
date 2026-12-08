@@ -25,4 +25,12 @@ public record EventStatsSnapshot(
     public boolean ownGoal() {
         return type != null && type == OWN_GOAL && playerId != null;
     }
+
+    /**
+     * 助攻口径：只有 GOAL 且助攻人为指定球员时计入。
+     */
+    public boolean assistedBy(Long assistPlayerId) {
+        return type != null && type == GOAL && assistPlayerId() != null
+                && assistPlayerId().equals(assistPlayerId);
+    }
 }

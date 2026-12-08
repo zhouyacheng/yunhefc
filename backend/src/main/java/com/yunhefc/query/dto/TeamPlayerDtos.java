@@ -22,6 +22,7 @@ public final class TeamPlayerDtos {
             Integer thirdPosition,
             String thirdPositionLabel,
             String region,
+            String remark,
             String avatarUrl,
             BigDecimal skill,
             Integer type,

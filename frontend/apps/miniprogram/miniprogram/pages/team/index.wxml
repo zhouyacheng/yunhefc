@@ -60,6 +60,7 @@
               <text>{{player.positionText}}</text>
               <text>{{player.regionText}}</text>
             </view>
+            <text wx:if="{{player.remarkText}}" class="player-card__remark">{{player.remarkText}}</text>
             <view class="player-card__stars">
               <view class="skill-stars">
                 <view

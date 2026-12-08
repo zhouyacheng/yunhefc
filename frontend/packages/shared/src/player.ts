@@ -160,6 +160,15 @@ export function normalizePlayerPositions(
   return { secondary: nextSecondary, third: nextThird };
 }
 
+export const MAX_REMARK_LENGTH = 200;
+
+/** 备注长度校验；空值视为无备注。 */
+export function remarkError(remark: string | null | undefined): string | null {
+  return (remark ?? '').trim().length > MAX_REMARK_LENGTH
+    ? `备注最多 ${MAX_REMARK_LENGTH} 个字符`
+    : null;
+}
+
 export interface PlayerProfileInput {
   name: string;
   jersey: number | null;
@@ -168,6 +177,7 @@ export interface PlayerProfileInput {
   secondaryPosition: number | null;
   thirdPosition: number | null;
   skill: number;
+  remark?: string | null;
 }
 
 /** PLR-06 前端校验，与后端 `PlayerUpdateRequest` 的范围保持一致。 */
@@ -187,6 +197,10 @@ export function playerProfileError(input: PlayerProfileInput): string | null {
   }
   if (input.region.trim().length > 64) {
     return '地区最多 64 个字符';
+  }
+  const remarkIssue = remarkError(input.remark);
+  if (remarkIssue) {
+    return remarkIssue;
   }
   if (![0, 1, 2, 3].includes(input.position)) {
     return '请选择第一位置';

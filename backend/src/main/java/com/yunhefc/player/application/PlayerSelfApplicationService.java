@@ -56,6 +56,7 @@ public class PlayerSelfApplicationService {
                         request.getSecondaryPosition(),
                         request.getThirdPosition(),
                         null,
+                        request.getRemark(),
                         request.getAvatarUrl()));
         return PlayerView.from(updated);
     }

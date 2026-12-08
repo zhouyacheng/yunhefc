@@ -64,7 +64,8 @@ class GroupingCandidatesTest {
 
     @Test
     void carriesSecondaryAndThirdPositions() {
-        PlayerSnapshot snapshot = new PlayerSnapshot(1L, 1L, 11L, "球员1", 1,
+        PlayerSnapshot snapshot = PlayerSnapshot.withoutRemark(
+                1L, 1L, 11L, "球员1", 1,
                 PlayerType.PLAYER.code(), 2, new BigDecimal("3.00"), null, 1, 0);
 
         List<GroupingCandidate> candidates = GroupingCandidates.select(true,
@@ -76,7 +77,8 @@ class GroupingCandidatesTest {
     }
 
     private static PlayerSnapshot player(Long id, Long userId, PlayerType type) {
-        return new PlayerSnapshot(id, 1L, userId, "球员" + id, id.intValue(), type.code(), 1,
+        return PlayerSnapshot.withoutPositionsAndRemark(
+                id, 1L, userId, "球员" + id, id.intValue(), type.code(), 1,
                 new BigDecimal("3.00"), null);
     }
 

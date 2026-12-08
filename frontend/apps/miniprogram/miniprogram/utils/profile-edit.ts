@@ -1,6 +1,7 @@
 import { POSITION_TEXT } from './presentation';
 
 export const MAX_AVATAR_BYTES = 5 * 1024 * 1024;
+export const MAX_REMARK_LENGTH = 200;
 
 export const POSITION_CODES = Object.keys(POSITION_TEXT).map(Number);
 export const POSITION_LABELS = POSITION_CODES.map((code) => POSITION_TEXT[code]);
@@ -80,7 +81,7 @@ export function validateAvatar(size: number, filePath: string): string {
   return '';
 }
 
-export function validateProfile(name: string, region: string): string {
+export function validateProfile(name: string, region: string, remark = ''): string {
   const trimmed = name.trim();
   if (!trimmed) {
     return '请输入姓名';
@@ -90,6 +91,9 @@ export function validateProfile(name: string, region: string): string {
   }
   if (region.trim().length > 64) {
     return '地区最多 64 个字符';
+  }
+  if (remark.trim().length > MAX_REMARK_LENGTH) {
+    return `备注最多 ${MAX_REMARK_LENGTH} 个字符`;
   }
   return '';
 }

@@ -298,7 +298,7 @@ class PlayerAdminIT extends IntegrationTestSupport {
                         .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"name":"M02编辑甲改","jersey":722,"region":"宁波","position":3,
+                                {"name":"M02编辑甲改","jersey":722,"region":"宁波","remark":"队长","position":3,
                                  "secondaryPosition":1,"thirdPosition":2,"skill":4.25,"avatarUrl":"%s",
                                  "type":0,"userId":999999,"status":2}
                                 """.formatted(avatarKey)))
@@ -315,6 +315,7 @@ class PlayerAdminIT extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.data.thirdPosition").value(2))
                 .andExpect(jsonPath("$.data.thirdPositionLabel").value("MIDFIELDER"))
                 .andExpect(jsonPath("$.data.skill").value(4.25))
+                .andExpect(jsonPath("$.data.remark").value("队长"))
                 .andExpect(jsonPath("$.data.status").value(1))
                 .andExpect(jsonPath("$.data.statusLabel").value("ACTIVE"))
                 .andExpect(jsonPath("$.data.admin").value(false))
@@ -330,6 +331,8 @@ class PlayerAdminIT extends IntegrationTestSupport {
                 .isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT avatar_url FROM player WHERE id = ?", String.class, playerA))
                 .isEqualTo(avatarKey);
+        assertThat(jdbc.queryForObject("SELECT remark FROM player WHERE id = ?", String.class, playerA))
+                .isEqualTo("队长");
         assertThat(jdbc.queryForObject(
                 "SELECT COUNT(*) FROM outbox_event WHERE event_type = 'AUDIT_RECORDED' AND aggregate_id = ? "
                         + "AND JSON_UNQUOTE(JSON_EXTRACT(payload_json, '$.action')) = 'PLAYER_UPDATE'",
@@ -367,6 +370,7 @@ class PlayerAdminIT extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.data.secondaryPosition").value(nullValue()))
                 .andExpect(jsonPath("$.data.thirdPosition").value(nullValue()))
                 .andExpect(jsonPath("$.data.region").value(nullValue()))
+                .andExpect(jsonPath("$.data.remark").value("队长"))
                 .andExpect(jsonPath("$.data.avatarUrl").value(nullValue()));
 
         assertThat(jdbc.queryForObject("SELECT region FROM player WHERE id = ?", String.class, playerA))
@@ -553,6 +557,24 @@ class PlayerAdminIT extends IntegrationTestSupport {
                 .isZero();
         assertThat(jdbc.queryForObject("SELECT name FROM player WHERE user_id = ?", String.class, guestUserId))
                 .isEqualTo("M02转正乙");
+    }
+
+    @Test
+    void rejectsRemarkLongerThan200Characters() throws Exception {
+        Cookie admin = adminLogin("13900000492");
+        Long userId = insertUser("13900000493", 1, roleId("PLAYER"));
+        Long playerId = insertPlayer(userId, "M02备注超长", 731, 1, 2, 3, null);
+
+        mockMvc.perform(patch("/api/v1/b/players/" + playerId)
+                        .cookie(admin)
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"remark\":\"" + "备".repeat(201) + "\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(40001));
+
+        assertThat(jdbc.queryForObject("SELECT remark FROM player WHERE id = ?", String.class, playerId))
+                .isNull();
     }
 
     @Test

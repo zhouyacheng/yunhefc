@@ -26,6 +26,7 @@ export interface IdentityView {
   positionText: string;
   skillText: string;
   stars: SkillStarMark[];
+  remarkText: string;
   avatarUrl: string;
   pending: boolean;
 }
@@ -74,6 +75,7 @@ export function identityOf(user: AuthUser, player: PlayerView | null): IdentityV
     positionText: player ? positionText(player.position) : '—',
     skillText: player ? player.skill.toFixed(2) : '—',
     stars: starParts(player?.skill),
+    remarkText: player?.remark ?? '',
     avatarUrl: avatarSrc(player?.avatarUrl) ?? '',
     pending: user.status === 0,
   };

@@ -59,6 +59,7 @@ public final class AuthDtos {
             Integer position,
             String positionLabel,
             BigDecimal skill,
+            String remark,
             String avatarUrl) {
     }
 

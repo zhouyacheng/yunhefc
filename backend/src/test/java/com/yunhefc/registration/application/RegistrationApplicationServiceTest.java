@@ -184,7 +184,8 @@ class RegistrationApplicationServiceTest {
     }
 
     private PlayerSnapshot formalPlayer() {
-        return new PlayerSnapshot(PLAYER_ID, TEAM_ID, USER_ID, "测试球员", 8, 1, 1,
+        return PlayerSnapshot.withoutPositionsAndRemark(
+                PLAYER_ID, TEAM_ID, USER_ID, "测试球员", 8, 1, 1,
                 new BigDecimal("3.00"), null);
     }
 

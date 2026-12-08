@@ -107,6 +107,9 @@ onMounted(() => {
               <span>位置 {{ positionText(session.player.position) }}</span>
               <SkillStars :skill="session.player.skill" />
             </div>
+            <p v-if="session.player.remark" class="profile-identity__remark muted small">
+              备注：{{ session.player.remark }}
+            </p>
           </div>
 
           <Button
@@ -234,6 +237,12 @@ onMounted(() => {
   gap: 4px 12px;
   color: var(--yh-muted);
   font-size: 13px;
+}
+
+.profile-identity__remark {
+  margin: 6px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .profile-edit-trigger {

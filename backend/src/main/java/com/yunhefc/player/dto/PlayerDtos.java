@@ -48,6 +48,7 @@ public final class PlayerDtos {
             Integer thirdPosition,
             String thirdPositionLabel,
             String region,
+            String remark,
             String avatarUrl,
             BigDecimal skill,
             Integer type,
@@ -85,6 +86,7 @@ public final class PlayerDtos {
             @DecimalMin(value = "1.00", message = SKILL_MESSAGE)
             @DecimalMax(value = "5.00", message = SKILL_MESSAGE)
             BigDecimal skill,
+            @Size(max = 200) String remark,
             @Size(max = 512) String avatarUrl) {
     }
 
@@ -101,6 +103,7 @@ public final class PlayerDtos {
             Integer thirdPosition,
             String thirdPositionLabel,
             String region,
+            String remark,
             String avatarUrl,
             BigDecimal skill) {
 
@@ -118,13 +121,14 @@ public final class PlayerDtos {
                     view.thirdPosition(),
                     view.thirdPositionLabel(),
                     view.region(),
+                    view.remark(),
                     view.avatarUrl(),
                     view.skill());
         }
     }
 
     /**
-     * 自助资料仅允许姓名、地区、第一/第二/第三位置与头像；其余字段由 {@link JsonAnySetter} 收集后拒绝。
+     * 自助资料仅允许姓名、地区、备注、第一/第二/第三位置与头像；其余字段由 {@link JsonAnySetter} 收集后拒绝。
      */
     @Getter
     @Setter
@@ -135,6 +139,9 @@ public final class PlayerDtos {
 
         @Size(max = 64)
         private String region;
+
+        @Size(max = 200)
+        private String remark;
 
         @Min(0)
         @Max(3)

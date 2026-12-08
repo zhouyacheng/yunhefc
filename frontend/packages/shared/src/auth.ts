@@ -25,6 +25,7 @@ export interface Player {
   thirdPosition?: number | null;
   thirdPositionLabel?: string | null;
   region?: string | null;
+  remark?: string | null;
   avatarUrl?: string | null;
   skill: number;
 }
@@ -126,6 +127,7 @@ export interface PlayerPublic {
   thirdPosition?: number | null;
   thirdPositionLabel?: string | null;
   region?: string | null;
+  remark?: string | null;
   avatarUrl?: string | null;
   skill: number;
   type: number;

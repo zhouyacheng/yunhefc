@@ -236,7 +236,7 @@ public class MiniAuthService {
         return new PlayerView(player.id(), player.name(), player.jersey(), player.type(),
                 PlayerType.of(player.type()).label(), player.position(),
                 Position.of(player.position()).label(), player.skill(),
-                avatarUrlSigner.sign(player.avatarUrl()));
+                player.remark(), avatarUrlSigner.sign(player.avatarUrl()));
     }
 
     private Long teamId() {

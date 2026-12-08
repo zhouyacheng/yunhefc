@@ -30,6 +30,7 @@ export interface PlayerView {
   thirdPosition?: number | null;
   thirdPositionLabel?: string | null;
   region?: string | null;
+  remark?: string | null;
   skill: number;
   avatarUrl: string | null;
 }
@@ -38,6 +39,7 @@ export interface PlayerView {
 export interface PlayerProfileUpdate {
   name: string;
   region: string;
+  remark?: string;
   position: number;
   secondaryPosition: number | null;
   thirdPosition: number | null;
@@ -311,6 +313,7 @@ export interface PlayerPublic {
   thirdPosition?: number | null;
   thirdPositionLabel?: string | null;
   region?: string | null;
+  remark?: string | null;
   avatarUrl?: string | null;
   skill: number;
   type: number;

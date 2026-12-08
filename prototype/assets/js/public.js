@@ -871,6 +871,7 @@ render();
       <div class="player-card-top">${Y.avatar(player, 'md')}<span class="jersey">#${player.jersey}</span></div>
       <h3>${esc(player.name)}</h3>
       <p class="muted">${esc(player.region || '—')} · ${Y.positionLabel(player.position)}</p>
+      ${player.remark ? `<p class="muted small">${esc(player.remark)}</p>` : ''}
       <div class="player-stars">${Y.stars(player.skill)}</div>
       <div class="player-stats">
         <span><b>${Number(row.appearances) || 0}</b><small>出场</small></span>
@@ -1277,6 +1278,7 @@ render();
       </div>
       <label>姓名<input class="input" name="name" value="${esc(user.name)}" required></label>
       <label>地区<input class="input" name="region" value="${esc(user.region || '')}"></label>
+      <label class="full">备注<textarea class="input" name="remark" maxlength="200" rows="2">${esc(user.remark || '')}</textarea></label>
       <label>第一位置<select class="input" name="position">${positions.map(([value, label]) => `<option value="${value}"${user.position === value ? ' selected' : ''}>${label}</option>`).join('')}</select></label>
       <label>第二位置<select class="input" name="secondary"><option value=""${secondary === '' ? ' selected' : ''}>无</option>${positions.map(([value, label]) => `<option value="${value}"${secondary === value ? ' selected' : ''}>${label}</option>`).join('')}</select></label>
       <label>第三位置<select class="input" name="third"><option value=""${third === '' ? ' selected' : ''}>无</option>${positions.map(([value, label]) => `<option value="${value}"${third === value ? ' selected' : ''}>${label}</option>`).join('')}</select></label>
@@ -1312,6 +1314,7 @@ render();
       const result = Y.updateProfile(user.id, {
         name: String(data.get('name')),
         region: String(data.get('region') || ''),
+        remark: String(data.get('remark') || ''),
         position: String(data.get('position')),
         secondary: String(data.get('secondary') || '') || null,
         third: String(data.get('third') || '') || null,
@@ -1361,6 +1364,7 @@ render();
             <div><span>球衣号</span><b>#${user.jersey ?? '—'}</b></div>
             <div><span>第一位置</span><b>${Y.positionLabel(user.position)}</b></div>
             <div><span>地区</span><b>${esc(user.region || '—')}</b></div>
+            <div><span>备注</span><b>${esc(user.remark || '—')}</b></div>
             <div><span>星级</span><b>${Y.stars(user.skill)}</b></div>
             <div><span>角色</span><b>${Y.rolesOf(user).map(Y.roleLabel).join(' / ')}</b></div>
           </div>

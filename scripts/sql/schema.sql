@@ -59,6 +59,7 @@ CREATE TABLE player (
   secondary_position  TINYINT UNSIGNED NULL COMMENT '第二位置;0-门将;1-后卫;2-中场;3-前锋;NULL表示无',
   third_position      TINYINT UNSIGNED NULL COMMENT '第三位置;0-门将;1-后卫;2-中场;3-前锋;NULL表示无;须先设置第二位置',
   region              VARCHAR(64)     NULL COMMENT '地区',
+  remark              VARCHAR(200)    NULL COMMENT '备注',
   avatar_url          VARCHAR(512)    NULL COMMENT '头像对象键',
   skill               DECIMAL(3, 2)   NOT NULL DEFAULT 3.00 COMMENT '星级1.00-5.00（两位小数）',
   created_at          DATETIME(3)     NOT NULL DEFAULT CURRENT_TIMESTAMP(3) COMMENT '创建时间',

@@ -382,6 +382,7 @@ public class AuthService implements UserAccessPort {
                 player.position(),
                 Position.of(player.position()).label(),
                 player.skill(),
+                player.remark(),
                 avatarUrlSigner.sign(player.avatarUrl()));
     }
 

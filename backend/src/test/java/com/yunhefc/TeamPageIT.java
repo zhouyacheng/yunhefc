@@ -35,6 +35,7 @@ class TeamPageIT extends IntegrationTestSupport {
     @Test
     void teamPlayersGroupsByPositionAndSortsByAppearancesThenJersey() throws Exception {
         Long forwardHigh = formalPlayer("13900000601", "M02球队前锋甲", 7, 3, 4.75);
+        jdbc.update("UPDATE player SET remark = ? WHERE id = ?", "锋线核心", forwardHigh);
         insertStats(forwardHigh, season(), 8, 4, 2);
         Long forwardLowJersey = formalPlayer("13900000602", "M02球队前锋乙", 9, 3, 4);
         insertStats(forwardLowJersey, season(), 5, 1, 0);
@@ -67,6 +68,7 @@ class TeamPageIT extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.data.items[0].type").value(1))
                 .andExpect(jsonPath("$.data.items[0].typeLabel").value("PLAYER"))
                 .andExpect(jsonPath("$.data.items[0].jersey").value(7))
+                .andExpect(jsonPath("$.data.items[0].remark").value("锋线核心"))
                 .andExpect(jsonPath("$.data.items[0].appearances").value(8))
                 .andExpect(jsonPath("$.data.items[0].secondaryPosition").value(1))
                 .andExpect(jsonPath("$.data.items[0].secondaryPositionLabel").value("DEFENDER"))

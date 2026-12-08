@@ -30,6 +30,7 @@ public class Player {
     private Position secondaryPosition;
     private Position thirdPosition;
     private String region;
+    private String remark;
     private String avatarUrl;
     private BigDecimal skill;
     private LocalDateTime createdAt;

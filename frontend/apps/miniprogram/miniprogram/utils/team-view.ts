@@ -13,6 +13,7 @@ export interface TeamPlayerView {
   jerseyText: string;
   positionText: string;
   regionText: string;
+  remarkText: string;
   skill: number;
   stars: SkillStarMark[];
   appearances: number;
@@ -45,6 +46,7 @@ export function buildTeamGroups(
       jerseyText: `#${player.jersey ?? '—'}`,
       positionText: positionText(player.position),
       regionText: player.region || '—',
+      remarkText: player.remark ?? '',
       skill: player.skill,
       stars: starParts(player.skill),
       appearances: row?.appearances ?? player.appearances ?? 0,

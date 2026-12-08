@@ -6,6 +6,7 @@ import com.yunhefc.common.time.ShanghaiTime;
 import com.yunhefc.contracts.player.PlayerPublicSnapshot;
 import com.yunhefc.contracts.player.PlayerReadPort;
 import com.yunhefc.contracts.player.Position;
+import com.yunhefc.infra.storage.AvatarUrlSigner;
 import com.yunhefc.stats.dto.LeaderboardDtos.LeaderboardEntry;
 import com.yunhefc.stats.dto.LeaderboardDtos.LeaderboardTotals;
 import com.yunhefc.stats.dto.LeaderboardDtos.LeaderboardView;
@@ -62,6 +63,7 @@ public class StatsQueryService {
     private final StatsSummaryReader summaryReader;
     private final PlayerReadPort playerReadPort;
     private final StatsCache statsCache;
+    private final AvatarUrlSigner avatarUrlSigner;
 
     /**
      * 本赛季：按 Asia/Shanghai 的当前年份。
@@ -184,8 +186,8 @@ public class StatsQueryService {
         return totals;
     }
 
-    private static LeaderboardEntry entry(PlayerPublicSnapshot player, Metrics metrics,
-                                          Cumulative cumulative) {
+    private LeaderboardEntry entry(PlayerPublicSnapshot player, Metrics metrics,
+                                   Cumulative cumulative) {
         LeaderboardTotals current = totalsOf(metrics);
         return new LeaderboardEntry(
                 player.id(),
@@ -193,7 +195,7 @@ public class StatsQueryService {
                 player.jersey(),
                 player.position(),
                 player.position() == null ? null : Position.of(player.position()).label(),
-                player.avatarUrl(),
+                avatarUrlSigner.sign(player.avatarUrl()),
                 current.appearances(),
                 current.goals(),
                 current.assists(),

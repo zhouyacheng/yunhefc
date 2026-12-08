@@ -4,12 +4,15 @@ import com.yunhefc.common.api.ApiResponse;
 import com.yunhefc.common.idempotency.Idempotent;
 import com.yunhefc.event.application.EventApplicationService;
 import com.yunhefc.event.dto.EventDtos.EventCreateRequest;
+import com.yunhefc.event.dto.EventDtos.EventDeleteRequest;
+import com.yunhefc.event.dto.EventDtos.EventDeleteResponse;
 import com.yunhefc.event.dto.EventDtos.EventResponse;
 import com.yunhefc.event.dto.EventDtos.EventTimeline;
 import com.yunhefc.event.dto.EventDtos.EventUpdateRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -44,5 +47,13 @@ public class EventController {
     public ApiResponse<EventResponse> update(@PathVariable Long eventId,
                                              @Valid @RequestBody EventUpdateRequest request) {
         return ApiResponse.ok(new EventResponse(eventApplicationService.update(eventId, request)));
+    }
+
+    @DeleteMapping("/events/{eventId}")
+    @PreAuthorize("hasAuthority('event:delete:any')")
+    @Idempotent("EVT-08")
+    public ApiResponse<EventDeleteResponse> delete(@PathVariable Long eventId,
+                                                   @Valid @RequestBody EventDeleteRequest request) {
+        return ApiResponse.ok(eventApplicationService.delete(eventId, request));
     }
 }

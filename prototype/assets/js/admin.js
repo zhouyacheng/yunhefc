@@ -986,7 +986,7 @@
         </section>
         <section class="admin-form-card">
           <h3>事件时间线</h3>
-          ${events.length ? Y.renderEventTimeline(match, events, { admin: !readOnly, canEdit: () => !readOnly }) : '<div class="empty-inline">暂无事件</div>'}
+          ${events.length ? Y.renderEventTimeline(match, events, { canDelete: () => !readOnly, canEdit: () => !readOnly }) : '<div class="empty-inline">暂无事件</div>'}
         </section>
       </div>`;
 

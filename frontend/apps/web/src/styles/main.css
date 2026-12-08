@@ -1425,6 +1425,27 @@ textarea {
   cursor: pointer;
 }
 
+.event-card__actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.event-delete {
+  padding: 0;
+  color: var(--yh-red);
+  font: inherit;
+  font-size: 12px;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.event-delete:disabled {
+  color: var(--yh-muted);
+  cursor: default;
+}
+
 .event-modal {
   display: flex;
   flex-direction: column;
@@ -2099,6 +2120,7 @@ textarea {
   }
 
   .event-edit,
+  .event-delete,
   .invite-close,
   .status-close {
     display: inline-flex;

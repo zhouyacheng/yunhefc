@@ -358,6 +358,19 @@ export function eventCreateAllowed(input: EventCreateInput): boolean {
   return input.isAdmin || eventEditWindowOpen(input.endAt, input.now);
 }
 
+export interface EventDeleteInput {
+  closed: boolean;
+  hasDeleteAny: boolean;
+}
+
+/**
+ * MP04 时间线删除门禁，与 Web C03 `features/match-detail/event-edit.ts` 的 eventDeleteAllowed 同口径（修改需同步）。
+ * 持 event:delete:any 可删除任意事件（P-194 起正式球员默认持有）；已取消/已延期统一不可删除。
+ */
+export function eventDeleteAllowed(input: EventDeleteInput): boolean {
+  return !input.closed && input.hasDeleteAny;
+}
+
 export interface EventEditInput {
   ownPlayerId: number | null;
   hasEditOwn: boolean;

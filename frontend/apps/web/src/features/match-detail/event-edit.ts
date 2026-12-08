@@ -30,3 +30,16 @@ export function eventEditAllowed(
     input.windowOpen
   );
 }
+
+export interface EventDeleteGateInput {
+  closed: boolean;
+  hasDeleteAny: boolean;
+}
+
+/**
+ * C03 时间线删除门禁，与小程序 MP04 `utils/event-form.ts` 的 `eventDeleteAllowed` 同口径（修改需同步）。
+ * 持 event:delete:any 可删除任意事件（P-194 起正式球员默认持有）；已取消/已延期统一不可删除。
+ */
+export function eventDeleteAllowed(input: EventDeleteGateInput): boolean {
+  return !input.closed && input.hasDeleteAny;
+}

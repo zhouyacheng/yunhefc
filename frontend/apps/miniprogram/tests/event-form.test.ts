@@ -10,6 +10,7 @@ import {
   allowedEventTypes,
   buildEventSubmission,
   eventCreateAllowed,
+  eventDeleteAllowed,
   eventEditAllowed,
   eventFormView,
   eventPayload,
@@ -604,5 +605,13 @@ describe('eventCreateAllowed / eventEditAllowed', () => {
     expect(eventEditAllowed({ ...event, type: 2 }, input)).toBe(true);
     expect(eventEditAllowed(event, { ...input, matchStatus: 5 })).toBe(false);
     expect(eventEditAllowed(event, { ...input, matchStatus: 6 })).toBe(false);
+  });
+});
+
+describe('eventDeleteAllowed', () => {
+  it('requires the delete-any permission and an open match', () => {
+    expect(eventDeleteAllowed({ hasDeleteAny: true, closed: false })).toBe(true);
+    expect(eventDeleteAllowed({ hasDeleteAny: false, closed: false })).toBe(false);
+    expect(eventDeleteAllowed({ hasDeleteAny: true, closed: true })).toBe(false);
   });
 });

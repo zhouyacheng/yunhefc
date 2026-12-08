@@ -6,6 +6,7 @@ import {
   changeMatchStatus,
   checkInMatch,
   createMatchEvent,
+  deleteMatchEvent,
   updateMatchEvent,
 } from '../../utils/api-client';
 import { failed, succeeded, type WriteOutcome } from '../../utils/registration-writes';
@@ -69,6 +70,15 @@ export async function saveEvent(input: EventSave): Promise<WriteOutcome> {
     return succeeded({ eventFormOpen: false }, '事件已保存');
   } catch (error) {
     return failed(error, '事件保存失败，请稍后重试', eventId);
+  }
+}
+
+export async function deleteEvent(event: MatchEvent): Promise<WriteOutcome> {
+  try {
+    await deleteMatchEvent(event.id, event.version);
+    return succeeded({}, '事件已删除');
+  } catch (error) {
+    return failed(error, '事件删除失败，请稍后重试', event.id);
   }
 }
 

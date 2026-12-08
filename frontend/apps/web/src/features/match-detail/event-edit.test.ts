@@ -1,7 +1,7 @@
 import type { MatchEvent } from '@yunhefc/shared';
 import { describe, expect, it } from 'vitest';
 
-import { type EventEditGateInput, eventEditAllowed } from './event-edit';
+import { type EventEditGateInput, eventDeleteAllowed, eventEditAllowed } from './event-edit';
 
 function event(overrides: Partial<MatchEvent> = {}): MatchEvent {
   return {
@@ -52,5 +52,16 @@ describe('eventEditAllowed', () => {
     expect(eventEditAllowed(event({ type: 2 }), { ...own, hasEditAny: true, closed: true })).toBe(
       false,
     );
+  });
+});
+
+describe('eventDeleteAllowed', () => {
+  it('lets delete-any holders delete on open matches', () => {
+    expect(eventDeleteAllowed({ closed: false, hasDeleteAny: true })).toBe(true);
+  });
+
+  it('refuses without the permission or on closed matches', () => {
+    expect(eventDeleteAllowed({ closed: false, hasDeleteAny: false })).toBe(false);
+    expect(eventDeleteAllowed({ closed: true, hasDeleteAny: true })).toBe(false);
   });
 });

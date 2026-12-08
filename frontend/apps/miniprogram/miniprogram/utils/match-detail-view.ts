@@ -39,6 +39,7 @@ export interface EventRowView {
   teamText: string;
   side: 'home' | 'away';
   canEdit: boolean;
+  canDelete: boolean;
 }
 
 export interface RosterEntryView {
@@ -98,10 +99,15 @@ function sideOf(team: number): 'home' | 'away' {
   return team === 1 ? 'away' : 'home';
 }
 
+export interface EventRowGates {
+  canEdit?: (event: MatchEvent) => boolean;
+  canDelete?: (event: MatchEvent) => boolean;
+}
+
 export function buildEventRows(
   events: readonly MatchEvent[] | null | undefined,
   detail: Pick<MatchDetail, 'homeTeamName' | 'awayTeamName'>,
-  canEdit?: (event: MatchEvent) => boolean,
+  gates: EventRowGates = {},
 ): EventRowView[] {
   return (events ?? []).map((event) => {
     const half = eventHalfText(event.half);
@@ -113,7 +119,8 @@ export function buildEventRows(
       detailText: eventDetailText(event),
       teamText: side === 'away' ? detail.awayTeamName : detail.homeTeamName,
       side,
-      canEdit: canEdit ? canEdit(event) : false,
+      canEdit: gates.canEdit ? gates.canEdit(event) : false,
+      canDelete: gates.canDelete ? gates.canDelete(event) : false,
     };
   });
 }

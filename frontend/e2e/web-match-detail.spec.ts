@@ -427,13 +427,14 @@ test('C03 加载失败可重试', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test('C03 已结束比赛：事件统计卡显示最终比分', async ({ page }) => {
+test('C03 已结束比赛：事件统计卡不展示最终比分标签', async ({ page }) => {
   const errors = collectConsoleErrors(page);
 
   // 1002 已结束，种子事件推导与兜底比分均为 2:2。
   await page.goto('/matches/1002');
   await page.getByRole('button', { name: '事件' }).click();
-  await expect(page.getByText('最终比分 2 : 2')).toBeVisible();
+  await expect(page.getByText('比赛事件')).toBeVisible();
+  await expect(page.getByText('最终比分')).toHaveCount(0);
   await expect(page.getByText('存储比分')).toHaveCount(0);
 
   expect(errors).toEqual([]);
@@ -451,7 +452,7 @@ test('C03 管理员：持 event:edit:any 可编辑他人事件且不受 24h 限�
     expect((await chooseStatus(page, 1002, '4')).ok).toBe(true);
   }
   await page.getByRole('button', { name: '事件' }).click();
-  await expect(page.getByText('最终比分 2 : 2')).toBeVisible();
+  await expect(page.getByText('比赛事件')).toBeVisible();
 
   const otherGoal = page.locator('.event-card', { hasText: '测试后卫01' }).first();
   await expect(otherGoal).toBeVisible();
@@ -462,6 +463,43 @@ test('C03 管理员：持 event:edit:any 可编辑他人事件且不受 24h 限�
   const typeSelect = page.locator('.event-modal select').first();
   await expect(typeSelect.locator('option', { hasText: '换人' })).toHaveCount(1);
 
+  expect(errors).toEqual([]);
+});
+
+test('C03 持 event:delete:any 可在时间线二次确认后删除任意事件', async ({ page }) => {
+  const errors = collectConsoleErrors(page);
+
+  await loginAs(page, '13910000001', 'Passw0rd!');
+  await page.goto('/matches/1002');
+  await page.getByRole('button', { name: '事件' }).click();
+
+  // 拦截 DELETE，避免污染共享种子事件；同时校验请求携带 version。
+  let deletedVersion: number | null = null;
+  await page.route(/\/api\/v1\/c\/events\/\d+$/, async (route) => {
+    if (route.request().method() !== 'DELETE') {
+      await route.fallback();
+      return;
+    }
+    const body = route.request().postDataJSON() as { version?: number } | null;
+    deletedVersion = body?.version ?? null;
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        code: 0,
+        message: 'ok',
+        data: { eventId: 2001, deletedAt: '2026-12-08T12:00:00+08:00' },
+        requestId: 'e2e-event-delete',
+      }),
+    });
+  });
+
+  const card = page.locator('.event-card', { hasText: '测试后卫01' }).first();
+  await card.getByRole('button', { name: '删除' }).click();
+  await page.locator('.van-dialog').getByRole('button', { name: '删除' }).click();
+
+  await expect(page.getByText('事件已删除')).toBeVisible();
+  expect(deletedVersion).not.toBeNull();
   expect(errors).toEqual([]);
 });
 

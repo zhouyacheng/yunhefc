@@ -328,6 +328,10 @@ export function updateMatchEvent(eventId: number, payload: EventUpdate): Promise
   return highRiskWrite<void>('PATCH', `/events/${eventId}`, payload);
 }
 
+export function deleteMatchEvent(eventId: number, version: number): Promise<void> {
+  return highRiskWrite<void>('DELETE', `/events/${eventId}`, { version });
+}
+
 // ---- 阵容与分组 ----
 
 export function fetchLineup(id: number, side: number): Promise<LineupView> {

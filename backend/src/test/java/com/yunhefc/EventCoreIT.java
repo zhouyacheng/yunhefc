@@ -3,6 +3,7 @@ package com.yunhefc;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -467,6 +468,55 @@ class EventCoreIT extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.data.event.penalty").value(false))
                 .andExpect(jsonPath("$.data.event.minute").value(12))
                 .andExpect(jsonPath("$.data.event.player.id").value(playerId));
+    }
+
+    @Test
+    void playerDeletesAnyEventThroughCEndpointAndClosedMatchIsRejected() throws Exception {
+        Cookie player = playerLogin("13900002621", "事件C端删除");
+        Cookie teammate = playerLogin("13900002622", "事件C端删除队友");
+        Long playerId = playerId("13900002621");
+        Long teammateId = playerId("13900002622");
+        Long matchId = insertMatch("M06C端删除", 1, null, 4,
+                ShanghaiTime.now().minus(Duration.ofHours(3)), ShanghaiTime.now().minus(Duration.ofHours(1)));
+        register(matchId, playerId, 0);
+        register(matchId, teammateId, 0);
+        Long eventId = insertEvent(matchId, 0, 0, teammateId, null, null, null, 12, 0, false);
+
+        mockMvc.perform(delete("/api/v1/c/events/" + eventId)
+                        .cookie(player)
+                        .with(csrf())
+                        .header("Idempotency-Key", UUID.randomUUID().toString())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"version":0}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(0))
+                .andExpect(jsonPath("$.data.eventId").value(eventId))
+                .andExpect(jsonPath("$.data.deletedAt").exists());
+
+        assertThat(jdbc.queryForObject("""
+                SELECT COUNT(*) FROM match_event WHERE id = ? AND is_deleted = 1 AND deleted_at IS NOT NULL
+                """, Integer.class, eventId)).isEqualTo(1);
+        assertThat(auditCount("EVENT_DELETE")).isEqualTo(1);
+
+        for (int statusCode : new int[]{5, 6}) {
+            Long closed = insertMatch("M06C端删除" + statusCode, 1, null, statusCode,
+                    ShanghaiTime.now().minus(Duration.ofHours(3)),
+                    ShanghaiTime.now().minus(Duration.ofHours(1)));
+            register(closed, playerId, 0);
+            Long closedEvent = insertEvent(closed, 0, 0, playerId, null, null, null, 10, 0, false);
+            mockMvc.perform(delete("/api/v1/c/events/" + closedEvent)
+                            .cookie(player)
+                            .with(csrf())
+                            .header("Idempotency-Key", UUID.randomUUID().toString())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("""
+                                    {"version":0}
+                                    """))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.code").value(40905));
+        }
     }
 
     private org.springframework.test.web.servlet.ResultActions createEvent(Cookie cookie, Long matchId,

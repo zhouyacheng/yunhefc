@@ -165,6 +165,7 @@ describe('buildEventRows', () => {
         teamText: '云河FC',
         side: 'home',
         canEdit: false,
+        canDelete: false,
       },
     ]);
   });
@@ -199,9 +200,15 @@ describe('buildEventRows', () => {
   });
 
   it('marks editable event rows through the injected predicate', () => {
-    const rows = buildEventRows([event()], match, (item) => item.type === 0);
+    const rows = buildEventRows([event()], match, { canEdit: (item) => item.type === 0 });
     expect(rows[0].canEdit).toBe(true);
     expect(buildEventRows([event()], match)[0].canEdit).toBe(false);
+  });
+
+  it('marks deletable event rows through the injected predicate', () => {
+    const rows = buildEventRows([event()], match, { canDelete: (item) => item.type === 0 });
+    expect(rows[0].canDelete).toBe(true);
+    expect(buildEventRows([event()], match)[0].canDelete).toBe(false);
   });
 });
 

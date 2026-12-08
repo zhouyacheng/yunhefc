@@ -326,7 +326,7 @@ onUnmounted(() => {
             type="textarea"
             rows="2"
             autosize
-            placeholder="想对球队说的话（选填，最多 200 字）"
+            placeholder="选填，最多 200 字"
             maxlength="200"
             show-word-limit
           />

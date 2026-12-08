@@ -200,6 +200,8 @@ onMounted(() => {
                   <span>{{ player.region || '—' }}</span>
                 </div>
 
+                <p v-if="player.remark" class="player-card__remark">{{ player.remark }}</p>
+
                 <div class="player-card__stars">
                   <SkillStars :skill="player.skill" />
                 </div>
@@ -350,6 +352,14 @@ onMounted(() => {
   display: flex;
   flex-wrap: wrap;
   gap: 4px 8px;
+}
+
+.player-card__remark {
+  margin: 8px 0 0;
+  color: var(--yh-muted);
+  font-size: 13px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .player-card__stars {

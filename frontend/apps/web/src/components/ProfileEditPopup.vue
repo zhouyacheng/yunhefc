@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { isApiError } from '@yunhefc/api-client';
 import type { Player, PlayerPublic } from '@yunhefc/shared';
-import { normalizePlayerPositions, POSITION_TEXT } from '@yunhefc/shared';
+import { normalizePlayerPositions, POSITION_TEXT, remarkError } from '@yunhefc/shared';
 import { Button, CellGroup, Field, Popup } from 'vant';
 import { onUnmounted, reactive, ref, watch } from 'vue';
 
@@ -27,6 +27,7 @@ interface AvatarUploadView {
 interface PlayerSelfUpdate {
   name: string;
   region: string;
+  remark: string;
   position: number;
   secondaryPosition: number | null;
   thirdPosition: number | null;
@@ -40,6 +41,7 @@ const emit = defineEmits<{ saved: [player: Player] }>();
 const form = reactive({
   name: '',
   region: '',
+  remark: '',
   position: 0,
   secondaryPosition: null as number | null,
   thirdPosition: null as number | null,
@@ -72,6 +74,7 @@ function resetState(): void {
   avatarUploadSeq += 1;
   form.name = props.player.name;
   form.region = props.player.region ?? '';
+  form.remark = props.player.remark ?? '';
   form.position = props.player.position;
   form.secondaryPosition = props.player.secondaryPosition ?? null;
   form.thirdPosition = props.player.thirdPosition ?? null;
@@ -119,6 +122,7 @@ async function loadExtra(): Promise<void> {
       return;
     }
     form.region = self.region ?? '';
+    form.remark = self.remark ?? '';
     form.secondaryPosition = self.secondaryPosition ?? null;
     form.thirdPosition = self.thirdPosition ?? null;
     normalizePositions();
@@ -212,13 +216,19 @@ async function save(): Promise<void> {
     saveError.value = '地区最多 64 个字符';
     return;
   }
+  const remarkIssue = remarkError(form.remark);
+  if (remarkIssue) {
+    saveError.value = remarkIssue;
+    return;
+  }
 
   saving.value = true;
   try {
     const payload: PlayerSelfUpdate = {
       name,
-      // 空字符串表示清空地区；省略/null 会被后端视为未提供。
+      // 空字符串表示清空地区/备注；省略/null 会被后端视为未提供。
       region: form.region.trim(),
+      remark: form.remark.trim(),
       position: form.position,
       secondaryPosition: form.secondaryPosition,
       thirdPosition: form.thirdPosition,
@@ -308,6 +318,17 @@ onUnmounted(() => {
             label="地区"
             placeholder="如：上海"
             maxlength="64"
+          />
+          <Field
+            v-model="form.remark"
+            name="remark"
+            label="备注"
+            type="textarea"
+            rows="2"
+            autosize
+            placeholder="想对球队说的话（选填，最多 200 字）"
+            maxlength="200"
+            show-word-limit
           />
         </CellGroup>
 

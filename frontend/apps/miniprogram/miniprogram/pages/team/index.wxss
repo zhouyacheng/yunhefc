@@ -138,6 +138,15 @@
   gap: 8rpx 16rpx;
 }
 
+.player-card__remark {
+  display: block;
+  margin-top: 8rpx;
+  color: var(--yh-muted);
+  font-size: 24rpx;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .player-card__stats {
   display: flex;
   gap: 24rpx;

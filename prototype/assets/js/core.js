@@ -469,6 +469,11 @@
       const region = String(patch.region).trim();
       if (region !== (player.region || '')) { before.region = player.region || ''; player.region = region; after.region = region; }
     }
+    if (patch.remark !== undefined) {
+      const remark = String(patch.remark).trim();
+      if (remark.length > 200) return { ok: false, message: '备注最多 200 个字符' };
+      if (remark !== (player.remark || '')) { before.remark = player.remark || ''; player.remark = remark; after.remark = remark; }
+    }
     const positions = GROUP_POSITIONS;
     if (patch.position !== undefined) {
       if (!positions.includes(patch.position)) return { ok: false, message: '第一位置无效' };
@@ -522,6 +527,7 @@
     return updatePlayer(playerId, {
       name: patch.name,
       region: patch.region,
+      remark: patch.remark,
       position: patch.position,
       secondary: patch.secondary,
       third: patch.third,

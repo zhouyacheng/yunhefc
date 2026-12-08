@@ -115,6 +115,8 @@ public class PlayerAdminApplicationService {
         String name = normalizeName(request.name());
         boolean regionProvided = request.region() != null;
         String region = regionProvided ? normalize(request.region()) : null;
+        boolean remarkProvided = request.remark() != null;
+        String remark = remarkProvided ? normalize(request.remark()) : null;
         boolean avatarProvided = request.avatarUrl() != null;
         String avatarUrl = avatarProvided
                 ? AvatarObjectKey.normalize(request.avatarUrl(), PlayerAdminApplicationService::issuedAvatarKey)
@@ -142,8 +144,8 @@ public class PlayerAdminApplicationService {
             requireJerseyAvailable(teamId, playerId, request.jersey());
         }
 
-        boolean anyChange = name != null || request.jersey() != null || regionProvided || newPosition != null
-                || positionsTouched || request.skill() != null || avatarProvided;
+        boolean anyChange = name != null || request.jersey() != null || regionProvided || remarkProvided
+                || newPosition != null || positionsTouched || request.skill() != null || avatarProvided;
         if (!anyChange) {
             return toView(player, userAccountReadPort.find(player.getUserId()).orElse(null));
         }
@@ -157,6 +159,7 @@ public class PlayerAdminApplicationService {
                 .set(positionsTouched, Player::getSecondaryPosition, positions.secondary())
                 .set(positionsTouched, Player::getThirdPosition, positions.third())
                 .set(regionProvided, Player::getRegion, region)
+                .set(remarkProvided, Player::getRemark, remark)
                 .set(avatarProvided, Player::getAvatarUrl, avatarUrl)
                 .set(request.skill() != null, Player::getSkill, request.skill());
         try {
@@ -213,6 +216,7 @@ public class PlayerAdminApplicationService {
                 Position.codeOrNull(third),
                 Position.labelOrNull(third),
                 player.getRegion(),
+                player.getRemark(),
                 avatarUrlSigner.sign(player.getAvatarUrl()),
                 player.getSkill(),
                 player.getType().code(),
@@ -236,6 +240,7 @@ public class PlayerAdminApplicationService {
         values.put("secondaryPosition", Position.codeOrNull(player.getSecondaryPosition()));
         values.put("thirdPosition", Position.codeOrNull(player.getThirdPosition()));
         values.put("region", player.getRegion());
+        values.put("remark", player.getRemark());
         values.put("avatarUrl", player.getAvatarUrl());
         values.put("skill", player.getSkill());
         return values;

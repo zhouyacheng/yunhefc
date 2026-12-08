@@ -146,7 +146,8 @@ public class PlayerReadAdapter implements PlayerReadPort {
                 player.getSkill(),
                 player.getAvatarUrl(),
                 Position.codeOrNull(player.getSecondaryPosition()),
-                Position.codeOrNull(player.getThirdPosition()));
+                Position.codeOrNull(player.getThirdPosition()),
+                player.getRemark());
     }
 
     private PlayerPublicSnapshot toPublicSnapshot(Player player) {
@@ -158,6 +159,7 @@ public class PlayerReadAdapter implements PlayerReadPort {
                 Position.codeOrNull(player.getSecondaryPosition()),
                 Position.codeOrNull(player.getThirdPosition()),
                 player.getRegion(),
+                player.getRemark(),
                 player.getAvatarUrl(),
                 player.getSkill(),
                 player.getType().code());

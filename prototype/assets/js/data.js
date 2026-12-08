@@ -9,16 +9,16 @@
   }
 
   const players = [
-    { id: 1, name: '管理员', jersey: 10, position: 'MIDFIELDER', secondary: 'FORWARD', third: null, region: '上海', type: 'PLAYER', status: 'ACTIVE', skill: 4, appearances: 18, goals: 6, assists: 8, color: '#2563eb', admin: true, wechat: true },
+    { id: 1, name: '管理员', jersey: 10, position: 'MIDFIELDER', secondary: 'FORWARD', third: null, region: '上海', remark: '队长，后场指挥官', type: 'PLAYER', status: 'ACTIVE', skill: 4, appearances: 18, goals: 6, assists: 8, color: '#2563eb', admin: true, wechat: true },
     { id: 2, name: '林外援', jersey: 27, position: 'MIDFIELDER', secondary: 'FORWARD', third: null, region: '苏州', type: 'GUEST', status: 'ACTIVE', skill: 3.25, appearances: 4, goals: 1, assists: 2, color: '#0f766e' },
-    { id: 3, name: '陈子昂', jersey: 8, position: 'MIDFIELDER', secondary: 'DEFENDER', third: null, region: '上海', type: 'PLAYER', status: 'ACTIVE', skill: 4.50, appearances: 17, goals: 4, assists: 6, color: '#7c3aed', wechat: true },
+    { id: 3, name: '陈子昂', jersey: 8, position: 'MIDFIELDER', secondary: 'DEFENDER', third: null, region: '上海', remark: '中场发动机', type: 'PLAYER', status: 'ACTIVE', skill: 4.50, appearances: 17, goals: 4, assists: 6, color: '#7c3aed', wechat: true },
     { id: 4, name: '王浩', jersey: 1, position: 'GOALKEEPER', secondary: null, third: null, region: '上海', type: 'PLAYER', status: 'ACTIVE', skill: 4, appearances: 16, goals: 0, assists: 0, color: '#b45309', wechat: true },
     { id: 5, name: '李岩', jersey: 4, position: 'DEFENDER', secondary: 'MIDFIELDER', third: null, region: '上海', type: 'PLAYER', status: 'ACTIVE', skill: 4, appearances: 18, goals: 0, assists: 1, color: '#be123c' },
     { id: 6, name: '赵鹏', jersey: 5, position: 'DEFENDER', secondary: null, third: null, region: '南通', type: 'PLAYER', status: 'ACTIVE', skill: 3, appearances: 15, goals: 1, assists: 0, color: '#0369a1' },
     { id: 7, name: '孙磊', jersey: 2, position: 'DEFENDER', secondary: 'MIDFIELDER', third: null, region: '上海', type: 'PLAYER', status: 'ACTIVE', skill: 3, appearances: 12, goals: 0, assists: 2, color: '#4d7c0f' },
     { id: 8, name: '周凯', jersey: 6, position: 'MIDFIELDER', secondary: 'DEFENDER', third: null, region: '杭州', type: 'PLAYER', status: 'ACTIVE', skill: 4, appearances: 17, goals: 2, assists: 7, color: '#a21caf' },
     { id: 9, name: '吴迪', jersey: 7, position: 'MIDFIELDER', secondary: 'FORWARD', third: null, region: '上海', type: 'PLAYER', status: 'ACTIVE', skill: 3, appearances: 14, goals: 3, assists: 3, color: '#0e7490' },
-    { id: 10, name: '郑宇', jersey: 9, position: 'FORWARD', secondary: 'MIDFIELDER', third: null, region: '上海', type: 'PLAYER', status: 'ACTIVE', skill: 5, appearances: 18, goals: 14, assists: 4, color: '#c2410c' },
+    { id: 10, name: '郑宇', jersey: 9, position: 'FORWARD', secondary: 'MIDFIELDER', third: null, region: '上海', remark: '锋线核心', type: 'PLAYER', status: 'ACTIVE', skill: 5, appearances: 18, goals: 14, assists: 4, color: '#c2410c' },
     { id: 11, name: '冯晨', jersey: 11, position: 'FORWARD', secondary: null, third: null, region: '昆山', type: 'PLAYER', status: 'ACTIVE', skill: 4.99, appearances: 16, goals: 9, assists: 2, color: '#15803d' },
     { id: 12, name: '蒋涛', jersey: 12, position: 'GOALKEEPER', secondary: null, third: null, region: '上海', type: 'PLAYER', status: 'ACTIVE', skill: 3, appearances: 6, goals: 0, assists: 0, color: '#9333ea' },
     { id: 13, name: '韩旭', jersey: 13, position: 'DEFENDER', secondary: 'FORWARD', third: null, region: '上海', type: 'PLAYER', status: 'ACTIVE', skill: 3, appearances: 10, goals: 0, assists: 1, color: '#1d4ed8' },

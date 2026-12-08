@@ -82,6 +82,7 @@ public class TeamPlayersApplicationService {
                 player.thirdPosition(),
                 Position.labelOf(player.thirdPosition()),
                 player.region(),
+                player.remark(),
                 avatarUrlSigner.sign(player.avatarUrl()),
                 player.skill(),
                 player.type(),

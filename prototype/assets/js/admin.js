@@ -1562,12 +1562,13 @@
         const canEdit = Y.hasPermission('player:edit:any');
         const canApprove = Y.hasPermission('user:approve:any');
         $('[data-players-table]', host).innerHTML = `<table class="data-table">
-          <thead><tr><th>号码</th><th>头像</th><th>姓名</th><th>地区</th><th>类型</th><th>管理员</th><th>状态</th><th>位置</th><th>星级</th><th>微信</th><th>操作</th></tr></thead>
+          <thead><tr><th>号码</th><th>头像</th><th>姓名</th><th>地区</th><th>备注</th><th>类型</th><th>管理员</th><th>状态</th><th>位置</th><th>星级</th><th>微信</th><th>操作</th></tr></thead>
           <tbody>${paged.items.map((player) => `<tr>
             <td>#${player.jersey}</td>
             <td>${Y.avatar(player, 'sm')}</td>
             <td><strong>${esc(player.name)}</strong></td>
             <td>${esc(player.region || '—')}</td>
+            <td>${esc(player.remark || '—')}</td>
             <td>${player.type === 'PLAYER' ? '正式' : '外挂'}</td>
             <td>${Y.rolesOf(player).includes('ADMIN') ? '是' : ''}</td>
             <td><span class="badge ${player.status === 'ACTIVE' ? 'badge-open' : player.status === 'PENDING' ? 'badge-postponed' : 'badge-cancelled'}">${player.status === 'ACTIVE' ? '正常' : player.status === 'PENDING' ? '待审核' : '已注销'}</span></td>
@@ -1581,7 +1582,7 @@
               ${canEdit && player.type === 'GUEST' && player.status === 'ACTIVE' ? `<button class="btn btn-ghost btn-sm" data-player-action="convert" data-player-id="${player.id}">转正</button>` : ''}
               ${canEdit && player.status === 'ACTIVE' ? `<button class="btn btn-ghost btn-sm" data-player-action="disable" data-player-id="${player.id}">注销</button>` : ''}
             </div></td>
-          </tr>`).join('') || '<tr><td colspan="11" class="muted">没有符合条件的球员</td></tr>'}</tbody>
+          </tr>`).join('') || '<tr><td colspan="12" class="muted">没有符合条件的球员</td></tr>'}</tbody>
         </table>${Y.paginationHtml(paged.page, paged.totalPages, paged.total, playerPageSize)}`;
         $$('[data-players-table] [data-page]', host).forEach((button) => {
           button.addEventListener('click', () => {
@@ -1681,6 +1682,7 @@
         <label>姓名<input class="input" name="name" value="${esc(player.name)}" required></label>
         <label>号码<input class="input" type="number" name="jersey" min="0" value="${player.jersey}" required></label>
         <label>地区<input class="input" name="region" value="${esc(player.region || '')}"></label>
+        <label>备注<textarea class="input" name="remark" maxlength="200" rows="2">${esc(player.remark || '')}</textarea></label>
         <label>第一位置<select class="input" name="position">${positions.map(([value, label]) => `<option value="${value}"${player.position === value ? ' selected' : ''}>${label}</option>`).join('')}</select></label>
         <label>第二位置<select class="input" name="secondary"><option value=""${secondary === '' ? ' selected' : ''}>无</option>${positions.map(([value, label]) => `<option value="${value}"${secondary === value ? ' selected' : ''}>${label}</option>`).join('')}</select></label>
         <label>第三位置<select class="input" name="third"><option value=""${third === '' ? ' selected' : ''}>无</option>${positions.map(([value, label]) => `<option value="${value}"${third === value ? ' selected' : ''}>${label}</option>`).join('')}</select></label>
@@ -1724,6 +1726,7 @@
           name: String(data.get('name')),
           jersey,
           region: String(data.get('region') || ''),
+          remark: String(data.get('remark') || ''),
           position: String(data.get('position')),
           secondary: String(data.get('secondary') || '') || null,
           third: String(data.get('third') || '') || null,

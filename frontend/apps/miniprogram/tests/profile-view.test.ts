@@ -76,6 +76,7 @@ describe('profile view', () => {
       jerseyText: '9',
       positionText: '前锋',
       skillText: '4.50',
+      remarkText: '',
       pending: false,
     });
     expect(identityOf(user, player).stars.map((star) => star.part)).toEqual([
@@ -85,6 +86,10 @@ describe('profile view', () => {
       'full',
       'half',
     ]);
+  });
+
+  it('exposes the player remark for the identity card', () => {
+    expect(identityOf(user, { ...player, remark: '老队长' }).remarkText).toBe('老队长');
   });
 
   it('only displays http(s) avatar URLs', () => {

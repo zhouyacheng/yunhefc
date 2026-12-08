@@ -456,7 +456,8 @@ class FixedGroupApplicationServiceTest {
     }
 
     private static PlayerSnapshot player(long id, String name) {
-        return new PlayerSnapshot(id, TEAM_ID, id * 10, name, id > 99 ? null : (int) id, 0,
+        return PlayerSnapshot.withoutPositionsAndRemark(
+                id, TEAM_ID, id * 10, name, id > 99 ? null : (int) id, 0,
                 1, new BigDecimal("3.00"), null);
     }
 

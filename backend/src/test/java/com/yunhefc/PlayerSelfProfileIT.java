@@ -47,7 +47,7 @@ class PlayerSelfProfileIT extends IntegrationTestSupport {
                         .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"name":"自助乙","region":"宁波","position":3,
+                                {"name":"自助乙","region":"宁波","remark":"主力边锋","position":3,
                                  "secondaryPosition":0,"thirdPosition":1,"avatarUrl":"%s"}
                                 """.formatted(avatarKey)))
                 .andExpect(status().isOk())
@@ -64,6 +64,7 @@ class PlayerSelfProfileIT extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.data.thirdPosition").value(1))
                 .andExpect(jsonPath("$.data.thirdPositionLabel").value("DEFENDER"))
                 .andExpect(jsonPath("$.data.region").value("宁波"))
+                .andExpect(jsonPath("$.data.remark").value("主力边锋"))
                 .andExpect(jsonPath("$.data.avatarUrl").value("mock://oss/" + avatarKey))
                 .andExpect(jsonPath("$.data.skill").value(3.00));
 
@@ -71,6 +72,8 @@ class PlayerSelfProfileIT extends IntegrationTestSupport {
                 .isEqualTo("自助乙");
         assertThat(jdbc.queryForObject("SELECT region FROM player WHERE id = ?", String.class, playerId))
                 .isEqualTo("宁波");
+        assertThat(jdbc.queryForObject("SELECT remark FROM player WHERE id = ?", String.class, playerId))
+                .isEqualTo("主力边锋");
         assertThat(jdbc.queryForObject("SELECT position FROM player WHERE id = ?", Integer.class, playerId))
                 .isEqualTo(3);
         assertThat(jdbc.queryForObject("SELECT secondary_position FROM player WHERE id = ?", Integer.class, playerId))
@@ -90,10 +93,11 @@ class PlayerSelfProfileIT extends IntegrationTestSupport {
                         + "WHERE event_type = 'AUDIT_RECORDED' AND aggregate_id = ? "
                         + "AND JSON_UNQUOTE(JSON_EXTRACT(payload_json, '$.action')) = 'PLAYER_UPDATE'",
                 String.class, playerId);
-        assertThat(afterJson).contains(avatarKey).doesNotContain("mock://");
+        assertThat(afterJson).contains(avatarKey).contains("主力边锋").doesNotContain("mock://");
 
         mockMvc.perform(get("/api/v1/c/me").cookie(session))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.player.remark").value("主力边锋"))
                 .andExpect(jsonPath("$.data.player.avatarUrl").value("mock://oss/" + avatarKey));
     }
 
@@ -110,6 +114,7 @@ class PlayerSelfProfileIT extends IntegrationTestSupport {
         expectValidationFailure(session, "{\"thirdPosition\":3}");
         expectValidationFailure(session, "{\"position\":3,\"secondaryPosition\":3}");
         expectValidationFailure(session, "{\"name\":\"   \"}");
+        expectValidationFailure(session, "{\"remark\":\"" + "备".repeat(201) + "\"}");
 
         assertThat(jdbc.queryForObject("SELECT name FROM player WHERE id = ?", String.class, playerId))
                 .isEqualTo("自助校验");
@@ -118,6 +123,8 @@ class PlayerSelfProfileIT extends IntegrationTestSupport {
         assertThat(jdbc.queryForObject("SELECT secondary_position FROM player WHERE id = ?", Integer.class, playerId))
                 .isNull();
         assertThat(jdbc.queryForObject("SELECT third_position FROM player WHERE id = ?", Integer.class, playerId))
+                .isNull();
+        assertThat(jdbc.queryForObject("SELECT remark FROM player WHERE id = ?", String.class, playerId))
                 .isNull();
     }
 

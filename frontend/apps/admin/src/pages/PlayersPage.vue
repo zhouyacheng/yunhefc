@@ -55,6 +55,7 @@ interface PlayerProfilePayload {
   name: string;
   jersey?: number;
   region: string;
+  remark: string;
   position: number;
   secondaryPosition: number | null;
   thirdPosition: number | null;
@@ -149,6 +150,7 @@ const editForm = reactive({
   name: '',
   jersey: null as number | null,
   region: '',
+  remark: '',
   position: 0,
   secondaryPosition: null as number | null,
   thirdPosition: null as number | null,
@@ -341,6 +343,7 @@ function openEdit(row: PlayerAdmin): void {
   editForm.name = row.name;
   editForm.jersey = row.jersey ?? null;
   editForm.region = row.region ?? '';
+  editForm.remark = row.remark ?? '';
   editForm.position = row.position;
   editForm.secondaryPosition = row.secondaryPosition ?? null;
   editForm.thirdPosition = row.thirdPosition ?? null;
@@ -378,6 +381,7 @@ async function submitEdit(): Promise<void> {
     const payload: PlayerProfilePayload = {
       name: editForm.name.trim(),
       region: editForm.region.trim(),
+      remark: editForm.remark.trim(),
       position: editForm.position,
       secondaryPosition: editForm.secondaryPosition,
       thirdPosition: editForm.thirdPosition,
@@ -785,6 +789,9 @@ onUnmounted(() => {
       <el-table-column prop="region" label="地区" width="110" sortable="custom">
         <template #default="{ row }">{{ row.region || '—' }}</template>
       </el-table-column>
+      <el-table-column label="备注" min-width="160" show-overflow-tooltip>
+        <template #default="{ row }">{{ row.remark || '—' }}</template>
+      </el-table-column>
       <el-table-column prop="type" label="类型" width="90" sortable="custom">
         <template #default="{ row }">{{ playerTypeText(row.type) }}</template>
       </el-table-column>
@@ -949,6 +956,16 @@ onUnmounted(() => {
         </el-form-item>
         <el-form-item label="地区">
           <el-input v-model="editForm.region" maxlength="64" placeholder="如：上海" />
+        </el-form-item>
+        <el-form-item label="备注">
+          <el-input
+            v-model="editForm.remark"
+            type="textarea"
+            :rows="2"
+            maxlength="200"
+            show-word-limit
+            placeholder="选填，最多 200 字"
+          />
         </el-form-item>
         <el-form-item label="第一位置">
           <el-select v-model="editForm.position" @change="onPositionChange">

@@ -17,9 +17,9 @@ import java.sql.ResultSet;
 import java.sql.Statement;
 
 /**
- * 必须使用全新空库：从生产当前版本 V27 升到最新（V32），验证 V28（固定小组五表 + 8 索引 + 注释）
- * 与 V29/V30/V31/V32（固定小组权限、正式球员事件权限、固定小组权限文案、外挂查看权限）纯增量、不动存量数据，
- * 并验证重复 migrate 幂等。
+ * 必须使用全新空库：从生产当前版本 V27 升到最新（V33），验证 V28（固定小组五表 + 8 索引 + 注释）
+ * 与 V29/V30/V31/V32/V33（固定小组权限、正式球员事件权限、固定小组权限文案、外挂查看权限、球员备注）
+ * 纯增量、不动存量数据，并验证重复 migrate 幂等。
  */
 @Testcontainers
 class FlywayFixedGroupIT {
@@ -45,7 +45,7 @@ class FlywayFixedGroupIT {
         assertThat(repeat.migrationsExecuted).as("重复 migrate 应为空转").isZero();
 
         try (Connection connection = connect()) {
-            assertThat(schemaVersion(connection)).isEqualTo("32");
+            assertThat(schemaVersion(connection)).isEqualTo("33");
             assertThat(countOf(connection, """
                     SELECT COUNT(*) FROM flyway_schema_history
                     WHERE success = 1 AND version IN ('28', '29', '31', '32')
@@ -82,6 +82,12 @@ class FlywayFixedGroupIT {
                       AND index_name = 'uk_match_grouping_fixed_group' AND non_unique = 0
                     """)).isEqualTo(1);
 
+            assertThat(countOf(connection, """
+                    SELECT COUNT(*) FROM information_schema.columns
+                    WHERE table_schema = DATABASE() AND table_name = 'player'
+                      AND column_name = 'remark' AND column_type = 'varchar(200)'
+                      AND is_nullable = 'YES'
+                    """)).isEqualTo(1);
             assertThat(countOf(connection, """
                     SELECT COUNT(*) FROM information_schema.columns
                     WHERE table_schema = DATABASE() AND table_name = 'fixed_group_member'

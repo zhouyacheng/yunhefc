@@ -3,6 +3,7 @@ import { listTeamPlayers, saveMyPlayer, uploadAvatar } from '../../utils/api-cli
 import { errorMessage } from '../../utils/api-errors';
 import { avatarInitial, avatarSrc } from '../../utils/avatar';
 import {
+  MAX_REMARK_LENGTH,
   normalizePositions,
   optionIndexOf,
   optionalPositionOptions,
@@ -38,6 +39,8 @@ Page({
     name: '',
     initial: '云',
     region: '',
+    remark: '',
+    maxRemarkLength: MAX_REMARK_LENGTH,
     position: 0,
     positionIndex: 0,
     positionLabels: POSITION_LABELS,
@@ -83,6 +86,7 @@ Page({
       name: player.name,
       initial: avatarInitial(player.name),
       region: player.region ?? '',
+      remark: player.remark ?? '',
       position: player.position,
       positionIndex: Math.max(0, POSITION_CODES.indexOf(player.position)),
       ...pickerState(
@@ -117,6 +121,7 @@ Page({
     }
     this.setData({
       region: self.region ?? '',
+      remark: self.remark ?? '',
       ...pickerState(player.position, self.secondaryPosition ?? null, self.thirdPosition ?? null),
       warning: '',
     });
@@ -147,6 +152,10 @@ Page({
 
   onRegionInput(event: ValueEvent) {
     this.setData({ region: event.detail.value });
+  },
+
+  onRemarkInput(event: ValueEvent) {
+    this.setData({ remark: event.detail.value });
   },
 
   onPositionChange(event: ValueEvent) {
@@ -222,7 +231,8 @@ Page({
     }
     const name = this.data.name.trim();
     const region = this.data.region.trim();
-    const invalid = validateProfile(name, region);
+    const remark = this.data.remark.trim();
+    const invalid = validateProfile(name, region, remark);
     if (invalid) {
       this.setData({ error: invalid });
       return;
@@ -243,6 +253,7 @@ Page({
       const payload: PlayerProfileUpdate = {
         name,
         region,
+        remark,
         position: this.data.position,
         secondaryPosition: this.data.secondaryPosition,
         thirdPosition: this.data.thirdPosition,

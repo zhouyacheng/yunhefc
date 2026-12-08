@@ -75,6 +75,7 @@ describe('buildTeamGroups', () => {
           id: 1,
           avatarUrl: 'https://cdn.example.com/a.png',
           region: null,
+          remark: '边路快马',
           skill: 4.5,
         }),
       ],
@@ -85,6 +86,7 @@ describe('buildTeamGroups', () => {
       avatarUrl: 'https://cdn.example.com/a.png',
       initial: '张',
       regionText: '—',
+      remarkText: '边路快马',
       stars: [
         { part: 'full', key: 0 },
         { part: 'full', key: 1 },

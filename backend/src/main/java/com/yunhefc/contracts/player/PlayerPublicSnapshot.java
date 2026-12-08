@@ -13,6 +13,7 @@ public record PlayerPublicSnapshot(
         Integer secondaryPosition,
         Integer thirdPosition,
         String region,
+        String remark,
         String avatarUrl,
         BigDecimal skill,
         Integer type) {

@@ -42,6 +42,7 @@ import {
   normalizePlayerPositions,
   playerProfileError,
   playerSort,
+  remarkError,
   playerStatusText,
   playerStatusTone,
   playerTypeText,
@@ -306,6 +307,12 @@ describe('player management rules', () => {
     expect(playerProfileError({ ...profile, jersey: null })).toBeNull();
     expect(playerProfileError({ ...profile, jersey: 65536 })).toBe('号码必须为 0–65535 的整数');
     expect(playerProfileError({ ...profile, region: '沪'.repeat(65) })).toBe('地区最多 64 个字符');
+    expect(playerProfileError({ ...profile, remark: '备'.repeat(201) })).toBe(
+      '备注最多 200 个字符',
+    );
+    expect(remarkError('备'.repeat(200))).toBeNull();
+    expect(remarkError('备'.repeat(201))).toBe('备注最多 200 个字符');
+    expect(remarkError(null)).toBeNull();
     expect(playerProfileError({ ...profile, position: 4 })).toBe('请选择第一位置');
     expect(playerProfileError({ ...profile, secondaryPosition: 4 })).toBe('第二位置必须为 0–3');
     expect(playerProfileError({ ...profile, thirdPosition: 4 })).toBe('第三位置必须为 0–3');

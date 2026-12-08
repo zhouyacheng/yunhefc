@@ -76,7 +76,8 @@ final class FixedGroupTestFixtures {
     }
 
     static PlayerSnapshot player(Long playerId) {
-        return new PlayerSnapshot(playerId, TEAM_ID, playerId + 1000, "球员" + playerId,
+        return PlayerSnapshot.withoutRemark(
+                playerId, TEAM_ID, playerId + 1000, "球员" + playerId,
                 (int) (playerId % 100), 1, Position.MIDFIELDER.code(),
                 new BigDecimal("3.50"), null, null, null);
     }

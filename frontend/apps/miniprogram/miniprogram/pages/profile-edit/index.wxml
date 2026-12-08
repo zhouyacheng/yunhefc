@@ -44,6 +44,19 @@
         />
       </view>
 
+      <view class="field field--column">
+        <text class="field__label">备注</text>
+        <textarea
+          class="field__textarea"
+          value="{{remark}}"
+          maxlength="{{maxRemarkLength}}"
+          auto-height
+          placeholder="想对球队说的话（选填，最多 {{maxRemarkLength}} 字）"
+          bindinput="onRemarkInput"
+        />
+        <text class="muted small field__counter">{{remark.length}}/{{maxRemarkLength}}</text>
+      </view>
+
       <view class="field">
         <text class="field__label">第一位置</text>
         <picker range="{{positionLabels}}" value="{{positionIndex}}" bindchange="onPositionChange">

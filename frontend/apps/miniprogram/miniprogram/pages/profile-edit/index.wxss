@@ -76,6 +76,17 @@
   text-align: right;
 }
 
+.field__textarea {
+  width: 100%;
+  min-height: 96rpx;
+  font-size: 28rpx;
+  line-height: 1.5;
+}
+
+.field__counter {
+  align-self: flex-end;
+}
+
 .field__value {
   color: var(--yh-green-ink);
   font-size: 28rpx;

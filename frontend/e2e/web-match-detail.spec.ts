@@ -89,7 +89,7 @@ test('C03 待审核：只读且不请求全队名单', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test('C03 外挂：仅本人报名与考勤', async ({ page }) => {
+test('C03 外挂：只读查看全队名单与考勤', async ({ page }) => {
   const errors = collectConsoleErrors(page);
   const paths = trackApiPaths(page);
 
@@ -99,14 +99,16 @@ test('C03 外挂：仅本人报名与考勤', async ({ page }) => {
   await expect(page.getByTestId('registration-status')).toContainText('已确认');
   await expect(page.locator('.attendance-status')).toContainText('正常');
   await expect(page.locator('.attendance-status')).toContainText('自助签到');
-  await expect(page.getByText('外挂仅显示本人报名。')).toBeVisible();
-  await expect(page.getByTestId('roster-row')).toHaveCount(1);
-  await expect(page.getByTestId('roster-row')).toContainText('测试外挂01');
-  await expect(page.getByText('测试门将01')).toHaveCount(0);
+  // P-196：外挂具备 attendance:view:any，可只读查看全队名单与考勤
+  await expect(page.getByTestId('roster-formal')).toContainText('测试门将01');
+  await expect(page.getByTestId('roster-guest')).toContainText('测试外挂01');
+  await expect(page.getByText('无全队查看权限，仅显示本人报名。')).toHaveCount(0);
+  // 只读：不出现邀请与管理入口
   await expect(page.getByTestId('invite-button')).toHaveCount(0);
+  await expect(page.getByTestId('roster-admin-link')).toHaveCount(0);
 
-  expect(paths).not.toContain('/api/v1/c/matches/1002/registrations');
-  expect(paths).not.toContain('/api/v1/c/matches/1002/attendance');
+  expect(paths).toContain('/api/v1/c/matches/1002/registrations');
+  expect(paths).toContain('/api/v1/c/matches/1002/attendance');
   expect(errors).toEqual([]);
 });
 

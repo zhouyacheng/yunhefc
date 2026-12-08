@@ -44,20 +44,20 @@
           <p class="muted small">统计为生成时快照，不随球员后续资料变化</p>
         </div>
       </header>
-      <div class="card" style="padding:12px 16px;margin-bottom:16px">
+      <div class="card" style="padding:12px 16px;margin-bottom:24px">
         <b>每季度重新分组，公示后锁定</b>
-        <p class="muted small" style="margin:4px 0 0">成员展示姓名、号码、位置、四项统计与周期内排名；组内标注后卫/中场/前锋覆盖，位置缺口显示告警徽标。</p>
+        <p class="muted small" style="margin:4px 0 0">成员展示姓名、号码、位置与四项统计；组内标注后卫/中场/前锋覆盖，位置缺口显示告警徽标。</p>
       </div>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px">
         ${groups.map(groupCard).join('')}
       </div>
-      <section style="margin-top:20px">
+      <section style="margin-top:24px">
         <div class="section-head"><div><h2>机动池</h2><p class="muted">${pool.length} 人 · 按周期排名</p></div></div>
         <div class="card" style="padding:12px">
           ${pool.map(memberRow).join('') || '<span class="muted">无机动池成员</span>'}
         </div>
       </section>
-      <p class="muted small" style="margin-top:12px">门将不要求每组一名；比赛选两组时按两队合计校验。固定小组成员公示后仅支持跨组等额互换。不生成分享链接。</p>
+      <p class="muted small" style="margin-top:12px">不生成分享链接。</p>
     </section>`;
   }
 
@@ -89,10 +89,6 @@
     return value == null ? '—' : `${(Number(value) * 100).toFixed(1)}%`;
   }
 
-  function rankText(member) {
-    return `第${member.rankNo}名`;
-  }
-
   function memberStats(member) {
     return `<span>${Y.stars(member.star)} ${Number(member.star).toFixed(2)}</span>
       <span>出勤 ${percent(member.attendanceRate)}</span>
@@ -101,9 +97,8 @@
   }
 
   function memberRow(member) {
-    return `<div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:8px 0;border-top:1px solid rgba(148,163,184,.15)">
+    return `<div style="display:grid;grid-template-columns:minmax(0,1fr);gap:2px 12px;padding:8px 0;border-top:1px solid rgba(148,163,184,.15)">
       <span><b>${esc(member.name)}</b> <span class="muted small">#${member.jersey == null ? '—' : member.jersey} · ${esc(Y.positionLabel(member.position))}</span></span>
-      <span class="muted small" style="text-align:right">${rankText(member)}</span>
       <span class="muted small" style="display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center">${memberStats(member)}</span>
     </div>`;
   }

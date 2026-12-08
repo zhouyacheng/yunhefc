@@ -5,7 +5,6 @@
         <text class="fixed-member__name">{{name}}</text>
         <text class="muted small">{{jerseyText}} · {{positionText}}</text>
       </view>
-      <text class="muted small">{{rankText}}</text>
     </view>
     <view class="fixed-member__stats small">
       <view class="fixed-member__stars">
@@ -92,10 +91,6 @@
           <template is="fixed-member" data="{{...member}}" />
         </block>
       </view>
-
-      <text class="muted small fixed-footnote">
-        门将不要求每组一名；比赛选两组时按两队合计校验。固定小组成员公示后仅支持跨组等额互换。
-      </text>
     </block>
   </block>
 </view>

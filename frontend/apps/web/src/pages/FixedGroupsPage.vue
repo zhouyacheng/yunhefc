@@ -101,16 +101,16 @@ onMounted(boot);
           <p v-if="!board.pool.length" class="muted small">无机动池成员</p>
           <FixedMemberRow v-for="member in board.pool" :key="member.playerId" :member="member" />
         </section>
-
-        <p class="muted small">
-          门将不要求每组一名；比赛选两组时按两队合计校验。固定小组成员公示后仅支持跨组等额互换。
-        </p>
       </template>
     </template>
   </section>
 </template>
 
 <style scoped>
+.fixed-quarter {
+  margin-bottom: 24px;
+}
+
 .fixed-quarter__head {
   display: flex;
   flex-wrap: wrap;
@@ -128,6 +128,7 @@ onMounted(boot);
   display: grid;
   gap: 16px;
   grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  margin-bottom: 24px;
 }
 
 .fixed-group__head {

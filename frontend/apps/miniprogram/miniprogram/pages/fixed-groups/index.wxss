@@ -3,7 +3,7 @@
 }
 
 .fixed-quarter {
-  margin-bottom: 24rpx;
+  margin-bottom: 48rpx;
 }
 
 .fixed-quarter__head {
@@ -23,8 +23,12 @@
 .fixed-groups {
   display: flex;
   flex-direction: column;
-  gap: 24rpx;
-  margin-bottom: 24rpx;
+  gap: 32rpx;
+  margin-bottom: 48rpx;
+}
+
+.fixed-group {
+  margin-bottom: 0;
 }
 
 .fixed-group__head {
@@ -101,10 +105,4 @@
   gap: 8rpx;
   align-items: center;
   color: var(--yh-ink);
-}
-
-.fixed-footnote {
-  display: block;
-  margin-top: 16rpx;
-  line-height: 1.6;
 }

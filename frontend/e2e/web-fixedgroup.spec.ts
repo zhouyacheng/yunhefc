@@ -135,7 +135,7 @@ test('C17 固定小组：渲染已公示分组、覆盖告警与机动池', asyn
   const keeper = groups.nth(0).locator('.fixed-member').filter({ hasText: '测试门将01' });
   await expect(keeper).toContainText('测试门将01');
   await expect(keeper).toContainText('#21 · 门将');
-  await expect(keeper).toContainText('第1名');
+  await expect(keeper).not.toContainText('第1名');
   await expect(keeper).toContainText('出勤 100.0%');
   await expect(keeper).toContainText('胜率 60.0%');
   await expect(keeper).toContainText('进球+助攻 3');

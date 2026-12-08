@@ -35,7 +35,6 @@ export interface FixedGroupMemberView {
   name: string;
   jerseyText: string;
   positionText: string;
-  rankText: string;
   attendanceText: string;
   star: number;
   stars: SkillStarMark[];
@@ -81,9 +80,7 @@ function memberView(member: FixedGroupMember): FixedGroupMemberView {
     playerId: member.playerId,
     name: member.name,
     jerseyText: member.jersey === null ? '—' : `#${member.jersey}`,
-    positionText:
-      member.position === null ? '—' : member.positionLabel || positionText(member.position),
-    rankText: `第${member.rankNo}名`,
+    positionText: positionText(member.position),
     attendanceText: fixedGroupRateText(member.attendanceRate),
     star: member.star,
     stars: starParts(member.star),

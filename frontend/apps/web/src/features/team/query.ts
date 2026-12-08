@@ -22,6 +22,21 @@ export function serializeTeamSeason(season: string, now = new Date()): Record<st
   return season === currentShanghaiSeason(now) ? {} : { season };
 }
 
+function withSeason(path: string, season: string, now: Date): string {
+  const query = new URLSearchParams(serializeTeamSeason(season, now)).toString();
+  return query ? `${path}?${query}` : path;
+}
+
+/** 球队页路径，保留所选赛季。 */
+export function teamPath(season: string, now = new Date()): string {
+  return withSeason('/team', season, now);
+}
+
+/** 球员个人比赛数据页路径，保留所选赛季。 */
+export function playerMatchesPath(playerId: number, season: string, now = new Date()): string {
+  return withSeason(`/team/${playerId}`, season, now);
+}
+
 /** 选项过滤非法值、去重、倒序，并强制包含当前年份与已选赛季。 */
 export function mergeSeasonOptions(
   items: readonly string[],

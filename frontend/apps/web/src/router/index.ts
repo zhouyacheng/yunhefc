@@ -48,6 +48,11 @@ export const router = createRouter({
         },
         { path: 'team', name: 'team', component: () => import('../pages/TeamPage.vue') },
         {
+          path: 'team/:playerId',
+          name: 'team-player',
+          component: () => import('../pages/TeamPlayerPage.vue'),
+        },
+        {
           path: 'leaderboards',
           name: 'leaderboards',
           component: () => import('../pages/LeaderboardPage.vue'),

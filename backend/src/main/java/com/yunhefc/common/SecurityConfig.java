@@ -66,6 +66,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/v1/c/invites/**").permitAll()
                         .requestMatchers(HttpMethod.GET,
                                 "/api/v1/c/team/players",
+                                "/api/v1/c/team/players/*/matches",
                                 "/api/v1/c/team/stats",
                                 "/api/v1/c/team/leaderboards",
                                 "/api/v1/c/matches",

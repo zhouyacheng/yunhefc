@@ -26,7 +26,7 @@ public record MatchSnapshot(
         Integer ourSide,
         Boolean includeGuests,
         Integer seasonMatchNo,
-        Integer totalMatchNo) {
+        Integer totalMatchNo) implements MatchSeasonStatus {
 
     private static final int INTERNAL = 1;
     private static final int TRAINING = 2;
@@ -36,16 +36,6 @@ public record MatchSnapshot(
      */
     public boolean guestsIncluded() {
         return includeGuests == null || includeGuests;
-    }
-
-    /**
-     * 汇总赛季：比赛 season 字段，为空时取开赛时间在 Asia/Shanghai 的年份。
-     */
-    public String effectiveSeason() {
-        if (season != null && !season.isBlank()) {
-            return season;
-        }
-        return startAt == null ? null : String.valueOf(startAt.getYear());
     }
 
     /**
@@ -93,10 +83,6 @@ public record MatchSnapshot(
     /**
      * 已结束：考勤缺勤判定与球员事件窗口只处理该状态的比赛。
      */
-    public boolean finished() {
-        return status != null && status == MatchStatusCodes.FINISHED;
-    }
-
     /**
      * 事件录入仅进行中/已结束。
      */

@@ -4,7 +4,9 @@ import {
   currentShanghaiSeason,
   mergeSeasonOptions,
   parseTeamSeason,
+  playerMatchesPath,
   serializeTeamSeason,
+  teamPath,
 } from './query';
 
 describe('currentShanghaiSeason', () => {
@@ -43,6 +45,17 @@ describe('serializeTeamSeason', () => {
 
   it('历史赛季写入 URL', () => {
     expect(serializeTeamSeason('2025', now)).toEqual({ season: '2025' });
+  });
+});
+
+describe('teamPath/playerMatchesPath', () => {
+  const now = new Date('2026-06-01T00:00:00Z');
+
+  it('默认年份不写查询串，历史赛季保留 season', () => {
+    expect(teamPath('2026', now)).toBe('/team');
+    expect(teamPath('2025', now)).toBe('/team?season=2025');
+    expect(playerMatchesPath(1002, '2026', now)).toBe('/team/1002');
+    expect(playerMatchesPath(1002, '2025', now)).toBe('/team/1002?season=2025');
   });
 });
 

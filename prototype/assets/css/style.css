@@ -3301,3 +3301,130 @@ h3 {
   .sponsor-page { padding: 20px 16px; border-radius: 18px; }
   .sponsor-grid--2 { grid-template-columns: 1fr; }
 }
+
+/* C18 球员个人比赛数据（P-202） */
+a.player-card {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}
+
+a.player-card:hover,
+a.player-card:focus-visible {
+  border-color: var(--green);
+}
+
+.player-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.back-link {
+  align-self: flex-start;
+  color: var(--green);
+  font-size: 14px;
+  text-decoration: none;
+}
+
+.back-link:hover,
+.back-link:focus-visible {
+  text-decoration: underline;
+}
+
+.player-detail__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.player-detail__identity {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+}
+
+.player-detail__identity h1 {
+  margin: 0 0 4px;
+  font-size: 22px;
+}
+
+.player-detail__identity p {
+  margin: 0 0 6px;
+}
+
+.player-detail__season {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.player-detail__season select {
+  min-height: 36px;
+  padding: 0 28px 0 12px;
+  color: var(--text);
+  font: inherit;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.player-match-table {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.player-match-table__head,
+.player-match-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1.35fr) 48px 48px;
+  gap: 10px;
+  align-items: center;
+}
+
+.player-match-table__head {
+  padding: 0 14px;
+}
+
+.player-match-row {
+  padding: 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+}
+
+.player-match-row__info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.player-match-row__info strong {
+  font-size: 15px;
+}
+
+.player-match-row__info span {
+  overflow-wrap: anywhere;
+}
+
+.player-match-row__score {
+  font-size: 15px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.player-match-row__stat {
+  font-size: 16px;
+  font-weight: 700;
+  text-align: right;
+}
+
+.player-detail__stats {
+  flex-basis: 100%;
+  margin-top: 8px;
+}

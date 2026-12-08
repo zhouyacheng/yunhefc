@@ -4,6 +4,8 @@ import {
   capacityDefaults,
   DEFAULT_CAPACITY_DEFAULTS,
   groupingStrategyText,
+  matchScoreLine,
+  matchScoreValue,
   matchStatusCommandOptions,
   seasonMatchText,
 } from './index';
@@ -164,5 +166,44 @@ describe('seasonMatchText', () => {
   it('returns empty text when the match is unavailable', () => {
     expect(seasonMatchText(null)).toBe('');
     expect(seasonMatchText(undefined)).toBe('');
+  });
+});
+
+describe('matchScoreValue', () => {
+  it('renders a spaced score and falls back to VS', () => {
+    expect(matchScoreValue({ scoreHome: 1, scoreAway: 0 })).toBe('1 : 0');
+    expect(matchScoreValue({ scoreHome: null, scoreAway: null })).toBe('VS');
+  });
+});
+
+describe('matchScoreLine', () => {
+  it('renders both side names and the score', () => {
+    expect(
+      matchScoreLine({
+        homeTeamName: '橙队',
+        awayTeamName: '兰队',
+        scoreHome: 1,
+        scoreAway: 0,
+      }),
+    ).toBe('橙队 1 : 0 兰队');
+    expect(
+      matchScoreLine({
+        homeTeamName: '云河FC',
+        awayTeamName: '对手',
+        scoreHome: 2,
+        scoreAway: 2,
+      }),
+    ).toBe('云河FC 2 : 2 对手');
+  });
+
+  it('falls back to VS when a score is missing', () => {
+    expect(
+      matchScoreLine({
+        homeTeamName: '橙队',
+        awayTeamName: '兰队',
+        scoreHome: null,
+        scoreAway: null,
+      }),
+    ).toBe('橙队 VS 兰队');
   });
 });

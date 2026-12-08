@@ -1,6 +1,6 @@
-import { fetchTeamStats, listMatchSeasons, listTeamPlayers } from '../../utils/api-client';
+import { fetchTeamStats, listTeamPlayers } from '../../utils/api-client';
 import { createGuardedLoads, type GuardedLoads } from '../../utils/guarded-load';
-import { currentSeason, mergeSeasonOptions } from '../../utils/season';
+import { currentSeason, fetchSeasonOptions } from '../../utils/season';
 import { buildTeamGroups, type TeamGroupView } from '../../utils/team-view';
 
 interface PickerEvent {
@@ -39,6 +39,17 @@ Page({
     void this.loadPlayers();
   },
 
+  onPlayerTap(event: WechatMiniprogram.BaseEvent) {
+    const id = Number(event.currentTarget.dataset.id);
+    if (!id) {
+      return;
+    }
+    const season = this.data.seasons[this.data.seasonIndex] || currentSeason();
+    void wx.navigateTo({
+      url: `/pages/team-player/index?playerId=${id}&season=${encodeURIComponent(season)}`,
+    });
+  },
+
   async load() {
     await this.loadSeasonOptions();
     await this.loadPlayers();
@@ -46,13 +57,7 @@ Page({
 
   async loadSeasonOptions() {
     const selected = this.data.seasons[this.data.seasonIndex] || currentSeason();
-    let items: string[] = [];
-    try {
-      items = await listMatchSeasons();
-    } catch {
-      // 选项失败不阻塞名单与统计；至少保留当前年份与已选赛季。
-    }
-    const seasons = mergeSeasonOptions(items, selected);
+    const seasons = await fetchSeasonOptions(selected);
     this.setData({ seasons, seasonIndex: Math.max(0, seasons.indexOf(selected)) });
   },
 

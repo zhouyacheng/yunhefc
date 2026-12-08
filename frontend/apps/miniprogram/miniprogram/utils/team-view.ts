@@ -17,6 +17,7 @@ export interface TeamPlayerView {
   skill: number;
   stars: SkillStarMark[];
   appearances: number;
+  matchCount: number;
   goalsText: string;
   assistsText: string;
   avatarUrl: string;
@@ -50,6 +51,7 @@ export function buildTeamGroups(
       skill: player.skill,
       stars: starParts(player.skill),
       appearances: row?.appearances ?? player.appearances ?? 0,
+      matchCount: player.matchCount ?? 0,
       goalsText: row ? String(row.goals) : '—',
       assistsText: row ? String(row.assists) : '—',
       avatarUrl: avatarSrc(player.avatarUrl) ?? '',

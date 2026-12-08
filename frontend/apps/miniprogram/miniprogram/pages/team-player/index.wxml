@@ -1,0 +1,107 @@
+<view class="container player-page">
+  <view class="player-toolbar">
+    <view class="back-link" bindtap="goBack" hover-class="back-link--pressed">
+      <text class="back-link__arrow">←</text>
+      <text>返回球队</text>
+    </view>
+
+    <view class="team-season">
+      <text class="team-season__label">赛季</text>
+      <picker mode="selector" range="{{seasons}}" value="{{seasonIndex}}" bindchange="onSeasonChange">
+        <view class="team-season__select">{{seasons[seasonIndex] || '—'}} ▾</view>
+      </picker>
+    </view>
+  </view>
+
+  <view wx:if="{{loading}}" class="state">
+    <van-loading size="20px">加载中…</van-loading>
+  </view>
+
+  <view wx:elif="{{notFound}}" class="state card">
+    <van-empty description="球员不存在或未公开" />
+    <view class="btn btn--primary btn--small" bindtap="goBack" hover-class="btn--pressed">
+      返回球队
+    </view>
+  </view>
+
+  <view wx:elif="{{error}}" class="state card">
+    <text class="muted">{{error}}</text>
+    <view class="btn btn--primary btn--small" bindtap="retry" hover-class="btn--pressed">重试</view>
+  </view>
+
+  <block wx:elif="{{view}}">
+    <view class="player-detail-card">
+      <view class="player-card__top">
+        <image
+          wx:if="{{avatarUrl}}"
+          class="player-card__avatar"
+          src="{{avatarUrl}}"
+          mode="aspectFill"
+          binderror="onAvatarError"
+        />
+        <text wx:else class="player-card__avatar player-card__avatar--fallback">{{initial}}</text>
+        <text class="player-card__jersey">#{{view.player.jersey === null ? '—' : view.player.jersey}}</text>
+      </view>
+
+      <view class="player-card__body">
+        <text class="player-card__name player-card__name--lg">{{view.player.name}}</text>
+        <view class="player-card__meta muted small">
+          <text>{{positionText}}</text>
+          <text wx:if="{{regionText}}">{{regionText}}</text>
+        </view>
+        <text wx:if="{{remarkText}}" class="player-card__remark">{{remarkText}}</text>
+        <view wx:if="{{stars.length}}" class="player-card__stars">
+          <view class="skill-stars">
+            <view
+              wx:for="{{stars}}"
+              wx:for-item="star"
+              wx:key="key"
+              class="skill-star skill-star--{{star.part}}"
+            ></view>
+          </view>
+        </view>
+        <view class="player-card__stats small">
+          <text>出场 {{rows.length}}</text>
+          <text>进球 {{summary.goals}}</text>
+          <text>助攻 {{summary.assists}}</text>
+        </view>
+      </view>
+    </view>
+
+    <view class="player-log">
+      <view class="section-head">
+        <text class="section-head__title">比赛信息</text>
+        <text class="muted small">{{seasons[seasonIndex]}} 赛季，共 {{rows.length}} 场</text>
+      </view>
+
+      <view wx:if="{{rows.length > 0}}" class="player-match-list">
+        <view class="player-match-row" wx:for="{{rows}}" wx:key="matchId">
+          <view class="player-match-row__when">
+            <text class="player-match-row__date">{{item.dateText}}</text>
+            <text class="muted small">{{item.seasonText}}</text>
+          </view>
+
+          <view
+            class="match-card__teams player-match-row__fixture"
+            aria-label="{{item.scoreText}}"
+          >
+            <text class="team-name">{{item.homeTeamName}}</text>
+            <text class="match-card__score">{{item.scoreValue}}</text>
+            <text class="team-name">{{item.awayTeamName}}</text>
+          </view>
+
+          <view class="player-match-row__stats">
+            <view class="stat {{item.goalsText === '0' ? 'stat--zero' : ''}}">
+              <text class="stat__value">{{item.goalsText}}</text>
+              <text class="stat__label">进球</text>
+            </view>
+            <view class="stat {{item.assistsText === '0' ? 'stat--zero' : ''}}">
+              <text class="stat__value">{{item.assistsText}}</text>
+              <text class="stat__label">助攻</text>
+            </view>
+          </view>
+        </view>
+      </view>
+    </view>
+  </block>
+</view>

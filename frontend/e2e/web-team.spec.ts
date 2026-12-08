@@ -1,9 +1,54 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 import { collectConsoleErrors } from './support';
 
 function currentShanghaiSeason(): string {
   return String(new Date(Date.now() + 8 * 60 * 60 * 1000).getUTCFullYear());
+}
+
+const PLAYER_MATCH_ROW = {
+  matchId: 1002,
+  startAt: '2026-11-02T04:00:00+08:00',
+  season: '2026',
+  seasonMatchNo: 2,
+  totalMatchNo: 2,
+  homeTeamName: '橙队',
+  awayTeamName: '兰队',
+  scoreHome: 2,
+  scoreAway: 2,
+  goals: 2,
+  assists: 0,
+};
+
+/** C18 前端夹具：避开本地库报名状态残留，后端口径由 TeamPlayerMatchesIT 保证。 */
+async function stubPlayerMatches(page: Page): Promise<void> {
+  await page.route(
+    (url) => url.pathname === '/api/v1/c/team/players/1002/matches',
+    (route) => {
+      const season = new URL(route.request().url()).searchParams.get('season') ?? '2026';
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          code: 0,
+          message: 'ok',
+          data: {
+            player: {
+              id: 1002,
+              name: '测试后卫01',
+              jersey: 22,
+              position: 1,
+              positionLabel: 'DEFENDER',
+              region: '上海',
+              skill: 4.25,
+            },
+            season,
+            items: season === '2026' ? [PLAYER_MATCH_ROW] : [],
+          },
+        }),
+      });
+    },
+  );
 }
 
 test('C04 球队：四组名单、全量展示与公开字段', async ({ page }) => {
@@ -61,7 +106,7 @@ test('C04 球队：四组名单、全量展示与公开字段', async ({ page })
   await expect(page.getByText('外挂')).toHaveCount(0);
 
   const card = midfield.locator('.player-card').filter({ hasText: '测试中场01' });
-  await expect(card.locator('.player-card__stats')).toContainText('出场 1');
+  await expect(card.locator('.player-card__stats')).toContainText('出场 2');
   await expect(card.locator('.player-card__stats')).toContainText('进球 0');
 
   expect(errors).toEqual([]);
@@ -194,9 +239,74 @@ test('C04 球队：统计缺失时降级展示', async ({ page }) => {
     .nth(1)
     .locator('.player-card')
     .filter({ hasText: '测试中场01' });
-  await expect(card.locator('.player-card__stats')).toContainText('出场 1');
+  await expect(card.locator('.player-card__stats')).toContainText('出场 2');
   await expect(card.locator('.player-card__stats')).toContainText('进球 —');
   await expect(card.locator('.player-card__stats')).toContainText('助攻 —');
 
+  expect(errors).toEqual([]);
+});
+
+test('C18 球员个人比赛数据：从球队页下钻并展示逐场数据', async ({ page }) => {
+  const errors = collectConsoleErrors(page);
+  const matchRequests: string[] = [];
+  page.on('request', (request) => {
+    const url = new URL(request.url());
+    if (url.pathname.startsWith('/api/v1/c/team/players/')) {
+      matchRequests.push(`${url.pathname}${url.search}`);
+    }
+  });
+  await stubPlayerMatches(page);
+
+  await page.goto('/team?season=2026');
+  const card = page.locator('.player-card').filter({ hasText: '测试后卫01' });
+  await expect(card).toBeVisible();
+  await card.click();
+
+  await expect(page).toHaveURL(/\/team\/1002(\?season=2026)?$/);
+  await expect(page.getByRole('heading', { name: '测试后卫01' })).toBeVisible();
+
+  // 本地库可能残留其他已结束场次；断言种子场次本身，不锁定总行数。
+  const row = page.locator('.player-match-row').filter({ hasText: '2026赛季第2场（累计2场）' });
+  await expect(row).toHaveCount(1);
+  await expect(row).toContainText('2026-11-02');
+  await expect(row).toContainText('2026赛季第2场（累计2场）');
+  await expect(row).toContainText('橙队 2 : 2 兰队');
+  await expect(row.locator('.stat b').nth(0)).toHaveText('2');
+  await expect(row.locator('.stat b').nth(1)).toHaveText('0');
+  const stats = page.locator('.player-detail-card .player-card__stats');
+  await expect(stats).toContainText('出场 1');
+  await expect(stats).toContainText('进球 2');
+  await expect(stats).toContainText('助攻 0');
+  expect(matchRequests.some((value) => value.startsWith('/api/v1/c/team/players/1002/matches'))).toBe(
+    true,
+  );
+
+  await page.getByRole('link', { name: '返回球队' }).click();
+  await expect(page).toHaveURL(/\/team(\?season=2026)?$/);
+  expect(errors).toEqual([]);
+});
+
+test('C18 球员个人比赛数据：切换赛季无比赛时列表留空', async ({ page }) => {
+  const errors = collectConsoleErrors(page);
+  await stubPlayerMatches(page);
+  await page.route(
+    (url) => url.pathname === '/api/v1/c/matches/seasons',
+    (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ code: 0, message: 'ok', data: { items: ['2026', '2025'] } }),
+      }),
+  );
+
+  await page.goto('/team/1002?season=2026');
+  await expect(
+    page.locator('.player-match-row').filter({ hasText: '2026赛季第2场（累计2场）' }),
+  ).toHaveCount(1);
+  await page.getByLabel('赛季', { exact: true }).selectOption('2025');
+  await expect(page).toHaveURL(/season=2025/);
+  await expect(page.locator('.player-match-row')).toHaveCount(0);
+  await expect(page.getByText('2025 赛季，共 0 场')).toBeVisible();
+  await expect(page.getByText('该赛季还没有已结束的比赛。')).toHaveCount(0);
   expect(errors).toEqual([]);
 });

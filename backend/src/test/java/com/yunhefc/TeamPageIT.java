@@ -33,18 +33,22 @@ class TeamPageIT extends IntegrationTestSupport {
     }
 
     @Test
-    void teamPlayersGroupsByPositionAndSortsByAppearancesThenJersey() throws Exception {
+    void teamPlayersGroupsByPositionAndSortsByMatchCountThenJersey() throws Exception {
         Long forwardHigh = formalPlayer("13900000601", "M02球队前锋甲", 7, 3, 4.75);
         jdbc.update("UPDATE player SET remark = ? WHERE id = ?", "锋线核心", forwardHigh);
         insertStats(forwardHigh, season(), 8, 4, 2);
+        addFinishedMatches(forwardHigh, season(), 8);
         Long forwardLowJersey = formalPlayer("13900000602", "M02球队前锋乙", 9, 3, 4);
         insertStats(forwardLowJersey, season(), 5, 1, 0);
+        addFinishedMatches(forwardLowJersey, season(), 5);
         Long forwardHighJersey = formalPlayer("13900000603", "M02球队前锋丙", 30, 3, 3);
         insertStats(forwardHighJersey, season(), 5, 2, 1);
+        addFinishedMatches(forwardHighJersey, season(), 5);
         Long midfielder = formalPlayer("13900000604", "M02球队中场", 10, 2, 4);
         Long defender = formalPlayer("13900000605", "M02球队后卫", 3, 1, 3);
         Long goalkeeper = formalPlayer("13900000606", "M02球队门将", 1, 0, 5);
         insertStats(goalkeeper, season(), 1, 0, 0);
+        addFinishedMatches(goalkeeper, season(), 1);
 
         Long guestUser = insertUser("13900000607", 1);
         insertPlayer(guestUser, "M02球队外挂", 20, 0, 3, 3);
@@ -70,6 +74,7 @@ class TeamPageIT extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.data.items[0].jersey").value(7))
                 .andExpect(jsonPath("$.data.items[0].remark").value("锋线核心"))
                 .andExpect(jsonPath("$.data.items[0].appearances").value(8))
+                .andExpect(jsonPath("$.data.items[0].matchCount").value(8))
                 .andExpect(jsonPath("$.data.items[0].secondaryPosition").value(1))
                 .andExpect(jsonPath("$.data.items[0].secondaryPositionLabel").value("DEFENDER"))
                 .andExpect(jsonPath("$.data.items[0].thirdPosition").value(2))
@@ -80,6 +85,7 @@ class TeamPageIT extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.data.items[2].name").value("M02球队前锋丙"))
                 .andExpect(jsonPath("$.data.items[3].name").value("M02球队中场"))
                 .andExpect(jsonPath("$.data.items[3].appearances").value(0))
+                .andExpect(jsonPath("$.data.items[3].matchCount").value(0))
                 .andExpect(jsonPath("$.data.items[4].name").value("M02球队后卫"))
                 .andExpect(jsonPath("$.data.items[5].name").value("M02球队门将"));
     }
@@ -118,6 +124,7 @@ class TeamPageIT extends IntegrationTestSupport {
         for (int i = 0; i < 12; i++) {
             Long player = formalPlayer(phone(620 + i), "M02限量前锋" + i, 100 + i, 3, 3);
             insertStats(player, season(), i, 0, 0);
+            addFinishedMatches(player, season(), i);
         }
         for (int i = 0; i < 3; i++) {
             formalPlayer(phone(640 + i), "M02限量中场" + i, 200 + i, 2, 3);
@@ -127,7 +134,8 @@ class TeamPageIT extends IntegrationTestSupport {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.total").value(15))
                 .andExpect(jsonPath("$.data.items.length()").value(13))
-                .andExpect(jsonPath("$.data.items[0].name").value("M02限量前锋11"));
+                .andExpect(jsonPath("$.data.items[0].name").value("M02限量前锋11"))
+                .andExpect(jsonPath("$.data.items[0].matchCount").value(11));
 
         mockMvc.perform(get("/api/v1/c/team/players").param("limit", "2"))
                 .andExpect(status().isOk())
@@ -167,19 +175,26 @@ class TeamPageIT extends IntegrationTestSupport {
         insertStats(second, season(), 1, 0, 0);
         insertStats(first, "2025", 1, 0, 0);
         insertStats(second, "2025", 9, 5, 4);
+        addFinishedMatches(first, season(), 9);
+        addFinishedMatches(second, season(), 1);
+        addFinishedMatches(first, "2025", 1);
+        addFinishedMatches(second, "2025", 9);
 
         mockMvc.perform(get("/api/v1/c/team/players"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.items[0].name").value("M02赛季前锋甲"))
                 .andExpect(jsonPath("$.data.items[0].appearances").value(9))
+                .andExpect(jsonPath("$.data.items[0].matchCount").value(9))
                 .andExpect(jsonPath("$.data.items[1].name").value("M02赛季前锋乙"));
 
         mockMvc.perform(get("/api/v1/c/team/players").param("season", "2025"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.items[0].name").value("M02赛季前锋乙"))
                 .andExpect(jsonPath("$.data.items[0].appearances").value(9))
+                .andExpect(jsonPath("$.data.items[0].matchCount").value(9))
                 .andExpect(jsonPath("$.data.items[1].name").value("M02赛季前锋甲"))
-                .andExpect(jsonPath("$.data.items[1].appearances").value(1));
+                .andExpect(jsonPath("$.data.items[1].appearances").value(1))
+                .andExpect(jsonPath("$.data.items[1].matchCount").value(1));
 
         // limit 在赛季排序之后生效。
         mockMvc.perform(get("/api/v1/c/team/players")
@@ -292,5 +307,35 @@ class TeamPageIT extends IntegrationTestSupport {
                 ON DUPLICATE KEY UPDATE appearances = VALUES(appearances), goals = VALUES(goals),
                     assists = VALUES(assists)
                 """, playerId, season, appearances, goals, assists);
+    }
+
+    private int matchSerial = 1;
+
+    private void addFinishedMatches(Long playerId, String season, int count) {
+        String start = com.yunhefc.common.time.ShanghaiTime.now()
+                .minusDays(1)
+                .withHour(10)
+                .withMinute(0)
+                .withSecond(0)
+                .withNano(0)
+                .toString();
+        for (int i = 0; i < count; i++) {
+            int number = matchSerial++;
+            jdbc.update("""
+                    INSERT INTO team_match (team_id, title, type, format, start_at, end_at,
+                        signup_deadline, cancel_lock, venue, season, home_team_name, away_team_name,
+                        status, capacity, season_match_no, total_match_no, created_by)
+                    VALUES (1, 'M02场次比赛', 1, '8人制', ?,
+                        DATE_ADD(?, INTERVAL 2 HOUR), DATE_SUB(?, INTERVAL 1 DAY),
+                        DATE_SUB(?, INTERVAL 2 HOUR), '测试场地', ?, '橙队', '兰队', 4, 30, ?, ?, 1)
+                    """, start, start, start, start, season, number, number);
+            Long matchId = jdbc.queryForObject(
+                    "SELECT id FROM team_match WHERE team_id = 1 AND season = ? AND season_match_no = ?",
+                    Long.class, season, number);
+            jdbc.update("""
+                    INSERT INTO registration (match_id, player_id, type, status, registered_at)
+                    VALUES (?, ?, 1, 0, NOW())
+                    """, matchId, playerId);
+        }
     }
 }

@@ -433,6 +433,32 @@ export function seasonMatchText(match: SeasonMatch | null | undefined): string {
   return `${match.season}赛季第${match.seasonMatchNo}场（累计${match.totalMatchNo}场）`;
 }
 
+/** 比分字段组合；比分缺失（null/undefined）时视为未知。 */
+export interface MatchScore {
+  scoreHome?: number | null;
+  scoreAway?: number | null;
+}
+
+/** 比分值：1 : 0；比分缺失时返回 VS。 */
+export function matchScoreValue(match: MatchScore): string {
+  if (match.scoreHome == null || match.scoreAway == null) {
+    return 'VS';
+  }
+  return `${match.scoreHome} : ${match.scoreAway}`;
+}
+
+/** 对阵比分文案：橙队 1 : 0 兰队；比分缺失时降级为主队 VS 客队。 */
+export function matchScoreLine(
+  match: MatchScore & { homeTeamName: string; awayTeamName: string },
+): string {
+  const home = match.homeTeamName || '主队';
+  const away = match.awayTeamName || '客队';
+  if (match.scoreHome == null || match.scoreAway == null) {
+    return `${home} VS ${away}`;
+  }
+  return `${home} ${match.scoreHome} : ${match.scoreAway} ${away}`;
+}
+
 const MIN_MATCH_DURATION_MS = 2 * 60 * 60 * 1000;
 const MAX_MATCH_DURATION_MS = 4 * 60 * 60 * 1000;
 const CANCEL_LOCK_SECONDS = 1 * 60 * 60;

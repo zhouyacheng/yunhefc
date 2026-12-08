@@ -76,6 +76,10 @@
   box-shadow: var(--yh-shadow-sm);
 }
 
+.player-card--pressed {
+  opacity: 0.86;
+}
+
 .player-card__top {
   display: flex;
   align-items: center;

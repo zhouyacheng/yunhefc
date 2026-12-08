@@ -318,6 +318,32 @@ export interface PlayerPublic {
   skill: number;
   type: number;
   appearances: number;
+  matchCount: number;
+}
+
+/** PLR-10 公开球员身份字段；与 PLR-01 的 PlayerPublic 同源，仅去掉类型、出场数与场次数。 */
+export type PlayerIdentity = Omit<PlayerPublic, 'type' | 'appearances' | 'matchCount'>;
+
+/** PLR-10 单场个人数据；比分为有效比分，缺失时为 null。 */
+export interface PlayerMatchRecord {
+  matchId: number;
+  startAt: string;
+  season: string;
+  seasonMatchNo: number;
+  totalMatchNo: number;
+  homeTeamName: string;
+  awayTeamName: string;
+  scoreHome: number | null;
+  scoreAway: number | null;
+  goals: number;
+  assists: number;
+}
+
+/** PLR-10 响应：球员身份 + 所选赛季逐场记录（不分页）。 */
+export interface PlayerMatchesView {
+  player: PlayerIdentity;
+  season: string;
+  items: PlayerMatchRecord[];
 }
 
 export interface PlayerStats {

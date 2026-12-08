@@ -35,7 +35,15 @@
       </view>
 
       <view class="team-roster">
-        <view class="player-card" wx:for="{{group.players}}" wx:key="id" wx:for-item="player">
+        <view
+          class="player-card"
+          wx:for="{{group.players}}"
+          wx:key="id"
+          wx:for-item="player"
+          data-id="{{player.id}}"
+          bindtap="onPlayerTap"
+          hover-class="player-card--pressed"
+        >
           <view class="player-card__top">
             <image
               wx:if="{{player.avatarUrl}}"
@@ -68,7 +76,7 @@
               </view>
             </view>
             <view class="player-card__stats small">
-              <text>出场 {{player.appearances}}</text>
+              <text>出场 {{player.matchCount}}</text>
               <text>进球 {{player.goalsText}}</text>
               <text>助攻 {{player.assistsText}}</text>
             </view>

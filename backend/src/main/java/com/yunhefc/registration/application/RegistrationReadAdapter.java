@@ -168,4 +168,18 @@ public class RegistrationReadAdapter implements RegistrationReadPort {
                 registration.getStatus() == RegistrationStatus.CONFIRMED
                         || registration.getStatus() == RegistrationStatus.WAITLISTED);
     }
+
+    @Override
+    public Map<Long, List<Long>> findConfirmedPlayerIdsByMatchIds(Collection<Long> matchIds) {
+        if (matchIds == null || matchIds.isEmpty()) {
+            return Map.of();
+        }
+        return registrationMapper.selectList(new LambdaQueryWrapper<Registration>()
+                        .select(Registration::getMatchId, Registration::getPlayerId)
+                        .in(Registration::getMatchId, matchIds)
+                        .eq(Registration::getStatus, RegistrationStatus.CONFIRMED))
+                .stream()
+                .collect(Collectors.groupingBy(Registration::getMatchId,
+                        Collectors.mapping(Registration::getPlayerId, Collectors.toList())));
+    }
 }

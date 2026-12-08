@@ -799,7 +799,7 @@ render();
     if (!host) return;
     const formal = Y.state.players.filter((player) => player.type === 'PLAYER' && player.status === 'ACTIVE');
     const positionOrder = ['FORWARD', 'MIDFIELDER', 'DEFENDER', 'GOALKEEPER'];
-    const currentSeason = String(new Date().getFullYear());
+    const currentSeason = Y.currentSeason();
     const requested = new URLSearchParams(location.search).get('season') || '';
     let season = /^\d{4}$/.test(requested) ? requested : currentSeason;
 
@@ -809,8 +809,7 @@ render();
         if (/^\d{4}$/.test(item)) seasons.add(item);
       });
       (Y.state.matches || []).forEach((match) => {
-        if (match.season) seasons.add(match.season);
-        else if (match.startAt) seasons.add(String(new Date(match.startAt).getFullYear()));
+        seasons.add(Y.seasonKeyOf(match));
       });
       return Array.from(seasons).sort().reverse();
     }
@@ -822,6 +821,19 @@ render();
         return { appearances: player.appearances, goals: player.goals, assists: player.assists };
       }
       return { appearances: 0, goals: 0, assists: 0 };
+    }
+
+    // 与 C18/MP20 列表一致：所选赛季本人 CONFIRMED 且已结束的报名场次数。
+    function matchCountFor(player, selectedSeason) {
+      return (Y.state.matches || []).filter(
+        (match) =>
+          match.status === 'FINISHED' &&
+          Y.seasonKeyOf(match) === selectedSeason &&
+          (match.registrations || []).some(
+            (registration) =>
+              registration.playerId === player.id && registration.status === 'CONFIRMED'
+          )
+      ).length;
     }
 
     function syncUrl() {
@@ -837,11 +849,11 @@ render();
         label: Y.positionLabel(position),
         players: formal
           .filter((player) => player.position === position)
-          .sort((a, b) => (Number(statsFor(b).appearances) || 0) - (Number(statsFor(a).appearances) || 0) || (Number(a.jersey) || 0) - (Number(b.jersey) || 0))
+          .sort((a, b) => matchCountFor(b, season) - matchCountFor(a, season) || (Number(a.jersey) || 0) - (Number(b.jersey) || 0))
       })).filter((group) => group.players.length);
       host.innerHTML = `<div class="container section">
         <div class="page-head">
-          <div><span class="eyebrow">SQUAD</span><h1>球队</h1><p class="muted">${formal.length} 名正式球员 · 按位置分组 · 组内${season}赛季出场降序 → 号码升序</p></div>
+          <div><span class="eyebrow">SQUAD</span><h1>球队</h1><p class="muted">${formal.length} 名正式球员 · 按位置分组 · 组内${season}赛季出场（列表场次数）降序 → 号码升序</p></div>
           <div class="team-season">
             <label class="muted small" for="team-season">赛季</label>
             <select id="team-season" aria-label="赛季">${seasonOptions().map((item) => `<option value="${item}"${item === season ? ' selected' : ''}>${item}</option>`).join('')}</select>
@@ -850,7 +862,7 @@ render();
         </div>
         ${groups.length ? groups.map((group) => `<section class="team-position">
             <div class="section-head"><div><h2>${group.label}</h2><p class="muted">${group.players.length} 人</p></div></div>
-            <div class="player-grid">${group.players.map((player) => playerCard(player, statsFor(player))).join('')}</div>
+            <div class="player-grid">${group.players.map((player) => playerCard(player, statsFor(player), season)).join('')}</div>
           </section>`).join('') : '<div class="empty-state"><p>暂无正式球员</p></div>'}
         <p class="muted small">公开字段：姓名、号码、位置、地区、头像、星级；手机号、考勤、账本、战术不公开。外挂球员默认不进入球队页。</p>
       </div>`;
@@ -867,27 +879,27 @@ render();
     render();
   }
 
-  function playerCard(player, stats) {
+  function playerCard(player, stats, season) {
     const row = stats || player;
-    return `<article class="player-card">
+    return `<a class="player-card" href="player.html?id=${player.id}&season=${encodeURIComponent(season)}" aria-label="${esc(player.name)} 的比赛数据">
       <div class="player-card-top">${Y.avatar(player, 'md')}<span class="jersey">#${player.jersey}</span></div>
       <h3>${esc(player.name)}</h3>
       <p class="muted">${esc(player.region || '—')} · ${Y.positionLabel(player.position)}</p>
       ${player.remark ? `<p class="muted small">${esc(player.remark)}</p>` : ''}
       <div class="player-stars">${Y.stars(player.skill)}</div>
       <div class="player-stats">
-        <span><b>${Number(row.appearances) || 0}</b><small>出场</small></span>
+        <span><b>${matchCountFor(player, season)}</b><small>出场</small></span>
         <span><b>${Number(row.goals) || 0}</b><small>进球</small></span>
         <span><b>${Number(row.assists) || 0}</b><small>助攻</small></span>
       </div>
-    </article>`;
+    </a>`;
   }
 
   function initLeaderboard() {
     const host = $('#leaderboard-content');
     if (!host) return;
     const formal = Y.state.players.filter((player) => player.type === 'PLAYER' && player.status === 'ACTIVE');
-    const currentSeason = String(new Date().getFullYear());
+    const currentSeason = Y.currentSeason();
     const params = new URLSearchParams(location.search);
     const requested = params.get('season') || '';
     let season = /^\d{4}$/.test(requested) ? requested : currentSeason;
@@ -905,8 +917,7 @@ render();
     function seasonOptions() {
       const seasons = new Set([currentSeason, season]);
       (Y.state.matches || []).forEach((match) => {
-        if (match.season) seasons.add(match.season);
-        else if (match.startAt) seasons.add(String(new Date(match.startAt).getFullYear()));
+        seasons.add(Y.seasonKeyOf(match));
       });
       return Array.from(seasons).sort().reverse();
     }

@@ -105,8 +105,9 @@ test('C04 球队：四组名单、全量展示与公开字段', async ({ page })
   await expect(page.getByText('测试外挂01')).toHaveCount(0);
   await expect(page.getByText('外挂')).toHaveCount(0);
 
+  // 出场取 PLR-01 matchCount：种子中 1006 仅在已结束的 1002 场 CONFIRMED。
   const card = midfield.locator('.player-card').filter({ hasText: '测试中场01' });
-  await expect(card.locator('.player-card__stats')).toContainText('出场 2');
+  await expect(card.locator('.player-card__stats')).toContainText('出场 1');
   await expect(card.locator('.player-card__stats')).toContainText('进球 0');
 
   expect(errors).toEqual([]);
@@ -239,7 +240,8 @@ test('C04 球队：统计缺失时降级展示', async ({ page }) => {
     .nth(1)
     .locator('.player-card')
     .filter({ hasText: '测试中场01' });
-  await expect(card.locator('.player-card__stats')).toContainText('出场 2');
+  // 出场来自 PLR-01 matchCount，统计不可用不影响该值。
+  await expect(card.locator('.player-card__stats')).toContainText('出场 1');
   await expect(card.locator('.player-card__stats')).toContainText('进球 —');
   await expect(card.locator('.player-card__stats')).toContainText('助攻 —');
 

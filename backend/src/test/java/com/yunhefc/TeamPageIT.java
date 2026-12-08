@@ -74,7 +74,7 @@ class TeamPageIT extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.data.items[0].secondaryPositionLabel").value("DEFENDER"))
                 .andExpect(jsonPath("$.data.items[0].thirdPosition").value(2))
                 .andExpect(jsonPath("$.data.items[0].thirdPositionLabel").value("MIDFIELDER"))
-                .andExpect(jsonPath("$.data.items[0].avatarUrl").value("mock://oss/" + forwardAvatarKey))
+                .andExpect(jsonPath("$.data.items[0].avatarUrl").value(avatarMockUrl(forwardAvatarKey)))
                 .andExpect(jsonPath("$.data.items[0].skill").value(4.75))
                 .andExpect(jsonPath("$.data.items[1].name").value("M02球队前锋乙"))
                 .andExpect(jsonPath("$.data.items[2].name").value("M02球队前锋丙"))

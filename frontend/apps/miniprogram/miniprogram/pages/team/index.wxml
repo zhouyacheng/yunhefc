@@ -47,6 +47,7 @@
               class="player-card__avatar"
               src="{{player.avatarUrl}}"
               mode="aspectFill"
+              lazy-load
               data-id="{{player.id}}"
               binderror="onAvatarError"
             />

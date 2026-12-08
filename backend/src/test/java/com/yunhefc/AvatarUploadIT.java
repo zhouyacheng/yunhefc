@@ -237,11 +237,11 @@ class AvatarUploadIT extends IntegrationTestSupport {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"avatarUrl\":\"%s\"}".formatted(objectKey)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.avatarUrl").value("mock://oss/" + objectKey));
+                .andExpect(jsonPath("$.data.avatarUrl").value(avatarMockUrl(objectKey)));
 
         mockMvc.perform(get("/api/v1/c/me").cookie(session))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.player.avatarUrl").value("mock://oss/" + objectKey));
+                .andExpect(jsonPath("$.data.player.avatarUrl").value(avatarMockUrl(objectKey)));
 
         assertThat(jdbc.queryForObject("SELECT avatar_url FROM player WHERE id = ?", String.class, playerId))
                 .isEqualTo(objectKey);
@@ -274,11 +274,11 @@ class AvatarUploadIT extends IntegrationTestSupport {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"avatarUrl\":\"%s\"}".formatted(objectKey)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.avatarUrl").value("mock://oss/" + objectKey));
+                .andExpect(jsonPath("$.data.avatarUrl").value(avatarMockUrl(objectKey)));
 
         mockMvc.perform(get("/api/v1/b/players").cookie(admin).param("name", "头像绑定乙"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.items[0].avatarUrl").value("mock://oss/" + objectKey));
+                .andExpect(jsonPath("$.data.items[0].avatarUrl").value(avatarMockUrl(objectKey)));
 
         assertThat(jdbc.queryForObject("SELECT avatar_url FROM player WHERE id = ?", String.class, playerId))
                 .isEqualTo(objectKey);

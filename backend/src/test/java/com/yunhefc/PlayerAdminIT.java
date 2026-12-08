@@ -71,7 +71,7 @@ class PlayerAdminIT extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.data.items[0].secondaryPositionLabel").value("DEFENDER"))
                 .andExpect(jsonPath("$.data.items[0].thirdPosition").value(2))
                 .andExpect(jsonPath("$.data.items[0].thirdPositionLabel").value("MIDFIELDER"))
-                .andExpect(jsonPath("$.data.items[0].avatarUrl").value("mock://oss/" + formalAvatarKey))
+                .andExpect(jsonPath("$.data.items[0].avatarUrl").value(avatarMockUrl(formalAvatarKey)))
                 .andExpect(jsonPath("$.data.items[1].avatarUrl").value(nullValue()))
                 .andExpect(jsonPath("$.data.items[0].wechatBound").value(false))
                 .andExpect(jsonPath("$.data.items[0].createdAt").exists());
@@ -304,7 +304,7 @@ class PlayerAdminIT extends IntegrationTestSupport {
                                 """.formatted(avatarKey)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.name").value("M02编辑甲改"))
-                .andExpect(jsonPath("$.data.avatarUrl").value("mock://oss/" + avatarKey))
+                .andExpect(jsonPath("$.data.avatarUrl").value(avatarMockUrl(avatarKey)))
                 .andExpect(jsonPath("$.data.jersey").value(722))
                 .andExpect(jsonPath("$.data.type").value(1))
                 .andExpect(jsonPath("$.data.typeLabel").value("PLAYER"))

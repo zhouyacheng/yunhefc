@@ -48,7 +48,7 @@ class LeaderboardIT extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.data.items[0].jersey").value(7))
                 .andExpect(jsonPath("$.data.items[0].position").value(3))
                 .andExpect(jsonPath("$.data.items[0].avatarUrl")
-                        .value("mock://oss/avatar/1/leaderboard.jpg"))
+                        .value(avatarMockUrl("avatar/1/leaderboard.jpg")))
                 .andExpect(jsonPath("$.data.items[0].appearances").value(4))
                 .andExpect(jsonPath("$.data.items[0].goals").value(3))
                 .andExpect(jsonPath("$.data.items[0].assists").value(2))

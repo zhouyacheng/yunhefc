@@ -743,6 +743,8 @@ onBeforeUnmount(() => {
               class="activity-signup-list__avatar"
               :src="entry.avatarUrl"
               alt=""
+              loading="lazy"
+              decoding="async"
             />
             <span v-else class="activity-signup-list__avatar activity-signup-list__avatar--empty">
               {{ entry.playerName.slice(0, 1) }}

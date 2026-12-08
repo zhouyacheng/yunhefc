@@ -8,7 +8,6 @@ import { useRoute, useRouter } from 'vue-router';
 
 import { api } from '../api/client';
 import SkillStars from '../components/SkillStars.vue';
-import { fixedGroupVisible } from '../features/fixedgroup/access';
 import {
   avatarInitial,
   avatarSrc,
@@ -18,12 +17,9 @@ import {
   type TeamPlayersView,
 } from '../features/team/merge-stats';
 import { mergeSeasonOptions, parseTeamSeason, serializeTeamSeason } from '../features/team/query';
-import { useSessionStore } from '../stores/session';
 
 const route = useRoute();
 const router = useRouter();
-const session = useSessionStore();
-const canViewFixedGroups = computed(() => fixedGroupVisible(session.user, session.permissions));
 
 const season = ref(parseTeamSeason(route.query.season));
 const seasonOptions = ref(mergeSeasonOptions([], season.value));
@@ -145,13 +141,6 @@ onMounted(() => {
             </option>
           </select>
         </label>
-        <RouterLink class="ghost-link" :to="{ name: 'leaderboards', query: { season } }">
-          排行榜 →
-        </RouterLink>
-        <RouterLink v-if="canViewFixedGroups" class="ghost-link" :to="{ name: 'fixed-groups' }">
-          固定小组 →
-        </RouterLink>
-        <RouterLink class="ghost-link" to="/activities">活动 →</RouterLink>
       </div>
     </header>
 

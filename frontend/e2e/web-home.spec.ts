@@ -50,6 +50,9 @@ test('C01 首页：访客看到 Hero 并引导登录', async ({ page }) => {
   await expect(page.locator('.home-entry[href="/sponsors"]')).toBeVisible();
   // 投票入口卡仅登录的正式球员与管理员可见，访客不展示。
   await expect(page.locator('.home-entry[href="/votes"]')).toHaveCount(0);
+  // P-200：排行榜公开常驻，固定小组仅正式球员与管理员可见。
+  await expect(page.locator('.home-entry[href="/leaderboards"]')).toBeVisible();
+  await expect(page.locator('.home-entry[href="/fixed-groups"]')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: '最近比赛' })).toBeVisible();
   await expect(page.locator('.home-section .match-card')).toHaveCount(3);
   await expect(page.locator('.home-section .match-card-link[href="/matches/1006"]')).toHaveCount(0);
@@ -87,12 +90,20 @@ test('C01 首页：登录球员看到最近一场与报名队列', async ({ page
   // 1002 已在 1006 场报名，CTA 直接进入详情。
   await expect(page.getByRole('button', { name: '查看详情' })).toBeVisible();
   await expect(page.locator('.hint').filter({ hasText: '已报名' })).toBeVisible();
-  // P-166 入口顺序为活动、账本、动态；P-187 赞助追加在动态下方；P-175 投票在赞助下方。
+  // 入口顺序为活动、账本、动态、赞助、投票；P-200 排行榜与固定小组追加在投票下方。
   expect(
     await page
       .locator('.home-entry')
       .evaluateAll((els) => els.map((el) => el.getAttribute('href'))),
-  ).toEqual(['/activities', '/ledger', '/posts', '/sponsors', '/votes']);
+  ).toEqual([
+    '/activities',
+    '/ledger',
+    '/posts',
+    '/sponsors',
+    '/votes',
+    '/leaderboards',
+    '/fixed-groups',
+  ]);
 
   expect(errors).toEqual([]);
 });

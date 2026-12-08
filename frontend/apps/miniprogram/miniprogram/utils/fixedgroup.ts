@@ -22,7 +22,7 @@ export function fixedGroupAccessState(
   return hasPermission(permissions, FIXEDGROUP_VIEW_ANY) ? 'ok' : 'blocked';
 }
 
-/** MP05 入口可见性：仅登录的正式球员与管理员（P-191）。 */
+/** MP06 首页入口可见性：仅登录的正式球员与管理员（P-191；P-200 自 MP05 迁入）。 */
 export function fixedGroupVisible(
   user: AuthUser | null | undefined,
   permissions: readonly string[] | null | undefined,

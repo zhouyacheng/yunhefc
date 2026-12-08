@@ -31,8 +31,10 @@
     const recent = byStartDesc.slice(1, 4);
     // P-142：动态入口仅正式球员与管理员可见；P-134：活动入口常驻；P-166：动态入口移到账本下方；
     // P-175 转正（实施票 05）：投票入口追加在动态下方，可见性与动态同口径；
-    // P-187：赞助入口公开常驻，位于动态下方、投票上方。
+    // P-187：赞助入口公开常驻，位于动态下方、投票上方；
+    // 排行榜与固定小组入口从球队页迁移到首页，位于投票下方。
     const homeUser = Y.currentUser();
+    const canViewFixedGroups = !Y.isVisitor() && !Y.isPending() && Y.hasPermission('fixedgroup:view:any');
     const homeEntryLinks = [
       { icon: '🎉', title: '活动', href: 'activity.html' },
       ...(Boolean(homeUser.id) && Y.userRole(homeUser) !== 'GUEST'
@@ -44,6 +46,10 @@
       { icon: '🤝', title: '赞助', href: 'sponsor.html' },
       ...(Y.hasPermission('vote:view:any')
         ? [{ icon: '🗳️', title: '投票', href: 'vote.html' }]
+        : []),
+      { icon: '🏅', title: '排行榜', href: 'leaderboard.html' },
+      ...(canViewFixedGroups
+        ? [{ icon: '👥', title: '固定小组', href: 'fixed-group.html' }]
         : []),
     ];
     const homeEntries = `<section class="container section"><div style="display:flex;flex-direction:column;gap:12px">${homeEntryLinks.map(({ icon, title, href }) => `<a class="card between" href="${href}" style="text-decoration:none;color:inherit"><span>${icon} ${title}</span><span class="link">查看 →</span></a>`).join('')}</div></section>`;
@@ -826,7 +832,6 @@ render();
     }
 
     function render() {
-      const canViewFixedGroups = !Y.isVisitor() && !Y.isPending() && ['PLAYER', 'ADMIN'].includes(Y.userRole());
       const groups = positionOrder.map((position) => ({
         position,
         label: Y.positionLabel(position),
@@ -841,8 +846,6 @@ render();
             <label class="muted small" for="team-season">赛季</label>
             <select id="team-season" aria-label="赛季">${seasonOptions().map((item) => `<option value="${item}"${item === season ? ' selected' : ''}>${item}</option>`).join('')}</select>
             <span class="badge badge-open">${season} 赛季数据 · 最多延迟 1 分钟</span>
-            <a class="link team-season__leaderboard" href="leaderboard.html?season=${season}">排行榜 →</a>
-            ${canViewFixedGroups ? '<a class="link team-season__leaderboard" href="fixed-group.html">固定小组 →</a>' : ''}
           </div>
         </div>
         ${groups.length ? groups.map((group) => `<section class="team-position">

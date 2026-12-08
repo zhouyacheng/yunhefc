@@ -27,6 +27,8 @@ class LeaderboardIT extends IntegrationTestSupport {
         Long withStats = formalPlayer("13900007001", "排行球员甲", 7, 3);
         Long withoutStats = formalPlayer("13900007002", "排行球员乙", 8, 2);
         insertStats(withStats, season(), 4, 3, 2, 1, 4, 3);
+        jdbc.update("UPDATE player SET avatar_url = ? WHERE id = ?",
+                "avatar/1/leaderboard.jpg", withStats);
 
         Long guest = insertPlayer(insertUser("13900007003", 1), "排行外挂", 30, 0, 3);
         insertStats(guest, season(), 7, 5, 4, 1, 4, 4);
@@ -45,6 +47,8 @@ class LeaderboardIT extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.data.items[0].name").value("排行球员甲"))
                 .andExpect(jsonPath("$.data.items[0].jersey").value(7))
                 .andExpect(jsonPath("$.data.items[0].position").value(3))
+                .andExpect(jsonPath("$.data.items[0].avatarUrl")
+                        .value("mock://oss/avatar/1/leaderboard.jpg"))
                 .andExpect(jsonPath("$.data.items[0].appearances").value(4))
                 .andExpect(jsonPath("$.data.items[0].goals").value(3))
                 .andExpect(jsonPath("$.data.items[0].assists").value(2))

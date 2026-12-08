@@ -65,7 +65,7 @@ class PlayerSelfProfileIT extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.data.thirdPositionLabel").value("DEFENDER"))
                 .andExpect(jsonPath("$.data.region").value("宁波"))
                 .andExpect(jsonPath("$.data.remark").value("主力边锋"))
-                .andExpect(jsonPath("$.data.avatarUrl").value("mock://oss/" + avatarKey))
+                .andExpect(jsonPath("$.data.avatarUrl").value(avatarMockUrl(avatarKey)))
                 .andExpect(jsonPath("$.data.skill").value(3.00));
 
         assertThat(jdbc.queryForObject("SELECT name FROM player WHERE id = ?", String.class, playerId))
@@ -98,7 +98,7 @@ class PlayerSelfProfileIT extends IntegrationTestSupport {
         mockMvc.perform(get("/api/v1/c/me").cookie(session))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.player.remark").value("主力边锋"))
-                .andExpect(jsonPath("$.data.player.avatarUrl").value("mock://oss/" + avatarKey));
+                .andExpect(jsonPath("$.data.player.avatarUrl").value(avatarMockUrl(avatarKey)));
     }
 
     @Test

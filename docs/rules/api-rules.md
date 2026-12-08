@@ -125,7 +125,7 @@ description: HTTP API 路径、版本、统一响应、错误码、权限、幂�
 
 ## 10 文件、敏感数据与外部依赖
 
-1. 头像上传经后端校验后写 OSS；响应返回 `{objectKey,signedUrl}`，不返回 OSS 密钥；业务表只存 `objectKey`，读响应现签短期 URL。相册照片沿用同一链路：列表与网格的签名 URL 带 `x-oss-process` 缩略参数，详情签原图，不额外保存缩略图对象；删除时 best-effort 删除 OSS 对象，失败只记日志。
+1. 头像上传经后端校验后写 OSS；响应返回 `{objectKey,signedUrl}`，不返回 OSS 密钥；业务表只存 `objectKey`，读响应现签头像缩略图长期 URL（按自然月轮换，带 `Cache-Control`，见 06 §226），其余图片与上传预览仍为 15 分钟短期 URL。相册照片沿用同一链路：列表与网格的签名 URL 带 `x-oss-process` 缩略参数，详情签原图，不额外保存缩略图对象；删除时 best-effort 删除 OSS 对象，失败只记日志。
 2. 手机号只返回脱敏值；不返回 mp_openid（或历史 openid）、passwordHash、邀请 token、会话 ID、CSRF token。唯一例外是 INV-03 创建比赛邀请响应中一次性返回的 `token`（与 `inviteUrl` 同源、只返回一次，供小程序拼接分享路径）；余下的邀请查询/列表/接受响应均不得返回 token。
 3. 日志与错误响应不得包含密码、验证码、token、mp_openid、wx.login code、session_key、手机号明文。
 4. 外部 HTTP 调用设置连接/读取超时与重试上限；失败返回明确业务错误。

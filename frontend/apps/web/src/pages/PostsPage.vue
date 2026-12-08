@@ -583,6 +583,8 @@ onMounted(boot);
                   v-if="isDisplayableAvatarUrl(post.author.avatarUrl)"
                   :src="post.author.avatarUrl ?? ''"
                   alt=""
+                  loading="lazy"
+                  decoding="async"
                 />
                 <template v-else>{{ avatarPlaceholder(post.author.name) }}</template>
               </span>

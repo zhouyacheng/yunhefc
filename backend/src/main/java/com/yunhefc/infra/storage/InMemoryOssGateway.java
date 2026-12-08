@@ -28,11 +28,11 @@ public class InMemoryOssGateway implements OssGateway {
     }
 
     @Override
-    public String signedUrl(String objectKey, String process) {
-        if (process == null || process.isBlank()) {
+    public String signedUrlWithOptions(String objectKey, SignedUrlOptions options) {
+        if (options.process() == null || options.process().isBlank()) {
             return "mock://oss/" + objectKey;
         }
-        return "mock://oss/" + objectKey + "?x-oss-process=" + process;
+        return "mock://oss/" + objectKey + "?x-oss-process=" + options.process();
     }
 
     @Override

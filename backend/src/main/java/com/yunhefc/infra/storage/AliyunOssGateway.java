@@ -6,6 +6,8 @@ import com.aliyun.oss.OSSClientBuilder;
 import com.aliyun.oss.model.GeneratePresignedUrlRequest;
 import com.aliyun.oss.model.OSSObject;
 import com.aliyun.oss.model.ObjectMetadata;
+import com.aliyun.oss.model.ResponseHeaderOverrides;
+import com.yunhefc.common.time.ShanghaiTime;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -14,8 +16,6 @@ import java.io.UncheckedIOException;
 import java.util.Date;
 
 public class AliyunOssGateway implements OssGateway {
-
-    private static final long SIGNED_URL_TTL_SECONDS = 15 * 60;
 
     private final OSS client;
     private final String bucket;
@@ -35,11 +35,16 @@ public class AliyunOssGateway implements OssGateway {
     }
 
     @Override
-    public String signedUrl(String objectKey, String process) {
+    public String signedUrlWithOptions(String objectKey, SignedUrlOptions options) {
         GeneratePresignedUrlRequest request = new GeneratePresignedUrlRequest(bucket, objectKey, HttpMethod.GET);
-        request.setExpiration(new Date(System.currentTimeMillis() + SIGNED_URL_TTL_SECONDS * 1000L));
-        if (process != null && !process.isBlank()) {
-            request.setProcess(process);
+        request.setExpiration(Date.from(options.expiresAt().atZone(ShanghaiTime.ZONE).toInstant()));
+        if (options.process() != null && !options.process().isBlank()) {
+            request.setProcess(options.process());
+        }
+        if (options.cacheControl() != null && !options.cacheControl().isBlank()) {
+            ResponseHeaderOverrides overrides = new ResponseHeaderOverrides();
+            overrides.setCacheControl(options.cacheControl());
+            request.setResponseHeaders(overrides);
         }
         return client.generatePresignedUrl(request).toString();
     }

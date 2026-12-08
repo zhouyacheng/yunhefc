@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import com.yunhefc.infra.storage.AvatarUrlSigner;
 import jakarta.servlet.Filter;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.BeforeEach;
@@ -86,6 +87,11 @@ abstract class IntegrationTestSupport {
         registry.add("spring.data.redis.host", REDIS::getHost);
         registry.add("spring.data.redis.port", () -> REDIS.getMappedPort(6379));
         registry.add("spring.session.store-type", () -> "redis");
+    }
+
+    /** 头像读响应固定带缩略图 process，mock gateway 只把 process 编进 URL。 */
+    protected static String avatarMockUrl(String objectKey) {
+        return "mock://oss/" + objectKey + "?x-oss-process=" + AvatarUrlSigner.READ_PROCESS;
     }
 
     @Autowired

@@ -190,6 +190,8 @@ onMounted(() => {
                 class="lb-avatar"
                 :src="avatarSrc(row.entry.avatarUrl) ?? undefined"
                 alt=""
+                loading="lazy"
+                decoding="async"
                 @error="onAvatarError(row.entry.playerId)"
               />
               <span v-else class="lb-avatar lb-avatar--fallback">

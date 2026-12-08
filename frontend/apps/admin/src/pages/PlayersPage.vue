@@ -778,6 +778,8 @@ onUnmounted(() => {
             class="player-avatar"
             :src="avatarSrc(row) ?? ''"
             alt=""
+            loading="lazy"
+            decoding="async"
             @error="markAvatarFailed(row.id)"
           />
           <span v-else class="player-avatar player-avatar--placeholder">

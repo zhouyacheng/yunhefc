@@ -203,6 +203,7 @@
             class="activity-signup-list__avatar"
             src="{{item.avatarUrl}}"
             mode="aspectFill"
+            lazy-load
           />
           <text wx:else class="activity-signup-list__avatar activity-signup-list__avatar--empty">{{item.initial}}</text>
           <view class="activity-signup-list__main">

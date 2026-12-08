@@ -87,6 +87,7 @@
                 class="post__avatar-img"
                 src="{{item.avatarUrl}}"
                 mode="aspectFill"
+                lazy-load
                 data-id="{{item.id}}"
                 binderror="onAvatarError"
               />

@@ -62,6 +62,7 @@
             class="lb-avatar"
             src="{{item.avatarUrl}}"
             mode="aspectFill"
+            lazy-load
             data-id="{{item.playerId}}"
             binderror="onAvatarError"
           />

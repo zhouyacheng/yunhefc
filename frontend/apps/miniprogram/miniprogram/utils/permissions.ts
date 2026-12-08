@@ -10,6 +10,7 @@ export const CONTENT_DELETE_ANY = 'content:delete:any' as const;
 export const CONTENT_MANAGE_ANY = 'content:manage:any' as const;
 export const CONTENT_VIEW_ANY = 'content:view:any' as const;
 export const EVENT_CREATE_OWN = 'event:create:own' as const;
+export const EVENT_DELETE_ANY = 'event:delete:any' as const;
 export const EVENT_EDIT_ANY = 'event:edit:any' as const;
 export const EVENT_EDIT_OWN = 'event:edit:own' as const;
 export const FIXEDGROUP_VIEW_ANY = 'fixedgroup:view:any' as const;

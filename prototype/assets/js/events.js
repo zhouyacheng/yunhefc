@@ -248,7 +248,7 @@
   }
 
   function renderEventTimeline(match, events, options) {
-    const admin = Boolean(options && options.admin);
+    const canDelete = options && typeof options.canDelete === 'function' ? options.canDelete : () => false;
     const canEdit = options && typeof options.canEdit === 'function' ? options.canEdit : () => false;
     const names = teamNames(match);
     const rows = (events || [])
@@ -275,7 +275,7 @@
             <span class="event-icon">${meta[0]}</span>
             <strong>${meta[1]}</strong>
             ${canEdit(event) ? `<button class="icon-btn" data-edit-event="${event.id}" title="编辑">✎</button>` : ''}
-            ${admin ? `<button class="icon-btn danger" data-delete-event="${event.id}" title="删除">×</button>` : ''}
+            ${canDelete(event) ? `<button class="icon-btn danger" data-delete-event="${event.id}" title="删除">×</button>` : ''}
           </div>
           <p>${detail}</p>
         </div>`;

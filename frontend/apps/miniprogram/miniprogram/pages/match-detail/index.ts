@@ -15,6 +15,8 @@ import { openRelatedAlbum } from '../../utils/content-entry';
 import { buildGroupingBoard, type GroupingBoardView } from '../../utils/grouping-view';
 import { createGuardedLoads, type GuardedLoads } from '../../utils/guarded-load';
 import { inviteLandingPath, type InvitePayload } from '../../utils/invite';
+import { confirmDialog } from '../../utils/confirm';
+import { eventDeleteAllowed } from '../../utils/event-form';
 import { createEventEditGate, deriveMatchDetailState } from '../../utils/match-detail-state';
 import {
   SHARE_COVER_FALLBACK,
@@ -47,6 +49,7 @@ import {
   ATTENDANCE_CHECKIN_OWN,
   ATTENDANCE_VIEW_ANY,
   EVENT_CREATE_OWN,
+  EVENT_DELETE_ANY,
   EVENT_EDIT_ANY,
   EVENT_EDIT_OWN,
   GROUPING_VIEW_ANY,
@@ -172,7 +175,8 @@ Page({
     canViewRoster: false,
     canCreatePerm: false,
     canEditOwnPerm: false,
-    isEventAdmin: false,
+    hasEditAnyPerm: false,
+    hasDeleteAnyPerm: false,
     canCreateEvent: false,
     showEventCreate: false,
     eventDisabledReason: '',
@@ -367,7 +371,8 @@ Page({
           hasPermission(permissions, EVENT_CREATE_OWN) ||
           hasPermission(permissions, EVENT_EDIT_ANY),
         canEditOwnPerm: hasPermission(permissions, EVENT_EDIT_OWN),
-        isEventAdmin: hasPermission(permissions, EVENT_EDIT_ANY),
+        hasEditAnyPerm: hasPermission(permissions, EVENT_EDIT_ANY),
+        hasDeleteAnyPerm: hasPermission(permissions, EVENT_DELETE_ANY),
         // canCreateEvent/showEventCreate 等窗口派生不在这里算：紧随其后的
         // syncWindowState() 是唯一装配点（utils/match-detail-state）。
         canChangeStatus: authenticated && hasPermission(permissions, MATCH_STATUS_ANY),
@@ -497,8 +502,14 @@ Page({
       return;
     }
     const gate = this.eventGate(detail);
+    const canDelete = this.eventDeleteGate();
     const now = Date.now();
-    this.setData({ events: buildEventRows(this.data.rawEvents, detail, (event) => gate(event, now)) });
+    this.setData({
+      events: buildEventRows(this.data.rawEvents, detail, {
+        canEdit: (event) => gate(event, now),
+        canDelete: () => canDelete,
+      }),
+    });
   },
 
   /** 事件可编辑门禁的单份装配：输入只取 detail 与页面身份，now 由调用处注入。 */
@@ -508,6 +519,15 @@ Page({
       endAt: detail.endAt,
       ownPlayerId: this.data.ownPlayerId || null,
       hasEditOwn: this.data.canEditOwnPerm,
+      hasEditAny: this.data.hasEditAnyPerm,
+    });
+  },
+
+  /** 事件删除门禁：持 event:delete:any 且比赛未取消/延期。 */
+  eventDeleteGate(): boolean {
+    return eventDeleteAllowed({
+      closed: this.data.checkInClosed,
+      hasDeleteAny: this.data.hasDeleteAnyPerm,
     });
   },
 
@@ -760,6 +780,37 @@ Page({
       });
       if (!outcome.ok) {
         this.setData({ eventError: outcome.error });
+      }
+      await this.applyWriteOutcome(outcome);
+    } finally {
+      this.setData({ eventBusy: false });
+    }
+  },
+
+  async onDeleteEvent(event: WechatMiniprogram.BaseEvent): Promise<void> {
+    const id = Number(event.currentTarget.dataset.id);
+    const target = this.data.rawEvents.find((item) => item.id === id);
+    const detail = this.data.detail;
+    if (!target || !detail || this.data.eventBusy) {
+      return;
+    }
+    if (!this.eventDeleteGate()) {
+      return;
+    }
+    const confirmed = await confirmDialog(
+      '删除事件',
+      '删除后时间线与推导比分不再计入，原记录仍可追溯。',
+    );
+    if (!confirmed) {
+      return;
+    }
+    this.setData({ eventBusy: true });
+    try {
+      const outcome = await actions.deleteEvent(target);
+      if (!outcome.ok) {
+        toast(outcome.error);
+        await this.load(true);
+        return;
       }
       await this.applyWriteOutcome(outcome);
     } finally {

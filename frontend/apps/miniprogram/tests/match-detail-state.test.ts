@@ -294,6 +294,7 @@ describe('createEventEditGate', () => {
     endAt: at(-1),
     ownPlayerId: 2,
     hasEditOwn: true,
+    hasEditAny: false,
   });
 
   function event(overrides: Partial<MatchEvent> = {}): MatchEvent {
@@ -329,6 +330,7 @@ describe('createEventEditGate', () => {
       endAt: at(-1),
       ownPlayerId: 2,
       hasEditOwn: true,
+      hasEditAny: false,
     });
     expect(closed(event(), NOW)).toBe(false);
   });
@@ -339,8 +341,30 @@ describe('createEventEditGate', () => {
       endAt: at(-1),
       ownPlayerId: 2,
       hasEditOwn: false,
+      hasEditAny: false,
     });
     expect(none(event(), NOW)).toBe(false);
+  });
+
+  it('lets edit-any holders edit any event outside the window', () => {
+    const anyGate = createEventEditGate({
+      matchStatus: 4,
+      endAt: at(-1),
+      ownPlayerId: 2,
+      hasEditOwn: false,
+      hasEditAny: true,
+    });
+    expect(anyGate(event({ player: { id: 9, name: '李四' } }), NOW + 48 * HOUR)).toBe(true);
+    expect(anyGate(event({ type: 2 }), NOW + 48 * HOUR)).toBe(true);
+
+    const closed = createEventEditGate({
+      matchStatus: 6,
+      endAt: at(-1),
+      ownPlayerId: 2,
+      hasEditOwn: false,
+      hasEditAny: true,
+    });
+    expect(closed(event(), NOW)).toBe(false);
   });
 });
 

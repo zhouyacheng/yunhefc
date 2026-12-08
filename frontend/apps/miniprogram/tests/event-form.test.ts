@@ -10,6 +10,7 @@ import {
   allowedEventTypes,
   buildEventSubmission,
   eventCreateAllowed,
+  eventDeleteAllowed,
   eventEditAllowed,
   eventFormView,
   eventPayload,
@@ -519,6 +520,7 @@ describe('eventCreateAllowed / eventEditAllowed', () => {
       eventEditAllowed(event, {
         ownPlayerId: 11,
         hasEditOwn: true,
+        hasEditAny: false,
         matchStatus: 3,
         endAt: END_AT,
         now: NOW,
@@ -528,6 +530,7 @@ describe('eventCreateAllowed / eventEditAllowed', () => {
       eventEditAllowed(event, {
         ownPlayerId: 12,
         hasEditOwn: true,
+        hasEditAny: false,
         matchStatus: 3,
         endAt: END_AT,
         now: NOW,
@@ -536,13 +539,21 @@ describe('eventCreateAllowed / eventEditAllowed', () => {
     expect(
       eventEditAllowed(
         { ...event, type: 2 },
-        { ownPlayerId: 11, hasEditOwn: true, matchStatus: 3, endAt: END_AT, now: NOW },
+        {
+          ownPlayerId: 11,
+          hasEditOwn: true,
+          hasEditAny: false,
+          matchStatus: 3,
+          endAt: END_AT,
+          now: NOW,
+        },
       ),
     ).toBe(false);
     expect(
       eventEditAllowed(event, {
         ownPlayerId: 11,
         hasEditOwn: false,
+        hasEditAny: false,
         matchStatus: 3,
         endAt: END_AT,
         now: NOW,
@@ -552,6 +563,7 @@ describe('eventCreateAllowed / eventEditAllowed', () => {
       eventEditAllowed(event, {
         ownPlayerId: 11,
         hasEditOwn: true,
+        hasEditAny: false,
         matchStatus: 2,
         endAt: END_AT,
         now: NOW,
@@ -561,10 +573,45 @@ describe('eventCreateAllowed / eventEditAllowed', () => {
       eventEditAllowed(event, {
         ownPlayerId: 11,
         hasEditOwn: true,
+        hasEditAny: false,
         matchStatus: 5,
         endAt: END_AT,
         now: NOW,
       }),
     ).toBe(false);
+  });
+
+  it('lets event:edit:any holders edit any event without the 24h window', () => {
+    const event = {
+      id: 1,
+      type: 0,
+      team: 0,
+      minute: 10,
+      half: 0,
+      penalty: false,
+      version: 1,
+      player: { id: 11, name: '球员' },
+    } as MatchEvent;
+    const input = {
+      ownPlayerId: 12,
+      hasEditOwn: false,
+      hasEditAny: true,
+      matchStatus: 4,
+      endAt: END_AT,
+      now: Date.parse('2026-12-20T00:00:00+08:00'),
+    };
+
+    expect(eventEditAllowed(event, input)).toBe(true);
+    expect(eventEditAllowed({ ...event, type: 2 }, input)).toBe(true);
+    expect(eventEditAllowed(event, { ...input, matchStatus: 5 })).toBe(false);
+    expect(eventEditAllowed(event, { ...input, matchStatus: 6 })).toBe(false);
+  });
+});
+
+describe('eventDeleteAllowed', () => {
+  it('requires the delete-any permission and an open match', () => {
+    expect(eventDeleteAllowed({ hasDeleteAny: true, closed: false })).toBe(true);
+    expect(eventDeleteAllowed({ hasDeleteAny: false, closed: false })).toBe(false);
+    expect(eventDeleteAllowed({ hasDeleteAny: true, closed: true })).toBe(false);
   });
 });

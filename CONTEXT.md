@@ -41,7 +41,7 @@ api-client `conflict.ts`（barrel 导出）：写冲突的域→码集注册表 
 
 ## 写操作 outcome
 
-小程序写操作只接收领域输入，返回 `WriteOutcome`（patch/toast/error/reload/refreshEventId）；setData、忙闲标记、确认弹窗时机与弹层开关由页面负责。报名/取消已收拢到 `utils/registration-writes.ts`，首页、我的、比赛详情三页共用，取消确认弹窗文案由该 module 的 `confirmCancel` 单源；签到、状态修改与事件录入在 `pages/match-detail/actions.ts`，复用同一协议类型。我的页取消不重取比赛详情：行视图 `canCancel` 作入口门禁，时间窗漂移由服务端 REG-02 校验与冲突重载兜底。
+小程序写操作只接收领域输入，返回 `WriteOutcome`（patch/toast/error/reload/refreshEventId）；setData、忙闲标记、确认弹窗时机与弹层开关由页面负责。报名/取消已收拢到 `utils/registration-writes.ts`，首页、我的、比赛详情三页共用，取消确认弹窗文案由该 module 的 `confirmCancel` 单源；签到、状态修改与事件录入/删除在 `pages/match-detail/actions.ts`，复用同一协议类型。我的页取消不重取比赛详情：行视图 `canCancel` 作入口门禁，时间窗漂移由服务端 REG-02 校验与冲突重载兜底。
 
 ## 排行榜
 

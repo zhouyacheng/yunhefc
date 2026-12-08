@@ -575,12 +575,11 @@
             <div><b>${cards}</b><span>牌</span></div>
             <div><b>${subs}</b><span>换人</span></div>
           </div>
-          ${match.status === 'FINISHED' ? `<p class="muted small">最终比分 ${Y.scoreText(match)}</p>` : ''}
         </section>
         <section class="card">
           ${actions ? `<div class="event-actions">${actions}</div>` : ''}
           ${events.length ? Y.renderEventTimeline(match, events, {
-            admin: false,
+            canDelete: () => !['CANCELLED', 'POSTPONED'].includes(match.status) && Y.hasPermission('event:delete:any'),
             canEdit: (event) => !['CANCELLED', 'POSTPONED'].includes(match.status) && Y.canEditEvent(match, event, Y.currentUser())
           }) : '<div class="empty-inline">还没有事件记录</div>'}
         </section>
@@ -787,6 +786,14 @@
             return;
           }
           Y.openEventModal(match, event, { onSaved: render });
+        });
+      });
+      $$('[data-delete-event]', host).forEach((button) => {
+        button.addEventListener('click', () => {
+          if (!window.confirm('确认删除这条事件？')) return;
+          const result = Y.deleteEvent(match, button.dataset.deleteEvent, Y.currentUser().name);
+          Y.toast(result.ok ? '事件已删除' : result.message);
+          if (result.ok) render();
         });
       });
     }

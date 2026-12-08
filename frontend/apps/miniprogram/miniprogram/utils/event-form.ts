@@ -358,18 +358,38 @@ export function eventCreateAllowed(input: EventCreateInput): boolean {
   return input.isAdmin || eventEditWindowOpen(input.endAt, input.now);
 }
 
+export interface EventDeleteInput {
+  closed: boolean;
+  hasDeleteAny: boolean;
+}
+
+/**
+ * MP04 时间线删除门禁，与 Web C03 `features/match-detail/event-edit.ts` 的 eventDeleteAllowed 同口径（修改需同步）。
+ * 持 event:delete:any 可删除任意事件（P-194 起正式球员默认持有）；已取消/已延期统一不可删除。
+ */
+export function eventDeleteAllowed(input: EventDeleteInput): boolean {
+  return !input.closed && input.hasDeleteAny;
+}
+
 export interface EventEditInput {
   ownPlayerId: number | null;
   hasEditOwn: boolean;
+  hasEditAny: boolean;
   matchStatus: number;
   endAt: string;
   now: number;
 }
 
-/** 球员仅可编辑本人非换人事件且赛后 24h 内；与 Web C03 一致（只排除已取消/已延期）。 */
+/**
+ * MP04 时间线编辑门禁，与 Web C03 `features/match-detail/event-edit.ts` 的 eventEditAllowed 同口径（修改需同步）。
+ * 持 event:edit:any 可编辑任意事件、不限赛后 24h（P-203）；其余球员仅本人非换人事件且在窗口内；只排除已取消/已延期。
+ */
 export function eventEditAllowed(event: MatchEvent, input: EventEditInput): boolean {
   if (input.matchStatus === 5 || input.matchStatus === 6) {
     return false;
+  }
+  if (input.hasEditAny) {
+    return true;
   }
   if (!input.hasEditOwn || event.type === 2 || event.player?.id !== input.ownPlayerId) {
     return false;

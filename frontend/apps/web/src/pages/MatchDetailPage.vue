@@ -9,6 +9,7 @@ import type { QueryParams } from '@yunhefc/api-client';
 import {
   ATTENDANCE_VIEW_ANY,
   EVENT_CREATE_OWN,
+  EVENT_DELETE_ANY,
   EVENT_EDIT_ANY,
   EVENT_EDIT_OWN,
   GROUPING_GENERATE_ANY,
@@ -75,7 +76,7 @@ import {
   positionText,
   seasonMatchText,
 } from '@yunhefc/shared';
-import { Button, Empty, Loading, Popup, Tag } from 'vant';
+import { Button, Empty, Loading, Popup, Tag, showToast } from 'vant';
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
@@ -83,7 +84,10 @@ import { api } from '../api/client';
 import SkillStars from '../components/SkillStars.vue';
 import { adminUrl, openAdmin } from '../features/admin-handoff/admin-handoff';
 import { isPending } from '../features/auth/user-status';
+import { confirmAction } from '../features/common/confirm';
 import { usePhotoEntry } from '../features/content/usePhotoEntry';
+import EventCard from '../features/match-detail/EventCard.vue';
+import { eventDeleteAllowed, eventEditAllowed } from '../features/match-detail/event-edit';
 import { groupingFillRows, groupingSideRefs } from '../features/match-detail/grouping';
 import InviteDialog from '../features/match-detail/InviteDialog.vue';
 import { type MatchInvitePayload } from '../features/match-detail/invite';
@@ -169,6 +173,7 @@ const editingEvent = ref<MatchEvent | null>(null);
 const eventFormError = ref('');
 const selectorError = ref('');
 const eventSubmitting = ref(false);
+const deletingEventId = ref<number | null>(null);
 
 const grouping = ref<GroupingView | null>(null);
 const groupingLoading = ref(false);
@@ -512,15 +517,26 @@ function eventDetail(event: MatchEvent): string {
 }
 
 function canEditEvent(event: MatchEvent): boolean {
-  if (!match.value || checkInClosed.value) {
+  if (!match.value) {
     return false;
   }
-  return (
-    hasPermission(session.permissions, EVENT_EDIT_OWN) &&
-    event.type !== 2 &&
-    event.player?.id === ownPlayerId.value &&
-    playerWindowOpen.value
-  );
+  return eventEditAllowed(event, {
+    closed: checkInClosed.value,
+    hasEditAny: isEventAdmin.value,
+    hasEditOwn: hasPermission(session.permissions, EVENT_EDIT_OWN),
+    ownPlayerId: ownPlayerId.value,
+    windowOpen: playerWindowOpen.value,
+  });
+}
+
+function canDeleteEvent(): boolean {
+  if (!match.value) {
+    return false;
+  }
+  return eventDeleteAllowed({
+    closed: checkInClosed.value,
+    hasDeleteAny: hasPermission(session.permissions, EVENT_DELETE_ANY),
+  });
 }
 
 async function load(silent = false): Promise<void> {
@@ -1211,6 +1227,36 @@ async function submitEvent(): Promise<void> {
   }
 }
 
+async function deleteEventNow(event: MatchEvent): Promise<void> {
+  if (!canDeleteEvent() || deletingEventId.value !== null) {
+    return;
+  }
+  const confirmed = await confirmAction(
+    '删除事件',
+    '删除后时间线与推导比分不再计入，原记录仍可追溯。',
+    '删除',
+  );
+  if (!confirmed) {
+    return;
+  }
+  deletingEventId.value = event.id;
+  try {
+    await api.delete(
+      `/events/${event.id}`,
+      { version: event.version },
+      { idempotencyKey: newIdempotencyKey() },
+    );
+    showToast('事件已删除');
+    await Promise.all([loadEvents(), load(true)]);
+  } catch (caught) {
+    showToast(isApiError(caught) ? caught.message : '事件删除失败，请稍后重试');
+    // 失败后一律刷新，避免他处删除或服务端状态变化留下过期时间线。
+    await Promise.all([loadEvents(), load(true)]);
+  } finally {
+    deletingEventId.value = null;
+  }
+}
+
 function openEventsTab(): void {
   activeTab.value = 'events';
   if (!events.value.length && !eventsLoading.value) {
@@ -1715,7 +1761,6 @@ onBeforeUnmount(() => {
               ><span>换人</span>
             </div>
           </div>
-          <p v-if="match.status === 4" class="muted small">最终比分 {{ displayedScoreText() }}</p>
         </section>
 
         <section class="card events-panel">
@@ -1763,42 +1808,36 @@ onBeforeUnmount(() => {
               :class="`timeline-row--${event.team === 0 ? 'home' : 'away'}`"
             >
               <div class="timeline-side timeline-side--home">
-                <div v-if="event.team === 0" class="event-card event-card--home">
-                  <div class="event-card__head">
-                    <strong>{{ eventTypeText(event.type) }}</strong>
-                    <button
-                      v-if="canEditEvent(event)"
-                      type="button"
-                      class="event-edit"
-                      @click="openEdit(event)"
-                    >
-                      编辑
-                    </button>
-                  </div>
-                  <p>{{ eventDetail(event) }}</p>
-                  <small class="muted">{{ teamName(event.team) }}</small>
-                </div>
+                <EventCard
+                  v-if="event.team === 0"
+                  side="home"
+                  :type-text="eventTypeText(event.type)"
+                  :detail-text="eventDetail(event)"
+                  :team-text="teamName(event.team)"
+                  :can-edit="canEditEvent(event)"
+                  :can-delete="canDeleteEvent()"
+                  :deleting="deletingEventId === event.id"
+                  @edit="openEdit(event)"
+                  @delete="deleteEventNow(event)"
+                />
               </div>
               <div class="timeline-axis">
                 <span class="timeline-time">{{ eventTime(event) }}</span>
                 <span class="timeline-dot" />
               </div>
               <div class="timeline-side timeline-side--away">
-                <div v-if="event.team === 1" class="event-card event-card--away">
-                  <div class="event-card__head">
-                    <strong>{{ eventTypeText(event.type) }}</strong>
-                    <button
-                      v-if="canEditEvent(event)"
-                      type="button"
-                      class="event-edit"
-                      @click="openEdit(event)"
-                    >
-                      编辑
-                    </button>
-                  </div>
-                  <p>{{ eventDetail(event) }}</p>
-                  <small class="muted">{{ teamName(event.team) }}</small>
-                </div>
+                <EventCard
+                  v-if="event.team === 1"
+                  side="away"
+                  :type-text="eventTypeText(event.type)"
+                  :detail-text="eventDetail(event)"
+                  :team-text="teamName(event.team)"
+                  :can-edit="canEditEvent(event)"
+                  :can-delete="canDeleteEvent()"
+                  :deleting="deletingEventId === event.id"
+                  @edit="openEdit(event)"
+                  @delete="deleteEventNow(event)"
+                />
               </div>
             </div>
           </div>

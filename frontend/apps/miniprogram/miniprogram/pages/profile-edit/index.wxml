@@ -51,7 +51,7 @@
           value="{{remark}}"
           maxlength="{{maxRemarkLength}}"
           auto-height
-          placeholder="想对球队说的话（选填，最多 {{maxRemarkLength}} 字）"
+          placeholder="选填，最多 {{maxRemarkLength}} 字"
           bindinput="onRemarkInput"
         />
         <text class="muted small field__counter">{{remark.length}}/{{maxRemarkLength}}</text>

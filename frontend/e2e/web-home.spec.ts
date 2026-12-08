@@ -229,13 +229,16 @@ test('C01 首页：无比赛显示空态', async ({ page }) => {
   await expect(page.locator('.home-entry[href="/activities"]')).toBeVisible();
   await expect(page.locator('.home-entry[href="/sponsors"]')).toBeVisible();
   await expect(page.locator('.home-entry[href="/ledger"]')).toHaveCount(0);
+  // P-200：排行榜公开常驻；固定小组仅正式球员与管理员可见，访客不展示。
+  await expect(page.locator('.home-entry[href="/leaderboards"]')).toBeVisible();
+  await expect(page.locator('.home-entry[href="/fixed-groups"]')).toHaveCount(0);
   expect(
     await page
       .locator('.home-empty, .home-entry')
       .evaluateAll((els) =>
         els.map((el) => (el.classList.contains('home-empty') ? 'empty' : 'entry')),
       ),
-  ).toEqual(['empty', 'entry', 'entry']);
+  ).toEqual(['empty', 'entry', 'entry', 'entry']);
 
   expect(errors).toEqual([]);
 });

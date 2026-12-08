@@ -14,7 +14,6 @@ export interface FixedGroupMemberRow {
   name: string;
   jerseyText: string;
   positionText: string;
-  rankText: string;
   attendanceText: string;
   star: number;
   winRateText: string;
@@ -45,9 +44,7 @@ function memberRow(member: FixedGroupMember): FixedGroupMemberRow {
     playerId: member.playerId,
     name: member.name,
     jerseyText: member.jersey === null ? '—' : `#${member.jersey}`,
-    positionText:
-      member.position === null ? '—' : member.positionLabel || positionText(member.position),
-    rankText: `第${member.rankNo}名`,
+    positionText: positionText(member.position),
     attendanceText: fixedGroupRateText(member.attendanceRate),
     star: member.star,
     winRateText: fixedGroupRateText(member.winRate),

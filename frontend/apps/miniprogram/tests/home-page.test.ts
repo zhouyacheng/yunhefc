@@ -84,6 +84,7 @@ describe('MP06 首页入口', () => {
     expect(page.data.quickEntries).toEqual([
       { icon: '🎉', title: '活动', url: '/pages/activity/index' },
       { icon: '🤝', title: '赞助', url: '/pages/sponsor/index' },
+      { icon: '🏅', title: '排行榜', url: '/pages/leaderboard/index' },
     ]);
   });
 
@@ -107,6 +108,7 @@ describe('MP06 首页入口', () => {
       { icon: '🎉', title: '活动', url: '/pages/activity/index' },
       { icon: '📸', title: '动态', url: '/pages/posts/index' },
       { icon: '🤝', title: '赞助', url: '/pages/sponsor/index' },
+      { icon: '🏅', title: '排行榜', url: '/pages/leaderboard/index' },
     ]);
 
     mocks.getUser.mockReturnValue({ ...user, status: 0 });
@@ -115,6 +117,7 @@ describe('MP06 首页入口', () => {
     expect(pending.data.quickEntries).toEqual([
       { icon: '🎉', title: '活动', url: '/pages/activity/index' },
       { icon: '🤝', title: '赞助', url: '/pages/sponsor/index' },
+      { icon: '🏅', title: '排行榜', url: '/pages/leaderboard/index' },
     ]);
 
     mocks.getUser.mockReturnValue(user);
@@ -124,6 +127,7 @@ describe('MP06 首页入口', () => {
     expect(external.data.quickEntries).toEqual([
       { icon: '🎉', title: '活动', url: '/pages/activity/index' },
       { icon: '🤝', title: '赞助', url: '/pages/sponsor/index' },
+      { icon: '🏅', title: '排行榜', url: '/pages/leaderboard/index' },
     ]);
 
     mocks.getPermissions.mockReturnValue(['content:view:any', 'vote:view:any']);
@@ -134,6 +138,7 @@ describe('MP06 首页入口', () => {
       { icon: '📸', title: '动态', url: '/pages/posts/index' },
       { icon: '🤝', title: '赞助', url: '/pages/sponsor/index' },
       { icon: '🗳️', title: '投票', url: '/pages/votes/index' },
+      { icon: '🏅', title: '排行榜', url: '/pages/leaderboard/index' },
     ]);
   });
 
@@ -157,6 +162,7 @@ describe('MP06 首页入口', () => {
       { icon: '🎉', title: '活动', url: '/pages/activity/index' },
       { icon: '💰', title: '账本', url: '/pages/ledger/index' },
       { icon: '🤝', title: '赞助', url: '/pages/sponsor/index' },
+      { icon: '🏅', title: '排行榜', url: '/pages/leaderboard/index' },
     ]);
 
     mocks.getUser.mockReturnValue({ ...user, status: 0 });
@@ -165,6 +171,7 @@ describe('MP06 首页入口', () => {
     expect(pending.data.quickEntries).toEqual([
       { icon: '🎉', title: '活动', url: '/pages/activity/index' },
       { icon: '🤝', title: '赞助', url: '/pages/sponsor/index' },
+      { icon: '🏅', title: '排行榜', url: '/pages/leaderboard/index' },
     ]);
 
     mocks.getUser.mockReturnValue(user);
@@ -177,6 +184,7 @@ describe('MP06 首页入口', () => {
       { icon: '📸', title: '动态', url: '/pages/posts/index' },
       { icon: '🤝', title: '赞助', url: '/pages/sponsor/index' },
       { icon: '🗳️', title: '投票', url: '/pages/votes/index' },
+      { icon: '🏅', title: '排行榜', url: '/pages/leaderboard/index' },
     ]);
   });
 
@@ -200,6 +208,7 @@ describe('MP06 首页入口', () => {
       { icon: '🎉', title: '活动', url: '/pages/activity/index' },
       { icon: '🤝', title: '赞助', url: '/pages/sponsor/index' },
       { icon: '🗳️', title: '投票', url: '/pages/votes/index' },
+      { icon: '🏅', title: '排行榜', url: '/pages/leaderboard/index' },
     ]);
 
     mocks.getUser.mockReturnValue({ ...user, status: 0 });
@@ -208,6 +217,38 @@ describe('MP06 首页入口', () => {
     expect(pending.data.quickEntries).toEqual([
       { icon: '🎉', title: '活动', url: '/pages/activity/index' },
       { icon: '🤝', title: '赞助', url: '/pages/sponsor/index' },
+      { icon: '🏅', title: '排行榜', url: '/pages/leaderboard/index' },
     ]);
+  });
+
+  it('固定小组入口仅正式球员与管理员可见（入口迁移到投票下方）', async () => {
+    const user = {
+      id: 7,
+      name: '张三',
+      phoneMasked: '139****0000',
+      status: 1,
+      statusLabel: 'ACTIVE',
+      roles: ['PLAYER'],
+      createdAt: '2026-11-01T10:00:00+08:00',
+      wechatBound: true,
+    };
+    mocks.getUser.mockReturnValue(user);
+    mocks.getPermissions.mockReturnValue(['fixedgroup:view:any']);
+
+    const page = pageInstance();
+    await page.bootstrap();
+    expect(page.data.quickEntries).toEqual([
+      { icon: '🎉', title: '活动', url: '/pages/activity/index' },
+      { icon: '🤝', title: '赞助', url: '/pages/sponsor/index' },
+      { icon: '🏅', title: '排行榜', url: '/pages/leaderboard/index' },
+      { icon: '👥', title: '固定小组', url: '/pages/fixed-groups/index' },
+    ]);
+
+    mocks.getUser.mockReturnValue({ ...user, status: 0 });
+    const pending = pageInstance();
+    await pending.bootstrap();
+    expect(pending.data.quickEntries).not.toContainEqual(
+      expect.objectContaining({ title: '固定小组' }),
+    );
   });
 });

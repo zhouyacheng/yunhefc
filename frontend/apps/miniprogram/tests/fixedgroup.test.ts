@@ -53,7 +53,15 @@ const published: FixedGroupPublic = {
       name: '一组',
       members: [
         member({ playerId: 1, name: '张伟', jersey: 7, position: 1, rankNo: 1 }),
-        member({ playerId: 2, name: '李强', jersey: null, position: 3, rankNo: 2, winRate: null }),
+        member({
+          playerId: 2,
+          name: '李强',
+          jersey: null,
+          position: 3,
+          positionLabel: 'FORWARD',
+          rankNo: 2,
+          winRate: null,
+        }),
       ],
     },
   ],
@@ -107,13 +115,16 @@ describe('buildFixedGroupBoard', () => {
       name: '张伟',
       jerseyText: '#7',
       positionText: '后卫',
-      rankText: '第1名',
       attendanceText: '80.0%',
       winRateText: '50.0%',
       goalsAssistsText: '5',
     });
     expect(group.members[0]!.stars).toHaveLength(5);
-    expect(group.members[1]).toMatchObject({ jerseyText: '—', winRateText: '—' });
+    expect(group.members[1]).toMatchObject({
+      jerseyText: '—',
+      positionText: '前锋',
+      winRateText: '—',
+    });
     expect(board.pool.map((row) => row.name)).toEqual(['机动']);
     expect(board.poolCountText).toBe('1 人');
   });

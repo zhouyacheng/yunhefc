@@ -23,19 +23,6 @@
   font-weight: 600;
 }
 
-.team-head__links {
-  display: flex;
-  gap: 24rpx;
-}
-
-.team-head__link {
-  padding: 12rpx 4rpx;
-  color: var(--yh-green);
-  font-size: 26rpx;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
 .team-season__select {
   display: inline-flex;
   align-items: center;

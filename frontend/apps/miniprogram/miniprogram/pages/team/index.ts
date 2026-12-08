@@ -1,8 +1,6 @@
 import { fetchTeamStats, listMatchSeasons, listTeamPlayers } from '../../utils/api-client';
-import { fixedGroupVisible } from '../../utils/fixedgroup';
 import { createGuardedLoads, type GuardedLoads } from '../../utils/guarded-load';
 import { currentSeason, mergeSeasonOptions } from '../../utils/season';
-import { getPermissions, getUser, sessionReady } from '../../utils/session';
 import { buildTeamGroups, type TeamGroupView } from '../../utils/team-view';
 
 interface PickerEvent {
@@ -16,7 +14,6 @@ Page({
     groups: [] as TeamGroupView[],
     loading: true,
     error: '',
-    canViewFixedGroups: false,
   },
 
   /** 名单/统计主加载的代次登记表；随页面实例回收。 */
@@ -30,10 +27,6 @@ Page({
   },
 
   onShow() {
-    // 登录态可能在其它页变化；入口仅登录的正式球员与管理员可见（P-191）。
-    void sessionReady().then(() => {
-      this.setData({ canViewFixedGroups: fixedGroupVisible(getUser(), getPermissions()) });
-    });
     void this.load();
   },
 
@@ -44,21 +37,6 @@ Page({
     }
     this.setData({ seasonIndex });
     void this.loadPlayers();
-  },
-
-  openLeaderboard() {
-    const season = this.data.seasons[this.data.seasonIndex] || currentSeason();
-    void wx.navigateTo({
-      url: `/pages/leaderboard/index?season=${encodeURIComponent(season)}`,
-    });
-  },
-
-  goActivities() {
-    void wx.navigateTo({ url: '/pages/activity/index' });
-  },
-
-  goFixedGroups() {
-    void wx.navigateTo({ url: '/pages/fixed-groups/index' });
   },
 
   async load() {

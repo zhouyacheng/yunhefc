@@ -11,7 +11,6 @@ defineProps<{ member: FixedGroupMemberRow }>();
       <b>{{ member.name }}</b>
       <span class="muted small">{{ member.jerseyText }} · {{ member.positionText }}</span>
     </div>
-    <span class="fixed-member__rank muted small">{{ member.rankText }}</span>
     <div class="fixed-member__stats small">
       <span class="fixed-member__stars">
         <SkillStars :skill="member.star" />
@@ -27,7 +26,7 @@ defineProps<{ member: FixedGroupMemberRow }>();
 <style scoped>
 .fixed-member {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
   gap: 4px 12px;
   padding: 10px 0;
   border-top: 1px solid var(--yh-line);
@@ -38,11 +37,6 @@ defineProps<{ member: FixedGroupMemberRow }>();
   flex-wrap: wrap;
   gap: 4px 8px;
   align-items: baseline;
-}
-
-.fixed-member__rank {
-  grid-row: 1;
-  grid-column: 2;
 }
 
 .fixed-member__stats {

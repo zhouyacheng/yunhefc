@@ -135,7 +135,7 @@ test('C17 固定小组：渲染已公示分组、覆盖告警与机动池', asyn
   const keeper = groups.nth(0).locator('.fixed-member').filter({ hasText: '测试门将01' });
   await expect(keeper).toContainText('测试门将01');
   await expect(keeper).toContainText('#21 · 门将');
-  await expect(keeper).toContainText('第1名');
+  await expect(keeper).not.toContainText('第1名');
   await expect(keeper).toContainText('出勤 100.0%');
   await expect(keeper).toContainText('胜率 60.0%');
   await expect(keeper).toContainText('进球+助攻 3');
@@ -149,12 +149,9 @@ test('C17 固定小组：渲染已公示分组、覆盖告警与机动池', asyn
   await expect(page.locator('.fixed-pool')).toContainText('1 人');
   await expect(page.locator('.fixed-pool')).toContainText('测试中场06');
 
-  // C04 球队页入口与 C17 同口径（仅正式球员与管理员可见）。
-  await page.goto('/team');
-  await expect(page.getByRole('link', { name: '固定小组 →' })).toHaveAttribute(
-    'href',
-    '/fixed-groups',
-  );
+  // 入口已迁移到首页投票下方（P-200），仅正式球员与管理员可见。
+  await page.goto('/');
+  await expect(page.locator('.home-entry[href="/fixed-groups"]')).toBeVisible();
 
   expect(errors).toEqual([]);
 });

@@ -41,13 +41,6 @@
   letter-spacing: -0.03em;
 }
 
-.hero__tagline {
-  display: block;
-  color: #cbd5e1;
-  font-size: 28rpx;
-  line-height: 1.7;
-}
-
 .hero__actions {
   display: flex;
   flex-wrap: wrap;

@@ -75,7 +75,6 @@
         <div class="hero-copy">
           <span class="eyebrow">YUNHE FC · 2026</span>
           <h1>云河FC</h1>
-          <p class="hero-tagline">一支球队的运营台，也是一群人的比赛日记。</p>
           <div class="hero-actions">
             <a class="btn btn-primary" href="matches.html">查看比赛</a>
             <button class="btn btn-ghost" data-signup-next${ctaDisabled ? ' disabled' : ''}>${cta}</button>

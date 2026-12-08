@@ -439,6 +439,32 @@ test('C03 已结束比赛：事件统计卡显示最终比分', async ({ page })
   expect(errors).toEqual([]);
 });
 
+test('C03 管理员：持 event:edit:any 可编辑他人事件且不受 24h 限制', async ({ page }) => {
+  const errors = collectConsoleErrors(page);
+
+  // 1001 为 ADMIN 且绑定球员 1001；1002 场次已结束超过 24h，2001 是测试后卫01（1002）的进球。
+  // 本地库可能被前序状态用例留在非终态：先确保已结束，避免本用例在非终态下误通过。
+  await loginAs(page, '13910000001', 'Passw0rd!');
+  await page.goto('/matches/1002');
+  const statusSelect = page.getByTestId('status-select');
+  if ((await statusSelect.inputValue()) !== '4') {
+    expect((await chooseStatus(page, 1002, '4')).ok).toBe(true);
+  }
+  await page.getByRole('button', { name: '事件' }).click();
+  await expect(page.getByText('最终比分 2 : 2')).toBeVisible();
+
+  const otherGoal = page.locator('.event-card', { hasText: '测试后卫01' }).first();
+  await expect(otherGoal).toBeVisible();
+  await expect(otherGoal.getByRole('button', { name: '编辑' })).toBeVisible();
+
+  // 编辑弹窗对持 any 的账号提供换人类型，覆盖「换人事件可编辑」。
+  await otherGoal.getByRole('button', { name: '编辑' }).click();
+  const typeSelect = page.locator('.event-modal select').first();
+  await expect(typeSelect.locator('option', { hasText: '换人' })).toHaveCount(1);
+
+  expect(errors).toEqual([]);
+});
+
 test('C03 报名冲突：40902 行内提示后端文案并重新拉取详情', async ({ page }) => {
   const errors = collectConsoleErrors(page);
   await loginAs(page, '13910000023', 'Passw0rd!');

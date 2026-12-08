@@ -468,7 +468,7 @@
       grouping="{{eventGrouping}}"
       editing="{{editingEvent}}"
       version="{{editingVersion}}"
-      is-admin="{{isEventAdmin}}"
+      is-admin="{{hasEditAnyPerm}}"
       own-player-id="{{ownPlayerId}}"
       busy="{{eventBusy}}"
       error="{{eventError}}"

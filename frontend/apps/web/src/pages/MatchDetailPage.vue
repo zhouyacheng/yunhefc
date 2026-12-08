@@ -84,6 +84,7 @@ import SkillStars from '../components/SkillStars.vue';
 import { adminUrl, openAdmin } from '../features/admin-handoff/admin-handoff';
 import { isPending } from '../features/auth/user-status';
 import { usePhotoEntry } from '../features/content/usePhotoEntry';
+import { eventEditAllowed } from '../features/match-detail/event-edit';
 import { groupingFillRows, groupingSideRefs } from '../features/match-detail/grouping';
 import InviteDialog from '../features/match-detail/InviteDialog.vue';
 import { type MatchInvitePayload } from '../features/match-detail/invite';
@@ -512,15 +513,16 @@ function eventDetail(event: MatchEvent): string {
 }
 
 function canEditEvent(event: MatchEvent): boolean {
-  if (!match.value || checkInClosed.value) {
+  if (!match.value) {
     return false;
   }
-  return (
-    hasPermission(session.permissions, EVENT_EDIT_OWN) &&
-    event.type !== 2 &&
-    event.player?.id === ownPlayerId.value &&
-    playerWindowOpen.value
-  );
+  return eventEditAllowed(event, {
+    closed: checkInClosed.value,
+    hasEditAny: isEventAdmin.value,
+    hasEditOwn: hasPermission(session.permissions, EVENT_EDIT_OWN),
+    ownPlayerId: ownPlayerId.value,
+    windowOpen: playerWindowOpen.value,
+  });
 }
 
 async function load(silent = false): Promise<void> {

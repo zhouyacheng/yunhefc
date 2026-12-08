@@ -172,7 +172,7 @@ Page({
     canViewRoster: false,
     canCreatePerm: false,
     canEditOwnPerm: false,
-    isEventAdmin: false,
+    hasEditAnyPerm: false,
     canCreateEvent: false,
     showEventCreate: false,
     eventDisabledReason: '',
@@ -367,7 +367,7 @@ Page({
           hasPermission(permissions, EVENT_CREATE_OWN) ||
           hasPermission(permissions, EVENT_EDIT_ANY),
         canEditOwnPerm: hasPermission(permissions, EVENT_EDIT_OWN),
-        isEventAdmin: hasPermission(permissions, EVENT_EDIT_ANY),
+        hasEditAnyPerm: hasPermission(permissions, EVENT_EDIT_ANY),
         // canCreateEvent/showEventCreate 等窗口派生不在这里算：紧随其后的
         // syncWindowState() 是唯一装配点（utils/match-detail-state）。
         canChangeStatus: authenticated && hasPermission(permissions, MATCH_STATUS_ANY),
@@ -508,6 +508,7 @@ Page({
       endAt: detail.endAt,
       ownPlayerId: this.data.ownPlayerId || null,
       hasEditOwn: this.data.canEditOwnPerm,
+      hasEditAny: this.data.hasEditAnyPerm,
     });
   },
 

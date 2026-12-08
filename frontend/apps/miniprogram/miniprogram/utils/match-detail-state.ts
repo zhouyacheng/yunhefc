@@ -167,11 +167,13 @@ export function createEventEditGate(input: {
   endAt: string;
   ownPlayerId: number | null;
   hasEditOwn: boolean;
+  hasEditAny: boolean;
 }): (event: MatchEvent, now: number) => boolean {
   return (event, now) =>
     eventEditAllowed(event, {
       ownPlayerId: input.ownPlayerId,
       hasEditOwn: input.hasEditOwn,
+      hasEditAny: input.hasEditAny,
       matchStatus: input.matchStatus,
       endAt: input.endAt,
       now,

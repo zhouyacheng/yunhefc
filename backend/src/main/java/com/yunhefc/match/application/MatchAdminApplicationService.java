@@ -24,6 +24,7 @@ import com.yunhefc.contracts.messaging.MatchCancelledEvent;
 import com.yunhefc.contracts.messaging.MatchPostponedEvent;
 import com.yunhefc.contracts.registration.RegistrationQueueCounts;
 import com.yunhefc.contracts.registration.RegistrationReadPort;
+import com.yunhefc.contracts.security.AuthPrincipal;
 import com.yunhefc.contracts.settings.RegistrationDefaults;
 import com.yunhefc.contracts.settings.RegistrationDefaultsPort;
 import com.yunhefc.infra.outbox.OutboxService;
@@ -69,6 +70,8 @@ public class MatchAdminApplicationService {
     private static final String DEFAULT_FORMAT = "8人制";
     private static final String MATCH_EDIT_PERMISSION = "match:edit:any";
     private static final String OUR_TEAM_MARKER = "云河FC";
+    /** 定时任务没有登录用户；team_match.created_by 非空，0 表示系统创建。 */
+    private static final long SYSTEM_CREATED_BY = 0L;
     private static final VersionedWrite<TeamMatch> MATCHES =
             VersionedWrite.of("比赛", TeamMatch::getVersion);
 
@@ -88,12 +91,26 @@ public class MatchAdminApplicationService {
     private final ContentAlbumApplicationService contentAlbumApplicationService;
 
     public MatchAdminView create(MatchCreateRequest request) {
-        Long teamId = CurrentUser.principal().teamId();
-        TeamMatch prepared = prepare(teamId, request);
+        AuthPrincipal actor = CurrentUser.principal();
+        return createFor(actor.teamId(), request,
+                new CreationActor(actor.userId(), actor.userId(), actor.name()));
+    }
+
+    /**
+     * 定时任务创建：无登录上下文，创建人记 0（系统），审计操作人为「系统」。
+     */
+    public MatchAdminView createScheduled(Long teamId, MatchCreateRequest request) {
+        return createFor(teamId, request,
+                new CreationActor(SYSTEM_CREATED_BY, null, AuditRecorder.SYSTEM_ACTOR_NAME));
+    }
+
+    private MatchAdminView createFor(Long teamId, MatchCreateRequest request, CreationActor actor) {
+        TeamMatch prepared = prepare(teamId, request, actor.createdBy());
         Integer requestedRound = request.round();
         for (int attempt = 1; attempt <= CREATE_ATTEMPTS; attempt++) {
             try {
-                return transactionTemplate.execute(status -> persist(teamId, prepared, requestedRound));
+                return transactionTemplate.execute(status -> persist(teamId, prepared, requestedRound,
+                        actor.auditUserId(), actor.auditName()));
             } catch (DuplicateKeyException | DeadlockLoserDataAccessException
                      | CannotAcquireLockException ex) {
                 if (attempt == CREATE_ATTEMPTS) {
@@ -103,6 +120,10 @@ public class MatchAdminApplicationService {
             }
         }
         throw new IllegalStateException("unreachable");
+    }
+
+    /** 创建人与审计操作人；定时任务以系统身份写入。 */
+    private record CreationActor(long createdBy, Long auditUserId, String auditName) {
     }
 
     @Transactional(readOnly = true)
@@ -550,7 +571,7 @@ public class MatchAdminApplicationService {
         }
     }
 
-    private TeamMatch prepare(Long teamId, MatchCreateRequest request) {
+    private TeamMatch prepare(Long teamId, MatchCreateRequest request, Long createdBy) {
         if (request.type() == null) {
             throw new BusinessException(ErrorCode.VALIDATION_FAILED, "比赛类型不能为空");
         }
@@ -611,11 +632,12 @@ public class MatchAdminApplicationService {
         match.setScoreHome(scoreHome);
         match.setScoreAway(scoreAway);
         match.setVersion(0);
-        match.setCreatedBy(CurrentUser.principal().userId());
+        match.setCreatedBy(createdBy);
         return match;
     }
 
-    private MatchAdminView persist(Long teamId, TeamMatch match, Integer requestedRound) {
+    private MatchAdminView persist(Long teamId, TeamMatch match, Integer requestedRound,
+                                   Long auditActorUserId, String auditActorName) {
         match.setId(null);
         int seasonMatchNo = (int) (teamMatchMapper.maxSeasonMatchNo(teamId, match.getSeason()) + 1);
         match.setSeasonMatchNo(seasonMatchNo);
@@ -623,7 +645,8 @@ public class MatchAdminApplicationService {
         match.setTotalMatchNo((int) (teamMatchMapper.maxTotalMatchNo(teamId) + 1));
         teamMatchMapper.insert(match);
         TeamMatch saved = teamMatchMapper.selectById(match.getId());
-        auditRecorder.recordCurrent("MATCH_CREATE", "MATCH", saved.getId(), null, MatchAuditSnapshot.of(saved));
+        auditRecorder.record(teamId, auditActorUserId, auditActorName,
+                "MATCH_CREATE", "MATCH", saved.getId(), null, MatchAuditSnapshot.of(saved));
         return toView(saved, RegistrationQueueCounts.EMPTY, null);
     }
 

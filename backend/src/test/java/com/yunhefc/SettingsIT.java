@@ -165,6 +165,33 @@ class SettingsIT extends IntegrationTestSupport {
     }
 
     @Test
+    void patchesAutoCreateMatchSwitchAndRejectsNonBoolean() throws Exception {
+        Cookie admin = adminLogin("13900003012");
+
+        patchSettings(admin, "{\"settings\":{\"autoCreateMatch\":false}}", UUID.randomUUID().toString())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.settings.autoCreateMatch").value(false))
+                .andExpect(jsonPath("$.data.settings.maxPlayers").value(30));
+
+        assertThat(jdbc.queryForObject("""
+                SELECT JSON_TYPE(setting_value) FROM system_setting
+                WHERE team_id = 1 AND setting_key = 'match.autoCreateEnabled'
+                """, String.class)).isEqualTo("BOOLEAN");
+
+        patchSettings(admin, "{\"settings\":{\"autoCreateMatch\":true}}", UUID.randomUUID().toString())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.settings.autoCreateMatch").value(true));
+
+        for (String body : List.of(
+                "{\"settings\":{\"autoCreateMatch\":1}}",
+                "{\"settings\":{\"autoCreateMatch\":\"true\"}}")) {
+            patchSettings(admin, body, UUID.randomUUID().toString())
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value(40001));
+        }
+    }
+
+    @Test
     void writesOneAuditWithFullSnapshotsAndIsIdempotent() throws Exception {
         Cookie admin = adminLogin("13900003007");
         Long adminId = userIdOf("13900003007");
@@ -196,10 +223,16 @@ class SettingsIT extends IntegrationTestSupport {
                 WHERE event_type = 'AUDIT_RECORDED'
                   AND JSON_UNQUOTE(JSON_EXTRACT(payload_json, '$.action')) = 'SETTINGS_UPDATE'
                 """, Long.class)).isEqualTo(1L);
-        assertThat(snapshotLength("beforeJson")).isEqualTo(3);
-        assertThat(snapshotLength("afterJson")).isEqualTo(3);
+        assertThat(snapshotLength("beforeJson")).isEqualTo(4);
+        assertThat(snapshotLength("afterJson")).isEqualTo(4);
         assertThat(snapshotNumber("beforeJson", "maxPlayers")).isEqualTo(30);
         assertThat(snapshotNumber("afterJson", "maxPlayers")).isEqualTo(42);
+        assertThat(jdbc.queryForObject("""
+                SELECT JSON_EXTRACT(payload_json, '$.afterJson')
+                FROM outbox_event
+                WHERE event_type = 'AUDIT_RECORDED'
+                  AND JSON_UNQUOTE(JSON_EXTRACT(payload_json, '$.action')) = 'SETTINGS_UPDATE'
+                """, String.class)).contains("autoCreateMatch");
     }
 
     @Test
@@ -251,7 +284,8 @@ class SettingsIT extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.code").value(0))
                 .andExpect(jsonPath("$.data.settings.maxPlayers").value(30))
                 .andExpect(jsonPath("$.data.settings.maxGuests").value(4))
-                .andExpect(jsonPath("$.data.settings.maxWaitlist").value(2));
+                .andExpect(jsonPath("$.data.settings.maxWaitlist").value(2))
+                .andExpect(jsonPath("$.data.settings.autoCreateMatch").value(true));
     }
 
     private ResultActions patchSettings(Cookie actor, String body, String idempotencyKey) throws Exception {

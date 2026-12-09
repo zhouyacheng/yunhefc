@@ -11,7 +11,8 @@ public final class SettingsDtos {
     public record SettingsView(
             int maxPlayers,
             int maxGuests,
-            int maxWaitlist) {
+            int maxWaitlist,
+            boolean autoCreateMatch) {
     }
 
     /**
@@ -21,7 +22,8 @@ public final class SettingsDtos {
     public record SettingsPatch(
             Integer maxPlayers,
             Integer maxGuests,
-            Integer maxWaitlist) {
+            Integer maxWaitlist,
+            Boolean autoCreateMatch) {
     }
 
     public record SettingsUpdateRequest(@NotNull SettingsPatch settings) {

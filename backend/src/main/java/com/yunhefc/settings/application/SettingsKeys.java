@@ -1,0 +1,18 @@
+package com.yunhefc.settings.application;
+
+/**
+ * system_setting 配置键；写入侧与读取侧共用，避免键名漂移。
+ */
+final class SettingsKeys {
+
+    static final String MAX_PLAYERS = "registration.maxPlayers";
+    static final String MAX_GUESTS = "registration.maxGuests";
+    static final String MAX_WAITLIST = "registration.maxWaitlist";
+    static final String AUTO_CREATE_MATCH = "match.autoCreateEnabled";
+
+    static final String TYPE_NUMBER = "NUMBER";
+    static final String TYPE_BOOLEAN = "BOOLEAN";
+
+    private SettingsKeys() {
+    }
+}

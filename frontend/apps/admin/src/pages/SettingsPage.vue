@@ -23,7 +23,12 @@ const session = useSessionStore();
 const canManage = computed(() => hasPermission(session.permissions, SETTINGS_MANAGE_ANY));
 
 function emptyForm(): SettingsForm {
-  return Object.fromEntries(SETTINGS_KEYS.map((key) => [key, null])) as SettingsForm;
+  return {
+    maxPlayers: null,
+    maxGuests: null,
+    maxWaitlist: null,
+    autoCreateMatch: true,
+  };
 }
 
 const form = reactive<SettingsForm>(emptyForm());
@@ -37,6 +42,7 @@ function applySettings(settings: SystemSettings): void {
   for (const key of SETTINGS_KEYS) {
     form[key] = settings[key];
   }
+  form.autoCreateMatch = settings.autoCreateMatch;
   errors.value = {};
 }
 
@@ -95,7 +101,7 @@ onMounted(load);
     <div class="page-head">
       <div>
         <h2>系统设置</h2>
-        <p class="muted">报名默认参数；新建比赛时自动带入，可在比赛里覆盖。</p>
+        <p class="muted">报名默认参数与自动建赛；新建比赛时自动带入，可在比赛里覆盖。</p>
       </div>
     </div>
 
@@ -136,6 +142,15 @@ onMounted(load);
         </el-form-item>
       </el-card>
 
+      <el-card header="自动建赛" class="settings-card">
+        <el-form-item label="每周一自动创建周六比赛">
+          <el-switch v-model="form.autoCreateMatch" :disabled="!canManage" />
+        </el-form-item>
+        <p class="muted small auto-hint">
+          每周一 09:00 创建本周六 16:00–18:00 的「橙队VS兰队」队内赛；该开赛时间已有比赛或补跑时已过开赛时间则跳过。
+        </p>
+      </el-card>
+
       <p class="muted small boundary">
         修改只影响新建比赛；已创建比赛的报名参数不回算。分组直接使用球员星级，不再配置权重。
       </p>
@@ -165,6 +180,10 @@ onMounted(load);
 
 .boundary {
   margin: 16px 0 0;
+}
+
+.auto-hint {
+  margin: 0;
 }
 
 .settings-actions {

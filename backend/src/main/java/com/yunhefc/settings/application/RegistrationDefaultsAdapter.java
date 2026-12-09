@@ -20,9 +20,9 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class RegistrationDefaultsAdapter implements RegistrationDefaultsPort {
 
-    private static final String MAX_PLAYERS_KEY = "registration.maxPlayers";
-    private static final String MAX_GUESTS_KEY = "registration.maxGuests";
-    private static final String MAX_WAITLIST_KEY = "registration.maxWaitlist";
+    private static final String MAX_PLAYERS_KEY = SettingsKeys.MAX_PLAYERS;
+    private static final String MAX_GUESTS_KEY = SettingsKeys.MAX_GUESTS;
+    private static final String MAX_WAITLIST_KEY = SettingsKeys.MAX_WAITLIST;
 
     private final SystemSettingMapper systemSettingMapper;
     private final ObjectMapper objectMapper;
@@ -35,9 +35,12 @@ public class RegistrationDefaultsAdapter implements RegistrationDefaultsPort {
         Map<String, String> values = settings.stream()
                 .collect(Collectors.toMap(SystemSetting::getSettingKey, SystemSetting::getSettingValue,
                         (first, second) -> first));
-        int maxPlayers = parseSettingNumber(values.get(MAX_PLAYERS_KEY), 30, MAX_PLAYERS_KEY);
-        int maxGuests = parseSettingNumber(values.get(MAX_GUESTS_KEY), 4, MAX_GUESTS_KEY);
-        int maxWaitlist = parseSettingNumber(values.get(MAX_WAITLIST_KEY), 2, MAX_WAITLIST_KEY);
+        int maxPlayers = parseSettingNumber(values.get(MAX_PLAYERS_KEY),
+                SettingDefaults.MAX_PLAYERS, MAX_PLAYERS_KEY);
+        int maxGuests = parseSettingNumber(values.get(MAX_GUESTS_KEY),
+                SettingDefaults.MAX_GUESTS, MAX_GUESTS_KEY);
+        int maxWaitlist = parseSettingNumber(values.get(MAX_WAITLIST_KEY),
+                SettingDefaults.MAX_WAITLIST, MAX_WAITLIST_KEY);
         if (maxPlayers < 1 || maxGuests < 0 || maxWaitlist < 0) {
             throw new BusinessException(ErrorCode.INTERNAL_ERROR, "报名容量配置非法");
         }

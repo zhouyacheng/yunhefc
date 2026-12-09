@@ -8,3 +8,4 @@ apps/miniprogram/miniprogram/miniprogram_npm
 **/*.wxss
 project.config.json
 project.private.config.json
+apps/miniprogram/miniprogram/packageDashboard/components/ec-canvas

@@ -15,6 +15,7 @@ export default defineConfigWithVueTs(
       '**/dist/**',
       '**/node_modules/**',
       '**/miniprogram_npm/**',
+      '**/components/ec-canvas/**',
       'playwright-report/**',
       'test-results/**',
     ],

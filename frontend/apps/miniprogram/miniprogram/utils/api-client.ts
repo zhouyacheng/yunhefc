@@ -58,6 +58,7 @@ import type {
   Registration,
   RegistrationRow,
   SponsorPublicList,
+  TeamDashboard,
   TeamStats,
   VoteDetail,
   VoteStatus,
@@ -407,6 +408,11 @@ export async function listTeamPlayers(query: TeamPlayersQuery = {}): Promise<Pla
 /** STA-01 赛季统计；缺省当前年份。 */
 export function fetchTeamStats(season?: string): Promise<TeamStats> {
   return request<TeamStats>('GET', `/team/stats${queryString({ season })}`);
+}
+
+/** DBD-01 球队看板：近 12 个月只读聚合，仅持 dashboard:view:any 的账号可读。 */
+export function fetchTeamDashboard(): Promise<TeamDashboard> {
+  return request<TeamDashboard>('GET', '/team/dashboard');
 }
 
 /** PLR-10 球员个人比赛数据；season 缺省由服务端取当前上海年份。 */

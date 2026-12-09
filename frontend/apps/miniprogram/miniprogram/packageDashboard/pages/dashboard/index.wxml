@@ -1,0 +1,78 @@
+<view class="container dashboard-page">
+  <view wx:if="{{access === 'loading'}}" class="state">
+    <van-loading size="20px">加载中…</van-loading>
+  </view>
+
+  <view wx:elif="{{access === 'guest'}}" class="state card">
+    <van-empty description="登录后查看球队看板" />
+    <text class="muted">球队看板仅对球队成员开放。</text>
+    <view class="btn btn--primary btn--small" bindtap="goLogin" hover-class="btn--pressed">去登录</view>
+  </view>
+
+  <view wx:elif="{{access === 'pending'}}" class="state card">
+    <van-empty description="账号待审核，暂不能查看球队看板" />
+    <text class="muted">通过审核后即可查看球队看板。</text>
+  </view>
+
+  <view wx:elif="{{access === 'blocked'}}" class="state card">
+    <van-empty description="球队看板仅正式球员与管理员可见" />
+  </view>
+
+  <block wx:else>
+    <view wx:if="{{loading}}" class="state">
+      <van-loading size="20px">加载中…</van-loading>
+    </view>
+
+    <view wx:elif="{{error}}" class="state card">
+      <text class="muted">{{error}}</text>
+      <view class="btn btn--primary btn--small" bindtap="retry" hover-class="btn--pressed">重试</view>
+    </view>
+
+    <block wx:elif="{{board}}">
+      <text class="muted small dashboard-window">统计窗口 {{board.windowText}}</text>
+
+      <view class="dashboard-card">
+        <view class="dashboard-card__head">
+          <text class="dashboard-card__title">位置分布</text>
+          <text class="muted small">共 {{board.playerCount}} 名正式球员</text>
+        </view>
+        <van-empty wx:if="{{board.playerCount === 0}}" description="暂无在册正式球员" />
+        <ec-canvas wx:else id="positions" canvas-id="dashboard-positions" ec="{{ec}}" class="dashboard-chart" />
+      </view>
+
+      <view class="dashboard-card">
+        <view class="dashboard-card__head">
+          <text class="dashboard-card__title">每月进球 / 助攻</text>
+          <text class="muted small">进球 {{board.totalGoals}} · 助攻 {{board.totalAssists}}</text>
+        </view>
+        <ec-canvas id="goals" canvas-id="dashboard-goals" ec="{{ec}}" class="dashboard-chart" />
+      </view>
+
+      <view class="dashboard-card">
+        <view class="dashboard-card__head">
+          <text class="dashboard-card__title">每场报名人数</text>
+          <text class="muted small">近 {{board.matchCount}} 场 · 正式 {{board.totalFormal}} / 外挂 {{board.totalGuest}}</text>
+        </view>
+        <van-empty wx:if="{{board.matchCount === 0}}" description="暂无已结束比赛" />
+        <ec-canvas wx:else id="registrations" canvas-id="dashboard-registrations" ec="{{ec}}" class="dashboard-chart dashboard-chart--tall" />
+      </view>
+
+      <view class="dashboard-card">
+        <view class="dashboard-card__head">
+          <text class="dashboard-card__title">地区分布</text>
+          <text class="muted small">覆盖 {{board.regionCount}} 个地区</text>
+        </view>
+        <van-empty wx:if="{{board.regionCount === 0}}" description="暂无地区数据" />
+        <ec-canvas wx:else id="regions" canvas-id="dashboard-regions" ec="{{ec}}" class="dashboard-chart" />
+      </view>
+
+      <view class="dashboard-card">
+        <view class="dashboard-card__head">
+          <text class="dashboard-card__title">每月账本收支</text>
+          <text class="muted small">收入 {{board.incomeText}} · 支出 {{board.expenseText}}</text>
+        </view>
+        <ec-canvas id="ledger" canvas-id="dashboard-ledger" ec="{{ec}}" class="dashboard-chart" />
+      </view>
+    </block>
+  </block>
+</view>

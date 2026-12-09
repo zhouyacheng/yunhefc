@@ -560,11 +560,12 @@
     { code: 'vote:manage:any', label: '管理投票（改截止/取消/删除/实名明细）', group: '投票' },
     { code: 'sponsor:manage:any', label: '管理赞助商（创建/编辑/删除/排序/Logo）', group: '赞助' },
     { code: 'fixedgroup:view:any', label: '浏览季度固定小组公示与组对历史', group: '固定小组' },
-    { code: 'fixedgroup:manage:any', label: '管理季度固定小组（生成/调整/公示/互换）', group: '固定小组' }
+    { code: 'fixedgroup:manage:any', label: '管理季度固定小组（生成/调整/公示/互换）', group: '固定小组' },
+    { code: 'dashboard:view:any', label: '浏览球队看板', group: '球队看板' }
   ];
 
   const guestPermissions = ['player:edit:own', 'registration:create:own', 'attendance:checkin:own', 'attendance:view:any', 'lineup:view:any', 'grouping:view:any'];
-  const playerPermissions = guestPermissions.concat(['event:create:own', 'event:edit:own', 'event:edit:any', 'event:delete:any', 'invite:create:match', 'activity:signup:own', 'activity:view:any', 'ledger:view:any', 'content:view:any', 'content:create:own', 'vote:view:any', 'fixedgroup:view:any']);
+  const playerPermissions = guestPermissions.concat(['event:create:own', 'event:edit:own', 'event:edit:any', 'event:delete:any', 'invite:create:match', 'activity:signup:own', 'activity:view:any', 'ledger:view:any', 'content:view:any', 'content:create:own', 'vote:view:any', 'fixedgroup:view:any', 'dashboard:view:any']);
 
   const roles = [
     { code: 'GUEST', name: '外挂球员', isDefault: true, permissions: guestPermissions },
@@ -719,6 +720,40 @@
     { cycleId: 1, matchId: 102, matchTitle: '训练赛', startAt: '2026-11-22 19:30', sideA: [1, 2], sideB: [3, 4] }
   ];
 
+  // P-210 球队看板演示数据：位置/地区由 dashboard.js 从正式 ACTIVE 球员现算，这里只补月度序列与近 12 场报名。
+  const dashboardMonths = Array.from({ length: 12 }, (_, index) => {
+    const d = new Date(now.getFullYear(), now.getMonth() - 11 + index, 1);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+  });
+  const dashboardGoals = [4, 6, 3, 5, 7, 2, 8, 6, 4, 5, 3, 6];
+  const dashboardAssists = [3, 5, 2, 4, 6, 1, 7, 5, 3, 4, 2, 5];
+  const dashboardMonthlyGoalsAssists = dashboardMonths.map((month, index) => ({
+    month,
+    goals: dashboardGoals[index],
+    assists: dashboardAssists[index]
+  }));
+  const dashboardIncome = [0, 1800, 0, 0, 2400, 0, 0, 1600, 0, 0, 2200, 1200];
+  const dashboardExpense = [800, 0, 1400, 950, 0, 1100, 600, 0, 1300, 700, 0, 800];
+  const dashboardMonthlyLedger = dashboardMonths.map((month, index) => ({
+    month,
+    income: dashboardIncome[index],
+    expense: dashboardExpense[index]
+  }));
+  const dashboardMatchRegistrations = matches
+    .slice()
+    .sort((a, b) => new Date(b.start) - new Date(a.start))
+    .slice(0, 12)
+    .reverse()
+    .map((match, index) => ({
+      matchId: match.id,
+      title: match.title,
+      startAt: match.start,
+      season: match.season || String(new Date(match.start).getFullYear()),
+      seasonMatchNo: match.seasonMatchNo || index + 1,
+      formalCount: 8 + (index % 6),
+      guestCount: index % 3
+    }));
+
   window.YHFC_DATA = {
     players,
     matches,
@@ -726,6 +761,10 @@
     fixedGroupCycles,
     fixedGroupPairings,
     teamSeasonStats,
+    dashboardMonths,
+    dashboardMonthlyGoalsAssists,
+    dashboardMonthlyLedger,
+    dashboardMatchRegistrations,
     formations,
     permissions,
     roles,

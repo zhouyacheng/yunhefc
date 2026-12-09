@@ -48,7 +48,7 @@ class FlywayMigrationIT {
 
     @Test
     void migratesEmptyDatabaseAndSeedsReferenceData() {
-        assertThat(count("SELECT COUNT(*) FROM flyway_schema_history WHERE success = 1")).isEqualTo(33);
+        assertThat(count("SELECT COUNT(*) FROM flyway_schema_history WHERE success = 1")).isEqualTo(34);
         assertThat(count("""
                 SELECT COUNT(*) FROM team
                 WHERE id = 1 AND ABS(TIMESTAMPDIFF(MINUTE, created_at, NOW())) <= 5
@@ -140,8 +140,8 @@ class FlywayMigrationIT {
 
         assertThat(count("SELECT COUNT(*) FROM team")).isEqualTo(1);
         assertThat(count("SELECT COUNT(*) FROM app_role")).isEqualTo(3);
-        assertThat(count("SELECT COUNT(*) FROM permission")).isEqualTo(44);
-        assertThat(count("SELECT COUNT(*) FROM role_permission")).isEqualTo(68);
+        assertThat(count("SELECT COUNT(*) FROM permission")).isEqualTo(45);
+        assertThat(count("SELECT COUNT(*) FROM role_permission")).isEqualTo(70);
         assertThat(count("""
                 SELECT COUNT(*) FROM role_permission rp
                 JOIN permission p ON p.id = rp.permission_id
@@ -154,6 +154,19 @@ class FlywayMigrationIT {
                 WHERE p.code IN ('attendance:view:any', 'lineup:view:any', 'grouping:view:any')
                   AND rp.role_id = (SELECT id FROM app_role WHERE code = 'GUEST')
                 """)).isEqualTo(3);
+        assertThat(count("SELECT COUNT(*) FROM permission WHERE code = 'dashboard:view:any'")).isEqualTo(1);
+        assertThat(count("""
+                SELECT COUNT(*) FROM role_permission rp
+                JOIN permission p ON p.id = rp.permission_id
+                WHERE p.code = 'dashboard:view:any'
+                  AND rp.role_id IN (SELECT id FROM app_role WHERE code IN ('ADMIN', 'PLAYER'))
+                """)).isEqualTo(2);
+        assertThat(count("""
+                SELECT COUNT(*) FROM role_permission rp
+                JOIN permission p ON p.id = rp.permission_id
+                WHERE p.code = 'dashboard:view:any'
+                  AND rp.role_id = (SELECT id FROM app_role WHERE code = 'GUEST')
+                """)).isZero();
         assertThat(count("SELECT COUNT(*) FROM permission WHERE code LIKE 'vote:%'")).isEqualTo(3);
         assertThat(count("""
                 SELECT COUNT(*) FROM role_permission rp

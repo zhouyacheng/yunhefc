@@ -419,6 +419,7 @@ describe('role permissions', () => {
     'content:delete:any',
     'content:manage:any',
     'content:view:any',
+    'dashboard:view:any',
     'event:create:own',
     'event:delete:any',
     'event:edit:any',
@@ -458,13 +459,13 @@ describe('role permissions', () => {
     return { id: CODES.indexOf(code) + 1, code, name: code, resource, action: '', scope: '' };
   }
 
-  it('maps the 44 permission codes into the 14 B08 groups', () => {
-    expect(CODES).toHaveLength(44);
+  it('maps the 45 permission codes into the 15 B08 groups', () => {
+    expect(CODES).toHaveLength(45);
 
     const groups = groupPermissions(CODES.map((code) => permission(code)));
 
     expect(groups.map((group) => group.label)).toEqual([...PERMISSION_GROUP_LABELS]);
-    expect(groups.reduce((count, group) => count + group.items.length, 0)).toBe(44);
+    expect(groups.reduce((count, group) => count + group.items.length, 0)).toBe(45);
     expect(groups.find((group) => group.label === '比赛')?.items).toHaveLength(4);
     expect(groups.find((group) => group.label === '球员/权限')?.items).toHaveLength(9);
     expect(groups.find((group) => group.label === '活动')?.items).toHaveLength(3);
@@ -473,6 +474,7 @@ describe('role permissions', () => {
     expect(groups.find((group) => group.label === '投票')?.items).toHaveLength(3);
     expect(groups.find((group) => group.label === '赞助')?.items).toHaveLength(1);
     expect(groups.find((group) => group.label === '固定小组')?.items).toHaveLength(2);
+    expect(groups.find((group) => group.label === '球队看板')?.items).toHaveLength(1);
     expect(groups.find((group) => group.label === '定时任务')?.items).toHaveLength(1);
   });
 

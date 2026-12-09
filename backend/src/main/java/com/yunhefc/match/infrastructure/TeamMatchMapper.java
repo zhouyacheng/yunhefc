@@ -82,7 +82,8 @@ public interface TeamMatchMapper extends BaseMapper<TeamMatch> {
     @Select("""
             SELECT id, team_id, title, type, our_side, start_at, end_at, signup_deadline,
                    cancel_lock, capacity, guest_capacity, waitlist_capacity, venue, status,
-                   home_team_name, away_team_name, status_updated_at, season
+                   home_team_name, away_team_name, status_updated_at, season,
+                   include_guests, season_match_no, total_match_no
             FROM team_match
             WHERE team_id = #{teamId} AND is_deleted = 0 AND status <> #{cancelled}
             ORDER BY id

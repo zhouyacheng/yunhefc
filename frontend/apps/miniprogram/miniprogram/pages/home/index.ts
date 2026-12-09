@@ -2,6 +2,7 @@ import type { MatchDetail, MatchSummary } from '../../types/api';
 import { adminEntryUrl } from '../../utils/admin-entry';
 import { fetchMatchDetail, issueAdminTicket, listRecentMatches } from '../../utils/api-client';
 import { contentVisible } from '../../utils/content';
+import { dashboardVisible } from '../../utils/dashboard';
 import { fixedGroupVisible } from '../../utils/fixedgroup';
 import { createGuardedLoads, type GuardedLoads } from '../../utils/guarded-load';
 import { buildHero, type HeroView } from '../../utils/home-view';
@@ -93,6 +94,13 @@ Page({
       quickEntries.push({ icon: '📸', title: '动态', url: '/pages/posts/index' });
     }
     quickEntries.push({ icon: '🤝', title: '赞助', url: '/pages/sponsor/index' });
+    if (dashboardVisible(user, permissions)) {
+      quickEntries.push({
+        icon: '📊',
+        title: '球队看板',
+        url: '/packageDashboard/pages/dashboard/index',
+      });
+    }
     quickEntries.push({ icon: '🏅', title: '排行榜', url: '/pages/leaderboard/index' });
     if (fixedGroupVisible(user, permissions)) {
       quickEntries.push({ icon: '👥', title: '固定小组', url: '/pages/fixed-groups/index' });

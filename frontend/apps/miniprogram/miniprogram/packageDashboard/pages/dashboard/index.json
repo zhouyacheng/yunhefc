@@ -1,0 +1,9 @@
+{
+  "navigationBarTitleText": "球队看板",
+  "enablePullDownRefresh": true,
+  "usingComponents": {
+    "ec-canvas": "../../components/ec-canvas/ec-canvas",
+    "van-empty": "@vant/weapp/empty/index",
+    "van-loading": "@vant/weapp/loading/index"
+  }
+}

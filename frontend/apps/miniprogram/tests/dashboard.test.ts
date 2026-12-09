@@ -23,6 +23,13 @@ function user(status: number): AuthUser {
 
 const VIEW: TeamDashboard = {
   window: { fromMonth: '2026-01', toMonth: '2026-12' },
+  charts: {
+    positions: true,
+    goals: true,
+    registrations: true,
+    regions: true,
+    ledger: true,
+  },
   positions: [
     { position: 0, positionLabel: 'GOALKEEPER', count: 1 },
     { position: 1, positionLabel: 'DEFENDER', count: 2 },
@@ -78,6 +85,22 @@ describe('dashboard view', () => {
     expect(board.totalGuest).toBe(2);
     expect(board.incomeText).toBe('¥1,200.00');
     expect(board.expenseText).toBe('¥800.50');
+    expect(board.anyChart).toBe(true);
+  });
+
+  it('marks the board empty when every chart is hidden', () => {
+    const board = buildDashboardBoard({
+      ...VIEW,
+      charts: {
+        positions: false,
+        goals: false,
+        registrations: false,
+        regions: false,
+        ledger: false,
+      },
+    });
+    expect(board.anyChart).toBe(false);
+    expect(board.charts.ledger).toBe(false);
   });
 
   it('builds five ECharts options with fixed series and zero fill', () => {

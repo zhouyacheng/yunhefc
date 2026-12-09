@@ -525,6 +525,13 @@ describe('system settings', () => {
     maxGuests: 4,
     maxWaitlist: 2,
     autoCreateMatch: true,
+    dashboardCharts: {
+      positions: true,
+      goals: true,
+      registrations: true,
+      regions: true,
+      ledger: true,
+    },
   };
 
   it('exposes the 3 registration keys', () => {

@@ -1,5 +1,7 @@
 package com.yunhefc.settings.application;
 
+import com.yunhefc.contracts.settings.DashboardChartSettings;
+
 /**
  * system_setting 缺失或非法时的默认值；写入侧与读取侧共用。
  */
@@ -9,6 +11,7 @@ final class SettingDefaults {
     static final int MAX_GUESTS = 4;
     static final int MAX_WAITLIST = 2;
     static final boolean AUTO_CREATE_MATCH = true;
+    static final DashboardChartSettings DASHBOARD_CHARTS = DashboardChartSettings.ALL_VISIBLE;
 
     private SettingDefaults() {
     }

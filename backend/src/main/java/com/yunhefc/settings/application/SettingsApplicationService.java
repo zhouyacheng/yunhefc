@@ -8,6 +8,7 @@ import com.yunhefc.common.error.BusinessException;
 import com.yunhefc.common.error.ErrorCode;
 import com.yunhefc.common.security.CurrentUser;
 import com.yunhefc.contracts.security.AuthPrincipal;
+import com.yunhefc.contracts.settings.DashboardChartSettings;
 import com.yunhefc.settings.domain.SystemSetting;
 import com.yunhefc.settings.dto.SettingsDtos.SettingsPatch;
 import com.yunhefc.settings.dto.SettingsDtos.SettingsView;
@@ -30,9 +31,11 @@ public class SettingsApplicationService {
     private static final String MAX_GUESTS_KEY = SettingsKeys.MAX_GUESTS;
     private static final String MAX_WAITLIST_KEY = SettingsKeys.MAX_WAITLIST;
     private static final String AUTO_CREATE_MATCH_KEY = SettingsKeys.AUTO_CREATE_MATCH;
+    private static final String DASHBOARD_CHARTS_KEY = SettingsKeys.DASHBOARD_CHARTS;
 
     private static final List<String> KEYS = List.of(
-            MAX_PLAYERS_KEY, MAX_GUESTS_KEY, MAX_WAITLIST_KEY, AUTO_CREATE_MATCH_KEY);
+            MAX_PLAYERS_KEY, MAX_GUESTS_KEY, MAX_WAITLIST_KEY, AUTO_CREATE_MATCH_KEY,
+            DASHBOARD_CHARTS_KEY);
 
     private final SystemSettingMapper systemSettingMapper;
     private final ObjectMapper objectMapper;
@@ -55,6 +58,9 @@ public class SettingsApplicationService {
         systemSettingMapper.upsertBatch(actor.teamId(),
                 Map.of(AUTO_CREATE_MATCH_KEY, Boolean.toString(after.autoCreateMatch())),
                 SettingsKeys.TYPE_BOOLEAN, actor.userId(), now);
+        systemSettingMapper.upsertBatch(actor.teamId(),
+                Map.of(DASHBOARD_CHARTS_KEY, chartJson(after.dashboardCharts())),
+                SettingsKeys.TYPE_JSON, actor.userId(), now);
         // 审计与配置写入同一事务；before/after 均为合并后的完整配置。
         auditRecorder.recordCurrent("SETTINGS_UPDATE", "SETTINGS", actor.teamId(), before, after);
         return after;
@@ -75,7 +81,9 @@ public class SettingsApplicationService {
                 SettingValue.integer(objectMapper, values.get(MAX_WAITLIST_KEY),
                         SettingDefaults.MAX_WAITLIST, "key=" + MAX_WAITLIST_KEY),
                 SettingValue.bool(objectMapper, values.get(AUTO_CREATE_MATCH_KEY),
-                        SettingDefaults.AUTO_CREATE_MATCH, "key=" + AUTO_CREATE_MATCH_KEY));
+                        SettingDefaults.AUTO_CREATE_MATCH, "key=" + AUTO_CREATE_MATCH_KEY),
+                SettingValue.dashboardCharts(objectMapper, values.get(DASHBOARD_CHARTS_KEY),
+                        SettingDefaults.DASHBOARD_CHARTS, "key=" + DASHBOARD_CHARTS_KEY));
     }
 
     private SettingsView merge(SettingsView before, SettingsPatch patch) {
@@ -83,7 +91,10 @@ public class SettingsApplicationService {
                 patch.maxPlayers() == null ? before.maxPlayers() : patch.maxPlayers(),
                 patch.maxGuests() == null ? before.maxGuests() : patch.maxGuests(),
                 patch.maxWaitlist() == null ? before.maxWaitlist() : patch.maxWaitlist(),
-                patch.autoCreateMatch() == null ? before.autoCreateMatch() : patch.autoCreateMatch());
+                patch.autoCreateMatch() == null ? before.autoCreateMatch() : patch.autoCreateMatch(),
+                patch.dashboardCharts() == null
+                        ? before.dashboardCharts()
+                        : patch.dashboardCharts().merge(before.dashboardCharts()));
     }
 
     private void validate(SettingsView settings) {
@@ -97,6 +108,10 @@ public class SettingsApplicationService {
             throw new BusinessException(ErrorCode.VALIDATION_FAILED,
                     label + "必须在 " + min + "-" + max + " 之间");
         }
+    }
+
+    private String chartJson(DashboardChartSettings charts) {
+        return objectMapper.valueToTree(charts).toString();
     }
 
     private Map<String, Object> toValues(SettingsView settings) {

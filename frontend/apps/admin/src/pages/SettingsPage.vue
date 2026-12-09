@@ -1,8 +1,15 @@
 <script setup lang="ts">
 import { isApiError, newIdempotencyKey } from '@yunhefc/api-client';
 import { SETTINGS_MANAGE_ANY, hasPermission } from '@yunhefc/permissions';
-import type { SettingsErrors, SettingsForm, SystemSettings } from '@yunhefc/shared';
+import type {
+  DashboardChartVisibility,
+  SettingsErrors,
+  SettingsForm,
+  SystemSettings,
+} from '@yunhefc/shared';
 import {
+  DASHBOARD_CHART_KEYS,
+  DASHBOARD_CHART_LABELS,
   SETTINGS_FIELD_RULES,
   SETTINGS_KEYS,
   SETTINGS_REGISTRATION_KEYS,
@@ -22,12 +29,23 @@ interface SettingsResponse {
 const session = useSessionStore();
 const canManage = computed(() => hasPermission(session.permissions, SETTINGS_MANAGE_ANY));
 
+function allChartsVisible(): DashboardChartVisibility {
+  return {
+    positions: true,
+    goals: true,
+    registrations: true,
+    regions: true,
+    ledger: true,
+  };
+}
+
 function emptyForm(): SettingsForm {
   return {
     maxPlayers: null,
     maxGuests: null,
     maxWaitlist: null,
     autoCreateMatch: true,
+    dashboardCharts: allChartsVisible(),
   };
 }
 
@@ -43,6 +61,7 @@ function applySettings(settings: SystemSettings): void {
     form[key] = settings[key];
   }
   form.autoCreateMatch = settings.autoCreateMatch;
+  form.dashboardCharts = { ...settings.dashboardCharts };
   errors.value = {};
 }
 
@@ -101,7 +120,7 @@ onMounted(load);
     <div class="page-head">
       <div>
         <h2>系统设置</h2>
-        <p class="muted">报名默认参数与自动建赛；新建比赛时自动带入，可在比赛里覆盖。</p>
+        <p class="muted">报名默认参数、自动建赛与球队看板图表显隐；报名参数新建比赛时自动带入，可在比赛里覆盖。</p>
       </div>
     </div>
 
@@ -148,6 +167,19 @@ onMounted(load);
         </el-form-item>
         <p class="muted small auto-hint">
           每周一 09:00 创建本周六 16:00–18:00 的「橙队VS兰队」队内赛；该开赛时间已有比赛或补跑时已过开赛时间则跳过。
+        </p>
+      </el-card>
+
+      <el-card header="球队看板图表" class="settings-card">
+        <el-form-item
+          v-for="key in DASHBOARD_CHART_KEYS"
+          :key="key"
+          :label="DASHBOARD_CHART_LABELS[key]"
+        >
+          <el-switch v-model="form.dashboardCharts[key]" :disabled="!canManage" />
+        </el-form-item>
+        <p class="muted small auto-hint">
+          关闭后 C19/MP21 不再展示对应图表；全部关闭时页面显示空态，首页入口保留。
         </p>
       </el-card>
 

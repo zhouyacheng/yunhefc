@@ -1,7 +1,11 @@
 package com.yunhefc.settings.dto;
 
 import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
+import com.yunhefc.contracts.settings.DashboardChartSettings;
 import jakarta.validation.constraints.NotNull;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 public final class SettingsDtos {
 
@@ -12,7 +16,8 @@ public final class SettingsDtos {
             int maxPlayers,
             int maxGuests,
             int maxWaitlist,
-            boolean autoCreateMatch) {
+            boolean autoCreateMatch,
+            DashboardChartSettings dashboardCharts) {
     }
 
     /**
@@ -23,7 +28,24 @@ public final class SettingsDtos {
             Integer maxPlayers,
             Integer maxGuests,
             Integer maxWaitlist,
-            Boolean autoCreateMatch) {
+            Boolean autoCreateMatch,
+            DashboardChartsPatch dashboardCharts) {
+    }
+
+    /**
+     * 图表显隐的子集更新；未传的键保留原值。
+     */
+    public record DashboardChartsPatch(Map<String, Boolean> values) {
+
+        public DashboardChartsPatch {
+            values = values == null ? Map.of() : Map.copyOf(values);
+        }
+
+        public DashboardChartSettings merge(DashboardChartSettings before) {
+            Map<String, Boolean> merged = new LinkedHashMap<>(before.values());
+            merged.putAll(values);
+            return new DashboardChartSettings(merged);
+        }
     }
 
     public record SettingsUpdateRequest(@NotNull SettingsPatch settings) {

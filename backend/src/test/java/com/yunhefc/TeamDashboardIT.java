@@ -53,7 +53,64 @@ class TeamDashboardIT extends AccountITSupport {
         mockMvc.perform(get(PATH).cookie(admin))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.window.toMonth")
-                        .value(YearMonth.now(ShanghaiTime.ZONE).format(MONTH)));
+                        .value(YearMonth.now(ShanghaiTime.ZONE).format(MONTH)))
+                .andExpect(jsonPath("$.data.charts.positions").value(true))
+                .andExpect(jsonPath("$.data.charts.goals").value(true))
+                .andExpect(jsonPath("$.data.charts.registrations").value(true))
+                .andExpect(jsonPath("$.data.charts.regions").value(true))
+                .andExpect(jsonPath("$.data.charts.ledger").value(true));
+    }
+
+    @Test
+    void chartVisibilityFollowsAdminConfiguration() throws Exception {
+        createPlayerUser("13900000851", "P211球员", 10, 1);
+        jdbc.update("""
+                INSERT INTO system_setting (team_id, setting_key, setting_value, value_type)
+                VALUES (1, 'dashboard.chartVisibility',
+                    JSON_OBJECT('positions', FALSE, 'goals', TRUE, 'registrations', FALSE,
+                        'regions', TRUE, 'ledger', FALSE), 'JSON')
+                """);
+
+        Cookie player = cLogin("13900000851", PASSWORD);
+        mockMvc.perform(get(PATH).cookie(player))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.charts.positions").value(false))
+                .andExpect(jsonPath("$.data.charts.goals").value(true))
+                .andExpect(jsonPath("$.data.charts.registrations").value(false))
+                .andExpect(jsonPath("$.data.charts.regions").value(true))
+                .andExpect(jsonPath("$.data.charts.ledger").value(false))
+                .andExpect(jsonPath("$.data.positions.length()").value(4));
+    }
+
+    @Test
+    void invalidStoredChartConfigFallsBackPerField() throws Exception {
+        createPlayerUser("13900000852", "P211非法配置", 11, 1);
+        jdbc.update("""
+                INSERT INTO system_setting (team_id, setting_key, setting_value, value_type)
+                VALUES (1, 'dashboard.chartVisibility',
+                    JSON_OBJECT('positions', 'x', 'goals', FALSE, 'ledger', TRUE), 'JSON')
+                """);
+
+        Cookie player = cLogin("13900000852", PASSWORD);
+        mockMvc.perform(get(PATH).cookie(player))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.charts.positions").value(true))
+                .andExpect(jsonPath("$.data.charts.goals").value(false))
+                .andExpect(jsonPath("$.data.charts.registrations").value(true))
+                .andExpect(jsonPath("$.data.charts.regions").value(true))
+                .andExpect(jsonPath("$.data.charts.ledger").value(true));
+
+        jdbc.update("""
+                UPDATE system_setting SET setting_value = JSON_QUOTE('bad')
+                WHERE team_id = 1 AND setting_key = 'dashboard.chartVisibility'
+                """);
+        mockMvc.perform(get(PATH).cookie(player))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.charts.positions").value(true))
+                .andExpect(jsonPath("$.data.charts.goals").value(true))
+                .andExpect(jsonPath("$.data.charts.registrations").value(true))
+                .andExpect(jsonPath("$.data.charts.regions").value(true))
+                .andExpect(jsonPath("$.data.charts.ledger").value(true));
     }
 
     @Test

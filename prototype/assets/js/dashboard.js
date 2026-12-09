@@ -39,6 +39,15 @@
     const totalAssists = monthData.reduce((sum, row) => sum + row.assists, 0);
     const totalIncome = ledger.reduce((sum, row) => sum + row.income, 0);
     const totalExpense = ledger.reduce((sum, row) => sum + row.expense, 0);
+    const charts = (Y.state.settings && Y.state.settings.dashboardCharts) || {};
+    const show = (key) => charts[key] !== false;
+    const cards = [
+      ['positions', () => positionCard(roster)],
+      ['goals', () => monthlyCard('每月进球 / 助攻', `进球 ${totalGoals} · 助攻 ${totalAssists}`, monthData, 'goals', 'assists', '进球', '助攻')],
+      ['registrations', () => registrationCard(registrations)],
+      ['regions', () => regionCard(roster)],
+      ['ledger', () => monthlyCard('每月账本收支', `收入 ¥${money(totalIncome)} · 支出 ¥${money(totalExpense)}`, ledger, 'income', 'expense', '收入', '支出', true)]
+    ].filter(([key]) => show(key)).map(([, render]) => render()).join('');
 
     host.innerHTML = `<section class="container section">
       <header class="section-head">
@@ -48,13 +57,9 @@
           <p class="muted small">原型用 CSS 近似图表；Web C19 与小程序 MP21 使用 ECharts。</p>
         </div>
       </header>
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px">
-        ${positionCard(roster)}
-        ${monthlyCard('每月进球 / 助攻', `进球 ${totalGoals} · 助攻 ${totalAssists}`, monthData, 'goals', 'assists', '进球', '助攻')}
-        ${registrationCard(registrations)}
-        ${regionCard(roster)}
-        ${monthlyCard('每月账本收支', `收入 ¥${money(totalIncome)} · 支出 ¥${money(totalExpense)}`, ledger, 'income', 'expense', '收入', '支出', true)}
-      </div>
+      ${cards
+        ? `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px">${cards}</div>`
+        : '<div class="empty-state card"><p class="muted">管理员暂未开放看板图表</p></div>'}
     </section>`;
   }
 

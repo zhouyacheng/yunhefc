@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { TeamDashboard } from '@yunhefc/shared';
+import { DASHBOARD_CHART_LABELS } from '@yunhefc/shared';
 import { Button, Empty, Loading } from 'vant';
 import { computed, onMounted, ref } from 'vue';
 
@@ -96,10 +97,18 @@ onMounted(boot);
       <template v-else-if="board">
         <p class="muted small dashboard-window">统计窗口 {{ board.windowText }}</p>
 
-        <div class="dashboard-grid">
-          <section class="card dashboard-card" data-testid="dashboard-positions">
+        <div v-if="!board.anyChart" class="state" data-testid="dashboard-empty">
+          <Empty description="管理员暂未开放看板图表" />
+        </div>
+
+        <div v-else class="dashboard-grid">
+          <section
+            v-if="board.charts.positions"
+            class="card dashboard-card"
+            data-testid="dashboard-positions"
+          >
             <header class="dashboard-card__head">
-              <h2>位置分布</h2>
+              <h2>{{ DASHBOARD_CHART_LABELS.positions }}</h2>
               <span class="muted small">共 {{ board.playerCount }} 名正式球员</span>
             </header>
             <Empty v-if="board.playerCount === 0" description="暂无在册正式球员" />
@@ -111,9 +120,9 @@ onMounted(boot);
             />
           </section>
 
-          <section class="card dashboard-card" data-testid="dashboard-goals">
+          <section v-if="board.charts.goals" class="card dashboard-card" data-testid="dashboard-goals">
             <header class="dashboard-card__head">
-              <h2>每月进球 / 助攻</h2>
+              <h2>{{ DASHBOARD_CHART_LABELS.goals }}</h2>
               <span class="muted small"
                 >进球 {{ board.totalGoals }} · 助攻 {{ board.totalAssists }}</span
               >
@@ -126,9 +135,13 @@ onMounted(boot);
             />
           </section>
 
-          <section class="card dashboard-card" data-testid="dashboard-registrations">
+          <section
+            v-if="board.charts.registrations"
+            class="card dashboard-card"
+            data-testid="dashboard-registrations"
+          >
             <header class="dashboard-card__head">
-              <h2>每场报名人数</h2>
+              <h2>{{ DASHBOARD_CHART_LABELS.registrations }}</h2>
               <span class="muted small">
                 近 {{ board.matchCount }} 场 · 正式 {{ totalFormal }} / 外挂 {{ totalGuest }}
               </span>
@@ -142,9 +155,13 @@ onMounted(boot);
             />
           </section>
 
-          <section class="card dashboard-card" data-testid="dashboard-regions">
+          <section
+            v-if="board.charts.regions"
+            class="card dashboard-card"
+            data-testid="dashboard-regions"
+          >
             <header class="dashboard-card__head">
-              <h2>地区分布</h2>
+              <h2>{{ DASHBOARD_CHART_LABELS.regions }}</h2>
               <span class="muted small">覆盖 {{ board.regionCount }} 个地区</span>
             </header>
             <Empty v-if="board.regionCount === 0" description="暂无地区数据" />
@@ -156,9 +173,13 @@ onMounted(boot);
             />
           </section>
 
-          <section class="card dashboard-card dashboard-card--wide" data-testid="dashboard-ledger">
+          <section
+            v-if="board.charts.ledger"
+            class="card dashboard-card dashboard-card--wide"
+            data-testid="dashboard-ledger"
+          >
             <header class="dashboard-card__head">
-              <h2>每月账本收支</h2>
+              <h2>{{ DASHBOARD_CHART_LABELS.ledger }}</h2>
               <span class="muted small">
                 收入 {{ dashboardMoneyText(board.totalIncome) }} · 支出
                 {{ dashboardMoneyText(board.totalExpense) }}

@@ -604,7 +604,14 @@
     maxPlayers: 30,
     maxGuests: 4,
     maxWaitlist: 2,
-    autoCreateMatch: true
+    autoCreateMatch: true,
+    dashboardCharts: {
+      positions: true,
+      goals: true,
+      registrations: true,
+      regions: true,
+      ledger: true
+    }
   };
 
   // 球队页赛季筛选演示：2025 赛季用一组与当前赛季不同的出场/进球/助攻。

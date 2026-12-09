@@ -31,7 +31,11 @@
     <block wx:elif="{{board}}">
       <text class="muted small dashboard-window">统计窗口 {{board.windowText}}</text>
 
-      <view class="dashboard-card">
+      <view wx:if="{{!board.anyChart}}" class="state card">
+        <van-empty description="管理员暂未开放看板图表" />
+      </view>
+
+      <view wx:if="{{board.charts.positions}}" class="dashboard-card">
         <view class="dashboard-card__head">
           <text class="dashboard-card__title">位置分布</text>
           <text class="muted small">共 {{board.playerCount}} 名正式球员</text>
@@ -40,7 +44,7 @@
         <ec-canvas wx:else id="positions" canvas-id="dashboard-positions" ec="{{ec}}" class="dashboard-chart" />
       </view>
 
-      <view class="dashboard-card">
+      <view wx:if="{{board.charts.goals}}" class="dashboard-card">
         <view class="dashboard-card__head">
           <text class="dashboard-card__title">每月进球 / 助攻</text>
           <text class="muted small">进球 {{board.totalGoals}} · 助攻 {{board.totalAssists}}</text>
@@ -48,7 +52,7 @@
         <ec-canvas id="goals" canvas-id="dashboard-goals" ec="{{ec}}" class="dashboard-chart" />
       </view>
 
-      <view class="dashboard-card">
+      <view wx:if="{{board.charts.registrations}}" class="dashboard-card">
         <view class="dashboard-card__head">
           <text class="dashboard-card__title">每场报名人数</text>
           <text class="muted small">近 {{board.matchCount}} 场 · 正式 {{board.totalFormal}} / 外挂 {{board.totalGuest}}</text>
@@ -57,7 +61,7 @@
         <ec-canvas wx:else id="registrations" canvas-id="dashboard-registrations" ec="{{ec}}" class="dashboard-chart dashboard-chart--tall" />
       </view>
 
-      <view class="dashboard-card">
+      <view wx:if="{{board.charts.regions}}" class="dashboard-card">
         <view class="dashboard-card__head">
           <text class="dashboard-card__title">地区分布</text>
           <text class="muted small">覆盖 {{board.regionCount}} 个地区</text>
@@ -66,7 +70,7 @@
         <ec-canvas wx:else id="regions" canvas-id="dashboard-regions" ec="{{ec}}" class="dashboard-chart" />
       </view>
 
-      <view class="dashboard-card">
+      <view wx:if="{{board.charts.ledger}}" class="dashboard-card">
         <view class="dashboard-card__head">
           <text class="dashboard-card__title">每月账本收支</text>
           <text class="muted small">收入 {{board.incomeText}} · 支出 {{board.expenseText}}</text>

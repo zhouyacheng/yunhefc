@@ -2,9 +2,12 @@ package com.yunhefc.settings.application;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.yunhefc.contracts.settings.DashboardChartSettings;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.function.Function;
 
 /**
@@ -27,6 +30,22 @@ final class SettingValue {
         Integer value = parse(objectMapper, raw, context,
                 node -> node.isIntegralNumber() && node.canConvertToInt() ? node.intValue() : null);
         return value == null ? fallback : value;
+    }
+
+    /** 图表显隐对象：缺失字段按默认值，非法字段按默认值，整体非法回落全部默认。 */
+    static DashboardChartSettings dashboardCharts(ObjectMapper objectMapper, String raw,
+                                                  DashboardChartSettings fallback, String context) {
+        JsonNode root = parse(objectMapper, raw, context, node -> node.isObject() ? node : null);
+        if (root == null) {
+            return fallback;
+        }
+        Map<String, Boolean> values = new LinkedHashMap<>();
+        for (String key : DashboardChartSettings.KEYS) {
+            JsonNode value = root.get(key);
+            values.put(key, value != null && value.isBoolean()
+                    ? value.booleanValue() : fallback.visible(key));
+        }
+        return new DashboardChartSettings(values);
     }
 
     private static <T> T parse(ObjectMapper objectMapper, String raw, String context,

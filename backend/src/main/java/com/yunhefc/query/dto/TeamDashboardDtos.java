@@ -1,5 +1,7 @@
 package com.yunhefc.query.dto;
 
+import com.yunhefc.contracts.settings.DashboardChartSettings;
+
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -14,6 +16,7 @@ public final class TeamDashboardDtos {
 
     public record TeamDashboardView(
             DashboardWindowView window,
+            DashboardChartSettings charts,
             List<PositionCountView> positions,
             List<RegionCountView> regions,
             List<MonthlyGoalsAssistsView> monthlyGoalsAssists,

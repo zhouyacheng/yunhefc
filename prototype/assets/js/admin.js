@@ -2030,8 +2030,11 @@
 
     function renderSettings(host) {
       const settings = Y.state.settings;
+      const charts = settings.dashboardCharts || {};
+      const chartLabels = { positions: '位置分布', goals: '每月进球 / 助攻', registrations: '每场报名人数', regions: '地区分布', ledger: '每月账本收支' };
+      const chartRow = (key) => `<label style="display:flex;align-items:center;gap:8px"><input type="checkbox" data-chart="${key}" ${charts[key] !== false ? 'checked' : ''}> ${chartLabels[key]}</label>`;
       host.innerHTML = `<div class="admin-section-head">
-        <div><h1>系统设置</h1><p class="muted">报名默认参数与自动建赛；新建比赛时自动带入，可在比赛里覆盖。</p></div>
+        <div><h1>系统设置</h1><p class="muted">报名默认参数、自动建赛与球队看板图表显隐；报名参数新建比赛时自动带入，可在比赛里覆盖。</p></div>
       </div>
       <section class="admin-form-card" style="max-width:760px">
         <div class="admin-form-row">
@@ -2042,6 +2045,14 @@
         <p class="muted small" style="margin-top:10px">候补上限按全场合计；修改只影响新建比赛，已创建比赛保持原参数。分组直接使用球员星级，不再配置权重。</p>
         <label style="display:flex;align-items:center;gap:8px;margin-top:14px"><input type="checkbox" data-switch="autoCreateMatch" ${settings.autoCreateMatch !== false ? 'checked' : ''}> 每周一 09:00 自动创建本周六 16:00–18:00 的橙队VS兰队队内赛</label>
         <p class="muted small" style="margin-top:6px">该开赛时间已有比赛或补跑时已过开赛时间则跳过。</p>
+        <p class="muted small" style="margin-top:14px">球队看板图表（关闭后 C19/MP21 不再展示；全部关闭时页面显示空态，首页入口保留）</p>
+        <div class="admin-form-row" style="margin-top:8px">
+          ${chartRow('positions')}
+          ${chartRow('goals')}
+          ${chartRow('registrations')}
+          ${chartRow('regions')}
+          ${chartRow('ledger')}
+        </div>
         ${Y.hasPermission('settings:manage:any') ? '<button class="btn btn-primary btn-sm" data-action="save-settings" style="margin-top:12px">保存设置</button>' : '<p class="muted small" style="margin-top:12px">只读：没有管理系统设置的权限。</p>'}
       </section>`;
       const saveSettings = $('[data-action="save-settings"]', host);
@@ -2062,10 +2073,15 @@
           return;
         }
         const autoCreateMatch = !!$('[data-switch="autoCreateMatch"]', host).checked;
-        Y.state.settings = { ...Y.state.settings, ...next, autoCreateMatch };
+        const dashboardCharts = {};
+        $$('[data-chart]', host).forEach((input) => {
+          dashboardCharts[input.dataset.chart] = input.checked;
+        });
+        const hidden = Object.keys(dashboardCharts).filter((key) => !dashboardCharts[key]);
+        Y.state.settings = { ...Y.state.settings, ...next, autoCreateMatch, dashboardCharts };
         Y.save();
         Y.addAudit(Y.currentUser().name, '修改系统设置',
-          `报名 ${next.maxPlayers}/${next.maxGuests}/候补 ${next.maxWaitlist}；自动建赛${autoCreateMatch ? '开启' : '关闭'}`);
+          `报名 ${next.maxPlayers}/${next.maxGuests}/候补 ${next.maxWaitlist}；自动建赛${autoCreateMatch ? '开启' : '关闭'}；看板图表${hidden.length ? '隐藏 ' + hidden.map((key) => chartLabels[key]).join('、') : '全部展示'}`);
         Y.toast('设置已保存');
       });
     }

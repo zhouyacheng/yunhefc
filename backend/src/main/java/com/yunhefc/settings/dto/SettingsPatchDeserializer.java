@@ -5,12 +5,16 @@ import com.fasterxml.jackson.databind.DeserializationContext;
 import com.fasterxml.jackson.databind.JsonDeserializer;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.exc.MismatchedInputException;
+import com.yunhefc.contracts.settings.DashboardChartSettings;
+import com.yunhefc.settings.dto.SettingsDtos.DashboardChartsPatch;
 import com.yunhefc.settings.dto.SettingsDtos.SettingsPatch;
 
 import java.io.IOException;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 /**
- * 3 项报名配置只接受 JSON 整数，自动建赛开关只接受 JSON 布尔；其余标量一律 40001。
+ * 3 项报名配置只接受 JSON 整数，自动建赛开关与图表显隐只接受 JSON 布尔；其余标量一律 40001。
  */
 public final class SettingsPatchDeserializer extends JsonDeserializer<SettingsPatch> {
 
@@ -24,18 +28,45 @@ public final class SettingsPatchDeserializer extends JsonDeserializer<SettingsPa
                 integer(node, parser, "maxPlayers"),
                 integer(node, parser, "maxGuests"),
                 integer(node, parser, "maxWaitlist"),
-                bool(node, parser, "autoCreateMatch"));
+                bool(node, parser, "autoCreateMatch"),
+                dashboardCharts(node, parser));
     }
 
+    private static DashboardChartsPatch dashboardCharts(JsonNode node, JsonParser parser)
+            throws MismatchedInputException {
+        JsonNode value = node.get("dashboardCharts");
+        if (value == null) {
+            return null;
+        }
+        if (!value.isObject()) {
+            throw MismatchedInputException.from(parser, SettingsPatch.class,
+                    "settings.dashboardCharts 必须为对象");
+        }
+        Map<String, Boolean> charts = new LinkedHashMap<>();
+        for (String key : DashboardChartSettings.KEYS) {
+            JsonNode field = value.get(key);
+            if (field != null) {
+                charts.put(key, requireBoolean(field, parser, "dashboardCharts." + key));
+            }
+        }
+        return new DashboardChartsPatch(charts);
+    }
+
+    /** 顶层开关沿用「显式 null 视为未传」的 PATCH 口径。 */
     private static Boolean bool(JsonNode node, JsonParser parser, String field)
             throws MismatchedInputException {
         JsonNode value = node.get(field);
         if (value == null || value.isNull()) {
             return null;
         }
+        return requireBoolean(value, parser, field);
+    }
+
+    private static Boolean requireBoolean(JsonNode value, JsonParser parser, String path)
+            throws MismatchedInputException {
         if (!value.isBoolean()) {
             throw MismatchedInputException.from(parser, SettingsPatch.class,
-                    "settings." + field + " 必须为布尔值");
+                    "settings." + path + " 必须为布尔值");
         }
         return value.booleanValue();
     }

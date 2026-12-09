@@ -4,6 +4,13 @@ import { collectConsoleErrors, loginAs } from './support';
 
 const DASHBOARD_FIXTURE = {
   window: { fromMonth: '2026-01', toMonth: '2026-12' },
+  charts: {
+    positions: true,
+    goals: true,
+    registrations: true,
+    regions: true,
+    ledger: true,
+  },
   positions: [
     { position: 0, positionLabel: 'GOALKEEPER', count: 2 },
     { position: 1, positionLabel: 'DEFENDER', count: 6 },
@@ -84,6 +91,72 @@ test('C19：正式球员看到五张图表与入口顺序', async ({ page }) => 
   await expect(page.getByTestId('echart')).toHaveCount(5);
   await expect(page.getByTestId('dashboard-positions')).toContainText('位置分布');
   await expect(page.getByTestId('dashboard-ledger')).toContainText('每月账本收支');
+
+  expect(errors).toEqual([]);
+});
+
+test('C19：按配置只渲染开启的图表', async ({ page }) => {
+  const errors = collectConsoleErrors(page);
+  await loginAs(page);
+
+  await page.route('**/api/v1/c/team/dashboard', async (route) => {
+    await route.fulfill({
+      status: 200,
+      json: {
+        code: 0,
+        message: 'success',
+        data: {
+          ...DASHBOARD_FIXTURE,
+          charts: {
+            positions: false,
+            goals: true,
+            registrations: false,
+            regions: false,
+            ledger: false,
+          },
+        },
+      },
+    });
+  });
+
+  await page.goto('/dashboard');
+  await expect(page.getByTestId('dashboard-goals')).toBeVisible();
+  await expect(page.getByTestId('dashboard-positions')).toHaveCount(0);
+  await expect(page.getByTestId('dashboard-registrations')).toHaveCount(0);
+  await expect(page.getByTestId('dashboard-regions')).toHaveCount(0);
+  await expect(page.getByTestId('dashboard-ledger')).toHaveCount(0);
+  await expect(page.getByTestId('echart')).toHaveCount(1);
+
+  expect(errors).toEqual([]);
+});
+
+test('C19：全部图表关闭时展示空态', async ({ page }) => {
+  const errors = collectConsoleErrors(page);
+  await loginAs(page);
+
+  await page.route('**/api/v1/c/team/dashboard', async (route) => {
+    await route.fulfill({
+      status: 200,
+      json: {
+        code: 0,
+        message: 'success',
+        data: {
+          ...DASHBOARD_FIXTURE,
+          charts: {
+            positions: false,
+            goals: false,
+            registrations: false,
+            regions: false,
+            ledger: false,
+          },
+        },
+      },
+    });
+  });
+
+  await page.goto('/dashboard');
+  await expect(page.getByTestId('dashboard-empty')).toContainText('管理员暂未开放看板图表');
+  await expect(page.getByTestId('echart')).toHaveCount(0);
 
   expect(errors).toEqual([]);
 });

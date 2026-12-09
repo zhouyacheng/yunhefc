@@ -42,7 +42,7 @@ import com.yunhefc.infra.outbox.OutboxService;
 import com.yunhefc.infra.storage.ImagePolicy;
 import com.yunhefc.infra.storage.ImageStore;
 import com.yunhefc.infra.storage.ObjectRemoval;
-import com.yunhefc.infra.storage.OssGateway;
+import com.yunhefc.infra.storage.ImageUrlSigner;
 import com.yunhefc.infra.storage.StoredImage;
 import com.yunhefc.ledger.application.LedgerApplicationService;
 import lombok.RequiredArgsConstructor;
@@ -79,7 +79,7 @@ public class ActivityAdminApplicationService {
     private final ActivitySignupLock signupLock;
     private final AuditRecorder auditRecorder;
     private final OutboxService outboxService;
-    private final OssGateway ossGateway;
+    private final ImageUrlSigner imageUrlSigner;
     private final ImageStore imageStore;
     private final ObjectRemoval objectRemoval;
     private final LedgerApplicationService ledgerApplicationService;
@@ -448,7 +448,7 @@ public class ActivityAdminApplicationService {
                 activity.getCostPerPerson(),
                 activity.getLocation(),
                 imageKeys,
-                imageKeys.stream().map(ossGateway::signedUrl).toList(),
+                imageUrlSigner.signAllLongLived(imageKeys),
                 activity.getDescription(),
                 activity.getStatus().code(),
                 activity.getStatus().label(),

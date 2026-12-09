@@ -31,7 +31,7 @@ import com.yunhefc.contracts.player.PlayerSnapshot;
 import com.yunhefc.contracts.player.PlayerType;
 import com.yunhefc.contracts.player.Position;
 import com.yunhefc.contracts.security.SessionKeys;
-import com.yunhefc.infra.storage.AvatarUrlSigner;
+import com.yunhefc.infra.storage.ImageUrlSigner;
 import com.yunhefc.player.application.PlayerProfileApplicationService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -69,7 +69,7 @@ public class MiniAuthService {
     private final AuditRecorder auditRecorder;
     private final AuthSessionService sessionService;
     private final UserViewAssembler userViewAssembler;
-    private final AvatarUrlSigner avatarUrlSigner;
+    private final ImageUrlSigner imageUrlSigner;
 
     public MiniLoginResponse login(MiniLoginRequest request, HttpServletRequest servletRequest,
                                    HttpServletResponse response) {
@@ -236,7 +236,7 @@ public class MiniAuthService {
         return new PlayerView(player.id(), player.name(), player.jersey(), player.type(),
                 PlayerType.of(player.type()).label(), player.position(),
                 Position.of(player.position()).label(), player.skill(),
-                player.remark(), avatarUrlSigner.sign(player.avatarUrl()));
+                player.remark(), imageUrlSigner.signAvatar(player.avatarUrl()));
     }
 
     private Long teamId() {

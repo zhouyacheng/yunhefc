@@ -6,7 +6,7 @@ import com.yunhefc.common.error.ErrorCode;
 import com.yunhefc.common.security.CurrentUser;
 import com.yunhefc.contracts.security.AuthPrincipal;
 import com.yunhefc.contracts.team.TeamReadPort;
-import com.yunhefc.infra.storage.OssGateway;
+import com.yunhefc.infra.storage.ImageUrlSigner;
 import com.yunhefc.sponsor.domain.Sponsor;
 import com.yunhefc.sponsor.domain.SponsorTier;
 import com.yunhefc.sponsor.dto.SponsorDtos.SponsorAdminList;
@@ -30,7 +30,7 @@ import java.util.List;
 public class SponsorQueryService {
 
     private final SponsorMapper sponsorMapper;
-    private final OssGateway ossGateway;
+    private final ImageUrlSigner imageUrlSigner;
     private final TeamReadPort teamReadPort;
 
     @Transactional(readOnly = true)
@@ -86,7 +86,7 @@ public class SponsorQueryService {
                 sponsor.getName(),
                 sponsor.getTier().code(),
                 sponsor.getTier().label(),
-                ossGateway.signedUrl(sponsor.getLogoObjectKey()),
+                imageUrlSigner.signLongLived(sponsor.getLogoObjectKey()),
                 sponsor.getDescription());
     }
 
@@ -96,7 +96,7 @@ public class SponsorQueryService {
                 sponsor.getName(),
                 sponsor.getTier().code(),
                 sponsor.getTier().label(),
-                ossGateway.signedUrl(sponsor.getLogoObjectKey()),
+                imageUrlSigner.signLongLived(sponsor.getLogoObjectKey()),
                 sponsor.getDescription(),
                 sponsor.getSortOrder(),
                 sponsor.getCreatedAt(),

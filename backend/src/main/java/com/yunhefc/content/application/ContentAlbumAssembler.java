@@ -13,7 +13,7 @@ import com.yunhefc.content.dto.ContentDtos.AlbumSummary;
 import com.yunhefc.content.infrastructure.ContentAlbumMapper;
 import com.yunhefc.content.infrastructure.ContentAlbumPhotoCountRow;
 import com.yunhefc.content.infrastructure.ContentAlbumPhotoMapper;
-import com.yunhefc.infra.storage.OssGateway;
+import com.yunhefc.infra.storage.ImageUrlSigner;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -34,7 +34,7 @@ public class ContentAlbumAssembler {
     private final ContentAlbumPhotoMapper photoMapper;
     private final MatchSummaryReadPort matchSummaryReadPort;
     private final ActivityReadPort activityReadPort;
-    private final OssGateway ossGateway;
+    private final ImageUrlSigner imageUrlSigner;
 
     public List<AlbumSummary> summaries(Long teamId, List<ContentAlbum> albums) {
         if (albums.isEmpty()) {
@@ -82,7 +82,7 @@ public class ContentAlbumAssembler {
                 album.getActivityId(),
                 ownerName(teamId, album),
                 thumbnailUrl(cover),
-                cover == null ? null : ossGateway.signedUrl(cover.getObjectKey()),
+                cover == null ? null : imageUrlSigner.signLongLived(cover.getObjectKey()),
                 photoMapper.countActive(album.getId()),
                 album.getCreatedBy(),
                 album.getCreatedAt());
@@ -127,7 +127,7 @@ public class ContentAlbumAssembler {
 
     private String thumbnailUrl(ContentAlbumPhoto cover) {
         return cover == null ? null
-                : ossGateway.signedUrl(cover.getObjectKey(), ContentRules.THUMBNAIL_PROCESS);
+                : imageUrlSigner.signLongLived(cover.getObjectKey(), ContentRules.THUMBNAIL_PROCESS);
     }
 
     private Map<Long, ContentAlbumPhoto> coverPhotos(Collection<Long> albumIds) {

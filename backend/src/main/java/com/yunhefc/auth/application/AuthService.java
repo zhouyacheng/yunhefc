@@ -41,7 +41,7 @@ import com.yunhefc.contracts.player.Position;
 import com.yunhefc.contracts.security.AuthPrincipal;
 import com.yunhefc.contracts.security.UserAccessPort;
 import com.yunhefc.contracts.team.TeamReadPort;
-import com.yunhefc.infra.storage.AvatarUrlSigner;
+import com.yunhefc.infra.storage.ImageUrlSigner;
 import com.yunhefc.player.application.PlayerProfileApplicationService;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
@@ -85,7 +85,7 @@ public class AuthService implements UserAccessPort {
     private final PasswordEncoder passwordEncoder;
     private final AuditRecorder auditRecorder;
     private final UserViewAssembler userViewAssembler;
-    private final AvatarUrlSigner avatarUrlSigner;
+    private final ImageUrlSigner imageUrlSigner;
 
     public int sendSms(String phone, String purpose) {
         validatePhone(phone);
@@ -383,7 +383,7 @@ public class AuthService implements UserAccessPort {
                 Position.of(player.position()).label(),
                 player.skill(),
                 player.remark(),
-                avatarUrlSigner.sign(player.avatarUrl()));
+                imageUrlSigner.signAvatar(player.avatarUrl()));
     }
 
     private Integer validStatus(Integer status) {

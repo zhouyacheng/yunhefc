@@ -11,7 +11,7 @@ import com.yunhefc.contracts.player.PlayerReadPort;
 import com.yunhefc.contracts.registration.RegistrationReadPort;
 import com.yunhefc.contracts.registration.RegistrationSnapshot;
 import com.yunhefc.contracts.team.TeamReadPort;
-import com.yunhefc.infra.storage.AvatarUrlSigner;
+import com.yunhefc.infra.storage.ImageUrlSigner;
 import com.yunhefc.query.dto.TeamPlayerDtos.PlayerIdentityView;
 import com.yunhefc.query.dto.TeamPlayerDtos.PlayerMatchesView;
 import com.yunhefc.query.dto.TeamPlayerDtos.PlayerMatchView;
@@ -39,7 +39,7 @@ public class TeamPlayerMatchesApplicationService {
     private final MatchSummaryReadPort matchSummaryReadPort;
     private final EventStatsReadPort eventStatsReadPort;
     private final StatsQueryService statsQueryService;
-    private final AvatarUrlSigner avatarUrlSigner;
+    private final ImageUrlSigner imageUrlSigner;
 
     @Transactional(readOnly = true)
     public PlayerMatchesView list(Long playerId, String requestedSeason) {
@@ -99,6 +99,6 @@ public class TeamPlayerMatchesApplicationService {
     }
 
     private PlayerIdentityView toIdentity(PlayerPublicSnapshot player) {
-        return PlayerViewFields.identity(PlayerViewFields.profile(player, avatarUrlSigner));
+        return PlayerViewFields.identity(PlayerViewFields.profile(player, imageUrlSigner));
     }
 }

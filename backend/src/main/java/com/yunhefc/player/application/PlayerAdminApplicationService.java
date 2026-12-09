@@ -13,7 +13,7 @@ import com.yunhefc.contracts.player.PlayerType;
 import com.yunhefc.contracts.player.Position;
 import com.yunhefc.contracts.security.UserAccountReadPort;
 import com.yunhefc.contracts.security.UserAccountSnapshot;
-import com.yunhefc.infra.storage.AvatarUrlSigner;
+import com.yunhefc.infra.storage.ImageUrlSigner;
 import com.yunhefc.infra.storage.ImageStore;
 import com.yunhefc.player.domain.AvatarObjectKey;
 import com.yunhefc.player.domain.Player;
@@ -48,7 +48,7 @@ public class PlayerAdminApplicationService {
     private final PlayerMapper playerMapper;
     private final UserAccountReadPort userAccountReadPort;
     private final AuditRecorder auditRecorder;
-    private final AvatarUrlSigner avatarUrlSigner;
+    private final ImageUrlSigner imageUrlSigner;
 
     @Transactional(readOnly = true)
     public PageResponse<PlayerAdminView> list(PlayerAdminQuery query) {
@@ -217,7 +217,7 @@ public class PlayerAdminApplicationService {
                 Position.labelOrNull(third),
                 player.getRegion(),
                 player.getRemark(),
-                avatarUrlSigner.sign(player.getAvatarUrl()),
+                imageUrlSigner.signAvatar(player.getAvatarUrl()),
                 player.getSkill(),
                 player.getType().code(),
                 player.getType().label(),

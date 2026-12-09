@@ -19,7 +19,7 @@ class AliyunOssGatewayTest {
     private static final String PROCESS = ContentRules.THUMBNAIL_PROCESS;
     private static final LocalDateTime AVATAR_EXPIRES_AT = LocalDateTime.of(2027, 2, 1, 0, 0);
     private static final SignedUrlOptions AVATAR_OPTIONS = new SignedUrlOptions(
-            AvatarUrlSigner.READ_PROCESS, AVATAR_EXPIRES_AT, AvatarUrlSigner.CACHE_CONTROL);
+            ImageUrlSigner.AVATAR_PROCESS, AVATAR_EXPIRES_AT, ImageUrlSigner.CACHE_CONTROL);
 
     private AliyunOssGateway gateway;
 
@@ -67,8 +67,8 @@ class AliyunOssGatewayTest {
         String url = gateway.signedUrlWithOptions(OBJECT_KEY, AVATAR_OPTIONS);
         String decoded = URLDecoder.decode(url, StandardCharsets.UTF_8);
 
-        assertThat(decoded).contains(AvatarUrlSigner.READ_PROCESS);
-        assertThat(decoded).contains("response-cache-control=" + AvatarUrlSigner.CACHE_CONTROL);
+        assertThat(decoded).contains(ImageUrlSigner.AVATAR_PROCESS);
+        assertThat(decoded).contains("response-cache-control=" + ImageUrlSigner.CACHE_CONTROL);
         assertThat(decoded).contains(
                 "Expires=" + AVATAR_EXPIRES_AT.atZone(ShanghaiTime.ZONE).toEpochSecond());
     }

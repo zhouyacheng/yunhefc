@@ -31,7 +31,7 @@ import com.yunhefc.content.infrastructure.ContentAlbumPhotoMapper;
 import com.yunhefc.infra.storage.ImagePolicy;
 import com.yunhefc.infra.storage.ImageStore;
 import com.yunhefc.infra.storage.ObjectRemoval;
-import com.yunhefc.infra.storage.OssGateway;
+import com.yunhefc.infra.storage.ImageUrlSigner;
 import com.yunhefc.infra.storage.StoredImage;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
@@ -66,7 +66,7 @@ public class ContentAlbumApplicationService {
     private final MatchSummaryReadPort matchSummaryReadPort;
     private final ActivityReadPort activityReadPort;
     private final PlayerReadPort playerReadPort;
-    private final OssGateway ossGateway;
+    private final ImageUrlSigner imageUrlSigner;
     private final ImageStore imageStore;
     private final ObjectRemoval objectRemoval;
     private final TransactionTemplate transactionTemplate;
@@ -250,8 +250,8 @@ public class ContentAlbumApplicationService {
         return photos.stream()
                 .map(photo -> new AlbumPhotoView(
                         photo.getId(),
-                        ossGateway.signedUrl(photo.getObjectKey(), ContentRules.THUMBNAIL_PROCESS),
-                        ossGateway.signedUrl(photo.getObjectKey()),
+                        imageUrlSigner.signLongLived(photo.getObjectKey(), ContentRules.THUMBNAIL_PROCESS),
+                        imageUrlSigner.signLongLived(photo.getObjectKey()),
                         photo.getUploadedBy(),
                         names.get(photo.getUploadedBy()),
                         photo.getCreatedAt()))

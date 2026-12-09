@@ -22,7 +22,7 @@ import com.yunhefc.common.error.ErrorCode;
 import com.yunhefc.contracts.notification.NotificationReadPort;
 import com.yunhefc.contracts.player.PlayerReadPort;
 import com.yunhefc.contracts.team.TeamReadPort;
-import com.yunhefc.infra.storage.AvatarUrlSigner;
+import com.yunhefc.infra.storage.ImageUrlSigner;
 import com.yunhefc.player.application.PlayerProfileApplicationService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -66,7 +66,7 @@ class AuthServiceTest {
     @Mock
     private UserViewAssembler userViewAssembler;
     @Mock
-    private AvatarUrlSigner avatarUrlSigner;
+    private ImageUrlSigner imageUrlSigner;
 
     @InjectMocks
     private AuthService authService;

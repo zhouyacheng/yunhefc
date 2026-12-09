@@ -17,10 +17,12 @@ import org.testcontainers.utility.DockerImageName;
 
 /**
  * 必须使用全新空库：断言迁移历史与种子数据精确计数，不要并入共享容器基类。
+ * 自带容器必须使用独立 Quartz 实例名，否则会与应用默认 instanceName 共享 JVM 级
+ * DBConnectionManager 连接源（机制见 IntegrationTestSupport 同名说明）；容器销毁后不再启动调度器。
  */
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-        properties = {"management.health.redis.enabled=false", "yunhefc.outbox.enabled=false", "yunhefc.sms.mock-enabled=true", "yunhefc.wechat.enabled=true", "yunhefc.wechat.mode=mock", "yunhefc.wechat.require-wechat-ua=false"})
+        properties = {"management.health.redis.enabled=false", "yunhefc.outbox.enabled=false", "yunhefc.sms.mock-enabled=true", "yunhefc.wechat.enabled=true", "yunhefc.wechat.mode=mock", "yunhefc.wechat.require-wechat-ua=false", "spring.quartz.auto-startup=false", "spring.quartz.properties.org.quartz.scheduler.instanceName=yunhefc-flyway"})
 @Testcontainers
 class FlywayMigrationIT {
 

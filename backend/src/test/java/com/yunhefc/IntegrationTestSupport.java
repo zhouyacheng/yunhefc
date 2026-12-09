@@ -36,10 +36,11 @@ import org.testcontainers.utility.DockerImageName;
 
 import javax.sql.DataSource;
 import java.nio.charset.StandardCharsets;
+import java.util.UUID;
 
 // Quartz 的 DBConnectionManager 是 JVM 级单例，按 "springNonTxDataSource.<instanceName>" 共享连接提供者；
-// 与 FlywayMigrationIT 等自带容器的上下文区分实例名，避免共享容器停掉后覆盖本上下文的连接源。
-@SpringBootTest(properties = {"management.health.redis.enabled=false", "yunhefc.outbox.enabled=false", "yunhefc.sms.mock-enabled=true", "yunhefc.wechat.mini.enabled=true", "yunhefc.wechat.mini.mode=mock", "spring.quartz.auto-startup=false", "spring.quartz.properties.org.quartz.scheduler.instanceName=yunhefc-it"})
+// 实例名在 DynamicPropertySource 中按上下文唯一生成，避免上下文被缓存回收后复用已关闭的连接池。
+@SpringBootTest(properties = {"management.health.redis.enabled=false", "yunhefc.outbox.enabled=false", "yunhefc.sms.mock-enabled=true", "yunhefc.wechat.mini.enabled=true", "yunhefc.wechat.mini.mode=mock", "spring.quartz.auto-startup=false"})
 @AutoConfigureMockMvc
 abstract class IntegrationTestSupport {
 
@@ -85,6 +86,9 @@ abstract class IntegrationTestSupport {
 
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry registry) {
+        String schedulerInstanceName = "yunhefc-it-" + UUID.randomUUID();
+        registry.add("spring.quartz.properties.org.quartz.scheduler.instanceName",
+                () -> schedulerInstanceName);
         registry.add("spring.datasource.url", MYSQL::getJdbcUrl);
         registry.add("spring.datasource.username", MYSQL::getUsername);
         registry.add("spring.datasource.password", MYSQL::getPassword);

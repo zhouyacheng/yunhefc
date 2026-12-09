@@ -14,7 +14,7 @@ describe('ADMIN_NAV_GROUPS', () => {
       },
       { label: '战术', sections: ['lineup', 'grouping', 'fixedgroups'] },
       { label: '球队', sections: ['players', 'roles', 'ledger'] },
-      { label: '系统', sections: ['invites', 'settings', 'audit'] },
+      { label: '系统', sections: ['invites', 'settings', 'jobs', 'audit'] },
     ]);
   });
 

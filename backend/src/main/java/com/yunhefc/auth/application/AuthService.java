@@ -333,6 +333,7 @@ public class AuthService implements UserAccessPort {
         addSection(sections, permissions, "players", "player:view:any");
         addSection(sections, permissions, "roles", "role:view:any");
         addSection(sections, permissions, "settings", "settings:view:any");
+        addSection(sections, permissions, "jobs", "job:manage:any");
         addSection(sections, permissions, "audit", "audit:view:any");
         addSection(sections, permissions, "invites", "invite:manage:any");
         addSection(sections, permissions, "activities", "activity:manage:any");

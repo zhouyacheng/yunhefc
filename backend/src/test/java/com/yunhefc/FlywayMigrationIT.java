@@ -46,7 +46,7 @@ class FlywayMigrationIT {
 
     @Test
     void migratesEmptyDatabaseAndSeedsReferenceData() {
-        assertThat(count("SELECT COUNT(*) FROM flyway_schema_history WHERE success = 1")).isEqualTo(32);
+        assertThat(count("SELECT COUNT(*) FROM flyway_schema_history WHERE success = 1")).isEqualTo(33);
         assertThat(count("""
                 SELECT COUNT(*) FROM team
                 WHERE id = 1 AND ABS(TIMESTAMPDIFF(MINUTE, created_at, NOW())) <= 5
@@ -138,8 +138,8 @@ class FlywayMigrationIT {
 
         assertThat(count("SELECT COUNT(*) FROM team")).isEqualTo(1);
         assertThat(count("SELECT COUNT(*) FROM app_role")).isEqualTo(3);
-        assertThat(count("SELECT COUNT(*) FROM permission")).isEqualTo(43);
-        assertThat(count("SELECT COUNT(*) FROM role_permission")).isEqualTo(67);
+        assertThat(count("SELECT COUNT(*) FROM permission")).isEqualTo(44);
+        assertThat(count("SELECT COUNT(*) FROM role_permission")).isEqualTo(68);
         assertThat(count("""
                 SELECT COUNT(*) FROM role_permission rp
                 JOIN permission p ON p.id = rp.permission_id

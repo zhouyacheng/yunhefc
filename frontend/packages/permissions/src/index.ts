@@ -24,6 +24,7 @@ export const GROUPING_GENERATE_ANY = 'grouping:generate:any' as const;
 export const GROUPING_VIEW_ANY = 'grouping:view:any' as const;
 export const INVITE_CREATE_MATCH = 'invite:create:match' as const;
 export const INVITE_MANAGE_ANY = 'invite:manage:any' as const;
+export const JOB_MANAGE_ANY = 'job:manage:any' as const;
 export const LEDGER_MANAGE_ANY = 'ledger:manage:any' as const;
 export const LEDGER_VIEW_ANY = 'ledger:view:any' as const;
 export const LINEUP_EDIT_ANY = 'lineup:edit:any' as const;
@@ -69,6 +70,7 @@ export const PERMISSIONS = {
   GROUPING_VIEW_ANY,
   INVITE_CREATE_MATCH,
   INVITE_MANAGE_ANY,
+  JOB_MANAGE_ANY,
   LEDGER_MANAGE_ANY,
   LEDGER_VIEW_ANY,
   LINEUP_EDIT_ANY,
@@ -119,6 +121,7 @@ export const ADMIN_SECTIONS = [
   'players',
   'roles',
   'settings',
+  'jobs',
   'audit',
   'invites',
   'activities',
@@ -144,6 +147,7 @@ export const ADMIN_SECTION_PERMISSIONS: Record<AdminSection, readonly Permission
   players: [PLAYER_VIEW_ANY],
   roles: [ROLE_VIEW_ANY],
   settings: [SETTINGS_VIEW_ANY],
+  jobs: [JOB_MANAGE_ANY],
   audit: [AUDIT_VIEW_ANY],
   invites: [INVITE_MANAGE_ANY],
   activities: [ACTIVITY_MANAGE_ANY],

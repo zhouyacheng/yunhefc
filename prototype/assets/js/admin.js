@@ -103,6 +103,7 @@
       ['roles', '🔐', '角色权限'],
       ['invites', '✉️', '邀请管理'],
       ['settings', '⚙️', '系统设置'],
+      ['jobs', '⏱️', '定时任务'],
       ['audit', '🧾', '操作日志']
     ];
     // 02 §2.4：侧栏按运营 / 战术 / 球队 / 系统分组。
@@ -110,7 +111,7 @@
       ['运营', ['matches', 'registrations', 'events', 'votes', 'sponsors']],
       ['战术', ['lineup', 'grouping', 'fixedgroups']],
       ['球队', ['players', 'roles']],
-      ['系统', ['invites', 'settings', 'audit']]
+      ['系统', ['invites', 'settings', 'jobs', 'audit']]
     ];
     const visibleNav = navItems.filter(([key]) => {
       const permission = Y.ADMIN_SECTION_PERMISSIONS[key];
@@ -182,6 +183,7 @@
         if (section === 'roles') renderRoles(host);
         if (section === 'invites') renderInvites(host);
         if (section === 'settings') renderSettings(host);
+        if (section === 'jobs') renderJobs(host);
         if (section === 'audit') renderAudit(host);
       } catch (error) {
         console.error(error);
@@ -2065,6 +2067,88 @@
         Y.addAudit(Y.currentUser().name, '修改系统设置',
           `报名 ${next.maxPlayers}/${next.maxGuests}/候补 ${next.maxWaitlist}；自动建赛${autoCreateMatch ? '开启' : '关闭'}`);
         Y.toast('设置已保存');
+      });
+    }
+
+    /* ---------------- Jobs ---------------- */
+    let demoJobs = [
+      { jobName: 'matchAutoStatusJob', title: '比赛状态自动流转', description: '每分钟推进比赛报名、开赛、结束等状态。', jobClass: 'MatchAutoStatusJob', cron: '0 * * * * ?', enabled: true, last: '2026-12-09 10:20', next: '2026-12-09 10:21' },
+      { jobName: 'attendanceAbsenceJob', title: '缺勤判定', description: '每 10 分钟判定结束 6 小时后仍未签到的报名球员。', jobClass: 'AttendanceAbsenceJob', cron: '0 0/10 * * * ?', enabled: true, last: '2026-12-09 10:20', next: '2026-12-09 10:30' },
+      { jobName: 'inviteExpiryJob', title: '邀请过期', description: '每日将到期邀请置为已过期。', jobClass: 'InviteExpiryJob', cron: '0 0 3 * * ?', enabled: true, last: '2026-12-09 03:00', next: '2026-12-10 03:00' },
+      { jobName: 'outboxRelayJob', title: 'Outbox 事件分发', description: '按固定间隔投递审计与通知事件；只支持启用/停用。', jobClass: 'OutboxRelayJob', cron: '固定间隔 60 秒', cronEditable: false, enabled: true, last: '2026-12-09 10:20', next: '2026-12-09 10:21' },
+      { jobName: 'statsRollupJob', title: '统计汇总刷新', description: '每分钟重算球员统计与排行榜缓存。', jobClass: 'StatsRollupJob', cron: '0 * * * * ?', enabled: true, last: '2026-12-09 10:20', next: '2026-12-09 10:21' },
+      { jobName: 'dataRetentionJob', title: '数据保留清理', description: '每日清理过期通知、邀请、Outbox 等数据。', jobClass: 'DataRetentionJob', cron: '0 30 3 * * ?', enabled: true, last: '2026-12-09 03:30', next: '2026-12-10 03:30' },
+      { jobName: 'auditExportJob', title: '审计年度导出', description: '每年将上一自然年审计日志导出到 OSS。', jobClass: 'AuditExportJob', cron: '0 0 0 1 1 ?', enabled: true, last: '—', next: '2027-01-01 00:00' },
+      { jobName: 'fixedGroupDraftJob', title: '固定小组草稿生成', description: '每季度前一个月 15 日生成下一自然季度草稿。', jobClass: 'FixedGroupDraftJob', cron: '0 0 0 15 3,6,9,12 ?', enabled: true, last: '—', next: '2027-03-15 00:00' },
+      { jobName: 'voteAutoCloseJob', title: '投票截止自动终态', description: '每分钟关闭已到截止时间的投票。', jobClass: 'VoteAutoCloseJob', cron: '0 * * * * ?', enabled: true, last: '2026-12-09 10:20', next: '2026-12-09 10:21' },
+      { jobName: 'matchAutoCreateJob', title: '自动创建周赛', description: '每周一 09:00 创建本周六的队内赛。', jobClass: 'MatchAutoCreateJob', cron: '0 0 9 ? * MON', enabled: true, last: '2026-12-07 09:00', next: '2026-12-14 09:00' }
+    ];
+
+    function renderJobs(host) {
+      const canManage = Y.hasPermission('job:manage:any');
+      const rows = demoJobs.map((job) => `<tr>
+        <td><strong>${Y.escapeHtml(job.title)}</strong><div class="muted small">${Y.escapeHtml(job.description)}</div><div class="muted small mono">${Y.escapeHtml(job.jobName)} · ${Y.escapeHtml(job.jobClass)}</div></td>
+        <td>${job.enabled ? '<span class="badge badge-open">正常</span>' : '<span class="badge">已停用</span>'}</td>
+        <td>${job.cronEditable === false ? `<span class="muted">${Y.escapeHtml(job.cron)}</span>` : `<code>${Y.escapeHtml(job.cron)}</code>`}<div class="muted small">Asia/Shanghai</div></td>
+        <td class="muted small">${Y.escapeHtml(job.last)}</td>
+        <td class="muted small">${Y.escapeHtml(job.next)}</td>
+        <td>
+          ${canManage ? `${job.cronEditable === false ? '' : `<button class="btn btn-ghost btn-sm" data-job-edit="${Y.escapeHtml(job.jobName)}">编辑</button>`}
+          <button class="btn btn-ghost btn-sm" data-job-toggle="${Y.escapeHtml(job.jobName)}">${job.enabled ? '停用' : '启用'}</button>` : '<span class="muted small">只读</span>'}
+        </td>
+      </tr>`).join('');
+      host.innerHTML = `<div class="admin-section-head">
+        <div><h1>定时任务</h1><p class="muted">内置 Quartz 任务固定，可编辑执行计划或停用/启用；停用不会删除任务定义。</p></div>
+        ${canManage ? '<button class="btn btn-primary btn-sm" data-action="new-job">新建任务</button>' : ''}
+      </div>
+      <div class="table-wrap"><table class="data-table">
+        <thead><tr><th>任务</th><th>状态</th><th>cron</th><th>上次执行</th><th>下次执行</th><th>操作</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table></div>
+      <p class="muted small" style="margin-top:10px">「新建」= 从当前停用的内置任务中选择并设置 cron 后启用；「删除」= 停用。任务类型固定，不支持新增任务类型或物理删除。</p>`;
+
+      $$('[data-job-edit]', host).forEach((button) => button.addEventListener('click', () => {
+        if (!canManage) return;
+        const job = demoJobs.find((item) => item.jobName === button.dataset.jobEdit);
+        if (!job) return;
+        const cron = window.prompt('cron 表达式（6 段式，Asia/Shanghai）', job.cron);
+        if (!cron || !cron.trim()) return;
+        job.cron = cron.trim();
+        Y.addAudit(Y.currentUser().name, '编辑定时任务', `${job.title} → ${job.cron}`);
+        Y.toast('执行计划已更新');
+        renderJobs(host);
+      }));
+
+      $$('[data-job-toggle]', host).forEach((button) => button.addEventListener('click', () => {
+        if (!canManage) return;
+        const job = demoJobs.find((item) => item.jobName === button.dataset.jobToggle);
+        if (!job) return;
+        if (job.enabled && !window.confirm(`停用后「${job.title}」将不再触发，可随时启用；不会删除任务定义。`)) return;
+        job.enabled = !job.enabled;
+        job.last = job.enabled ? job.last : '—';
+        job.next = job.enabled ? job.next : '—';
+        Y.addAudit(Y.currentUser().name, job.enabled ? '启用定时任务' : '停用定时任务', job.title);
+        Y.toast(job.enabled ? '任务已启用' : '任务已停用');
+        renderJobs(host);
+      }));
+
+      const newJob = $('[data-action="new-job"]', host);
+      if (newJob) newJob.addEventListener('click', () => {
+        if (!canManage) return;
+        const candidates = demoJobs.filter((item) => !item.enabled && item.cronEditable !== false);
+        if (!candidates.length) { Y.toast('没有可启用的 cron 任务'); return; }
+        const options = candidates.map((item, index) => `${index + 1}. ${item.title}`).join('\n');
+        const choice = window.prompt(`选择要启用的任务：\n${options}`, '1');
+        if (!choice) return;
+        const job = candidates[Number(choice) - 1];
+        if (!job) { Y.toast('选择无效'); return; }
+        const cron = window.prompt(`为「${job.title}」设置 cron 表达式`, job.cron);
+        if (!cron || !cron.trim()) return;
+        job.cron = cron.trim();
+        job.enabled = true;
+        Y.addAudit(Y.currentUser().name, '新建定时任务', `${job.title} → ${job.cron}`);
+        Y.toast('任务已启用');
+        renderJobs(host);
       });
     }
 

@@ -36,6 +36,9 @@ function sectionComponent(section: AdminSection) {
   if (section === 'settings') {
     return () => import('../pages/SettingsPage.vue');
   }
+  if (section === 'jobs') {
+    return () => import('../pages/ScheduledJobsPage.vue');
+  }
   if (section === 'audit') {
     return () => import('../pages/AuditLogPage.vue');
   }

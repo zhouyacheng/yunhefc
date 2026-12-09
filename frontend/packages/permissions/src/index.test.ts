@@ -11,9 +11,9 @@ import {
 } from './index';
 
 describe('permission catalogue', () => {
-  it('exposes the 43 permission codes from 05 §5.1', () => {
-    expect(ALL_PERMISSIONS).toHaveLength(43);
-    expect(new Set(ALL_PERMISSIONS).size).toBe(43);
+  it('exposes the 44 permission codes from 05 §5.1', () => {
+    expect(ALL_PERMISSIONS).toHaveLength(44);
+    expect(new Set(ALL_PERMISSIONS).size).toBe(44);
     expect(ALL_PERMISSIONS).toContain('attendance:checkin:own');
     expect(ALL_PERMISSIONS).toContain('user:approve:any');
     expect(ALL_PERMISSIONS).toContain('content:manage:any');
@@ -23,6 +23,7 @@ describe('permission catalogue', () => {
     expect(ALL_PERMISSIONS).toContain('sponsor:manage:any');
     expect(ALL_PERMISSIONS).toContain('fixedgroup:view:any');
     expect(ALL_PERMISSIONS).toContain('fixedgroup:manage:any');
+    expect(ALL_PERMISSIONS).toContain('job:manage:any');
   });
 
   it('uses resource:action:scope for every code', () => {
@@ -62,7 +63,7 @@ describe('hasPermission', () => {
 
 describe('admin sections', () => {
   it('defines every backend section and maps it to 05 §5.1', () => {
-    expect(ADMIN_SECTIONS).toHaveLength(15);
+    expect(ADMIN_SECTIONS).toHaveLength(16);
     expect(ADMIN_SECTIONS).not.toContain('dashboard');
     expect(Object.keys(ADMIN_SECTION_PERMISSIONS)).toEqual([...ADMIN_SECTIONS]);
     expect(ADMIN_SECTION_PERMISSIONS.matches).toEqual(['match:view:any']);
@@ -73,6 +74,7 @@ describe('admin sections', () => {
     expect(ADMIN_SECTION_PERMISSIONS.players).toEqual(['player:view:any']);
     expect(ADMIN_SECTION_PERMISSIONS.roles).toEqual(['role:view:any']);
     expect(ADMIN_SECTION_PERMISSIONS.settings).toEqual(['settings:view:any']);
+    expect(ADMIN_SECTION_PERMISSIONS.jobs).toEqual(['job:manage:any']);
     expect(ADMIN_SECTION_PERMISSIONS.audit).toEqual(['audit:view:any']);
     expect(ADMIN_SECTION_PERMISSIONS.invites).toEqual(['invite:manage:any']);
     expect(ADMIN_SECTION_PERMISSIONS.activities).toEqual(['activity:manage:any']);

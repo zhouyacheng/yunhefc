@@ -17,6 +17,7 @@ export * from './match';
 export * from './notification';
 export * from './player';
 export * from './role';
+export * from './scheduled-job';
 export * from './settings';
 export * from './sponsor';
 export * from './vote';

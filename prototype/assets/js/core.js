@@ -377,6 +377,7 @@
     players: 'player:view:any',
     roles: 'role:view:any',
     settings: 'settings:view:any',
+    jobs: 'job:manage:any',
     audit: 'audit:view:any',
     invites: 'invite:manage:any',
     votes: 'vote:manage:any',

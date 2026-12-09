@@ -32,6 +32,7 @@ export default defineConfig({
         /admin-vote\.spec\.ts/,
         /admin-sponsor\.spec\.ts/,
         /admin-fixedgroup\.spec\.ts/,
+        /admin-jobs\.spec\.ts/,
       ],
       use: { ...devices['Desktop Chrome'], baseURL: 'http://localhost:5274' },
     },

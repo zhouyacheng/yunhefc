@@ -543,6 +543,7 @@
     { code: 'audit:view:any', label: '查看操作日志', group: '球员/权限' },
     { code: 'settings:view:any', label: '查看系统设置', group: '球员/权限' },
     { code: 'settings:manage:any', label: '管理系统设置', group: '球员/权限' },
+    { code: 'job:manage:any', label: '管理定时任务（cron/启停）', group: '定时任务' },
     { code: 'invite:create:match', label: '创建比赛邀请', group: '邀请' },
     { code: 'invite:manage:any', label: '管理邀请', group: '邀请' },
     { code: 'activity:signup:own', label: '报名/取消本人活动报名', group: '活动' },

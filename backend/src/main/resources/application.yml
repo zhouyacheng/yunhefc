@@ -18,6 +18,8 @@ spring:
   quartz:
     job-store-type: jdbc
     overwrite-existing-jobs: true
+    # 留出应用器重新应用 system_setting 覆盖（cron/启停）的窗口，避免启动瞬间误触发。
+    startup-delay: 5s
     jdbc:
       initialize-schema: never
     properties:

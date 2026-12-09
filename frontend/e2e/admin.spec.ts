@@ -1540,8 +1540,8 @@ test('B 端：B08 新建角色 → 勾选权限 → 保存 → 重载 → 重命
   await page.goto('/admin/roles');
   await expect(page).toHaveURL(/\/admin\/roles$/);
   await expect(page.getByRole('heading', { level: 2, name: '角色权限' })).toBeVisible();
-  // 13 组对应 02 §6.10 的 43 个权限码（含活动、账本、内容、投票、赞助、固定小组六组）。
-  await expect(page.locator('.permission-group')).toHaveCount(13);
+  // 14 组对应 02 §6.10 的 44 个权限码（含活动、账本、内容、投票、赞助、固定小组、定时任务七组）。
+  await expect(page.locator('.permission-group')).toHaveCount(14);
 
   const code = `E2E_${Date.now()}`;
   await page.getByRole('button', { name: '新建角色' }).click();

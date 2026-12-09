@@ -20,7 +20,7 @@ export interface AuditLog {
   operatedAt: string | null;
 }
 
-/** 54 个已使用的动作码中文标签；未知码按原值展示。 */
+/** 59 个已使用的动作码中文标签；未知码按原值展示。 */
 export const AUDIT_ACTION_TEXT: Readonly<Record<string, string>> = {
   ACCOUNT_REGISTER: '账号注册',
   PASSWORD_RESET: '重置密码',
@@ -80,9 +80,10 @@ export const AUDIT_ACTION_TEXT: Readonly<Record<string, string>> = {
   SPONSOR_MOVE: '调整赞助商顺序',
   SPONSOR_DELETE: '删除赞助商',
   SETTINGS_UPDATE: '修改系统设置',
+  SCHEDULED_JOB_UPDATE: '修改定时任务',
 };
 
-/** 17 个对象类型中文标签；未知码按原值展示。 */
+/** 18 个对象类型中文标签；未知码按原值展示。 */
 export const AUDIT_TARGET_TYPE_TEXT: Readonly<Record<string, string>> = {
   USER: '用户',
   ROLE: '角色',
@@ -101,6 +102,7 @@ export const AUDIT_TARGET_TYPE_TEXT: Readonly<Record<string, string>> = {
   LINEUP: '阵容',
   team_match: '队内赛',
   SETTINGS: '系统设置',
+  SCHEDULED_JOB: '定时任务',
 };
 
 export function auditActionText(code: string): string {

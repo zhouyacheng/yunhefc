@@ -17,7 +17,6 @@ import {
   voteStatusTone,
   voteSubmitLabel,
   voteTieHintVisible,
-  voteVisible,
 } from '../miniprogram/utils/vote';
 
 const user: AuthUser = {
@@ -77,10 +76,6 @@ describe('访问门禁（02 §2.3：仅登录的正式球员与管理员）', ()
 
   it('持有 vote:view:any 的正常账号可见可投', () => {
     expect(voteAccessState(user, ['vote:view:any'])).toBe('ok');
-    expect(voteVisible(user, ['vote:view:any'])).toBe(true);
-    expect(voteVisible(null, ['vote:view:any'])).toBe(false);
-    expect(voteVisible({ ...user, status: 0 }, ['vote:view:any'])).toBe(false);
-    expect(voteVisible(user, [])).toBe(false);
   });
 });
 

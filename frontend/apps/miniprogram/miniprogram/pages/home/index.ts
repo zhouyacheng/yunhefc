@@ -14,7 +14,6 @@ import {
 } from '../../utils/permissions';
 import { signup } from '../../utils/registration-writes';
 import { getPermissions, getPlayer, getUser, sessionReady } from '../../utils/session';
-import { voteVisible } from '../../utils/vote';
 
 let heroDetail: MatchDetail | null = null;
 let hasLoaded = false;
@@ -80,7 +79,8 @@ Page({
     // 等启动静默登录结束再加载，保证 myRegistration 与 CTA 使用当前身份。
     await sessionReady();
     const permissions = getPermissions();
-    // P-192/P-184/P-187：活动下方依次为账本（条件）→ 动态（条件）→ 赞助（公开常驻）→ 投票（条件）→ 排行榜 → 固定小组（条件）。
+    // P-192/P-184/P-187：活动下方依次为账本（条件）→ 动态（条件）→ 赞助（公开常驻）→ 排行榜 → 固定小组（条件）。
+    // P-206：首页不再提供投票入口，MP17 仅经 VOTE 通知进入详情。
     // 账本与 Web C01 同口径，仅具备 ledger:view:any 且非待审核的账号可见；动态仅正式球员与管理员可见。
     const user = getUser();
     const quickEntries: QuickEntryView[] = [
@@ -93,9 +93,6 @@ Page({
       quickEntries.push({ icon: '📸', title: '动态', url: '/pages/posts/index' });
     }
     quickEntries.push({ icon: '🤝', title: '赞助', url: '/pages/sponsor/index' });
-    if (voteVisible(user, permissions)) {
-      quickEntries.push({ icon: '🗳️', title: '投票', url: '/pages/votes/index' });
-    }
     quickEntries.push({ icon: '🏅', title: '排行榜', url: '/pages/leaderboard/index' });
     if (fixedGroupVisible(user, permissions)) {
       quickEntries.push({ icon: '👥', title: '固定小组', url: '/pages/fixed-groups/index' });

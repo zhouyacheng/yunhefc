@@ -1,7 +1,7 @@
 // M18 投票：权限门禁、状态文案与列表/详情派生态（05 §3.19、02 MP17）。
 // 三态文案镜像 frontend/packages/shared/src/vote.ts；徽标按 C 端三态口径（同 Web presentation.voteBadgeText），
 // 不用 B14 的「已结束（自动）」标注；筛选口径见 utils/vote-query.ts。
-// 小程序不依赖 workspace 包，保持同值。服务端仍是权威校验，这里只服务展示与入口可见性。
+// 小程序不依赖 workspace 包，保持同值。服务端仍是权威校验，这里只服务展示与页面可见性。
 import type { AuthUser, VoteDetail, VoteOptionView, VoteStatus, VoteSummary } from '../types/api';
 import { formatDateTime } from './datetime';
 import { hasPermission, isPending, VOTE_VIEW_ANY } from './permissions';
@@ -20,14 +20,6 @@ export function voteAccessState(
     return 'pending';
   }
   return hasPermission(permissions, VOTE_VIEW_ANY) ? 'ok' : 'blocked';
-}
-
-/** MP06 首页入口可见性：仅登录的正式球员与管理员（P-175、P-181）。 */
-export function voteVisible(
-  user: AuthUser | null | undefined,
-  permissions: readonly string[] | null | undefined,
-): boolean {
-  return voteAccessState(user, permissions) === 'ok';
 }
 
 /** 与 shared/vote.ts 保持一致；服务端 label 是英文枚举名，不可直接展示。 */

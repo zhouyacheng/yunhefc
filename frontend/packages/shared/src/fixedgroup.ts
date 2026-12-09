@@ -1,5 +1,7 @@
 /** M20 季度固定小组共享类型与展示口径（05 §3.21 FGR-01~08、02 §5.18/§6.18、P-191）。 */
 
+import { positionText } from './match';
+
 /** 0-草稿；1-已公示（02 §6.18）。 */
 export const FIXED_GROUP_STATUS_TEXT: Readonly<Record<number, string>> = {
   0: '草稿',
@@ -217,9 +219,9 @@ export function fixedGroupFillReasonText(reason: string): string {
   return FIXED_GROUP_FILL_REASON_TEXT[reason] ?? reason;
 }
 
-/** 自动补位行，如「A：张三（前锋 · 位置补位）」。 */
+/** 自动补位行，如「A：张三（前锋 · 位置补位）」。位置按 code 显示中文（P-201 口径，不采信后端 positionLabel 枚举名）。 */
 export function fixedGroupFillText(fill: FixedGroupFill): string {
-  const position = fill.positionLabel || '—';
+  const position = positionText(fill.position);
   return `${fill.groupNo}：${fill.name}（${position} · ${fixedGroupFillReasonText(fill.reason)}）`;
 }
 

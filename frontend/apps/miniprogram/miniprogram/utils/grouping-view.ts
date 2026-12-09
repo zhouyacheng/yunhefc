@@ -66,7 +66,7 @@ function sideRef(side: string, refs: FixedGroupRef[]): string {
 }
 
 function fillText(fill: FixedGroupFill): string {
-  const position = fill.positionLabel || '—';
+  const position = positionText(fill.position);
   const reason = FILL_REASON_TEXT[fill.reason] ?? fill.reason;
   return `${fill.groupNo}：${fill.name}（${position} · ${reason}）`;
 }

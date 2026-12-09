@@ -125,7 +125,7 @@ describe('grouping display helpers', () => {
     expect(fixedGroupFillReasonText('LEAST_FILLED')).toBe('较少补入');
     expect(fixedGroupFillReasonText('OTHER')).toBe('OTHER');
     expect(fixedGroupFillText(fill)).toBe('B：张三（前锋 · 位置补位）');
-    expect(fixedGroupFillText({ ...fill, positionLabel: null })).toBe('B：张三（— · 位置补位）');
+    expect(fixedGroupFillText({ ...fill, position: null })).toBe('B：张三（— · 位置补位）');
   });
 
   it('computes outfield coverage and gap text', () => {

@@ -63,6 +63,11 @@ export const router = createRouter({
           component: () => import('../pages/FixedGroupsPage.vue'),
         },
         {
+          path: 'dashboard',
+          name: 'dashboard',
+          component: () => import('../pages/DashboardPage.vue'),
+        },
+        {
           path: 'activities',
           name: 'activities',
           component: () => import('../pages/ActivitiesPage.vue'),

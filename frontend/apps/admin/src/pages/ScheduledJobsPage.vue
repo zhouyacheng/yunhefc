@@ -162,7 +162,7 @@ onMounted(load);
     <div class="page-head">
       <div>
         <h2>定时任务</h2>
-        <p class="muted">内置 Quartz 任务固定，可编辑执行计划或停用/启用；停用不会删除任务定义。</p>
+        <p class="muted">系统内置任务按设定时间自动执行。可调整执行时间，或暂停/恢复任务；暂停只暂时停止执行，可随时重新开启。</p>
       </div>
       <div class="page-actions">
         <el-button :loading="loading" @click="load">刷新</el-button>

@@ -9,6 +9,7 @@ export const CONTENT_CREATE_OWN = 'content:create:own' as const;
 export const CONTENT_DELETE_ANY = 'content:delete:any' as const;
 export const CONTENT_MANAGE_ANY = 'content:manage:any' as const;
 export const CONTENT_VIEW_ANY = 'content:view:any' as const;
+export const DASHBOARD_VIEW_ANY = 'dashboard:view:any' as const;
 export const EVENT_CREATE_OWN = 'event:create:own' as const;
 export const EVENT_DELETE_ANY = 'event:delete:any' as const;
 export const EVENT_EDIT_ANY = 'event:edit:any' as const;
@@ -41,6 +42,7 @@ const C_ONLY_PERMISSIONS: ReadonlySet<string> = new Set([
   REGISTRATION_CREATE_OWN,
   INVITE_CREATE_MATCH,
   CONTENT_CREATE_OWN,
+  DASHBOARD_VIEW_ANY,
 ]);
 
 /** 含任一后台权限时展示「管理后台」入口；外挂（GUEST 角色）不具备后台准入（P-196）。 */

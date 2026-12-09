@@ -23,6 +23,18 @@
     "pages/vote-detail/index",
     "pages/sponsor/index"
   ],
+  "subPackages": [
+    {
+      "root": "packageDashboard",
+      "pages": ["pages/dashboard/index"]
+    }
+  ],
+  "preloadRule": {
+    "pages/home/index": {
+      "network": "all",
+      "packages": ["packageDashboard"]
+    }
+  },
   "window": {
     "navigationBarTitleText": "云河FC",
     "navigationBarBackgroundColor": "#ffffff",

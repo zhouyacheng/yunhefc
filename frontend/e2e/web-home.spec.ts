@@ -90,7 +90,7 @@ test('C01 首页：登录球员看到最近一场与报名队列', async ({ page
   // 1002 已在 1006 场报名，CTA 直接进入详情。
   await expect(page.getByRole('button', { name: '查看详情' })).toBeVisible();
   await expect(page.locator('.hint').filter({ hasText: '已报名' })).toBeVisible();
-  // 入口顺序为活动、账本、动态、赞助、投票；P-200 排行榜与固定小组追加在投票下方。
+  // 入口顺序为活动、账本、动态、赞助、投票、球队看板；P-200 排行榜与固定小组追加在投票下方。
   expect(
     await page
       .locator('.home-entry')
@@ -101,6 +101,7 @@ test('C01 首页：登录球员看到最近一场与报名队列', async ({ page
     '/posts',
     '/sponsors',
     '/votes',
+    '/dashboard',
     '/leaderboards',
     '/fixed-groups',
   ]);

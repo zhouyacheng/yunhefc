@@ -1,0 +1,102 @@
+import { describe, expect, it } from 'vitest';
+
+import type { AuthUser, TeamDashboard } from '../miniprogram/types/api';
+import {
+  buildDashboardBoard,
+  buildDashboardOptions,
+  dashboardAccessState,
+  dashboardVisible,
+} from '../miniprogram/utils/dashboard';
+
+function user(status: number): AuthUser {
+  return {
+    id: 2,
+    name: '张伟',
+    phoneMasked: '139****0002',
+    status,
+    statusLabel: status === 0 ? 'PENDING' : 'ACTIVE',
+    roles: ['PLAYER'],
+    createdAt: '2026-01-01T00:00:00+08:00',
+    wechatBound: true,
+  };
+}
+
+const VIEW: TeamDashboard = {
+  window: { fromMonth: '2026-01', toMonth: '2026-12' },
+  positions: [
+    { position: 0, positionLabel: 'GOALKEEPER', count: 1 },
+    { position: 1, positionLabel: 'DEFENDER', count: 2 },
+    { position: 2, positionLabel: 'MIDFIELDER', count: 3 },
+    { position: 3, positionLabel: 'FORWARD', count: 4 },
+  ],
+  regions: [
+    { region: '上海', regionLabel: '上海', count: 8 },
+    { region: null, regionLabel: '未填写', count: 2 },
+  ],
+  monthlyGoalsAssists: Array.from({ length: 12 }, (_, index) => ({
+    month: `2026-${String(index + 1).padStart(2, '0')}`,
+    goals: index === 11 ? 2 : 0,
+    assists: index === 11 ? 1 : 0,
+  })),
+  matchRegistrations: [
+    {
+      matchId: 1,
+      title: '比赛',
+      startAt: '2026-12-01T16:00:00+08:00',
+      season: '2026',
+      seasonMatchNo: 6,
+      formalCount: 8,
+      guestCount: 2,
+    },
+  ],
+  ledgerMonthly: Array.from({ length: 12 }, (_, index) => ({
+    month: `2026-${String(index + 1).padStart(2, '0')}`,
+    income: index === 11 ? 1200 : 0,
+    expense: index === 11 ? 800.5 : 0,
+  })),
+};
+
+describe('dashboard access', () => {
+  it('requires login, active account and dashboard:view:any', () => {
+    expect(dashboardAccessState(null, ['dashboard:view:any'])).toBe('guest');
+    expect(dashboardAccessState(user(0), ['dashboard:view:any'])).toBe('pending');
+    expect(dashboardAccessState(user(1), ['vote:view:any'])).toBe('blocked');
+    expect(dashboardAccessState(user(1), ['dashboard:view:any'])).toBe('ok');
+    expect(dashboardVisible(user(1), ['dashboard:view:any'])).toBe(true);
+  });
+});
+
+describe('dashboard view', () => {
+  it('summarizes counts and money', () => {
+    const board = buildDashboardBoard(VIEW);
+    expect(board.playerCount).toBe(10);
+    expect(board.regionCount).toBe(2);
+    expect(board.matchCount).toBe(1);
+    expect(board.totalGoals).toBe(2);
+    expect(board.totalAssists).toBe(1);
+    expect(board.totalFormal).toBe(8);
+    expect(board.totalGuest).toBe(2);
+    expect(board.incomeText).toBe('¥1,200.00');
+    expect(board.expenseText).toBe('¥800.50');
+  });
+
+  it('builds five ECharts options with fixed series and zero fill', () => {
+    const options = buildDashboardOptions(VIEW);
+    const goals = options.goals.series as Array<{ name: string; data: number[] }>;
+    expect(goals.map((row) => row.name)).toEqual(['进球', '助攻']);
+    expect(goals[0]!.data).toHaveLength(12);
+    expect(goals[0]!.data[11]).toBe(2);
+
+    const registrations = options.registrations.series as Array<{
+      name: string;
+      stack?: string;
+      data: number[];
+    }>;
+    expect(registrations.map((row) => row.name)).toEqual(['正式', '外挂']);
+    expect(registrations[0]!.stack).toBe('total');
+    expect(registrations[1]!.data).toEqual([2]);
+
+    const regions = options.regions.yAxis as { data: string[] };
+    expect(regions.data).toEqual(['未填写', '上海']);
+  });
+});

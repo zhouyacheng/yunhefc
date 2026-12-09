@@ -229,4 +229,35 @@ describe('MP06 首页入口', () => {
       expect.objectContaining({ title: '固定小组' }),
     );
   });
+
+  it('球队看板入口仅持 dashboard:view:any 的正式球员可见（位于赞助下方）', async () => {
+    const user = {
+      id: 8,
+      name: '李四',
+      phoneMasked: '139****0001',
+      status: 1,
+      statusLabel: 'ACTIVE',
+      roles: ['PLAYER'],
+      createdAt: '2026-11-01T10:00:00+08:00',
+      wechatBound: true,
+    };
+    mocks.getUser.mockReturnValue(user);
+    mocks.getPermissions.mockReturnValue(['dashboard:view:any']);
+
+    const page = pageInstance();
+    await page.bootstrap();
+    expect(page.data.quickEntries).toEqual([
+      { icon: '🎉', title: '活动', url: '/pages/activity/index' },
+      { icon: '🤝', title: '赞助', url: '/pages/sponsor/index' },
+      { icon: '📊', title: '球队看板', url: '/packageDashboard/pages/dashboard/index' },
+      { icon: '🏅', title: '排行榜', url: '/pages/leaderboard/index' },
+    ]);
+
+    mocks.getPermissions.mockReturnValue(['vote:view:any']);
+    const blocked = pageInstance();
+    await blocked.bootstrap();
+    expect(blocked.data.quickEntries).not.toContainEqual(
+      expect.objectContaining({ title: '球队看板' }),
+    );
+  });
 });

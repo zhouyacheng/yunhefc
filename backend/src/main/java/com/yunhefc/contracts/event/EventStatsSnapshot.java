@@ -33,4 +33,11 @@ public record EventStatsSnapshot(
         return type != null && type == GOAL && assistPlayerId() != null
                 && assistPlayerId().equals(assistPlayerId);
     }
+
+    /**
+     * 存在助攻的进球（GOAL 且助攻人不为空），供球队看板按月汇总助攻数。
+     */
+    public boolean hasAssist() {
+        return type != null && type == GOAL && assistPlayerId() != null;
+    }
 }

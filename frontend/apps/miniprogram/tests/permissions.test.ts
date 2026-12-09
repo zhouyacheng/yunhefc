@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   ATTENDANCE_VIEW_ANY,
+  DASHBOARD_VIEW_ANY,
   GROUPING_VIEW_ANY,
   LINEUP_VIEW_ANY,
   MATCH_STATUS_ANY,
@@ -21,6 +22,7 @@ describe('hasPermission', () => {
 describe('hasBackendPermission', () => {
   it('ignores C-only permissions and requires at least one backend permission', () => {
     expect(hasBackendPermission([REGISTRATION_CREATE_OWN], ['PLAYER'])).toBe(false);
+    expect(hasBackendPermission([DASHBOARD_VIEW_ANY], ['PLAYER'])).toBe(false);
     expect(hasBackendPermission([ATTENDANCE_VIEW_ANY], ['PLAYER'])).toBe(true);
     expect(hasBackendPermission([], [])).toBe(false);
     expect(hasBackendPermission(null, null)).toBe(false);

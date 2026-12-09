@@ -11,9 +11,9 @@ import {
 } from './index';
 
 describe('permission catalogue', () => {
-  it('exposes the 44 permission codes from 05 §5.1', () => {
-    expect(ALL_PERMISSIONS).toHaveLength(44);
-    expect(new Set(ALL_PERMISSIONS).size).toBe(44);
+  it('exposes the 45 permission codes from 05 §5.1', () => {
+    expect(ALL_PERMISSIONS).toHaveLength(45);
+    expect(new Set(ALL_PERMISSIONS).size).toBe(45);
     expect(ALL_PERMISSIONS).toContain('attendance:checkin:own');
     expect(ALL_PERMISSIONS).toContain('user:approve:any');
     expect(ALL_PERMISSIONS).toContain('content:manage:any');
@@ -24,6 +24,7 @@ describe('permission catalogue', () => {
     expect(ALL_PERMISSIONS).toContain('fixedgroup:view:any');
     expect(ALL_PERMISSIONS).toContain('fixedgroup:manage:any');
     expect(ALL_PERMISSIONS).toContain('job:manage:any');
+    expect(ALL_PERMISSIONS).toContain('dashboard:view:any');
   });
 
   it('uses resource:action:scope for every code', () => {
@@ -93,6 +94,7 @@ describe('admin sections', () => {
     expect(hasBackendPermission(['registration:create:own'], ['PLAYER'])).toBe(false);
     expect(hasBackendPermission(['activity:signup:own'], ['PLAYER'])).toBe(false);
     expect(hasBackendPermission(['content:create:own'], ['PLAYER'])).toBe(false);
+    expect(hasBackendPermission(['dashboard:view:any'], ['PLAYER'])).toBe(false);
     expect(hasBackendPermission(['content:view:any'], ['PLAYER'])).toBe(true);
     expect(hasBackendPermission(['activity:view:any'], ['PLAYER'])).toBe(true);
     expect(hasBackendPermission(['match:view:any'], [])).toBe(true);

@@ -17,6 +17,7 @@ import MatchCard from '../components/MatchCard.vue';
 import { adminUrl, openAdmin } from '../features/admin-handoff/admin-handoff';
 import { isPending } from '../features/auth/user-status';
 import { contentVisible } from '../features/content/access';
+import { dashboardVisible } from '../features/dashboard/access';
 import { fixedGroupVisible } from '../features/fixedgroup/access';
 import { homeCta, type HomeCtaResult } from '../features/home/cta';
 import { queuePercent, scoreText, statusTone, winnerSide } from '../features/matches/presentation';
@@ -37,6 +38,8 @@ const adminEntryUrl = computed(() => adminUrl({ path: '/' }));
 const canViewContent = computed(() => contentVisible(session.user, session.permissions));
 /** 投票入口：与动态同口径，仅登录的正式球员与管理员可见（P-175 转正，06 §198）。 */
 const canViewVotes = computed(() => voteVisible(session.user, session.permissions));
+/** 球队看板入口：仅持 dashboard:view:any 的正式球员与管理员可见（P-210）。 */
+const canViewDashboard = computed(() => dashboardVisible(session.user, session.permissions));
 /** 固定小组入口：仅登录的正式球员与管理员可见；从 C04 球队页迁移到首页（投票下方）。 */
 const canViewFixedGroups = computed(() =>
   fixedGroupVisible(session.user, session.permissions),
@@ -47,13 +50,14 @@ const canViewLedger = computed(
     !isPending(session.user?.status ?? 1) && hasPermission(session.permissions, LEDGER_VIEW_ANY),
 );
 
-/** 最近比赛之后依次为活动、账本、动态、赞助、投票、排行榜、固定小组入口（赞助公开常驻）。 */
+/** 最近比赛之后依次为活动、账本、动态、赞助、投票、看板、排行榜、固定小组入口（赞助公开常驻）。 */
 const homeEntries = computed(() => [
   { to: '/activities', icon: '🎉', title: '活动' },
   ...(canViewLedger.value ? [{ to: '/ledger', icon: '💰', title: '账本' }] : []),
   ...(canViewContent.value ? [{ to: '/posts', icon: '📸', title: '动态' }] : []),
   { to: '/sponsors', icon: '🤝', title: '赞助' },
   ...(canViewVotes.value ? [{ to: '/votes', icon: '🗳️', title: '投票' }] : []),
+  ...(canViewDashboard.value ? [{ to: '/dashboard', icon: '📊', title: '球队看板' }] : []),
   { to: '/leaderboards', icon: '🏅', title: '排行榜' },
   ...(canViewFixedGroups.value ? [{ to: '/fixed-groups', icon: '👥', title: '固定小组' }] : []),
 ]);

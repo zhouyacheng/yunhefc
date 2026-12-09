@@ -840,3 +840,52 @@ export interface SponsorTierGroup {
 export interface SponsorPublicList {
   groups: SponsorTierGroup[];
 }
+
+/** M21 球队看板（05 §3.22 DBD-01）。 */
+export interface TeamDashboardWindow {
+  fromMonth: string;
+  toMonth: string;
+}
+
+export interface DashboardPositionCount {
+  position: number;
+  positionLabel: string;
+  count: number;
+}
+
+export interface DashboardRegionCount {
+  region: string | null;
+  regionLabel: string;
+  count: number;
+}
+
+export interface DashboardMonthlyGoalsAssists {
+  month: string;
+  goals: number;
+  assists: number;
+}
+
+export interface DashboardMatchRegistration {
+  matchId: number;
+  title: string;
+  startAt: string;
+  season: string;
+  seasonMatchNo: number | null;
+  formalCount: number;
+  guestCount: number;
+}
+
+export interface DashboardMonthlyLedger {
+  month: string;
+  income: number;
+  expense: number;
+}
+
+export interface TeamDashboard {
+  window: TeamDashboardWindow;
+  positions: DashboardPositionCount[];
+  regions: DashboardRegionCount[];
+  monthlyGoalsAssists: DashboardMonthlyGoalsAssists[];
+  matchRegistrations: DashboardMatchRegistration[];
+  ledgerMonthly: DashboardMonthlyLedger[];
+}

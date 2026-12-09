@@ -4,7 +4,7 @@ import java.util.Set;
 
 /**
  * 区分 C 端个人权限与 B 端后台权限。
- * 除自助资料、报名、签到、个人事件、比赛邀请与内容发布外，其余权限均需进入后台使用。
+ * 除自助资料、报名、签到、个人事件、比赛邀请、内容发布与 C 端只读看板外，其余权限均需进入后台使用。
  * 外挂（GUEST 角色）不满足后台准入，即使持有查看类后台权限码（P-196）。
  */
 public final class BackendPermissions {
@@ -20,7 +20,8 @@ public final class BackendPermissions {
             "player:edit:own",
             "registration:create:own",
             "invite:create:match",
-            "content:create:own");
+            "content:create:own",
+            DashboardPermissions.VIEW_ANY);
 
     private BackendPermissions() {
     }

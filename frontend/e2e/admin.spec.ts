@@ -1887,6 +1887,7 @@ test('B 端：B09 修改报名上限并保存，刷新仍生效', async ({ page 
   await expect(page).toHaveURL(/\/admin\/settings$/);
   await expect(page.getByRole('heading', { level: 2, name: '系统设置' })).toBeVisible();
   await loaded;
+  await expect(page.locator('.settings-form')).toContainText('每周一自动创建周六比赛');
 
   await fillSettingsNumber(page, '正式球员报名上限', 31);
   await fillSettingsNumber(page, '外挂球员报名上限', 6);

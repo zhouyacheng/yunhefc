@@ -520,6 +520,7 @@ describe('system settings', () => {
     maxPlayers: 30,
     maxGuests: 4,
     maxWaitlist: 2,
+    autoCreateMatch: true,
   };
 
   it('exposes the 3 registration keys', () => {
@@ -557,6 +558,10 @@ describe('system settings', () => {
 
   it('turns a validated form into the full SET-02 payload', () => {
     expect(toSettingsPayload(valid)).toEqual(valid);
+    expect(toSettingsPayload({ ...valid, autoCreateMatch: false })).toEqual({
+      ...valid,
+      autoCreateMatch: false,
+    });
   });
 });
 

@@ -2029,7 +2029,7 @@
     function renderSettings(host) {
       const settings = Y.state.settings;
       host.innerHTML = `<div class="admin-section-head">
-        <div><h1>系统设置</h1><p class="muted">报名默认参数；新建比赛时自动带入，可在比赛里覆盖。</p></div>
+        <div><h1>系统设置</h1><p class="muted">报名默认参数与自动建赛；新建比赛时自动带入，可在比赛里覆盖。</p></div>
       </div>
       <section class="admin-form-card" style="max-width:760px">
         <div class="admin-form-row">
@@ -2038,6 +2038,8 @@
           <label>候补上限<input class="input" type="number" min="0" data-setting="maxWaitlist" value="${settings.maxWaitlist}"></label>
         </div>
         <p class="muted small" style="margin-top:10px">候补上限按全场合计；修改只影响新建比赛，已创建比赛保持原参数。分组直接使用球员星级，不再配置权重。</p>
+        <label style="display:flex;align-items:center;gap:8px;margin-top:14px"><input type="checkbox" data-switch="autoCreateMatch" ${settings.autoCreateMatch !== false ? 'checked' : ''}> 每周一 09:00 自动创建本周六 16:00–18:00 的橙队VS兰队队内赛</label>
+        <p class="muted small" style="margin-top:6px">该开赛时间已有比赛或补跑时已过开赛时间则跳过。</p>
         ${Y.hasPermission('settings:manage:any') ? '<button class="btn btn-primary btn-sm" data-action="save-settings" style="margin-top:12px">保存设置</button>' : '<p class="muted small" style="margin-top:12px">只读：没有管理系统设置的权限。</p>'}
       </section>`;
       const saveSettings = $('[data-action="save-settings"]', host);
@@ -2057,10 +2059,11 @@
           Y.toast('报名参数不合法');
           return;
         }
-        Y.state.settings = { ...Y.state.settings, ...next };
+        const autoCreateMatch = !!$('[data-switch="autoCreateMatch"]', host).checked;
+        Y.state.settings = { ...Y.state.settings, ...next, autoCreateMatch };
         Y.save();
         Y.addAudit(Y.currentUser().name, '修改系统设置',
-          `报名 ${next.maxPlayers}/${next.maxGuests}/候补 ${next.maxWaitlist}`);
+          `报名 ${next.maxPlayers}/${next.maxGuests}/候补 ${next.maxWaitlist}；自动建赛${autoCreateMatch ? '开启' : '关闭'}`);
         Y.toast('设置已保存');
       });
     }

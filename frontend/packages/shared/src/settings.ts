@@ -1,16 +1,23 @@
-/** SET-01/SET-02 的 3 项系统配置（05 §3.12）。 */
+/** SET-01/SET-02 的系统配置（05 §3.12）。 */
 export interface SystemSettings {
   maxPlayers: number;
   maxGuests: number;
   maxWaitlist: number;
+  /** 每周一自动创建本周六的队内赛；缺失时后端按 true 返回。 */
+  autoCreateMatch: boolean;
 }
 
 export const SETTINGS_KEYS = ['maxPlayers', 'maxGuests', 'maxWaitlist'] as const;
 
 export type SettingsKey = (typeof SETTINGS_KEYS)[number];
 
-/** 表单值可能因清空输入而为 null；提交前必须全部为整数。 */
-export type SettingsForm = Record<SettingsKey, number | null>;
+/** 报名数值可能因清空输入而为 null，提交前必须为整数；autoCreateMatch 为布尔开关。 */
+export interface SettingsForm {
+  maxPlayers: number | null;
+  maxGuests: number | null;
+  maxWaitlist: number | null;
+  autoCreateMatch: boolean;
+}
 
 export type SettingsErrors = Partial<Record<SettingsKey, string>>;
 
@@ -36,7 +43,7 @@ export const SETTINGS_REGISTRATION_KEYS = [
   'maxWaitlist',
 ] as const satisfies readonly SettingsKey[];
 
-/** 校验通过后把 3 键表单转成 SET-02 的完整请求体。 */
+/** 校验通过后把表单转成 SET-02 的完整请求体。 */
 export function toSettingsPayload(form: SettingsForm): SystemSettings {
   const integer = (value: number | null): number => {
     if (value === null) {
@@ -48,6 +55,7 @@ export function toSettingsPayload(form: SettingsForm): SystemSettings {
     maxPlayers: integer(form.maxPlayers),
     maxGuests: integer(form.maxGuests),
     maxWaitlist: integer(form.maxWaitlist),
+    autoCreateMatch: form.autoCreateMatch,
   };
 }
 

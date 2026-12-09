@@ -1,7 +1,6 @@
 package com.yunhefc.settings.application;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.yunhefc.common.time.ShanghaiTime;
 import com.yunhefc.audit.application.AuditRecorder;
@@ -14,8 +13,6 @@ import com.yunhefc.settings.dto.SettingsDtos.SettingsPatch;
 import com.yunhefc.settings.dto.SettingsDtos.SettingsView;
 import com.yunhefc.settings.infrastructure.SystemSettingMapper;
 import lombok.RequiredArgsConstructor;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -29,18 +26,13 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class SettingsApplicationService {
 
-    private static final Logger log = LoggerFactory.getLogger(SettingsApplicationService.class);
-
-    private static final String MAX_PLAYERS_KEY = "registration.maxPlayers";
-    private static final String MAX_GUESTS_KEY = "registration.maxGuests";
-    private static final String MAX_WAITLIST_KEY = "registration.maxWaitlist";
+    private static final String MAX_PLAYERS_KEY = SettingsKeys.MAX_PLAYERS;
+    private static final String MAX_GUESTS_KEY = SettingsKeys.MAX_GUESTS;
+    private static final String MAX_WAITLIST_KEY = SettingsKeys.MAX_WAITLIST;
+    private static final String AUTO_CREATE_MATCH_KEY = SettingsKeys.AUTO_CREATE_MATCH;
 
     private static final List<String> KEYS = List.of(
-            MAX_PLAYERS_KEY, MAX_GUESTS_KEY, MAX_WAITLIST_KEY);
-
-    private static final int DEFAULT_MAX_PLAYERS = 30;
-    private static final int DEFAULT_MAX_GUESTS = 4;
-    private static final int DEFAULT_MAX_WAITLIST = 2;
+            MAX_PLAYERS_KEY, MAX_GUESTS_KEY, MAX_WAITLIST_KEY, AUTO_CREATE_MATCH_KEY);
 
     private final SystemSettingMapper systemSettingMapper;
     private final ObjectMapper objectMapper;
@@ -57,9 +49,13 @@ public class SettingsApplicationService {
         SettingsView before = load(actor.teamId());
         SettingsView after = merge(before, patch);
         validate(after);
-        systemSettingMapper.upsertBatch(actor.teamId(), toValues(after), actor.userId(),
-                ShanghaiTime.now());
-        // 审计与配置写入同一事务；before/after 均为合并后的完整 3 键。
+        LocalDateTime now = ShanghaiTime.now();
+        systemSettingMapper.upsertBatch(actor.teamId(), toValues(after), SettingsKeys.TYPE_NUMBER,
+                actor.userId(), now);
+        systemSettingMapper.upsertBatch(actor.teamId(),
+                Map.of(AUTO_CREATE_MATCH_KEY, Boolean.toString(after.autoCreateMatch())),
+                SettingsKeys.TYPE_BOOLEAN, actor.userId(), now);
+        // 审计与配置写入同一事务；before/after 均为合并后的完整配置。
         auditRecorder.recordCurrent("SETTINGS_UPDATE", "SETTINGS", actor.teamId(), before, after);
         return after;
     }
@@ -72,33 +68,22 @@ public class SettingsApplicationService {
                 .collect(Collectors.toMap(SystemSetting::getSettingKey, SystemSetting::getSettingValue,
                         (first, second) -> first));
         return new SettingsView(
-                integer(MAX_PLAYERS_KEY, values.get(MAX_PLAYERS_KEY), DEFAULT_MAX_PLAYERS),
-                integer(MAX_GUESTS_KEY, values.get(MAX_GUESTS_KEY), DEFAULT_MAX_GUESTS),
-                integer(MAX_WAITLIST_KEY, values.get(MAX_WAITLIST_KEY), DEFAULT_MAX_WAITLIST));
-    }
-
-    private int integer(String key, String raw, int fallback) {
-        if (raw == null) {
-            return fallback;
-        }
-        try {
-            JsonNode node = objectMapper.readTree(raw);
-            if (!node.isIntegralNumber()) {
-                log.debug("系统配置键不是整数，使用默认值, key={}", key);
-                return fallback;
-            }
-            return node.intValue();
-        } catch (Exception ex) {
-            log.debug("系统配置键无法解析，使用默认值, key={}", key, ex);
-            return fallback;
-        }
+                SettingValue.integer(objectMapper, values.get(MAX_PLAYERS_KEY),
+                        SettingDefaults.MAX_PLAYERS, "key=" + MAX_PLAYERS_KEY),
+                SettingValue.integer(objectMapper, values.get(MAX_GUESTS_KEY),
+                        SettingDefaults.MAX_GUESTS, "key=" + MAX_GUESTS_KEY),
+                SettingValue.integer(objectMapper, values.get(MAX_WAITLIST_KEY),
+                        SettingDefaults.MAX_WAITLIST, "key=" + MAX_WAITLIST_KEY),
+                SettingValue.bool(objectMapper, values.get(AUTO_CREATE_MATCH_KEY),
+                        SettingDefaults.AUTO_CREATE_MATCH, "key=" + AUTO_CREATE_MATCH_KEY));
     }
 
     private SettingsView merge(SettingsView before, SettingsPatch patch) {
         return new SettingsView(
                 patch.maxPlayers() == null ? before.maxPlayers() : patch.maxPlayers(),
                 patch.maxGuests() == null ? before.maxGuests() : patch.maxGuests(),
-                patch.maxWaitlist() == null ? before.maxWaitlist() : patch.maxWaitlist());
+                patch.maxWaitlist() == null ? before.maxWaitlist() : patch.maxWaitlist(),
+                patch.autoCreateMatch() == null ? before.autoCreateMatch() : patch.autoCreateMatch());
     }
 
     private void validate(SettingsView settings) {
@@ -114,8 +99,8 @@ public class SettingsApplicationService {
         }
     }
 
-    private Map<String, Integer> toValues(SettingsView settings) {
-        Map<String, Integer> values = new LinkedHashMap<>();
+    private Map<String, Object> toValues(SettingsView settings) {
+        Map<String, Object> values = new LinkedHashMap<>();
         values.put(MAX_PLAYERS_KEY, settings.maxPlayers());
         values.put(MAX_GUESTS_KEY, settings.maxGuests());
         values.put(MAX_WAITLIST_KEY, settings.maxWaitlist());

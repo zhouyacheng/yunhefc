@@ -10,7 +10,7 @@ import com.yunhefc.settings.dto.SettingsDtos.SettingsPatch;
 import java.io.IOException;
 
 /**
- * 3 项配置只接受 JSON 整数；小数、数字字符串与 null 之外的标量一律 40001。
+ * 3 项报名配置只接受 JSON 整数，自动建赛开关只接受 JSON 布尔；其余标量一律 40001。
  */
 public final class SettingsPatchDeserializer extends JsonDeserializer<SettingsPatch> {
 
@@ -23,7 +23,21 @@ public final class SettingsPatchDeserializer extends JsonDeserializer<SettingsPa
         return new SettingsPatch(
                 integer(node, parser, "maxPlayers"),
                 integer(node, parser, "maxGuests"),
-                integer(node, parser, "maxWaitlist"));
+                integer(node, parser, "maxWaitlist"),
+                bool(node, parser, "autoCreateMatch"));
+    }
+
+    private static Boolean bool(JsonNode node, JsonParser parser, String field)
+            throws MismatchedInputException {
+        JsonNode value = node.get(field);
+        if (value == null || value.isNull()) {
+            return null;
+        }
+        if (!value.isBoolean()) {
+            throw MismatchedInputException.from(parser, SettingsPatch.class,
+                    "settings." + field + " 必须为布尔值");
+        }
+        return value.booleanValue();
     }
 
     private static Integer integer(JsonNode node, JsonParser parser, String field) throws MismatchedInputException {

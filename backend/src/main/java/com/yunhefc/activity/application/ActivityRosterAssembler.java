@@ -9,7 +9,7 @@ import com.yunhefc.activity.infrastructure.ActivitySignupMapper;
 import com.yunhefc.common.api.PageResponse;
 import com.yunhefc.contracts.player.PlayerReadPort;
 import com.yunhefc.contracts.player.PlayerSnapshot;
-import com.yunhefc.infra.storage.AvatarUrlSigner;
+import com.yunhefc.infra.storage.ImageUrlSigner;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -27,7 +27,7 @@ public class ActivityRosterAssembler {
 
     private final ActivitySignupMapper activitySignupMapper;
     private final PlayerReadPort playerReadPort;
-    private final AvatarUrlSigner avatarUrlSigner;
+    private final ImageUrlSigner imageUrlSigner;
 
     public PageResponse<ActivitySignupView> page(Long teamId, Long activityId, long page, long pageSize) {
         ActivityQueryParsing.validatePaging(page, pageSize);
@@ -53,7 +53,7 @@ public class ActivityRosterAssembler {
                 signup.getPlayerId(),
                 player == null ? "未知球员" : player.name(),
                 player == null ? null : player.jersey(),
-                player == null ? null : avatarUrlSigner.sign(player.avatarUrl()),
+                player == null ? null : imageUrlSigner.signAvatar(player.avatarUrl()),
                 Boolean.TRUE.equals(signup.getWithFamily()),
                 signup.getFamilyNote(),
                 signup.getStatus().code(),

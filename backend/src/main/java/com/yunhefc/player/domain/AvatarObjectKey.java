@@ -7,7 +7,7 @@ import java.util.Map;
 import java.util.function.Predicate;
 
 /**
- * 头像写入口的对象键校验；读响应由 {@code infra.storage.AvatarUrlSigner} 现签 URL。
+ * 头像写入口的对象键校验；读响应由 {@code infra.storage.ImageUrlSigner} 现签 URL。
  */
 public final class AvatarObjectKey {
 

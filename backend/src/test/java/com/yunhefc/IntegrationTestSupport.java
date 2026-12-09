@@ -6,7 +6,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
-import com.yunhefc.infra.storage.AvatarUrlSigner;
+import com.yunhefc.infra.storage.ImageUrlSigner;
 import jakarta.servlet.Filter;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.BeforeEach;
@@ -91,7 +91,7 @@ abstract class IntegrationTestSupport {
 
     /** 头像读响应固定带缩略图 process，mock gateway 只把 process 编进 URL。 */
     protected static String avatarMockUrl(String objectKey) {
-        return "mock://oss/" + objectKey + "?x-oss-process=" + AvatarUrlSigner.READ_PROCESS;
+        return "mock://oss/" + objectKey + "?x-oss-process=" + ImageUrlSigner.AVATAR_PROCESS;
     }
 
     @Autowired

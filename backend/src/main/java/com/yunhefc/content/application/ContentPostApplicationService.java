@@ -26,7 +26,7 @@ import com.yunhefc.content.infrastructure.ContentAlbumMapper;
 import com.yunhefc.content.infrastructure.ContentPostLikeCountRow;
 import com.yunhefc.content.infrastructure.ContentPostLikeMapper;
 import com.yunhefc.content.infrastructure.ContentPostMapper;
-import com.yunhefc.infra.storage.AvatarUrlSigner;
+import com.yunhefc.infra.storage.ImageUrlSigner;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -55,7 +55,7 @@ public class ContentPostApplicationService {
     private final ContentAlbumAssembler albumAssembler;
     private final PlayerReadPort playerReadPort;
     private final UserAccountReadPort userAccountReadPort;
-    private final AvatarUrlSigner avatarUrlSigner;
+    private final ImageUrlSigner imageUrlSigner;
 
     @Transactional(readOnly = true)
     public PageResponse<PostView> list(Long albumId, long page, long pageSize) {
@@ -157,7 +157,7 @@ public class ContentPostApplicationService {
         UserAccountSnapshot account = accounts.get(userId);
         String name = player != null ? player.name()
                 : account == null ? null : account.phoneMasked();
-        return new PostAuthor(userId, name, player == null ? null : avatarUrlSigner.sign(player.avatarUrl()));
+        return new PostAuthor(userId, name, player == null ? null : imageUrlSigner.signAvatar(player.avatarUrl()));
     }
 
     private Map<Long, Integer> activeLikeCounts(Collection<Long> postIds) {

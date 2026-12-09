@@ -12,7 +12,7 @@ import com.yunhefc.fixedgroup.infrastructure.FixedGroupCycleMapper;
 import com.yunhefc.fixedgroup.infrastructure.FixedGroupMapper;
 import com.yunhefc.fixedgroup.infrastructure.FixedGroupMemberMapper;
 import com.yunhefc.fixedgroup.infrastructure.MatchGroupingFixedGroupMapper;
-import com.yunhefc.infra.storage.AvatarUrlSigner;
+import com.yunhefc.infra.storage.ImageUrlSigner;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -46,13 +46,13 @@ class FixedGroupQueryServiceTest {
     private final MatchGroupingFixedGroupMapper matchGroupingFixedGroupMapper =
             mock(MatchGroupingFixedGroupMapper.class);
     private final PlayerReadPort playerReadPort = mock(PlayerReadPort.class);
-    private final AvatarUrlSigner avatarUrlSigner = mock(AvatarUrlSigner.class);
+    private final ImageUrlSigner imageUrlSigner = mock(ImageUrlSigner.class);
     private final MatchSummaryReadPort matchSummaryReadPort = mock(MatchSummaryReadPort.class);
     private final GroupingReadPort groupingReadPort = mock(GroupingReadPort.class);
 
     private final FixedGroupQueryService service = new FixedGroupQueryService(
             applicationService, cycleMapper, groupMapper, memberMapper,
-            matchGroupingFixedGroupMapper, playerReadPort, avatarUrlSigner,
+            matchGroupingFixedGroupMapper, playerReadPort, imageUrlSigner,
             matchSummaryReadPort, groupingReadPort);
 
     @BeforeEach

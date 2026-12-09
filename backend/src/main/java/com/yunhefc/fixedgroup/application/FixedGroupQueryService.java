@@ -31,7 +31,7 @@ import com.yunhefc.fixedgroup.infrastructure.FixedGroupCycleMapper;
 import com.yunhefc.fixedgroup.infrastructure.FixedGroupMapper;
 import com.yunhefc.fixedgroup.infrastructure.FixedGroupMemberMapper;
 import com.yunhefc.fixedgroup.infrastructure.MatchGroupingFixedGroupMapper;
-import com.yunhefc.infra.storage.AvatarUrlSigner;
+import com.yunhefc.infra.storage.ImageUrlSigner;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -60,7 +60,7 @@ public class FixedGroupQueryService {
     private final FixedGroupMemberMapper memberMapper;
     private final MatchGroupingFixedGroupMapper matchGroupingFixedGroupMapper;
     private final PlayerReadPort playerReadPort;
-    private final AvatarUrlSigner avatarUrlSigner;
+    private final ImageUrlSigner imageUrlSigner;
     private final MatchSummaryReadPort matchSummaryReadPort;
     private final GroupingReadPort groupingReadPort;
 
@@ -226,7 +226,7 @@ public class FixedGroupQueryService {
                     member.getPosition() == null ? null : member.getPosition().label(),
                     Position.codeOrNull(member.getSecondaryPosition()),
                     Position.codeOrNull(member.getThirdPosition()),
-                    player == null ? null : avatarUrlSigner.sign(player.avatarUrl()),
+                    player == null ? null : imageUrlSigner.signAvatar(player.avatarUrl()),
                     member.getRankNo(),
                     member.getAttendancePresent(),
                     member.getAttendanceTotal(),

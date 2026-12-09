@@ -9,7 +9,7 @@ import com.yunhefc.contracts.player.PlayerType;
 import com.yunhefc.contracts.player.Position;
 import com.yunhefc.contracts.registration.RegistrationReadPort;
 import com.yunhefc.contracts.team.TeamReadPort;
-import com.yunhefc.infra.storage.AvatarUrlSigner;
+import com.yunhefc.infra.storage.ImageUrlSigner;
 import com.yunhefc.query.dto.TeamPlayerDtos.TeamPlayerView;
 import com.yunhefc.query.dto.TeamPlayerDtos.TeamPlayersView;
 import com.yunhefc.stats.application.RosterStats;
@@ -42,7 +42,7 @@ public class TeamPlayersApplicationService {
     private final StatsQueryService statsQueryService;
     private final MatchReadPort matchReadPort;
     private final RegistrationReadPort registrationReadPort;
-    private final AvatarUrlSigner avatarUrlSigner;
+    private final ImageUrlSigner imageUrlSigner;
 
     @Transactional(readOnly = true)
     public TeamPlayersView list(String requestedSeason, Integer limit, boolean all) {
@@ -93,7 +93,7 @@ public class TeamPlayersApplicationService {
     private TeamPlayerView toView(RosterStats row, int matchCount) {
         PlayerPublicSnapshot player = row.player();
         return PlayerViewFields.teamPlayer(
-                PlayerViewFields.profile(player, avatarUrlSigner),
+                PlayerViewFields.profile(player, imageUrlSigner),
                 player.type(),
                 PlayerType.of(player.type()).label(),
                 row.stats().appearances(),

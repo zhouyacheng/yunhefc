@@ -30,7 +30,7 @@ import com.yunhefc.contracts.player.PlayerType;
 import com.yunhefc.contracts.security.AuthPrincipal;
 import com.yunhefc.contracts.security.UserAccountReadPort;
 import com.yunhefc.contracts.team.TeamReadPort;
-import com.yunhefc.infra.storage.OssGateway;
+import com.yunhefc.infra.storage.ImageUrlSigner;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -62,7 +62,7 @@ public class ActivityApplicationService {
     private final UserAccountReadPort userAccountReadPort;
     private final ActivityRosterAssembler rosterAssembler;
     private final ActivityImageRepository imageRepository;
-    private final OssGateway ossGateway;
+    private final ImageUrlSigner imageUrlSigner;
     private final ActivitySignupLock signupLock;
 
     @Transactional(readOnly = true)
@@ -341,7 +341,7 @@ public class ActivityApplicationService {
                 activity.isFamilyAllowed(),
                 activity.getCostPerPerson(),
                 activity.getLocation(),
-                imageKeys.stream().map(ossGateway::signedUrl).toList(),
+                imageUrlSigner.signAllLongLived(imageKeys),
                 activity.getDescription(),
                 activity.getStatus().code(),
                 activity.getStatus().label(),

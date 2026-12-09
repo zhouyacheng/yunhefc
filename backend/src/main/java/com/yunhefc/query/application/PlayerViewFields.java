@@ -2,7 +2,7 @@ package com.yunhefc.query.application;
 
 import com.yunhefc.contracts.player.PlayerPublicSnapshot;
 import com.yunhefc.contracts.player.Position;
-import com.yunhefc.infra.storage.AvatarUrlSigner;
+import com.yunhefc.infra.storage.ImageUrlSigner;
 import com.yunhefc.query.dto.TeamPlayerDtos.PlayerIdentityView;
 import com.yunhefc.query.dto.TeamPlayerDtos.TeamPlayerView;
 
@@ -47,7 +47,7 @@ final class PlayerViewFields {
                 Position.labelOf(player.thirdPosition()));
     }
 
-    static Profile profile(PlayerPublicSnapshot player, AvatarUrlSigner avatarUrlSigner) {
+    static Profile profile(PlayerPublicSnapshot player, ImageUrlSigner imageUrlSigner) {
         return new Profile(
                 player.id(),
                 player.name(),
@@ -55,7 +55,7 @@ final class PlayerViewFields {
                 positions(player),
                 player.region(),
                 player.remark(),
-                avatarUrlSigner.sign(player.avatarUrl()),
+                imageUrlSigner.signAvatar(player.avatarUrl()),
                 player.skill());
     }
 

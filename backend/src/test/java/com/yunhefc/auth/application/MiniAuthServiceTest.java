@@ -27,7 +27,7 @@ import com.yunhefc.common.error.ErrorCode;
 import com.yunhefc.common.security.AuthSessionService;
 import com.yunhefc.contracts.player.PlayerReadPort;
 import com.yunhefc.contracts.security.SessionKeys;
-import com.yunhefc.infra.storage.AvatarUrlSigner;
+import com.yunhefc.infra.storage.ImageUrlSigner;
 import com.yunhefc.player.application.PlayerProfileApplicationService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -53,12 +53,12 @@ class MiniAuthServiceTest {
     private final AuditRecorder auditRecorder = mock(AuditRecorder.class);
     private final AuthSessionService sessionService = mock(AuthSessionService.class);
     private final UserViewAssembler userViewAssembler = mock(UserViewAssembler.class);
-    private final AvatarUrlSigner avatarUrlSigner = mock(AvatarUrlSigner.class);
+    private final ImageUrlSigner imageUrlSigner = mock(ImageUrlSigner.class);
 
     private final MiniAuthService service = new MiniAuthService(properties, client, userMapper, roleMapper,
             userRoleMapper, teamMapper, playerReadPort, playerProfileService, smsCodeService,
             bindTicketStore, loginAttemptService, auditRecorder, sessionService, userViewAssembler,
-            avatarUrlSigner);
+            imageUrlSigner);
 
     private final HttpServletRequest request = mock(HttpServletRequest.class);
     private final HttpServletResponse response = mock(HttpServletResponse.class);

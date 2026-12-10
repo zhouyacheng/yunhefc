@@ -19,8 +19,6 @@
     "pages/album-detail/index",
     "pages/terms/index",
     "pages/privacy/index",
-    "pages/votes/index",
-    "pages/vote-detail/index",
     "pages/sponsor/index"
   ],
   "subPackages": [

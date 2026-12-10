@@ -2045,7 +2045,7 @@
         <p class="muted small" style="margin-top:10px">候补上限按全场合计；修改只影响新建比赛，已创建比赛保持原参数。分组直接使用球员星级，不再配置权重。</p>
         <label style="display:flex;align-items:center;gap:8px;margin-top:14px"><input type="checkbox" data-switch="autoCreateMatch" ${settings.autoCreateMatch !== false ? 'checked' : ''}> 每周一 09:00 自动创建本周六 16:00–18:00 的橙队VS兰队队内赛</label>
         <p class="muted small" style="margin-top:6px">该开赛时间已有比赛或补跑时已过开赛时间则跳过。</p>
-        <p class="muted small" style="margin-top:14px">球队看板图表（关闭后 C19/MP21 不再展示；全部关闭时页面显示空态，首页入口保留）</p>
+        <p class="muted small" style="margin-top:14px">球队看板图表（全部关闭时页面显示空态，首页入口保留）</p>
         <div class="admin-form-row" style="margin-top:8px">
           ${chartRow('positions')}
           ${chartRow('goals')}

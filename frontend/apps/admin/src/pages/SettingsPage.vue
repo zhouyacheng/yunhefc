@@ -179,7 +179,7 @@ onMounted(load);
           <el-switch v-model="form.dashboardCharts[key]" :disabled="!canManage" />
         </el-form-item>
         <p class="muted small auto-hint">
-          关闭后 C19/MP21 不再展示对应图表；全部关闭时页面显示空态，首页入口保留。
+          全部关闭时页面显示空态，首页入口保留。
         </p>
       </el-card>
 

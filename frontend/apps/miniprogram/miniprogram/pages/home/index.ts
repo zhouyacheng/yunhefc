@@ -97,7 +97,7 @@ Page({
     if (dashboardVisible(user, permissions)) {
       quickEntries.push({
         icon: '📊',
-        title: '球队看板',
+        title: '看板',
         url: '/packageDashboard/pages/dashboard/index',
       });
     }

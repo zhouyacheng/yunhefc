@@ -57,7 +57,7 @@ const homeEntries = computed(() => [
   ...(canViewContent.value ? [{ to: '/posts', icon: '📸', title: '动态' }] : []),
   { to: '/sponsors', icon: '🤝', title: '赞助' },
   ...(canViewVotes.value ? [{ to: '/votes', icon: '🗳️', title: '投票' }] : []),
-  ...(canViewDashboard.value ? [{ to: '/dashboard', icon: '📊', title: '球队看板' }] : []),
+  ...(canViewDashboard.value ? [{ to: '/dashboard', icon: '📊', title: '看板' }] : []),
   { to: '/leaderboards', icon: '🏅', title: '排行榜' },
   ...(canViewFixedGroups.value ? [{ to: '/fixed-groups', icon: '👥', title: '固定小组' }] : []),
 ]);

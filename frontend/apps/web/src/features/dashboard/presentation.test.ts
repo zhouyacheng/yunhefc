@@ -5,6 +5,13 @@ import { buildDashboardBoard, dashboardMoneyText } from './presentation';
 
 const VIEW: TeamDashboard = {
   window: { fromMonth: '2026-01', toMonth: '2026-12' },
+  charts: {
+    positions: true,
+    goals: true,
+    registrations: true,
+    regions: true,
+    ledger: true,
+  },
   positions: [
     { position: 0, positionLabel: 'GOALKEEPER', count: 1 },
     { position: 1, positionLabel: 'DEFENDER', count: 2 },
@@ -42,6 +49,8 @@ describe('buildDashboardBoard', () => {
     expect(board.windowText).toBe('2026-01 至 2026-12');
     expect(board.playerCount).toBe(10);
     expect(board.regionCount).toBe(2);
+    expect(board.anyChart).toBe(true);
+    expect(board.charts.goals).toBe(true);
     expect(board.matchCount).toBe(1);
     expect(board.totalGoals).toBe(5);
     expect(board.totalAssists).toBe(5);

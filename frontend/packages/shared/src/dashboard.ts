@@ -43,8 +43,41 @@ export interface DashboardMonthlyLedger {
   expense: number;
 }
 
+/** 管理后台配置的图表显隐（P-211）。 */
+export interface DashboardChartVisibility {
+  positions: boolean;
+  goals: boolean;
+  registrations: boolean;
+  regions: boolean;
+  ledger: boolean;
+}
+
+/** 图表键与展示名；B09 表单与 C19 标题共用。 */
+export const DASHBOARD_CHART_KEYS = [
+  'positions',
+  'goals',
+  'registrations',
+  'regions',
+  'ledger',
+] as const;
+
+export type DashboardChartKey = (typeof DASHBOARD_CHART_KEYS)[number];
+
+export const DASHBOARD_CHART_LABELS: Record<DashboardChartKey, string> = {
+  positions: '位置分布',
+  goals: '每月进球 / 助攻',
+  registrations: '每场报名人数',
+  regions: '地区分布',
+  ledger: '每月账本收支',
+};
+
+export function hasVisibleDashboardChart(charts: DashboardChartVisibility): boolean {
+  return Object.values(charts).some(Boolean);
+}
+
 export interface TeamDashboard {
   window: TeamDashboardWindow;
+  charts: DashboardChartVisibility;
   positions: DashboardPositionCount[];
   regions: DashboardRegionCount[];
   monthlyGoalsAssists: DashboardMonthlyGoalsAssists[];

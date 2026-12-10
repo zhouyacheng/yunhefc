@@ -1,6 +1,6 @@
 // M21 球队看板：MP21 门禁、摘要与 ECharts 配置（02 §5.20、05 §3.22 DBD-01）。
 // 小程序不依赖 workspace 包，展示口径与 Web features/dashboard 保持同值。
-import type { AuthUser, TeamDashboard } from '../types/api';
+import type { AuthUser, DashboardChartVisibility, TeamDashboard } from '../types/api';
 import { ledgerAmountText } from './ledger-view';
 import { DASHBOARD_VIEW_ANY, hasPermission, isPending } from './permissions';
 import { positionText } from './presentation';
@@ -30,6 +30,8 @@ export function dashboardVisible(
 
 export interface DashboardBoardView {
   windowText: string;
+  charts: DashboardChartVisibility;
+  anyChart: boolean;
   playerCount: number;
   regionCount: number;
   matchCount: number;
@@ -44,6 +46,8 @@ export interface DashboardBoardView {
 export function buildDashboardBoard(view: TeamDashboard): DashboardBoardView {
   return {
     windowText: `${view.window.fromMonth} 至 ${view.window.toMonth}`,
+    charts: view.charts,
+    anyChart: Object.values(view.charts).some(Boolean),
     playerCount: view.positions.reduce((sum, row) => sum + row.count, 0),
     regionCount: view.regions.length,
     matchCount: view.matchRegistrations.length,

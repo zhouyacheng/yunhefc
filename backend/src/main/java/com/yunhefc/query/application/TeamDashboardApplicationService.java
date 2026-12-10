@@ -12,6 +12,8 @@ import com.yunhefc.contracts.player.PlayerReadPort;
 import com.yunhefc.contracts.player.Position;
 import com.yunhefc.contracts.registration.RegistrationQueueCounts;
 import com.yunhefc.contracts.registration.RegistrationReadPort;
+import com.yunhefc.contracts.settings.DashboardChartSettings;
+import com.yunhefc.contracts.settings.DashboardChartSettingsPort;
 import com.yunhefc.contracts.team.TeamReadPort;
 import com.yunhefc.query.dto.TeamDashboardDtos.DashboardWindowView;
 import com.yunhefc.query.dto.TeamDashboardDtos.MatchRegistrationView;
@@ -51,6 +53,7 @@ public class TeamDashboardApplicationService {
     private final MatchReadPort matchReadPort;
     private final EventStatsReadPort eventStatsReadPort;
     private final LedgerReadPort ledgerReadPort;
+    private final DashboardChartSettingsPort dashboardChartSettingsPort;
 
     @Transactional(readOnly = true)
     public TeamDashboardView dashboard() {
@@ -64,9 +67,11 @@ public class TeamDashboardApplicationService {
 
         List<PlayerPublicSnapshot> roster = playerReadPort.findPublicRoster(teamId);
         List<MatchSnapshot> matches = matchReadPort.findRollupMatches(teamId);
+        DashboardChartSettings charts = dashboardChartSettingsPort.load(teamId);
 
         return new TeamDashboardView(
                 new DashboardWindowView(fromMonth.toString(), currentMonth.toString()),
+                charts,
                 positionCounts(roster),
                 regionCounts(roster),
                 monthlyGoalsAssists(months, matches),

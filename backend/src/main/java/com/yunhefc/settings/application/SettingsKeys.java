@@ -9,9 +9,11 @@ final class SettingsKeys {
     static final String MAX_GUESTS = "registration.maxGuests";
     static final String MAX_WAITLIST = "registration.maxWaitlist";
     static final String AUTO_CREATE_MATCH = "match.autoCreateEnabled";
+    static final String DASHBOARD_CHARTS = "dashboard.chartVisibility";
 
     static final String TYPE_NUMBER = "NUMBER";
     static final String TYPE_BOOLEAN = "BOOLEAN";
+    static final String TYPE_JSON = "JSON";
 
     private SettingsKeys() {
     }

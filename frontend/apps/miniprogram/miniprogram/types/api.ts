@@ -881,8 +881,17 @@ export interface DashboardMonthlyLedger {
   expense: number;
 }
 
+export interface DashboardChartVisibility {
+  positions: boolean;
+  goals: boolean;
+  registrations: boolean;
+  regions: boolean;
+  ledger: boolean;
+}
+
 export interface TeamDashboard {
   window: TeamDashboardWindow;
+  charts: DashboardChartVisibility;
   positions: DashboardPositionCount[];
   regions: DashboardRegionCount[];
   monthlyGoalsAssists: DashboardMonthlyGoalsAssists[];

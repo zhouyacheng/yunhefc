@@ -192,6 +192,53 @@ class SettingsIT extends IntegrationTestSupport {
     }
 
     @Test
+    void patchesDashboardChartVisibilityAndMergesSubset() throws Exception {
+        Cookie admin = adminLogin("13900003013");
+
+        patchSettings(admin, """
+                {"settings":{"dashboardCharts":{"positions":false,"ledger":false}}}
+                """, UUID.randomUUID().toString())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.settings.dashboardCharts.positions").value(false))
+                .andExpect(jsonPath("$.data.settings.dashboardCharts.goals").value(true))
+                .andExpect(jsonPath("$.data.settings.dashboardCharts.registrations").value(true))
+                .andExpect(jsonPath("$.data.settings.dashboardCharts.regions").value(true))
+                .andExpect(jsonPath("$.data.settings.dashboardCharts.ledger").value(false));
+
+        patchSettings(admin, "{\"settings\":{\"dashboardCharts\":{\"goals\":false}}}",
+                UUID.randomUUID().toString())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.settings.dashboardCharts.positions").value(false))
+                .andExpect(jsonPath("$.data.settings.dashboardCharts.goals").value(false))
+                .andExpect(jsonPath("$.data.settings.dashboardCharts.ledger").value(false));
+
+        assertThat(jdbc.queryForObject("""
+                SELECT value_type FROM system_setting
+                WHERE team_id = 1 AND setting_key = 'dashboard.chartVisibility'
+                """, String.class)).isEqualTo("JSON");
+        assertThat(jdbc.queryForObject("""
+                SELECT JSON_TYPE(setting_value) FROM system_setting
+                WHERE team_id = 1 AND setting_key = 'dashboard.chartVisibility'
+                """, String.class)).isEqualTo("OBJECT");
+        assertThat(jdbc.queryForObject("""
+                SELECT JSON_UNQUOTE(JSON_EXTRACT(setting_value, '$.positions'))
+                FROM system_setting
+                WHERE team_id = 1 AND setting_key = 'dashboard.chartVisibility'
+                """, String.class)).isEqualTo("false");
+
+        for (String body : List.of(
+                "{\"settings\":{\"dashboardCharts\":[]}}",
+                "{\"settings\":{\"dashboardCharts\":null}}",
+                "{\"settings\":{\"dashboardCharts\":{\"positions\":1}}}",
+                "{\"settings\":{\"dashboardCharts\":{\"positions\":null}}}",
+                "{\"settings\":{\"dashboardCharts\":{\"goals\":\"true\"}}}")) {
+            patchSettings(admin, body, UUID.randomUUID().toString())
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value(40001));
+        }
+    }
+
+    @Test
     void writesOneAuditWithFullSnapshotsAndIsIdempotent() throws Exception {
         Cookie admin = adminLogin("13900003007");
         Long adminId = userIdOf("13900003007");
@@ -223,8 +270,15 @@ class SettingsIT extends IntegrationTestSupport {
                 WHERE event_type = 'AUDIT_RECORDED'
                   AND JSON_UNQUOTE(JSON_EXTRACT(payload_json, '$.action')) = 'SETTINGS_UPDATE'
                 """, Long.class)).isEqualTo(1L);
-        assertThat(snapshotLength("beforeJson")).isEqualTo(4);
-        assertThat(snapshotLength("afterJson")).isEqualTo(4);
+        assertThat(snapshotLength("beforeJson")).isEqualTo(5);
+        assertThat(snapshotLength("afterJson")).isEqualTo(5);
+        assertThat(jdbc.queryForObject("""
+                SELECT JSON_TYPE(JSON_EXTRACT(
+                    JSON_UNQUOTE(JSON_EXTRACT(payload_json, '$.afterJson')), '$.dashboardCharts'))
+                FROM outbox_event
+                WHERE event_type = 'AUDIT_RECORDED'
+                  AND JSON_UNQUOTE(JSON_EXTRACT(payload_json, '$.action')) = 'SETTINGS_UPDATE'
+                """, String.class)).isEqualTo("OBJECT");
         assertThat(snapshotNumber("beforeJson", "maxPlayers")).isEqualTo(30);
         assertThat(snapshotNumber("afterJson", "maxPlayers")).isEqualTo(42);
         assertThat(jdbc.queryForObject("""
@@ -285,7 +339,12 @@ class SettingsIT extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.data.settings.maxPlayers").value(30))
                 .andExpect(jsonPath("$.data.settings.maxGuests").value(4))
                 .andExpect(jsonPath("$.data.settings.maxWaitlist").value(2))
-                .andExpect(jsonPath("$.data.settings.autoCreateMatch").value(true));
+                .andExpect(jsonPath("$.data.settings.autoCreateMatch").value(true))
+                .andExpect(jsonPath("$.data.settings.dashboardCharts.positions").value(true))
+                .andExpect(jsonPath("$.data.settings.dashboardCharts.goals").value(true))
+                .andExpect(jsonPath("$.data.settings.dashboardCharts.registrations").value(true))
+                .andExpect(jsonPath("$.data.settings.dashboardCharts.regions").value(true))
+                .andExpect(jsonPath("$.data.settings.dashboardCharts.ledger").value(true));
     }
 
     private ResultActions patchSettings(Cookie actor, String body, String idempotencyKey) throws Exception {

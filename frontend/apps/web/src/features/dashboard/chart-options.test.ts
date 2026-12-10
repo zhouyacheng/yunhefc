@@ -11,6 +11,13 @@ import {
 
 const EMPTY: TeamDashboard = {
   window: { fromMonth: '2026-01', toMonth: '2026-12' },
+  charts: {
+    positions: true,
+    goals: true,
+    registrations: true,
+    regions: true,
+    ledger: true,
+  },
   positions: [0, 1, 2, 3].map((position) => ({ position, positionLabel: '', count: 0 })),
   regions: [],
   monthlyGoalsAssists: Array.from({ length: 12 }, (_, index) => ({

@@ -1,3 +1,5 @@
+import type { DashboardChartVisibility } from './dashboard';
+
 /** SET-01/SET-02 的系统配置（05 §3.12）。 */
 export interface SystemSettings {
   maxPlayers: number;
@@ -5,18 +7,20 @@ export interface SystemSettings {
   maxWaitlist: number;
   /** 每周一自动创建本周六的队内赛；缺失时后端按 true 返回。 */
   autoCreateMatch: boolean;
+  dashboardCharts: DashboardChartVisibility;
 }
 
 export const SETTINGS_KEYS = ['maxPlayers', 'maxGuests', 'maxWaitlist'] as const;
 
 export type SettingsKey = (typeof SETTINGS_KEYS)[number];
 
-/** 报名数值可能因清空输入而为 null，提交前必须为整数；autoCreateMatch 为布尔开关。 */
+/** 报名数值可能因清空输入而为 null，提交前必须为整数；其余为布尔开关。 */
 export interface SettingsForm {
   maxPlayers: number | null;
   maxGuests: number | null;
   maxWaitlist: number | null;
   autoCreateMatch: boolean;
+  dashboardCharts: DashboardChartVisibility;
 }
 
 export type SettingsErrors = Partial<Record<SettingsKey, string>>;
@@ -56,6 +60,7 @@ export function toSettingsPayload(form: SettingsForm): SystemSettings {
     maxGuests: integer(form.maxGuests),
     maxWaitlist: integer(form.maxWaitlist),
     autoCreateMatch: form.autoCreateMatch,
+    dashboardCharts: { ...form.dashboardCharts },
   };
 }
 

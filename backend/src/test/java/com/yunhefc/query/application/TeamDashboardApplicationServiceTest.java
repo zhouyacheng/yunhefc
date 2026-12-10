@@ -1,6 +1,7 @@
 package com.yunhefc.query.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
 import com.yunhefc.contracts.event.EventStatsReadPort;
@@ -13,12 +14,15 @@ import com.yunhefc.contracts.player.PlayerPublicSnapshot;
 import com.yunhefc.contracts.player.PlayerReadPort;
 import com.yunhefc.contracts.registration.RegistrationQueueCounts;
 import com.yunhefc.contracts.registration.RegistrationReadPort;
+import com.yunhefc.contracts.settings.DashboardChartSettings;
+import com.yunhefc.contracts.settings.DashboardChartSettingsPort;
 import com.yunhefc.contracts.team.TeamReadPort;
 import com.yunhefc.query.dto.TeamDashboardDtos.MatchRegistrationView;
 import com.yunhefc.query.dto.TeamDashboardDtos.MonthlyGoalsAssistsView;
 import com.yunhefc.query.dto.TeamDashboardDtos.MonthlyLedgerView;
 import com.yunhefc.query.dto.TeamDashboardDtos.RegionCountView;
 import com.yunhefc.query.dto.TeamDashboardDtos.TeamDashboardView;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -50,9 +54,17 @@ class TeamDashboardApplicationServiceTest {
     private EventStatsReadPort eventStatsReadPort;
     @Mock
     private LedgerReadPort ledgerReadPort;
+    @Mock
+    private DashboardChartSettingsPort dashboardChartSettingsPort;
 
     @InjectMocks
     private TeamDashboardApplicationService service;
+
+    @BeforeEach
+    void stubDefaultChartVisibility() {
+        lenient().when(dashboardChartSettingsPort.load(TEAM_ID))
+                .thenReturn(DashboardChartSettings.ALL_VISIBLE);
+    }
 
     @Test
     void buildsTwelveMonthWindowWithZeroFilledSeries() {
@@ -181,6 +193,25 @@ class TeamDashboardApplicationServiceTest {
         assertThat(march.income()).isEqualByComparingTo("1200.00");
         assertThat(march.expense()).isEqualByComparingTo("800.50");
         assertThat(view.ledgerMonthly().get(0).income()).isEqualByComparingTo("0.00");
+    }
+
+    @Test
+    void exposesConfiguredChartVisibility() {
+        when(dashboardChartSettingsPort.load(TEAM_ID)).thenReturn(new DashboardChartSettings(Map.of(
+                "positions", false, "goals", true, "registrations", false,
+                "regions", true, "ledger", false)));
+        when(playerReadPort.findPublicRoster(TEAM_ID)).thenReturn(List.of());
+        when(matchReadPort.findRollupMatches(TEAM_ID)).thenReturn(List.of());
+        when(ledgerReadPort.findMonthlyTotals(TEAM_ID, YearMonth.of(2026, 1), CURRENT))
+                .thenReturn(List.of());
+
+        TeamDashboardView view = service.build(TEAM_ID, CURRENT);
+
+        assertThat(view.charts().visible("positions")).isFalse();
+        assertThat(view.charts().visible("goals")).isTrue();
+        assertThat(view.charts().visible("registrations")).isFalse();
+        assertThat(view.charts().visible("regions")).isTrue();
+        assertThat(view.charts().visible("ledger")).isFalse();
     }
 
     private static PlayerPublicSnapshot player(int position, String region) {

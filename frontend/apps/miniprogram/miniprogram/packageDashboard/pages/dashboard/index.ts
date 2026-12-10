@@ -94,17 +94,21 @@ Page({
 
   initCharts() {
     const options = this.chartOptions;
-    if (!options) {
+    const board = this.data.board;
+    if (!options || !board) {
       return;
     }
-    const charts: Array<[string, Record<string, unknown>]> = [
-      ['#positions', options.positions],
-      ['#goals', options.goals],
-      ['#registrations', options.registrations],
-      ['#regions', options.regions],
-      ['#ledger', options.ledger],
+    const charts: Array<[string, Record<string, unknown>, boolean]> = [
+      ['#positions', options.positions, board.charts.positions],
+      ['#goals', options.goals, board.charts.goals],
+      ['#registrations', options.registrations, board.charts.registrations],
+      ['#regions', options.regions, board.charts.regions],
+      ['#ledger', options.ledger, board.charts.ledger],
     ];
-    for (const [selector, option] of charts) {
+    for (const [selector, option, visible] of charts) {
+      if (!visible) {
+        continue;
+      }
       const component = this.selectComponent(selector);
       if (!component) {
         continue;

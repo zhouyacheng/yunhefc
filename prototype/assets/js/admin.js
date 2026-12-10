@@ -2293,7 +2293,7 @@
           return `<tr><td>${esc(name)}</td><td>${esc(labels)}</td><td class="muted small">2026-11-${String(20 + (name.length % 6)).padStart(2, '0')}（演示）</td></tr>`;
         }).join('');
       const body = `
-        <p class="muted small">实名明细仅 vote:manage:any 可见；普通投票人在 C15/MP17 只见票数与本人选择（P-175）。</p>
+        <p class="muted small">实名明细仅 vote:manage:any 可见；普通投票人在 C15 只见票数与本人选择（P-175）。</p>
         ${rows ? `<table class="table"><thead><tr><th>投票人</th><th>选择</th><th>最近投票时间</th></tr></thead><tbody>${rows}</tbody></table>` : '<p class="muted">尚无人投票</p>'}`;
       Y.openModal(`${esc(vote.title)} · 实名明细`, body, '<button class="btn btn-ghost" data-close-modal>关闭</button>');
     }
@@ -2409,7 +2409,7 @@
           </tr>`;
         }).join('')}</tbody>
       </table>
-      <p class="muted small" style="margin-top:10px">创建即发布并广播通知 15；取消（进行中）广播通知 16；到达截止自动置已结束，终态不可重开（重投走新建）；已取消保留只读留痕。C 端（C15/MP17）普通投票人只见票数与本人选择。</p>`;
+      <p class="muted small" style="margin-top:10px">创建即发布并广播通知 15；取消（进行中）广播通知 16；到达截止自动置已结束，终态不可重开（重投走新建）；已取消保留只读留痕。C 端（C15）普通投票人只见票数与本人选择。</p>`;
       $('[data-vote-create]', host).addEventListener('click', () => openVoteForm(null));
       $$('[data-vote-detail]', host).forEach((button) => button.addEventListener('click', () => {
         const vote = demoVotes.find((item) => item.id === Number(button.dataset.voteDetail));

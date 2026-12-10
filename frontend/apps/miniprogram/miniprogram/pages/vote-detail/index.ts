@@ -1,3 +1,4 @@
+// P-212：本页路由已在 app.json 取消注册，文件暂保留但不可达。
 import type { VoteDetail } from '../../types/api';
 import { fetchVote, submitVoteBallot, withdrawVoteBallot } from '../../utils/api-client';
 import {

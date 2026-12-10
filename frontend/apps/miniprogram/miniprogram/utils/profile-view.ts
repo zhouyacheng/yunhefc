@@ -81,6 +81,10 @@ export function identityOf(user: AuthUser, player: PlayerView | null): IdentityV
   };
 }
 
+/**
+ * 通知落点：无 refId 或未登记的类型不带链接。
+ * 投票创建/取消通知（类型 15/16）仍展示标题与正文；小程序已取消注册投票页面路由（P-212），不再提供落点。
+ */
 function notificationLink(
   refType: string | null,
   refId: number | null,
@@ -114,14 +118,6 @@ function notificationLink(
     return {
       linkLabel: '查看相册',
       linkUrl: `/pages/album-detail/index?id=${refId}`,
-      invalidate: null,
-    };
-  }
-  // 投票创建/取消通知（类型 15/16）进入投票详情（02 MP07/MP17）。
-  if (refType === 'VOTE') {
-    return {
-      linkLabel: '查看投票',
-      linkUrl: `/pages/vote-detail/index?id=${refId}`,
       invalidate: null,
     };
   }

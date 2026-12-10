@@ -189,28 +189,6 @@ describe('profile view', () => {
     });
   });
 
-  it('maps vote notifications to the vote detail page', () => {
-    const base: Notification = {
-      id: 8,
-      type: 15,
-      typeLabel: '投票',
-      title: '新投票',
-      body: '球衣配色选型',
-      refType: 'VOTE',
-      refId: 42,
-      readAt: null,
-      createdAt: '2026-12-03T20:00:00+08:00',
-    };
-    expect(decorateNotification(base)).toMatchObject({
-      linkLabel: '查看投票',
-      linkUrl: '/pages/vote-detail/index?id=42',
-      invalidate: null,
-    });
-    expect(decorateNotification({ ...base, type: 16, title: '投票已取消' })).toMatchObject({
-      linkUrl: '/pages/vote-detail/index?id=42',
-    });
-  });
-
   it('leaves notifications without a known target unlinked', () => {
     expect(
       decorateNotification({
@@ -225,6 +203,29 @@ describe('profile view', () => {
         createdAt: '2026-12-03T20:00:00+08:00',
       }),
     ).toMatchObject({ linkLabel: '', linkUrl: '', invalidate: null });
+
+    // P-212：投票路由已取消注册，VOTE 通知保留文案但无落点。
+    const voteNotification: Notification = {
+      id: 8,
+      type: 15,
+      typeLabel: '投票',
+      title: '新投票',
+      body: '球衣配色选型',
+      refType: 'VOTE',
+      refId: 42,
+      readAt: null,
+      createdAt: '2026-12-03T20:00:00+08:00',
+    };
+    expect(decorateNotification(voteNotification)).toMatchObject({
+      linkLabel: '',
+      linkUrl: '',
+      invalidate: null,
+    });
+    expect(decorateNotification({ ...voteNotification, type: 16, title: '投票已取消' })).toMatchObject({
+      linkLabel: '',
+      linkUrl: '',
+      invalidate: null,
+    });
   });
 
   it('decorates registrations and voids cancelled matches', () => {

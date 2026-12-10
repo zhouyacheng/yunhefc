@@ -1,3 +1,4 @@
+// P-212：本页路由已在 app.json 取消注册，文件暂保留但不可达。
 import { listVotes } from '../../utils/api-client';
 import { currentShanghaiMonth } from '../../utils/datetime';
 import { filterDrawerHandlers } from '../../utils/filter-drawer';

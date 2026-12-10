@@ -81,7 +81,7 @@ Page({
     await sessionReady();
     const permissions = getPermissions();
     // P-192/P-184/P-187：活动下方依次为账本（条件）→ 动态（条件）→ 赞助（公开常驻）→ 排行榜 → 固定小组（条件）。
-    // P-206：首页不再提供投票入口，MP17 仅经 VOTE 通知进入详情。
+    // P-206/P-212：首页不提供投票入口；投票页面路由已取消注册，VOTE 通知保留文案但不再带落点。
     // 账本与 Web C01 同口径，仅具备 ledger:view:any 且非待审核的账号可见；动态仅正式球员与管理员可见。
     const user = getUser();
     const quickEntries: QuickEntryView[] = [

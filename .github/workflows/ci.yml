@@ -89,6 +89,9 @@ jobs:
         run: pnpm typecheck
       - name: Build
         run: pnpm build
+      - name: Check generated miniprogram assets committed
+        # build 会重新生成 ec-canvas 产物；与提交内容不一致说明脚本改了但产物未提交。
+        run: git diff --exit-code
       - name: Test
         run: pnpm test
 

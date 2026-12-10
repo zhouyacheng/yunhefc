@@ -14,6 +14,18 @@ import { getPermissions, getUser, sessionReady } from '../../../utils/session';
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const echarts = require('../../components/ec-canvas/echarts').default;
 
+interface EcCanvasComponent {
+  chart?: { setOption: (option: Record<string, unknown>, notMerge?: boolean) => void };
+  init: (
+    callback: (
+      canvas: { setChart: (chart: unknown) => void },
+      width: number,
+      height: number,
+      dpr: number,
+    ) => unknown,
+  ) => void;
+}
+
 interface DashboardPageData {
   access: DashboardAccessState | 'loading';
   loading: boolean;
@@ -70,12 +82,14 @@ Page({
         return;
       }
       this.chartOptions = buildDashboardOptions(view);
-      this.setData({
-        loading: false,
-        error: '',
-        board: buildDashboardBoard(view),
-      });
-      wx.nextTick(() => this.initCharts());
+      this.setData(
+        {
+          loading: false,
+          error: '',
+          board: buildDashboardBoard(view),
+        },
+        () => this.initCharts(),
+      );
     } catch {
       if (seq !== this.requestSeq) {
         return;
@@ -109,23 +123,40 @@ Page({
       if (!visible) {
         continue;
       }
-      const component = this.selectComponent(selector);
+      const component = this.selectComponent(selector) as unknown as EcCanvasComponent | null;
       if (!component) {
         continue;
       }
-      component.init(
-        (
-          canvas: { setChart: (chart: unknown) => void },
-          width: number,
-          height: number,
-          dpr: number,
-        ) => {
-          const chart = echarts.init(canvas, null, { width, height, devicePixelRatio: dpr });
-          canvas.setChart(chart);
-          chart.setOption(option);
-          return chart;
-        },
-      );
+      // 下拉刷新与 onShow 会重复触发，复用已建实例只更新配置，避免叠加与泄漏。
+      try {
+        if (component.chart) {
+          component.chart.setOption(option, true);
+          continue;
+        }
+        component.init(
+          (
+            canvas: { setChart: (chart: unknown) => void },
+            width: number,
+            height: number,
+            dpr: number,
+          ) => {
+            // callback 在组件 async selectorQuery 回调内执行，这里再兜一层，
+            // 保证单图绘制异常不外抛、不影响其余图表。
+            try {
+              const chart = echarts.init(canvas, null, { width, height, devicePixelRatio: dpr });
+              canvas.setChart(chart);
+              chart.setOption(option);
+              return chart;
+            } catch (error) {
+              console.error('看板图表绘制失败', selector, error);
+              return undefined;
+            }
+          },
+        );
+      } catch (error) {
+        // 单张图失败不阻塞其余图表，错误留给开发者排查。
+        console.error('看板图表初始化失败', selector, error);
+      }
     }
   },
 });

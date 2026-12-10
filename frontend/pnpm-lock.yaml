@@ -250,7 +250,7 @@ importers:
         specifier: ^5.6.0
         version: 5.6.0
       echarts-for-weixin:
-        specifier: ^1.0.2
+        specifier: 1.0.2
         version: 1.0.2(echarts@5.6.0)
       esbuild:
         specifier: ^0.25.0

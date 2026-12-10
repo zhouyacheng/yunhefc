@@ -48,7 +48,7 @@
         ? [{ icon: '🗳️', title: '投票', href: 'vote.html' }]
         : []),
       ...(Y.hasPermission('dashboard:view:any')
-        ? [{ icon: '📊', title: '球队看板', href: 'dashboard.html' }]
+        ? [{ icon: '📊', title: '看板', href: 'dashboard.html' }]
         : []),
       { icon: '🏅', title: '排行榜', href: 'leaderboard.html' },
       ...(canViewFixedGroups

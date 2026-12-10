@@ -397,6 +397,8 @@ var WxCanvas = function () {
     this.chart = chart;
   };
 
+  WxCanvas.prototype.addEventListener = function addEventListener() {};
+  WxCanvas.prototype.removeEventListener = function removeEventListener() {};
   WxCanvas.prototype.attachEvent = function attachEvent() {
     // noop
   };

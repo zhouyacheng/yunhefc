@@ -387,22 +387,40 @@ describe('player management rules', () => {
 });
 
 describe('check-in window', () => {
-  // 2026-11-15 20:00 Asia/Shanghai = 12:00Z；窗口 16:00–23:59 本地。
-  const startAt = '2026-11-15T12:00:00Z';
+  // 2026-11-15 20:00 Asia/Shanghai = 12:00Z；报名截止 00:00、锁定 01:00、窗口 12:00–23:59 本地。
+  const match = {
+    startAt: '2026-11-15T12:00:00Z',
+    signupDeadline: '2026-11-14T16:00:00Z',
+    cancelLock: '2026-11-14T17:00:00Z',
+  };
 
-  it('opens four hours before start and closes at end of match day', () => {
-    expect(checkInWindowState(startAt, Date.parse('2026-11-15T07:59:59Z'))).toBe('before');
-    expect(checkInWindowState(startAt, Date.parse('2026-11-15T08:00:00Z'))).toBe('open');
-    expect(checkInWindowState(startAt, Date.parse('2026-11-15T15:59:59Z'))).toBe('open');
-    expect(checkInWindowState(startAt, Date.parse('2026-11-15T16:00:00Z'))).toBe('after');
+  it('opens eight hours before start and closes at end of match day', () => {
+    expect(checkInWindowState(match, Date.parse('2026-11-15T03:59:59Z'))).toBe('before');
+    expect(checkInWindowState(match, Date.parse('2026-11-15T04:00:00Z'))).toBe('open');
+    expect(checkInWindowState(match, Date.parse('2026-11-15T15:59:59Z'))).toBe('open');
+    expect(checkInWindowState(match, Date.parse('2026-11-15T16:00:00Z'))).toBe('after');
   });
 
-  it('handles an early-morning match whose window starts the previous day', () => {
-    // 2026-11-16 01:00 Asia/Shanghai = 17:00Z，窗口从 2026-11-15 21:00 本地开始。
-    const earlyStart = '2026-11-15T17:00:00Z';
-    expect(checkInWindowState(earlyStart, Date.parse('2026-11-15T12:59:59Z'))).toBe('before');
-    expect(checkInWindowState(earlyStart, Date.parse('2026-11-15T13:00:00Z'))).toBe('open');
-    expect(checkInWindowState(earlyStart, Date.parse('2026-11-15T15:00:00Z'))).toBe('open');
+  it('clamps an early-morning window to signup deadline and lock', () => {
+    // 2026-11-16 01:30 Asia/Shanghai = 17:30Z；开赛前 8 小时早于当日锁定，窗口顺延到 01:00。
+    const early = {
+      startAt: '2026-11-15T17:30:00Z',
+      signupDeadline: '2026-11-15T16:00:00Z',
+      cancelLock: '2026-11-15T17:00:00Z',
+    };
+    expect(checkInWindowState(early, Date.parse('2026-11-15T16:59:59Z'))).toBe('before');
+    expect(checkInWindowState(early, Date.parse('2026-11-15T17:00:00Z'))).toBe('open');
+    expect(checkInWindowState(early, Date.parse('2026-11-16T15:59:59Z'))).toBe('open');
+  });
+
+  it('defers to a signup deadline later than the lock', () => {
+    const lateDeadline = {
+      startAt: '2026-11-15T12:00:00Z',
+      signupDeadline: '2026-11-15T05:00:00Z',
+      cancelLock: '2026-11-15T04:00:00Z',
+    };
+    expect(checkInWindowState(lateDeadline, Date.parse('2026-11-15T04:59:59Z'))).toBe('before');
+    expect(checkInWindowState(lateDeadline, Date.parse('2026-11-15T05:00:00Z'))).toBe('open');
   });
 });
 

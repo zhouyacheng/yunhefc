@@ -140,7 +140,10 @@ SELECT 1002, id, type, 0, '2026-10-25 17:00:00'
 FROM player WHERE id BETWEEN 1001 AND 1010 OR id BETWEEN 1016 AND 1017;
 
 -- 签到联调：1003 场开赛时间随脚本执行滚动到 2 小时后，保证 C 端 Playwright 黄金路径处于签到窗口内。
+-- 签到窗口自开赛前 8 小时且不早于报名截止/锁定；截止与锁定前置到过去，避免每日 23:00–01:00 锁定尚未到达时窗口未开。
 SET @checkin_start = DATE_ADD(NOW(), INTERVAL 2 HOUR);
+SET @checkin_deadline = DATE_SUB(NOW(), INTERVAL 3 HOUR);
+SET @checkin_lock = DATE_SUB(NOW(), INTERVAL 2 HOUR);
 INSERT INTO team_match
   (id, team_id, title, type, format, start_at, end_at, signup_deadline, cancel_lock,
    venue, competition, season, round, home_team_name, away_team_name, our_side,
@@ -149,8 +152,8 @@ INSERT INTO team_match
 VALUES
   (1003, @team_id, 'M05签到联调赛', 1, '8人制',
    @checkin_start, DATE_ADD(@checkin_start, INTERVAL 2 HOUR),
-   DATE(@checkin_start),
-   DATE_ADD(DATE(@checkin_start), INTERVAL 1 HOUR),
+   @checkin_deadline,
+   @checkin_lock,
    '聚龙足球场', NULL, YEAR(NOW()), 3, '橙队', '兰队', NULL,
    2, 1, 30, 4, 2, 1, 0, 0, 3, 3, 0, 1001)
 ON DUPLICATE KEY UPDATE

@@ -508,7 +508,7 @@
           </div>
           ${registration && registration.status === 'CONFIRMED' && !['CANCELLED', 'POSTPONED'].includes(match.status)
             ? `<div class="checkin-box">
-                <div><strong>签到</strong><p class="muted small">窗口：开赛前 4 小时至比赛当天 23:59</p></div>
+                <div><strong>签到</strong><p class="muted small">窗口：开赛前 8 小时（不早于报名截止与锁定）至比赛当天 23:59</p></div>
                 ${attendance
                   ? `<span class="badge ${attendance.status === 'PRESENT' ? 'badge-open' : 'badge-cancelled'}">${attendance.status === 'PRESENT' ? '已签到' : '已标记'}</span>`
                   : `<button class="btn btn-primary btn-sm" data-action="checkin" ${Y.checkInWindow(match).ok ? '' : 'disabled'}>${Y.checkInWindow(match).ok ? '签到' : '不在签到时间'}</button>`}

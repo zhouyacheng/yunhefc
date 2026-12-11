@@ -150,7 +150,7 @@ describe('deriveMatchDetailState 签到窗口', () => {
   it('opens check-in for a confirmed player inside the window', () => {
     const patch = deriveMatchDetailState(
       inputFixture({
-        detail: detailFixture({ startAt: at(-1) }),
+        detail: detailFixture({ startAt: at(-1), signupDeadline: at(-3), cancelLock: at(-2) }),
         registration: registrationFixture(),
       }),
     );
@@ -159,7 +159,7 @@ describe('deriveMatchDetailState 签到窗口', () => {
   });
 
   it('explains a not-yet-open window', () => {
-    // 窗口开赛前 4 小时才开放：startAt 取 10 小时后确保 before。
+    // 窗口开赛前 8 小时才开放：startAt 取 10 小时后确保 before。
     const patch = deriveMatchDetailState(
       inputFixture({
         detail: detailFixture({ startAt: at(10) }),

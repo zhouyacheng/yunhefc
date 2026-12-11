@@ -13,23 +13,41 @@ class CheckInWindowTest {
     private static final ZoneId SHANGHAI = ZoneId.of("Asia/Shanghai");
 
     @Test
-    void opensFourHoursBeforeStartAndClosesAtEndOfMatchDay() {
+    void opensEightHoursBeforeStartAndClosesAtEndOfMatchDay() {
         LocalDateTime start = at("2026-11-15T20:00:00");
+        LocalDateTime deadline = at("2026-11-15T00:00:00");
+        LocalDateTime lock = at("2026-11-15T01:00:00");
 
-        assertThat(CheckInWindow.opensAt(start)).isEqualTo(at("2026-11-15T16:00:00"));
+        assertThat(CheckInWindow.opensAt(start, deadline, lock)).isEqualTo(at("2026-11-15T12:00:00"));
         assertThat(CheckInWindow.closesAt(start)).isEqualTo(at("2026-11-16T00:00:00"));
-        assertThat(CheckInWindow.isOpen(start, at("2026-11-15T15:59:59"))).isFalse();
-        assertThat(CheckInWindow.isOpen(start, at("2026-11-15T16:00:00"))).isTrue();
-        assertThat(CheckInWindow.isOpen(start, at("2026-11-15T23:59:59"))).isTrue();
-        assertThat(CheckInWindow.isOpen(start, at("2026-11-16T00:00:00"))).isFalse();
+        assertThat(CheckInWindow.isOpen(start, deadline, lock, at("2026-11-15T11:59:59"))).isFalse();
+        assertThat(CheckInWindow.isOpen(start, deadline, lock, at("2026-11-15T12:00:00"))).isTrue();
+        assertThat(CheckInWindow.isOpen(start, deadline, lock, at("2026-11-15T23:59:59"))).isTrue();
+        assertThat(CheckInWindow.isOpen(start, deadline, lock, at("2026-11-16T00:00:00"))).isFalse();
     }
 
     @Test
-    void earlyMorningMatchOpensOnPreviousDay() {
-        LocalDateTime start = at("2026-11-16T01:00:00");
+    void earlyMorningMatchNeverOpensBeforeSignupDeadlineAndLock() {
+        LocalDateTime start = at("2026-11-16T01:30:00");
+        LocalDateTime deadline = at("2026-11-16T00:00:00");
+        LocalDateTime lock = at("2026-11-16T01:00:00");
 
-        assertThat(CheckInWindow.opensAt(start)).isEqualTo(at("2026-11-15T21:00:00"));
-        assertThat(CheckInWindow.isOpen(start, at("2026-11-15T23:00:00"))).isTrue();
+        // 开赛前 8 小时为 11-15 17:30，早于报名截止与锁定，窗口顺延到锁定时刻。
+        assertThat(CheckInWindow.opensAt(start, deadline, lock)).isEqualTo(at("2026-11-16T01:00:00"));
+        assertThat(CheckInWindow.isOpen(start, deadline, lock, at("2026-11-16T00:59:59"))).isFalse();
+        assertThat(CheckInWindow.isOpen(start, deadline, lock, at("2026-11-16T01:00:00"))).isTrue();
+        assertThat(CheckInWindow.isOpen(start, deadline, lock, at("2026-11-16T23:00:00"))).isTrue();
+    }
+
+    @Test
+    void signupDeadlineLaterThanLockDefersOpening() {
+        LocalDateTime start = at("2026-11-15T20:00:00");
+        LocalDateTime deadline = at("2026-11-15T13:00:00");
+        LocalDateTime lock = at("2026-11-15T12:00:00");
+
+        assertThat(CheckInWindow.opensAt(start, deadline, lock)).isEqualTo(at("2026-11-15T13:00:00"));
+        assertThat(CheckInWindow.isOpen(start, deadline, lock, at("2026-11-15T12:59:59"))).isFalse();
+        assertThat(CheckInWindow.isOpen(start, deadline, lock, at("2026-11-15T13:00:00"))).isTrue();
     }
 
     private static LocalDateTime at(String localDateTime) {

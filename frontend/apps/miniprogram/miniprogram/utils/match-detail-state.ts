@@ -66,12 +66,12 @@ function checkInHintOf(
     return '仅确认报名的球员可以签到';
   }
   if (windowState === 'before') {
-    return '签到未开始：开赛前 4 小时开放';
+    return '签到未开始：开赛前 8 小时开放（且不早于报名截止与锁定）';
   }
   if (windowState === 'after') {
     return '签到已结束：比赛当天 23:59 截止';
   }
-  return '签到窗口开放中：开赛前 4 小时至比赛当天 23:59';
+  return '签到窗口开放中：开赛前 8 小时起（不早于报名截止与锁定），至比赛当天 23:59';
 }
 
 /** 窗口期派生的唯一装配点：报名/取消决策、签到、邀请与事件门禁。 */
@@ -84,7 +84,7 @@ export function deriveMatchDetailState(input: MatchDetailStateInput): MatchDetai
   // 待审核不算管理员（与旧 syncWindowState 的 isAdmin 现取口径一致）。
   const isAdmin = !input.pending && hasPermission(permissions, EVENT_EDIT_ANY);
   const closed = detail.status === 5 || detail.status === 6;
-  const windowState = checkInWindowState(detail.startAt, now);
+  const windowState = checkInWindowState(detail, now);
   const decision = registrationDecision({
     authenticated: input.authenticated,
     pending: input.pending,

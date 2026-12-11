@@ -718,22 +718,35 @@ export type CheckInWindowState = 'open' | 'before' | 'after';
 
 const SHANGHAI_OFFSET_MS = 8 * 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
-const CHECK_IN_OPENS_BEFORE_MS = 4 * 60 * 60 * 1000;
+const CHECK_IN_OPENS_BEFORE_MS = 8 * 60 * 60 * 1000;
 
 /**
- * 签到窗口：开赛前 4 小时至比赛当天 23:59（Asia/Shanghai）。
+ * 签到窗口：开赛前 8 小时且不早于报名截止与锁定时间，至比赛当天 23:59（Asia/Shanghai）。
  * 仅用于按钮启用与禁用说明；服务端仍按同一规则强校验。
  */
-export function checkInWindowState(startAt: string, now: number = Date.now()): CheckInWindowState {
-  const start = Date.parse(startAt);
+export function checkInWindowState(
+  match: Pick<MatchDetail, 'startAt' | 'signupDeadline' | 'cancelLock'>,
+  now: number = Date.now(),
+): CheckInWindowState {
+  const start = Date.parse(match.startAt);
   if (Number.isNaN(start)) {
     return 'after';
   }
-  if (now < start - CHECK_IN_OPENS_BEFORE_MS) {
+  const opensAt = Math.max(
+    start - CHECK_IN_OPENS_BEFORE_MS,
+    parseOrAbsent(match.signupDeadline),
+    parseOrAbsent(match.cancelLock),
+  );
+  if (now < opensAt) {
     return 'before';
   }
   // Asia/Shanghai 固定 UTC+8：比赛当天结束 = 次日 00:00（本地）。
   const localDayStart =
     Math.floor((start + SHANGHAI_OFFSET_MS) / DAY_MS) * DAY_MS - SHANGHAI_OFFSET_MS;
   return now < localDayStart + DAY_MS ? 'open' : 'after';
+}
+
+function parseOrAbsent(value: string | null | undefined): number {
+  const parsed = value ? Date.parse(value) : Number.NaN;
+  return Number.isNaN(parsed) ? Number.NEGATIVE_INFINITY : parsed;
 }

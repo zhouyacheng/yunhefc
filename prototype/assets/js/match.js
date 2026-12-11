@@ -332,11 +332,15 @@
   }
 
   function checkInWindow(match) {
-    const start = new Date(match.start).getTime() - 4 * 60 * 60 * 1000;
+    const open = Math.max(
+      new Date(match.start).getTime() - 8 * 60 * 60 * 1000,
+      match.signupDeadline ? new Date(match.signupDeadline).getTime() : -Infinity,
+      match.cancelLock ? new Date(match.cancelLock).getTime() : -Infinity
+    );
     const end = new Date(match.start);
     end.setHours(23, 59, 59, 999);
     const now = Date.now();
-    return { start, end: end.getTime(), ok: now >= start && now <= end.getTime() };
+    return { start: open, end: end.getTime(), ok: now >= open && now <= end.getTime() };
   }
 
   function checkIn(match, playerId) {
@@ -348,7 +352,7 @@
     );
     if (!registration) return { ok: false, message: '仅已确认报名的球员可签到' };
     const window = checkInWindow(match);
-    if (!window.ok) return { ok: false, message: '签到窗口为开赛前 4 小时至比赛当天 23:59' };
+    if (!window.ok) return { ok: false, message: '签到窗口为开赛前 8 小时且不早于报名截止与锁定时间，至比赛当天 23:59' };
     markAttendance(match, playerId, 'PRESENT', 'SELF', currentUser().name);
     return { ok: true };
   }

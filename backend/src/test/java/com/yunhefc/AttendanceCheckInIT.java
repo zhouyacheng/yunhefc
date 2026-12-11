@@ -27,7 +27,7 @@ class AttendanceCheckInIT extends IntegrationTestSupport {
     @Test
     void checkInWithinWindowCreatesPresentSelfRecordAndFillsReg04() throws Exception {
         Cookie player = playerLogin("13900002501", "签到本人");
-        Long matchId = insertMatch("M05签到窗口内", ShanghaiTime.now().plus(Duration.ofHours(2)), 2);
+        Long matchId = insertOpenMatch("M05签到窗口内", 2);
         register(matchId, playerId("13900002501"), 1, 0);
 
         mockMvc.perform(get("/api/v1/c/matches/" + matchId + "/attendance/me").cookie(player))
@@ -93,6 +93,19 @@ class AttendanceCheckInIT extends IntegrationTestSupport {
         register(tooEarly, playerId("13900002502"), 1, 0);
 
         mockMvc.perform(post("/api/v1/c/matches/" + tooEarly + "/check-in")
+                        .cookie(confirmed)
+                        .with(csrf())
+                        .header("Idempotency-Key", UUID.randomUUID().toString()))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value(42201));
+
+        // 已进入开赛前 8 小时，但报名锁定尚未到达：窗口顺延到锁定时刻，仍不可签。
+        LocalDateTime now = ShanghaiTime.now();
+        Long notLocked = insertMatch("M05签到锁定未到", now.plus(Duration.ofHours(3)), 1,
+                now.plus(Duration.ofMinutes(30)), now.plus(Duration.ofHours(1)));
+        register(notLocked, playerId("13900002502"), 1, 0);
+
+        mockMvc.perform(post("/api/v1/c/matches/" + notLocked + "/check-in")
                         .cookie(confirmed)
                         .with(csrf())
                         .header("Idempotency-Key", UUID.randomUUID().toString()))
@@ -206,7 +219,7 @@ class AttendanceCheckInIT extends IntegrationTestSupport {
     @Test
     void guestSeesOnlyOwnAttendanceAndCrossTeamMatchIsNotFound() throws Exception {
         Cookie guest = guestLogin("13900002509", "签到外挂");
-        Long matchId = insertMatch("M05外挂签到", ShanghaiTime.now().plus(Duration.ofHours(2)), 2);
+        Long matchId = insertOpenMatch("M05外挂签到", 2);
         Long guestPlayer = playerId("13900002509");
         register(matchId, guestPlayer, 0, 0);
 
@@ -262,7 +275,7 @@ class AttendanceCheckInIT extends IntegrationTestSupport {
     @Test
     void loginIssuedCsrfTokenSurvivesFirstAuthenticatedRead() throws Exception {
         insertPlayer("13900002512", "签到令牌", 1, 512);
-        Long matchId = insertMatch("M05签到令牌", ShanghaiTime.now().plus(Duration.ofHours(2)), 2);
+        Long matchId = insertOpenMatch("M05签到令牌", 2);
         register(matchId, playerId("13900002512"), 1, 0);
 
         CLogin login = loginWithRealCsrf("13900002512", "Player123!");
@@ -282,7 +295,7 @@ class AttendanceCheckInIT extends IntegrationTestSupport {
     @Test
     void checkInIsDrivenByWindowNotMatchStatus() throws Exception {
         Cookie player = playerLogin("13900002511", "签到状态无关");
-        Long matchId = insertMatch("M05报名中也可签", ShanghaiTime.now().plus(Duration.ofHours(2)), 0);
+        Long matchId = insertOpenMatch("M05报名中也可签", 0);
         register(matchId, playerId("13900002511"), 1, 0);
 
         mockMvc.perform(post("/api/v1/c/matches/" + matchId + "/check-in")
@@ -293,11 +306,25 @@ class AttendanceCheckInIT extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.data.attendance.statusLabel").value("PRESENT"));
     }
 
+    /**
+     * 窗口已开放的比赛：截止与锁定前置到过去，避免每日 23:00–01:00 锁定尚未到达时用例失效。
+     */
+    private Long insertOpenMatch(String title, int status) {
+        LocalDateTime now = ShanghaiTime.now();
+        return insertMatch(title, now.plus(Duration.ofHours(2)), status,
+                now.minus(Duration.ofHours(3)), now.minus(Duration.ofHours(2)));
+    }
+
     private Long insertMatch(String title, LocalDateTime startAt, int status) {
-        LocalDateTime endAt = startAt.plus(Duration.ofHours(2));
         LocalDateTime signupDeadline = startAt.toLocalDate()
                 .atStartOfDay();
         LocalDateTime cancelLock = signupDeadline.plus(Duration.ofHours(1));
+        return insertMatch(title, startAt, status, signupDeadline, cancelLock);
+    }
+
+    private Long insertMatch(String title, LocalDateTime startAt, int status,
+            LocalDateTime signupDeadline, LocalDateTime cancelLock) {
+        LocalDateTime endAt = startAt.plus(Duration.ofHours(2));
         long seasonNo = jdbc.queryForObject("""
                 SELECT COALESCE(MAX(season_match_no), 0) + 1
                 FROM team_match WHERE team_id = 1 AND season = '2099'

@@ -95,6 +95,20 @@ public final class ActivityRules {
         }
     }
 
+    /** 已确认报名不可重复提交；已取消报名由写入方复用原行。 */
+    public static void requireNotAlreadySignedUp(ActivitySignup existing) {
+        if (existing != null && existing.getStatus() == SignupStatus.CONFIRMED) {
+            throw new BusinessException(ErrorCode.ACTIVITY_SIGNUP_CONFLICT);
+        }
+    }
+
+    /** 有效报名数不得达到人数上限；家属不占名额。 */
+    public static void requireCapacityAvailable(TeamActivity activity, int signupCount) {
+        if (signupCount >= activity.getCapacity()) {
+            throw new BusinessException(ErrorCode.ACTIVITY_FULL);
+        }
+    }
+
     /** 报名硬门禁：报名中、未过截止且未满员。 */
     public static boolean signupOpen(TeamActivity activity, int signupCount, LocalDateTime now) {
         return withinSignupWindow(activity, now)

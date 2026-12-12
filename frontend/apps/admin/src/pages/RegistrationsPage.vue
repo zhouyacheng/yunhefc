@@ -26,6 +26,7 @@ import { computed, ref } from 'vue';
 
 import { api, publicApi } from '../api/client';
 import MatchPicker from '../components/MatchPicker.vue';
+import { pickBulkCheckInTargets } from '../features/registrations/targets';
 import { useSessionStore } from '../stores/session';
 
 interface RosterGroup {
@@ -60,9 +61,10 @@ const postponedOrCancelled = computed(
     matchStatus.value === MATCH_STATUS_POSTPONED || matchStatus.value === MATCH_STATUS_CANCELLED,
 );
 const cancelled = computed(() => matchStatus.value === MATCH_STATUS_CANCELLED);
-const canMark = computed(
-  () => !postponedOrCancelled.value && hasPermission(session.permissions, ATTENDANCE_MARK_ANY),
+const hasAttendanceMarkPermission = computed(() =>
+  hasPermission(session.permissions, ATTENDANCE_MARK_ANY),
 );
+const canMark = computed(() => !postponedOrCancelled.value && hasAttendanceMarkPermission.value);
 const canRemove = computed(
   () =>
     hasPermission(session.permissions, REGISTRATION_REMOVE_ANY) &&
@@ -82,6 +84,9 @@ const guestRows = computed(() =>
   registrations.value.filter((row) => row.type === 0 && row.status === 0),
 );
 const tempRows = computed(() => attendance.value.filter((row) => row.status === 2));
+const bulkCheckInTargets = computed(() =>
+  pickBulkCheckInTargets(registrations.value, attendance.value),
+);
 
 const groups = computed<RosterGroup[]>(() => [
   {
@@ -192,6 +197,18 @@ function onMatchChange(match: MatchSummary | null): void {
   void Promise.all([loadMatchCapacity(match.id), loadRoster()]);
 }
 
+function putAttendance(
+  matchId: number,
+  playerId: number,
+  status: number,
+): Promise<{ attendance: Attendance }> {
+  return api.put<{ attendance: Attendance }>(
+    `/matches/${matchId}/attendance/${playerId}`,
+    { status },
+    { idempotencyKey: newIdempotencyKey() },
+  );
+}
+
 async function mark(row: RegistrationRow, status: number): Promise<void> {
   const matchId = selectedMatchId.value;
   if (matchId === null || !canMark.value || actionBusy.value) {
@@ -200,17 +217,48 @@ async function mark(row: RegistrationRow, status: number): Promise<void> {
   const key = `mark:${row.player.id}`;
   actionBusy.value = key;
   try {
-    await api.put<{ attendance: Attendance }>(
-      `/matches/${matchId}/attendance/${row.player.id}`,
-      { status },
-      { idempotencyKey: newIdempotencyKey() },
-    );
+    await putAttendance(matchId, row.player.id, status);
     ElMessage.success('考勤已更新');
     await loadRoster();
   } catch (caught) {
     ElMessage.error(isApiError(caught) ? caught.message : '考勤更新失败');
   } finally {
     if (actionBusy.value === key) {
+      actionBusy.value = null;
+    }
+  }
+}
+
+async function bulkCheckIn(): Promise<void> {
+  const matchId = selectedMatchId.value;
+  if (matchId === null || loadingRoster.value || !canMark.value || actionBusy.value) {
+    return;
+  }
+  const targets = bulkCheckInTargets.value;
+  try {
+    await ElMessageBox.confirm(
+      `确认将 ${targets.length} 名未记录考勤的已确认报名球员（正式/外挂）标记为「正常」？已有考勤记录的球员不受影响。`,
+      '一键签到',
+      { type: 'warning', confirmButtonText: '签到', cancelButtonText: '取消' },
+    );
+  } catch {
+    return;
+  }
+
+  actionBusy.value = 'bulk';
+  try {
+    const results = await Promise.allSettled(
+      targets.map((row) => putAttendance(matchId, row.player.id, 0)),
+    );
+    const failed = results.filter((result) => result.status === 'rejected').length;
+    if (failed === 0) {
+      ElMessage.success(`已签到 ${targets.length} 人`);
+    } else {
+      ElMessage.warning(`已签到 ${targets.length - failed} 人，${failed} 人失败，请重试`);
+    }
+    await loadRoster();
+  } finally {
+    if (actionBusy.value === 'bulk') {
       actionBusy.value = null;
     }
   }
@@ -304,6 +352,17 @@ async function submitTemp(): Promise<void> {
         <h2>报名 / 考勤</h2>
         <p class="muted">移除已确认报名会自动递补；临时到场不占名额。</p>
       </div>
+      <el-button
+        v-if="selectedMatch && hasAttendanceMarkPermission"
+        type="primary"
+        :loading="actionBusy === 'bulk'"
+        :disabled="
+          !canMark || loadingRoster || bulkCheckInTargets.length === 0 || actionBusy !== null
+        "
+        @click="bulkCheckIn"
+      >
+        一键签到
+      </el-button>
     </div>
 
     <MatchPicker

@@ -46,7 +46,14 @@ export interface ActivityAdmin extends ActivitySummary {
   createdBy: number;
 }
 
-/** ACT-03/04/05/11/12。 */
+/** ACT-15：管理员补录报名；withFamily 缺省为 false。 */
+export interface ActivitySignupCreateRequest {
+  playerId: number;
+  withFamily?: boolean;
+  familyNote?: string | null;
+}
+
+/** ACT-03/04/05/11/12/15。 */
 export interface ActivitySignup {
   id: number;
   activityId: number;

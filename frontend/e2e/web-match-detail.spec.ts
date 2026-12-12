@@ -255,6 +255,64 @@ test('C03 名单与考勤：分段、候补顺序与左连接', async ({ page })
   expect(errors).toEqual([]);
 });
 
+test('C03 报名冲突：40902 行内提示后端文案并重新拉取详情', async ({ page }) => {
+  const errors = collectConsoleErrors(page);
+
+  // 1005 的报名截止随种子执行时间滚动，长时间未重放种子时可能已截止；
+  // mock 详情把截止/锁定推到未来，保证本用例只验证 40902 冲突处理。
+  await page.route('**/api/v1/c/matches/1005', async (route) => {
+    if (route.request().method() !== 'GET') {
+      await route.fallback();
+      return;
+    }
+    const response = await route.fetch();
+    const body = await response.json();
+    const future = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+    body.data.signupDeadline = future;
+    body.data.cancelLock = future;
+    body.data.startAt = future;
+    await route.fulfill({ response, json: body });
+  });
+
+  await loginAs(page, '13910000023', 'Passw0rd!');
+  await page.goto('/matches/1005');
+  await expect(page.getByTestId('signup-button')).toBeVisible();
+
+  // 一次生效：报名 POST 返回 40902 业务 envelope（200 不落浏览器资源错误），其余请求放行真实后端。
+  let intercepted = false;
+  const registrationsPath = (url: URL) => url.pathname === '/api/v1/c/matches/1005/registrations';
+  await page.route(registrationsPath, async (route) => {
+    if (route.request().method() === 'POST' && !intercepted) {
+      intercepted = true;
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          code: 40902,
+          message: '已有有效报名/候补',
+          data: null,
+          requestId: 'e2e-match-conflict',
+        }),
+      });
+      return;
+    }
+    await route.fallback();
+  });
+
+  const detailReload = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === '/api/v1/c/matches/1005' &&
+      response.request().method() === 'GET',
+  );
+  await page.getByTestId('signup-button').click();
+
+  // resolveWriteConflict（match 域）口径：行内展示后端 message，并恰好一次静默重取详情。
+  await expect(page.getByTestId('action-error')).toContainText('已有有效报名/候补');
+  expect((await detailReload).ok()).toBe(true);
+  await expect(page.getByTestId('signup-button')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 test('C03 管理员：状态合法集、延期与取消并恢复', async ({ page }) => {
   const errors = collectConsoleErrors(page);
 
@@ -500,46 +558,5 @@ test('C03 持 event:delete:any 可在时间线二次确认后删除任意事件'
 
   await expect(page.getByText('事件已删除')).toBeVisible();
   expect(deletedVersion).not.toBeNull();
-  expect(errors).toEqual([]);
-});
-
-test('C03 报名冲突：40902 行内提示后端文案并重新拉取详情', async ({ page }) => {
-  const errors = collectConsoleErrors(page);
-  await loginAs(page, '13910000023', 'Passw0rd!');
-  await page.goto('/matches/1005');
-  await expect(page.getByTestId('signup-button')).toBeVisible();
-
-  // 一次生效：报名 POST 返回 40902 业务 envelope（200 不落浏览器资源错误），其余请求放行真实后端。
-  let intercepted = false;
-  const registrationsPath = (url: URL) => url.pathname === '/api/v1/c/matches/1005/registrations';
-  await page.route(registrationsPath, async (route) => {
-    if (route.request().method() === 'POST' && !intercepted) {
-      intercepted = true;
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          code: 40902,
-          message: '已有有效报名/候补',
-          data: null,
-          requestId: 'e2e-match-conflict',
-        }),
-      });
-      return;
-    }
-    await route.fallback();
-  });
-
-  const detailReload = page.waitForResponse(
-    (response) =>
-      new URL(response.url()).pathname === '/api/v1/c/matches/1005' &&
-      response.request().method() === 'GET',
-  );
-  await page.getByTestId('signup-button').click();
-
-  // resolveWriteConflict（match 域）口径：行内展示后端 message，并恰好一次静默重取详情。
-  await expect(page.getByTestId('action-error')).toContainText('已有有效报名/候补');
-  expect((await detailReload).ok()).toBe(true);
-  await expect(page.getByTestId('signup-button')).toBeVisible();
   expect(errors).toEqual([]);
 });

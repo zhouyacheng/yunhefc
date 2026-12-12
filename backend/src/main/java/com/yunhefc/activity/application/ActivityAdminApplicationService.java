@@ -16,7 +16,9 @@ import com.yunhefc.activity.dto.ActivityDtos.ActivityCreateRequest;
 import com.yunhefc.activity.dto.ActivityDtos.ActivityDeleteRequest;
 import com.yunhefc.activity.dto.ActivityDtos.ActivityDeletionResult;
 import com.yunhefc.activity.dto.ActivityDtos.ActivityImageUploadView;
+import com.yunhefc.activity.dto.ActivityDtos.ActivitySignupCreateRequest;
 import com.yunhefc.activity.dto.ActivityDtos.ActivitySignupRemoveResult;
+import com.yunhefc.activity.dto.ActivityDtos.ActivitySignupResponse;
 import com.yunhefc.activity.dto.ActivityDtos.ActivitySignupView;
 import com.yunhefc.activity.dto.ActivityDtos.ActivityStatusRequest;
 import com.yunhefc.activity.dto.ActivityDtos.ActivityUpdateRequest;
@@ -37,6 +39,8 @@ import com.yunhefc.common.util.LikePattern;
 import com.yunhefc.contracts.messaging.ActivityCancelledEvent;
 import com.yunhefc.contracts.messaging.ActivityCreatedEvent;
 import com.yunhefc.contracts.messaging.EventTypes;
+import com.yunhefc.contracts.player.PlayerReadPort;
+import com.yunhefc.contracts.player.PlayerSnapshot;
 import com.yunhefc.contracts.security.AuthPrincipal;
 import com.yunhefc.infra.outbox.OutboxService;
 import com.yunhefc.infra.storage.ImagePolicy;
@@ -75,8 +79,11 @@ public class ActivityAdminApplicationService {
     private final TeamActivityMapper teamActivityMapper;
     private final ActivitySignupMapper activitySignupMapper;
     private final ActivityRosterAssembler rosterAssembler;
+    private final PlayerReadPort playerReadPort;
+    private final ActivitySignupEligibility signupEligibility;
     private final ActivityImageRepository imageRepository;
     private final ActivitySignupLock signupLock;
+    private final ActivitySignupWriter signupWriter;
     private final AuditRecorder auditRecorder;
     private final OutboxService outboxService;
     private final ImageUrlSigner imageUrlSigner;
@@ -318,25 +325,74 @@ public class ActivityAdminApplicationService {
             return new ActivitySignupRemoveResult(false);
         }
 
-        Map<String, Object> before = new LinkedHashMap<>();
-        before.put("activityId", activityId);
-        before.put("playerId", signup.getPlayerId());
-        before.put("status", signup.getStatus().code());
-        before.put("signedUpAt", signup.getSignedUpAt());
-        Map<String, Object> after = new LinkedHashMap<>(before);
-        after.put("status", SignupStatus.CANCELLED.code());
-        after.put("cancelledAt", now);
-        after.put("cancelledBy", principal.userId());
+        Map<String, Object> before = ActivitySignupWriter.snapshot(signup);
+        signup.setStatus(SignupStatus.CANCELLED);
+        signup.setCancelledAt(now);
+        signup.setCancelledBy(principal.userId());
+        Map<String, Object> after = ActivitySignupWriter.snapshot(signup);
         auditRecorder.recordCurrent("ACTIVITY_SIGNUP_REMOVE", "ACTIVITY_SIGNUP", signupId, before, after);
         log.info("activity signup removed, activityId={}, signupId={}, playerId={}",
                 activityId, signupId, signup.getPlayerId());
         return new ActivitySignupRemoveResult(true);
     }
 
+    /**
+     * ACT-15：管理员为本队正式球员补录报名。与自助报名共用活动维度锁与计数，
+     * 仅 0/1 状态可写；受人数上限约束；已取消报名复用原行；不发通知，写审计。
+     */
+    @Transactional
+    public ActivitySignupResponse addSignup(Long activityId, ActivitySignupCreateRequest request) {
+        AuthPrincipal principal = CurrentUser.principal();
+        signupLock.acquire(activityId);
+        TeamActivity activity = requireActivity(principal.teamId(), activityId);
+        ActivityStatusMachine.requireAddableSignup(activity.getStatus());
+        PlayerSnapshot player = requireFormalPlayer(principal.teamId(), request.playerId());
+        ActivitySignup existing = activitySignupMapper.selectOne(new LambdaQueryWrapper<ActivitySignup>()
+                .eq(ActivitySignup::getActivityId, activityId)
+                .eq(ActivitySignup::getPlayerId, player.id())
+                .last("LIMIT 1"));
+        ActivityRules.requireNotAlreadySignedUp(existing);
+        boolean withFamily = Boolean.TRUE.equals(request.withFamily());
+        ActivityRules.validateFamilyAllowed(activity, withFamily);
+        int signupCount = activitySignupMapper.countActive(activityId);
+        ActivityRules.requireCapacityAvailable(activity, signupCount);
+        Map<String, Object> before = existing == null ? null : ActivitySignupWriter.snapshot(existing);
+        LocalDateTime now = ShanghaiTime.now();
+        ActivitySignupWriter.SignupFamily family =
+                ActivitySignupWriter.SignupFamily.of(request.withFamily(), request.familyNote());
+        ActivitySignup signup = existing == null
+                ? signupWriter.insert(activityId, player.id(), family, now)
+                : signupWriter.reactivate(existing, family, now);
+        auditRecorder.recordCurrent("ACTIVITY_SIGNUP_ADD", "ACTIVITY_SIGNUP", signup.getId(),
+                before, ActivitySignupWriter.snapshot(signup));
+        log.info("activity signup added by admin, activityId={}, signupId={}, playerId={}",
+                activityId, signup.getId(), player.id());
+        return new ActivitySignupResponse(rosterAssembler.toView(signup, player));
+    }
+
     public ActivityImageUploadView uploadImage(MultipartFile file) {
         AuthPrincipal principal = CurrentUser.principal();
         StoredImage stored = imageStore.store(file, ACTIVITY_IMAGE_POLICY, principal.userId());
         return new ActivityImageUploadView(stored.objectKey(), stored.signedUrl());
+    }
+
+    /** 补录对象必须属于本队且为正式（PLAYER）球员，账号须 ACTIVE；与 ACTIVITY-03 口径一致。 */
+    private PlayerSnapshot requireFormalPlayer(Long teamId, Long playerId) {
+        PlayerSnapshot player = playerReadPort.findByIds(teamId, List.of(playerId)).stream()
+                .findFirst()
+                .orElseThrow(() -> invalidPlayer("球员不存在"));
+        if (!signupEligibility.isFormalPlayer(player)) {
+            throw invalidPlayer("仅正式球员可补录报名");
+        }
+        if (!signupEligibility.isActiveAccount(player.userId())) {
+            throw invalidPlayer("该球员账号不可用");
+        }
+        return player;
+    }
+
+    private BusinessException invalidPlayer(String message) {
+        return new BusinessException(ErrorCode.VALIDATION_FAILED, message,
+                Map.of("details", Map.of("playerId", message)));
     }
 
     /** FIL-03 生成的对象键：activity/{uploaderUserId}/{ULID}.{ext}；布局判定在 ImageStore，不校验 owner。 */

@@ -42,7 +42,7 @@ import {
   eventTypeText,
   isInternalMatchType,
   isOpponentLineupSide,
-  positionText,
+  playerLabel,
 } from '@yunhefc/shared';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { computed, reactive, ref, watch } from 'vue';
@@ -182,11 +182,6 @@ const hasScoringEvents = computed(() => derived.value !== null);
 const derivedScoreText = computed(() =>
   derived.value ? `${derived.value.scoreHome} : ${derived.value.scoreAway}` : '—',
 );
-
-function playerLabel(player: { name: string; jersey?: number | null; position: number }): string {
-  const jersey = player.jersey === null || player.jersey === undefined ? '' : ` #${player.jersey}`;
-  return `${player.name}${jersey} · ${positionText(player.position)}`;
-}
 
 function eventPlayerLabel(event: MatchEvent): string {
   if (event.type === 2) {

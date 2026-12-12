@@ -208,6 +208,13 @@ public final class ActivityDtos {
             @Size(max = 255) String familyNote) {
     }
 
+    /** ACT-15：管理员为本队正式球员补录活动报名；withFamily 缺省为 false。 */
+    public record ActivitySignupCreateRequest(
+            @NotNull @Min(1) Long playerId,
+            Boolean withFamily,
+            @Size(max = 255) String familyNote) {
+    }
+
     public record ActivityDeleteRequest(
             @NotNull @Min(0) Integer version) {
     }

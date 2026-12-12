@@ -171,6 +171,149 @@ test('B 端：B03 选择比赛并标记考勤', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test.describe('B03 一键签到', () => {
+  // 用例会批量写入 1001 场考勤；重试时状态已改变，关闭该组重试。
+  test.describe.configure({ retries: 0 });
+
+  test('B 端：B03 一键签到批量标记未记录考勤的报名球员', async ({ page }) => {
+    const errors = collectConsoleErrors(page);
+
+    await loginAdmin(page);
+    await page.goto('/admin/registrations?match=1001');
+    const keeperRow = page.locator('.roster-row').filter({ hasText: '测试门将01' });
+    await expect(keeperRow).toBeVisible();
+
+    // 先给门将留一条缺勤记录，验证一键签到只补未记录、不覆盖已有结果。
+    await keeperRow.getByRole('button', { name: '缺勤' }).click();
+    await expect(keeperRow.locator('.attendance-state')).toContainText('缺勤');
+
+    // 期望人数从页面「未记录」行推导，避免耦合种子固定行数。
+    const unrecordedRows = page
+      .locator('.roster-column')
+      .filter({ has: page.getByRole('heading', { name: /正式球员|外挂球员/ }) })
+      .locator('.roster-row')
+      .filter({ hasText: '未记录' });
+    const expected = await unrecordedRows.count();
+    expect(expected).toBeGreaterThan(0);
+
+    const bulkButton = page.getByRole('button', { name: '一键签到' });
+    await expect(bulkButton).toBeEnabled();
+    await bulkButton.click();
+
+    const confirm = page.getByRole('dialog');
+    await expect(confirm).toContainText(`确认将 ${expected} 名未记录考勤`);
+    await expect(confirm).toContainText('（正式/外挂）');
+    await expect(confirm).toContainText('已有考勤记录的球员不受影响');
+    await confirm.getByRole('button', { name: '签到' }).click();
+
+    await expect(page.getByText(`已签到 ${expected} 人`, { exact: true })).toBeVisible();
+    // 未记录考勤的正式与外挂球员被批量标记为正常，已有缺勤保持不变。
+    await expect(keeperRow.locator('.attendance-state')).toContainText('缺勤');
+    await expect(
+      page.locator('.roster-row').filter({ hasText: '测试后卫01' }).locator('.attendance-state'),
+    ).toContainText('正常');
+    await expect(
+      page.locator('.roster-row').filter({ hasText: '测试外挂01' }).locator('.attendance-state'),
+    ).toContainText('正常');
+    await expect(bulkButton).toBeDisabled();
+
+    expect(errors).toEqual([]);
+  });
+
+  test('B 端：B03 已取消比赛一键签到按钮置灰', async ({ page }) => {
+    const errors = collectConsoleErrors(page);
+
+    await loginAdmin(page);
+    await page.route('**/api/v1/c/matches?**', async (route) => {
+      await route.fulfill({
+        json: {
+          code: 0,
+          message: 'ok',
+          requestId: 'e2e-cancelled-match',
+          data: {
+            items: [
+              {
+                id: 9300,
+                title: 'E2E取消赛9300',
+                type: 1,
+                typeLabel: '队内赛',
+                startAt: '2026-12-12T10:00:00+08:00',
+                endAt: '2026-12-12T12:00:00+08:00',
+                venue: 'E2E球场',
+                season: '2026',
+                homeTeamName: '橙队',
+                awayTeamName: '兰队',
+                status: 6,
+                statusLabel: '已取消',
+                totalMatchNo: 9300,
+                seasonMatchNo: 9300,
+                capacity: 30,
+                guestCapacity: 4,
+                waitlistCapacity: 2,
+                confirmedCount: 1,
+                guestCount: 0,
+                waitlistCount: 0,
+              },
+            ],
+            total: 1,
+            page: 1,
+            pageSize: 10,
+            totalPages: 1,
+          },
+        },
+      });
+    });
+    await page.route('**/api/v1/c/matches/9300', async (route) => {
+      await route.fulfill({
+        json: {
+          code: 0,
+          message: 'ok',
+          requestId: 'e2e-cancelled-detail',
+          data: { id: 9300, status: 6, capacity: 30, guestCapacity: 4, waitlistCapacity: 2 },
+        },
+      });
+    });
+    const rosterPage = (items: unknown[]) => ({
+      code: 0,
+      message: 'ok',
+      requestId: 'e2e-cancelled-roster',
+      data: {
+        items,
+        total: items.length,
+        page: 1,
+        pageSize: 100,
+        totalPages: items.length > 0 ? 1 : 0,
+      },
+    });
+    await page.route('**/api/v1/b/matches/9300/registrations**', async (route) => {
+      await route.fulfill({
+        json: rosterPage([
+          {
+            id: 9301,
+            player: { id: 1001, name: '测试门将01', jersey: 21, position: 0, skill: 4 },
+            type: 1,
+            status: 0,
+            registeredAt: '2026-12-10 10:00:00',
+          },
+        ]),
+      });
+    });
+    await page.route('**/api/v1/b/matches/9300/attendance**', async (route) => {
+      await route.fulfill({ json: rosterPage([]) });
+    });
+
+    await page.goto('/admin/registrations?match=9300');
+    await expect(page.locator('.match-picker')).toContainText('E2E取消赛9300');
+    // 存在未记录考勤的确认报名（本可一键签到），但比赛已取消，按钮应可见且置灰。
+    const bulkButton = page.getByRole('button', { name: '一键签到' });
+    await expect(bulkButton).toBeVisible();
+    await expect(bulkButton).toBeDisabled();
+    await expect(page.getByText('比赛已取消，报名记录保留但已作废，不计考勤。')).toBeVisible();
+
+    expect(errors).toEqual([]);
+  });
+});
+
 test('B 端：比赛选择器默认当前赛季、下拉分页与深链刷新', async ({ page }) => {
   const errors = collectConsoleErrors(page);
   await loginAdmin(page);
@@ -888,7 +1031,7 @@ test('B 端：侧栏按 sections 过滤，直访无权限分区显示 403', asyn
   ).toBeVisible();
 });
 
-test('B 端：B12 活动管理页渲染与关键操作可见', async ({ page }) => {
+test('B 端：B12 活动管理页渲染、状态流转与名单补录', async ({ page }) => {
   const errors = collectConsoleErrors(page);
   await loginAdmin(page);
 
@@ -1020,6 +1163,7 @@ test('B 端：B12 活动管理页渲染与关键操作可见', async ({ page }) 
     data: { token: string; headerName?: string };
   };
   const title = `E2E活动${Date.now()}`;
+  const capacity = 10;
   const startAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
   const created = await page.request.post('/api/v1/b/activities', {
     headers: {
@@ -1032,7 +1176,7 @@ test('B 端：B12 活动管理页渲染与关键操作可见', async ({ page }) 
       startAt: startAt.toISOString(),
       endAt: new Date(startAt.getTime() + 2 * 60 * 60 * 1000).toISOString(),
       signupDeadline: new Date(startAt.getTime() - 2 * 60 * 60 * 1000).toISOString(),
-      capacity: 10,
+      capacity,
       familyAllowed: false,
       costPerPerson: 100,
       location: 'E2E 测试场地',
@@ -1045,6 +1189,41 @@ test('B 端：B12 活动管理页渲染与关键操作可见', async ({ page }) 
   await page.reload();
   const row = page.locator('.el-table__row').filter({ hasText: title });
   await expect(row).toBeVisible();
+
+  // 管理员补录球员（ACT-15）：名单抽屉内选择本队正式球员后写入报名。
+  await row.getByRole('button', { name: '名单' }).click();
+  const rosterDrawer = page.locator('.el-drawer').filter({ hasText: '活动名单' });
+  await expect(rosterDrawer).toBeVisible();
+  await rosterDrawer.getByRole('button', { name: '补录球员' }).click();
+  const addDialog = page.locator('.el-dialog').filter({ hasText: '补录球员报名' });
+  await expect(addDialog).toBeVisible();
+  await addDialog.locator('.el-select').click();
+  // 页面其他筛选下拉的选项也在 DOM 中，按可见 popper 限定，避免命中隐藏项。
+  const addOption = page
+    .locator('.el-select-dropdown:visible .el-select-dropdown__item')
+    .first();
+  await expect(addOption).toBeVisible();
+  const selectedLabel = (await addOption.textContent())?.trim() ?? '';
+  await addOption.click();
+  await addDialog.getByRole('button', { name: '补录' }).click();
+  await expect(page.getByText('已补录报名')).toBeVisible();
+  await expect(rosterDrawer.locator('.el-table__row')).toHaveCount(1);
+
+  // 再次打开补录对话框，已报名球员不再出现在候选中。
+  await rosterDrawer.getByRole('button', { name: '补录球员' }).click();
+  const reopenDialog = page.locator('.el-dialog').filter({ hasText: '补录球员报名' });
+  await expect(reopenDialog).toBeVisible();
+  await reopenDialog.locator('.el-select').click();
+  await expect(
+    page.locator('.el-select-dropdown:visible .el-select-dropdown__item', { hasText: selectedLabel }),
+  ).toHaveCount(0);
+  await reopenDialog.locator('.el-dialog__header').click();
+  await reopenDialog.getByRole('button', { name: '取消' }).click();
+  await expect(reopenDialog).toBeHidden();
+
+  await page.keyboard.press('Escape');
+  await expect(rosterDrawer).toBeHidden();
+  await expect(row).toContainText(`1 / ${capacity}`);
 
   // 编辑已独立成按钮；状态下拉提供报名中并支持与报名截止互转。
   await expect(row.getByRole('button', { name: '编辑' })).toBeVisible();

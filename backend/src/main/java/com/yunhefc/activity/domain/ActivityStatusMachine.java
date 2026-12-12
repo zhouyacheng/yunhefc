@@ -31,8 +31,18 @@ public final class ActivityStatusMachine {
     }
 
     public static void requireRemovableSignup(ActivityStatus status) {
+        requireWritableRoster(status, "移除报名");
+    }
+
+    /** 管理员补录与移除同状态口径：仅报名中/报名截止可写名单。 */
+    public static void requireAddableSignup(ActivityStatus status) {
+        requireWritableRoster(status, "补录报名");
+    }
+
+    private static void requireWritableRoster(ActivityStatus status, String action) {
         if (status != ActivityStatus.SIGNUP_OPEN && status != ActivityStatus.SIGNUP_CLOSED) {
-            throw new BusinessException(ErrorCode.ACTIVITY_STATE_CONFLICT, "活动已结束或已取消，不可移除报名");
+            throw new BusinessException(ErrorCode.ACTIVITY_STATE_CONFLICT,
+                    "活动已结束或已取消，不可" + action);
         }
     }
 }

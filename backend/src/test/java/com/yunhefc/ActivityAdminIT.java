@@ -494,6 +494,192 @@ class ActivityAdminIT extends ActivityITSupport {
     }
 
     @Test
+    void adminAddsFormalPlayerRejectsDuplicateAndReusesCancelledRow() throws Exception {
+        Cookie admin = bAdminLogin("13900002181");
+        Long activityId = activityId(createActivity(admin, "补录报名活动", futureAt(30, 18), 4));
+        createPlayerUser("13900002182", "补录球员", 881, 1);
+        Long playerId = playerId("13900002182");
+
+        MvcResult added = mockMvc.perform(post("/api/v1/b/activities/" + activityId + "/signups")
+                        .cookie(admin).with(csrf())
+                        .header("Idempotency-Key", idemKey())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"playerId\":" + playerId
+                                + ",\"withFamily\":true,\"familyNote\":\"带一位家属\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.signup.playerId").value(playerId))
+                .andExpect(jsonPath("$.data.signup.status").value(0))
+                .andExpect(jsonPath("$.data.signup.withFamily").value(true))
+                .andExpect(jsonPath("$.data.signup.familyNote").value("带一位家属"))
+                .andReturn();
+        Long signupId = JsonPath.<Number>read(
+                added.getResponse().getContentAsString(), "$.data.signup.id").longValue();
+        assertThat(jdbc.queryForObject(
+                "SELECT COUNT(*) FROM activity_signup WHERE activity_id = ? AND status = 0",
+                Integer.class, activityId)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("""
+                SELECT COUNT(*) FROM outbox_event
+                WHERE event_type = 'AUDIT_RECORDED' AND aggregate_id = ?
+                  AND JSON_UNQUOTE(JSON_EXTRACT(payload_json, '$.action')) = 'ACTIVITY_SIGNUP_ADD'
+                """, Integer.class, signupId)).isEqualTo(1);
+
+        // 已确认报名重复补录 40916；不改用同一 Idempotency-Key，避免命中重放缓存。
+        mockMvc.perform(post("/api/v1/b/activities/" + activityId + "/signups")
+                        .cookie(admin).with(csrf())
+                        .header("Idempotency-Key", idemKey())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"playerId\":" + playerId + "}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value(40916));
+
+        mockMvc.perform(delete("/api/v1/b/activities/" + activityId + "/signups/" + signupId)
+                        .cookie(admin).with(csrf())
+                        .header("Idempotency-Key", idemKey()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.removed").value(true));
+
+        MvcResult readded = mockMvc.perform(post("/api/v1/b/activities/" + activityId + "/signups")
+                        .cookie(admin).with(csrf())
+                        .header("Idempotency-Key", idemKey())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"playerId\":" + playerId + ",\"withFamily\":false}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.signup.status").value(0))
+                .andExpect(jsonPath("$.data.signup.withFamily").value(false))
+                .andReturn();
+        Long readdedId = JsonPath.<Number>read(
+                readded.getResponse().getContentAsString(), "$.data.signup.id").longValue();
+        assertThat(readdedId).isEqualTo(signupId);
+        assertThat(jdbc.queryForObject(
+                "SELECT COUNT(*) FROM activity_signup WHERE activity_id = ? AND player_id = ?",
+                Integer.class, activityId, playerId)).isEqualTo(1);
+        assertThat(jdbc.queryForObject(
+                "SELECT cancelled_by FROM activity_signup WHERE id = ?", Long.class, signupId)).isNull();
+    }
+
+    @Test
+    void adminAddEnforcesCapacityEligibilityAndActivityState() throws Exception {
+        Cookie admin = bAdminLogin("13900002191");
+        Long fullActivityId = activityId(createActivity(admin, "补录满员活动", futureAt(30, 18), 1));
+        createPlayerUser("13900002192", "补录甲", 882, 1);
+        createPlayerUser("13900002193", "补录乙", 883, 1);
+        createPlayerUser("13900002194", "外挂球员", 884, 0);
+        Long firstPlayerId = playerId("13900002192");
+        Long secondPlayerId = playerId("13900002193");
+        Long guestPlayerId = playerId("13900002194");
+
+        mockMvc.perform(post("/api/v1/b/activities/" + fullActivityId + "/signups")
+                        .cookie(admin).with(csrf())
+                        .header("Idempotency-Key", idemKey())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"playerId\":" + firstPlayerId + "}"))
+                .andExpect(status().isOk());
+        mockMvc.perform(post("/api/v1/b/activities/" + fullActivityId + "/signups")
+                        .cookie(admin).with(csrf())
+                        .header("Idempotency-Key", idemKey())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"playerId\":" + secondPlayerId + "}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value(40918));
+
+        Long openActivityId = activityId(createActivity(admin, "补录资格活动", futureAt(31, 18), 4));
+        mockMvc.perform(post("/api/v1/b/activities/" + openActivityId + "/signups")
+                        .cookie(admin).with(csrf())
+                        .header("Idempotency-Key", idemKey())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"playerId\":" + guestPlayerId + "}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(40001));
+        mockMvc.perform(post("/api/v1/b/activities/" + openActivityId + "/signups")
+                        .cookie(admin).with(csrf())
+                        .header("Idempotency-Key", idemKey())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"playerId\":999999}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(40001));
+
+        // 家属开关关闭时拒绝携带家属（活动创建默认开启，这里直接改库关闭）。
+        jdbc.update("UPDATE team_activity SET family_allowed = 0 WHERE id = ?", openActivityId);
+        mockMvc.perform(post("/api/v1/b/activities/" + openActivityId + "/signups")
+                        .cookie(admin).with(csrf())
+                        .header("Idempotency-Key", idemKey())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"playerId\":" + secondPlayerId + ",\"withFamily\":true}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(40001));
+
+        // 已确认报名优先于家属门禁（与自助报名一致）：重复补录返回 40916。
+        mockMvc.perform(post("/api/v1/b/activities/" + openActivityId + "/signups")
+                        .cookie(admin).with(csrf())
+                        .header("Idempotency-Key", idemKey())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"playerId\":" + firstPlayerId + "}"))
+                .andExpect(status().isOk());
+        mockMvc.perform(post("/api/v1/b/activities/" + openActivityId + "/signups")
+                        .cookie(admin).with(csrf())
+                        .header("Idempotency-Key", idemKey())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"playerId\":" + firstPlayerId + ",\"withFamily\":true}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value(40916));
+
+        // 已结束/已取消不可补录（与移除同口径）。
+        Long finishedActivityId = insertActivity(
+                "已结束补录活动", futureAt(30, 18), 2, 4, futureAt(29, 18), 1L);
+        mockMvc.perform(post("/api/v1/b/activities/" + finishedActivityId + "/signups")
+                        .cookie(admin).with(csrf())
+                        .header("Idempotency-Key", idemKey())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"playerId\":" + firstPlayerId + "}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value(40917));
+
+        Long cancelledActivityId = insertActivity(
+                "已取消补录活动", futureAt(34, 18), 3, 4, futureAt(33, 18), 1L);
+        mockMvc.perform(post("/api/v1/b/activities/" + cancelledActivityId + "/signups")
+                        .cookie(admin).with(csrf())
+                        .header("Idempotency-Key", idemKey())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"playerId\":" + firstPlayerId + "}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value(40917));
+
+        // 账号非 ACTIVE（PENDING/DISABLED）不可补录。
+        createPlayerUser("13900002195", "停用球员", 885, 1);
+        Long disabledPlayerId = playerId("13900002195");
+        jdbc.update("UPDATE app_user SET status = 2 WHERE id = ?", userId("13900002195"));
+        mockMvc.perform(post("/api/v1/b/activities/" + openActivityId + "/signups")
+                        .cookie(admin).with(csrf())
+                        .header("Idempotency-Key", idemKey())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"playerId\":" + disabledPlayerId + "}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(40001));
+
+        // 管理员补录不受报名截止时间限制，但仍受活动状态与人数上限约束。
+        Long pastDeadlineId = insertActivity(
+                "过截止补录活动", futureAt(32, 18), 0, 4, pastAt(1, 18), 1L);
+        mockMvc.perform(post("/api/v1/b/activities/" + pastDeadlineId + "/signups")
+                        .cookie(admin).with(csrf())
+                        .header("Idempotency-Key", idemKey())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"playerId\":" + secondPlayerId + "}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.signup.status").value(0));
+
+        // 报名截止（1）状态同样可补录，与移除报名同口径。
+        Long closedActivityId = insertActivity(
+                "报名截止补录活动", futureAt(33, 18), 1, 4, futureAt(32, 18), 1L);
+        mockMvc.perform(post("/api/v1/b/activities/" + closedActivityId + "/signups")
+                        .cookie(admin).with(csrf())
+                        .header("Idempotency-Key", idemKey())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"playerId\":" + secondPlayerId + "}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.signup.status").value(0));
+    }
+
+    @Test
     void adminEndpointsRequireManagePermissionAndHideOtherTeams() throws Exception {
         Cookie playerBackend = bLogin("13900002051", "PLAYER");
         mockMvc.perform(get("/api/v1/b/activities").cookie(playerBackend))

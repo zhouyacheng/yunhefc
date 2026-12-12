@@ -1,4 +1,5 @@
 import { PHONE_PATTERN, type PlayerPublic } from './auth';
+import { positionText } from './match';
 
 /** 04 §2.4 球员类型。 */
 export const PLAYER_TYPE = {
@@ -30,6 +31,16 @@ export function playerTypeText(code: number | null | undefined): string {
 
 export function playerStatusText(code: number | null | undefined): string {
   return code === null || code === undefined ? '—' : (PLAYER_STATUS_TEXT[code] ?? '—');
+}
+
+/** 球员选择/展示行标签：姓名 + 可选号码 + 位置；管理端页面共用。 */
+export function playerLabel(player: {
+  name: string;
+  jersey?: number | null;
+  position: number;
+}): string {
+  const jersey = player.jersey === null || player.jersey === undefined ? '' : ` #${player.jersey}`;
+  return `${player.name}${jersey} · ${positionText(player.position)}`;
 }
 
 export type PlayerStatusTone = 'success' | 'warning' | 'danger' | 'info';

@@ -4,10 +4,12 @@ import {
   capacityDefaults,
   DEFAULT_CAPACITY_DEFAULTS,
   groupingStrategyText,
+  matchCreationMethodText,
   matchScoreLine,
   matchScoreValue,
   matchStatusCommandOptions,
   seasonMatchText,
+  SYSTEM_MATCH_CREATED_BY,
 } from './index';
 
 describe('capacityDefaults', () => {
@@ -166,6 +168,14 @@ describe('seasonMatchText', () => {
   it('returns empty text when the match is unavailable', () => {
     expect(seasonMatchText(null)).toBe('');
     expect(seasonMatchText(undefined)).toBe('');
+  });
+});
+
+describe('matchCreationMethodText', () => {
+  it('marks created_by=0 as the scheduled system creation', () => {
+    expect(matchCreationMethodText(SYSTEM_MATCH_CREATED_BY)).toBe('系统自动');
+    expect(matchCreationMethodText(7)).toBe('管理员手动');
+    expect(matchCreationMethodText(null)).toBe('');
   });
 });
 

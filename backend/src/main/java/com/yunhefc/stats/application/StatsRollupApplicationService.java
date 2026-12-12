@@ -1,8 +1,6 @@
 package com.yunhefc.stats.application;
 
 import com.yunhefc.common.time.ShanghaiTime;
-import com.yunhefc.contracts.attendance.AttendanceReadPort;
-import com.yunhefc.contracts.attendance.AttendanceSnapshot;
 import com.yunhefc.contracts.event.EventStatsReadPort;
 import com.yunhefc.contracts.event.EventStatsSnapshot;
 import com.yunhefc.contracts.grouping.GroupingReadPort;
@@ -13,6 +11,8 @@ import com.yunhefc.contracts.match.MatchSummaryReadPort;
 import com.yunhefc.contracts.match.MatchSummarySnapshot;
 import com.yunhefc.contracts.player.PlayerReadPort;
 import com.yunhefc.contracts.player.PlayerSnapshot;
+import com.yunhefc.contracts.registration.ConfirmedRoster;
+import com.yunhefc.contracts.registration.RegistrationReadPort;
 import com.yunhefc.contracts.team.TeamReadPort;
 import com.yunhefc.stats.domain.InternalMatchScore;
 import com.yunhefc.stats.domain.PlayerStatsSummary;
@@ -45,7 +45,7 @@ public class StatsRollupApplicationService {
     private static final Logger log = LoggerFactory.getLogger(StatsRollupApplicationService.class);
 
     private final MatchReadPort matchReadPort;
-    private final AttendanceReadPort attendanceReadPort;
+    private final RegistrationReadPort registrationReadPort;
     private final EventStatsReadPort eventStatsReadPort;
     private final GroupingReadPort groupingReadPort;
     private final MatchSummaryReadPort matchSummaryReadPort;
@@ -73,7 +73,9 @@ public class StatsRollupApplicationService {
         seasons.add(statsQueryService.currentSeason());
 
         List<Long> matchIds = matches.stream().map(MatchSnapshot::id).toList();
-        List<AttendanceSnapshot> attendance = attendanceReadPort.findByMatchIds(matchIds);
+        // 报名域只提供名单；是否计入出场由 StatsAggregator 按比赛终态裁决，避免两处重复过滤。
+        ConfirmedRoster confirmedRoster = ConfirmedRoster.of(
+                registrationReadPort.findConfirmedPlayerIdsByMatchIds(matchIds));
         List<EventStatsSnapshot> events = eventStatsReadPort.findByMatchIds(matchIds);
         List<Long> internalMatchIds = matches.stream()
                 .filter(MatchSnapshot::internal)
@@ -88,8 +90,8 @@ public class StatsRollupApplicationService {
         Set<Long> candidates = new HashSet<>();
         for (String season : seasons) {
             Map<Long, PlayerTally> tallies = StatsAggregator.tally(
-                    matchesBySeason.getOrDefault(season, List.of()), attendance, events,
-                    groupings, internalScores);
+                    matchesBySeason.getOrDefault(season, List.of()), confirmedRoster,
+                    events, groupings, internalScores);
             Set<Long> existing = new HashSet<>(summaryReader.playerIds(teamId, season));
             talliesBySeason.put(season, tallies);
             existingBySeason.put(season, existing);

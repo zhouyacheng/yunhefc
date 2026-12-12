@@ -422,6 +422,17 @@ export function matchStatusText(code: number | null | undefined): string {
   return code === null || code === undefined ? '' : (MATCH_STATUS_TEXT[code as MatchStatus] ?? '');
 }
 
+/** P-208 系统自动建赛（周一定时任务）的创建人取值。 */
+export const SYSTEM_MATCH_CREATED_BY = 0;
+
+/** 比赛创建方式文案：系统自动建赛（created_by=0）或管理员手动创建。 */
+export function matchCreationMethodText(createdBy: number | null | undefined): string {
+  if (createdBy === null || createdBy === undefined) {
+    return '';
+  }
+  return createdBy === SYSTEM_MATCH_CREATED_BY ? '系统自动' : '管理员手动';
+}
+
 /** 赛程场次派生的最小字段集。 */
 export type SeasonMatch = Pick<MatchSummary, 'season' | 'seasonMatchNo' | 'totalMatchNo'>;
 

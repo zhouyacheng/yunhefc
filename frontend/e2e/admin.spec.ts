@@ -1273,6 +1273,7 @@ test('B 端：B02 比赛列表字段与赛季编辑', async ({ page }) => {
   expect(headerTexts.some((text) => text.includes('开始时间'))).toBe(true);
   expect(headerTexts.some((text) => text.includes('结束时间'))).toBe(true);
   expect(headerTexts.some((text) => text.includes('创建时间'))).toBe(true);
+  expect(headerTexts.slice(7, 10)).toEqual(['状态', '创建方式', '状态控制']);
 
   const title = `E2E比赛字段${Date.now()}`;
   const start = futureInstant(15);
@@ -1300,6 +1301,8 @@ test('B 端：B02 比赛列表字段与赛季编辑', async ({ page }) => {
   await expect(createdCells.nth(2)).toHaveText(/^\d+$/);
   await expect(createdCells.nth(5)).toHaveText(shanghaiDateTimeInput(start).replaceAll('-', '/'));
   await expect(createdCells.nth(6)).toHaveText(shanghaiDateTimeInput(end).replaceAll('-', '/'));
+  await expect(createdCells.nth(8)).toHaveText('管理员手动');
+  await expect(createdCells.nth(9)).toHaveText('自动');
 
   // 目标赛季先放一场，保证被编辑比赛重算后的 seasonMatchNo 与其 round 不同，
   // 这样“场次”列若仍展示 round 就会被断言抓住。

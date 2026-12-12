@@ -1,5 +1,7 @@
 (function () {
   const now = new Date();
+  // P-208 自动建赛固定在本周六 16:00–18:00；周六当天则取下一周。
+  const SATURDAY_OFFSET = ((6 - now.getDay() + 7) % 7) || 7;
 
   function iso(offsetDays, hour, minute) {
     const d = new Date(now);
@@ -314,6 +316,7 @@
       season: '2026',
       round: 6,
       status: 'CANCELLED',
+      manualStatus: true,
       capacity: 10,
       guestCapacity: 1,
       waitlistCapacity: 2,
@@ -334,25 +337,26 @@
       id: 'm7',
       seasonMatchNo: 58,
       totalMatchNo: 201,
-      title: '队内对抗赛',
+      title: '橙队VS兰队',
       type: 'INTERNAL',
       format: '8人制',
-      start: iso(7, 19, 0),
-      createdAt: iso(0, 10, 0),
-      end: iso(7, 21, 0),
-      signupDeadline: iso(7, 0, 0),
-      cancelLock: iso(7, 1, 0),
-      venue: '浦东足球公园 1 号场',
+      start: iso(SATURDAY_OFFSET, 16, 0),
+      createdAt: iso(SATURDAY_OFFSET - 5, 9, 0),
+      createdBy: 0,
+      end: iso(SATURDAY_OFFSET, 18, 0),
+      signupDeadline: iso(SATURDAY_OFFSET - 1, 20, 0),
+      cancelLock: iso(SATURDAY_OFFSET - 1, 20, 1),
+      venue: '聚龙足球场',
       opponent: '',
       ourSide: null,
       competition: '',
-      season: '',
+      season: '2026',
       round: null,
       status: 'SIGNUP_OPEN',
       capacity: 40,
       guestCapacity: 0,
       waitlistCapacity: 2,
-      includeGuests: false,
+      includeGuests: true,
       score: { home: null, away: null },
       registrations: [
         reg(1, 'PLAYER', 'CONFIRMED', 700), reg(3, 'PLAYER', 'CONFIRMED', 680),

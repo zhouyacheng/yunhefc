@@ -29,6 +29,7 @@ import {
   formatDateTime,
   matchCancellable,
   matchCapacityError,
+  matchCreationMethodText,
   matchPostponable,
   matchReschedulable,
   matchScheduleError,
@@ -891,6 +892,16 @@ onMounted(loadSeasons);
           <el-tag :type="statusTag(row.status)" effect="light">
             {{ matchStatusText(row.status) }}
           </el-tag>
+        </template>
+      </el-table-column>
+      <el-table-column label="创建方式" width="110">
+        <template #default="{ row }">
+          {{ matchCreationMethodText(row.createdBy) }}
+        </template>
+      </el-table-column>
+      <el-table-column label="状态控制" width="100">
+        <template #default="{ row }">
+          {{ row.manualStatus ? '手动' : '自动' }}
         </template>
       </el-table-column>
       <el-table-column label="报名（正式/外挂/候补）" min-width="180">

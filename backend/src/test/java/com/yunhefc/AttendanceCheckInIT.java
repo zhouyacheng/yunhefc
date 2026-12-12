@@ -15,6 +15,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MvcResult;
 
 import java.time.Duration;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.UUID;
@@ -89,7 +90,8 @@ class AttendanceCheckInIT extends IntegrationTestSupport {
     @Test
     void rejectsCheckInOutsideWindowAndWithoutConfirmedRegistration() throws Exception {
         Cookie confirmed = playerLogin("13900002502", "签到窗口外");
-        Long tooEarly = insertMatch("M05签到未开始", ShanghaiTime.now().plus(Duration.ofHours(10)), 2);
+        Long tooEarly = insertMatch("M05签到未开始",
+                ShanghaiTime.now().toLocalDate().plusDays(1).atTime(20, 0), 2);
         register(tooEarly, playerId("13900002502"), 1, 0);
 
         mockMvc.perform(post("/api/v1/c/matches/" + tooEarly + "/check-in")
@@ -99,7 +101,7 @@ class AttendanceCheckInIT extends IntegrationTestSupport {
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.code").value(42201));
 
-        // 已进入开赛前 8 小时，但报名锁定尚未到达：窗口顺延到锁定时刻，仍不可签。
+        // 报名锁定尚未到达：窗口顺延到锁定时刻，仍不可签。
         LocalDateTime now = ShanghaiTime.now();
         Long notLocked = insertMatch("M05签到锁定未到", now.plus(Duration.ofHours(3)), 1,
                 now.plus(Duration.ofMinutes(30)), now.plus(Duration.ofHours(1)));
@@ -172,7 +174,7 @@ class AttendanceCheckInIT extends IntegrationTestSupport {
     @Test
     void existingAdminSystemOrSelfAttendanceIsReturnedUnchanged() throws Exception {
         Cookie adminMarked = playerLogin("13900002506", "签到管理员优先");
-        Long matchId = insertMatch("M05签到已有记录", ShanghaiTime.now().plus(Duration.ofHours(2)), 2);
+        Long matchId = insertOpenMatch("M05签到已有记录", 2);
         Long adminMarkedPlayer = playerId("13900002506");
         register(matchId, adminMarkedPlayer, 1, 0);
         Long adminRecord = insertAttendance(matchId, adminMarkedPlayer, 0, 1);
@@ -307,18 +309,17 @@ class AttendanceCheckInIT extends IntegrationTestSupport {
     }
 
     /**
-     * 窗口已开放的比赛：截止与锁定前置到过去，避免每日 23:00–01:00 锁定尚未到达时用例失效。
+     * 窗口已开放的比赛：开赛取当天 02:00（晚于 01:00 下限），窗口为当天 00:00 至次日 00:00，
+     * 无论当前时刻均处于窗口内；截止与锁定按规则落在前一天。
      */
     private Long insertOpenMatch(String title, int status) {
-        LocalDateTime now = ShanghaiTime.now();
-        return insertMatch(title, now.plus(Duration.ofHours(2)), status,
-                now.minus(Duration.ofHours(3)), now.minus(Duration.ofHours(2)));
+        return insertMatch(title, ShanghaiTime.now().toLocalDate().atTime(2, 0), status);
     }
 
     private Long insertMatch(String title, LocalDateTime startAt, int status) {
-        LocalDateTime signupDeadline = startAt.toLocalDate()
-                .atStartOfDay();
-        LocalDateTime cancelLock = signupDeadline.plus(Duration.ofHours(1));
+        LocalDate deadlineDay = startAt.toLocalDate().minusDays(1);
+        LocalDateTime signupDeadline = deadlineDay.atTime(20, 0);
+        LocalDateTime cancelLock = deadlineDay.atTime(20, 1);
         return insertMatch(title, startAt, status, signupDeadline, cancelLock);
     }
 

@@ -159,10 +159,10 @@ describe('deriveMatchDetailState 签到窗口', () => {
   });
 
   it('explains a not-yet-open window', () => {
-    // 窗口开赛前 8 小时才开放：startAt 取 10 小时后确保 before。
+    // 窗口比赛当天 00:00 才开放：startAt 取 20 小时后（次日）确保 before。
     const patch = deriveMatchDetailState(
       inputFixture({
-        detail: detailFixture({ startAt: at(10) }),
+        detail: detailFixture({ startAt: at(20) }),
         registration: registrationFixture(),
       }),
     );

@@ -9,12 +9,16 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 
 /**
- * 比赛时间规则：时长 2–4 小时，开赛晚于当天 01:00，截止/锁定按开赛当天推导。
+ * 比赛时间规则：时长 2–4 小时，开赛晚于当天 01:00，截止/锁定按开赛前一天推导。
  */
 public final class MatchTimeRules {
 
-    /** 取消锁定时间；开赛下限由同一常量派生，保证 cancelLock < startAt。 */
-    private static final LocalTime CANCEL_LOCK_TIME = LocalTime.of(1, 0);
+    /** 开赛时间下限（当天 01:00 之后）。 */
+    private static final LocalTime START_LOWER_BOUND = LocalTime.of(1, 0);
+    /** 报名截止：开赛前一天 20:00。 */
+    private static final LocalTime SIGNUP_DEADLINE_TIME = LocalTime.of(20, 0);
+    /** 报名锁定：开赛前一天 20:01，保证 cancelLock < startAt。 */
+    private static final LocalTime CANCEL_LOCK_TIME = LocalTime.of(20, 1);
     private static final Duration MIN_DURATION = Duration.ofHours(2);
     private static final Duration MAX_DURATION = Duration.ofHours(4);
 
@@ -30,14 +34,15 @@ public final class MatchTimeRules {
             throw violation("开始/结束时间相差必须为 2–4 小时");
         }
         LocalDate matchDay = startAt.toLocalDate();
-        if (!startAt.toLocalTime().isAfter(CANCEL_LOCK_TIME)) {
+        if (!startAt.toLocalTime().isAfter(START_LOWER_BOUND)) {
             throw violation("开赛时间必须晚于当天 01:00");
         }
+        LocalDate deadlineDay = matchDay.minusDays(1);
         return new Schedule(
                 startAt,
                 endAt,
-                matchDay.atStartOfDay(),
-                matchDay.atTime(CANCEL_LOCK_TIME));
+                deadlineDay.atTime(SIGNUP_DEADLINE_TIME),
+                deadlineDay.atTime(CANCEL_LOCK_TIME));
     }
 
     private static BusinessException violation(String message) {

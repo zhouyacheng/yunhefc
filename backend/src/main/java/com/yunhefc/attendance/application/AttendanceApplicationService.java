@@ -82,7 +82,7 @@ public class AttendanceApplicationService {
                 .orElseThrow(() -> violation("仅已确认报名的球员可以签到"));
         if (!CheckInWindow.isOpen(match.startAt(), match.signupDeadline(), match.cancelLock(),
                 ShanghaiTime.now())) {
-            throw violation("不在签到窗口内（开赛前 8 小时且不早于报名截止与锁定时间，至比赛当天 23:59）");
+            throw violation("不在签到窗口内（比赛当天 00:00 起且不早于报名截止与锁定时间，至当天 23:59）");
         }
 
         Attendance attendance = new Attendance();

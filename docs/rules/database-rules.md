@@ -81,7 +81,7 @@ is_deleted TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '0-未删除;1-伪删除'
 
 ## 6 审计、时间与保留
 
-1. 时间统一 `DATETIME(3)` 存 Asia/Shanghai（+08:00）墙钟；业务边界（报名截止 00:00、锁定 01:00、签到窗口、缺勤 +6h）直接在 Asia/Shanghai 推导后存储。应用连接池通过 Hikari `data-source-properties.connectionTimeZone=Asia/Shanghai` 与 `connection-init-sql` 固定驱动和会话时区，禁止依赖容器默认时区；`DEFAULT CURRENT_TIMESTAMP(3)` / `ON UPDATE CURRENT_TIMESTAMP(3)` 必须与驱动时区同标尺。接口层输出 ISO-8601 `+08:00` 偏移。
+1. 时间统一 `DATETIME(3)` 存 Asia/Shanghai（+08:00）墙钟；业务边界（报名截止开赛前一天 20:00、锁定前一天 20:01、签到窗口比赛当天 00:00–23:59、缺勤 +6h）直接在 Asia/Shanghai 推导后存储。应用连接池通过 Hikari `data-source-properties.connectionTimeZone=Asia/Shanghai` 与 `connection-init-sql` 固定驱动和会话时区，禁止依赖容器默认时区；`DEFAULT CURRENT_TIMESTAMP(3)` / `ON UPDATE CURRENT_TIMESTAMP(3)` 必须与驱动时区同标尺。接口层输出 ISO-8601 `+08:00` 偏移。
 2. 业务主表包含 `created_at`；可变表包含 `updated_at`；关联表、子表与事件去重表可使用业务时间字段替代（如 `registered_at`、`recorded_at`、`used_at`、`processed_at`）；关键写操作记录 `created_by/updated_by` 等操作人字段。
 3. 事件修改历史写 `event_history`；审计日志不删除，年度导出 OSS 冷备。
 4. 保留策略：
@@ -133,6 +133,7 @@ is_deleted TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '0-未删除;1-伪删除'
   - `V33__player_remark.sql`（P-197，已实施）：`player` 新增 `remark VARCHAR(200) NULL` 备注列（位于 `region` 之后）；表 45、索引 94、权限码 43 均不变；本地 dev 与生产均已于 2026-12-08 执行。
   - `V34__seed_job_permissions.sql`（P-209，已实施）：新增权限码 `job:manage:any` 并授予 ADMIN（PLAYER/GUEST 不授）；无 DDL，表 45、索引 94 不变，权限码 43→44；已于 2026-12-09 在生产执行。
   - `V35__seed_dashboard_permissions.sql`（P-210，已实施）：新增权限码 `dashboard:view:any` 并授予 ADMIN、PLAYER（GUEST 不授），用于 C19/MP21 球队看板与 DBD-01；无 DDL，表 45、索引 94 不变，权限码 44→45，接口 170→171，需求 197→203。
+  - `V36__backfill_match_deadline_prev_day_2000.sql`（P-214，已实施）：存量比赛截止/锁定回填——仅未伪删除、未开赛且状态为报名中/报名截止/锁定的比赛，按开赛前一天 20:00/20:01 重算 `signup_deadline`/`cancel_lock`；已延期/已取消/进行中/已结束保持原值；无 DDL，表 45、索引 94、权限码 45 不变。
 3. 迁移保持小步、向后兼容；采用 expand/contract：先加兼容字段，再切读写，最后清理旧字段。单部署单元不存在新旧版本并行的滚动窗口时，允许在同一迁移完成加列/建表/回填/删列，但必须在 04 §9 记录该例外（如 V18）。
 4. 不做逆向迁移；回滚优先回滚代码，不兼容变更人工修复或从手工 `mysqldump` 恢复（生产无自动备份、无 PITR，P-168）。
 5. 启动健康检查覆盖迁移结果；迁移失败阻断启动。

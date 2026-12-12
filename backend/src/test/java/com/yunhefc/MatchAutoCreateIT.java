@@ -57,8 +57,8 @@ class MatchAutoCreateIT extends IntegrationTestSupport {
         assertThat(((Number) row.get("created_by")).longValue()).isZero();
         assertThat(row.get("start_text")).isEqualTo(text(startAt));
         assertThat(row.get("end_text")).isEqualTo(text(endAt));
-        assertThat(row.get("deadline_text")).isEqualTo(text(saturday.atStartOfDay()));
-        assertThat(row.get("lock_text")).isEqualTo(text(saturday.atTime(1, 0)));
+        assertThat(row.get("deadline_text")).isEqualTo(text(saturday.minusDays(1).atTime(20, 0)));
+        assertThat(row.get("lock_text")).isEqualTo(text(saturday.minusDays(1).atTime(20, 1)));
         assertThat(jdbc.queryForObject("""
                 SELECT JSON_UNQUOTE(JSON_EXTRACT(payload_json, '$.actorName'))
                 FROM outbox_event

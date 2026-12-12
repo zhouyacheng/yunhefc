@@ -17,7 +17,7 @@ import java.sql.ResultSet;
 import java.sql.Statement;
 
 /**
- * 必须使用全新空库：从生产当前版本 V27 升到最新（V35），验证 V28（固定小组五表 + 8 索引 + 注释）
+ * 必须使用全新空库：从生产当前版本 V27 升到最新（V36），验证 V28（固定小组五表 + 8 索引 + 注释）
  * 与 V29/V30/V31/V32/V33（固定小组权限、正式球员事件权限、固定小组权限文案、外挂查看权限、球员备注）
  * 纯增量、不动存量数据，并验证重复 migrate 幂等。
  */
@@ -45,7 +45,7 @@ class FlywayFixedGroupIT {
         assertThat(repeat.migrationsExecuted).as("重复 migrate 应为空转").isZero();
 
         try (Connection connection = connect()) {
-            assertThat(schemaVersion(connection)).isEqualTo("35");
+            assertThat(schemaVersion(connection)).isEqualTo("36");
             assertThat(countOf(connection, """
                     SELECT COUNT(*) FROM flyway_schema_history
                     WHERE success = 1 AND version IN ('28', '29', '31', '32')

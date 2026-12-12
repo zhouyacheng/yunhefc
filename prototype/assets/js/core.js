@@ -66,9 +66,10 @@
 
   function defaultDeadlines(start) {
     const day = new Date(start);
-    day.setHours(0, 0, 0, 0);
+    day.setDate(day.getDate() - 1);
+    day.setHours(20, 0, 0, 0);
     const lock = new Date(day);
-    lock.setHours(1, 0, 0, 0);
+    lock.setMinutes(1);
     return { signupDeadline: day.toISOString(), cancelLock: lock.toISOString() };
   }
 

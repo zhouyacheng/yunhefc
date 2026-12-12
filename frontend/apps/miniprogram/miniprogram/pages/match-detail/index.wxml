@@ -267,22 +267,29 @@
         <van-empty wx:elif="{{events.length === 0}}" description="还没有事件记录" />
 
         <view wx:else class="team-timeline">
-          <view class="timeline-row" wx:for="{{events}}" wx:key="id">
-            <view class="timeline-axis">
-              <text class="timeline-time">{{item.timeText}}</text>
-              <view class="timeline-dot"></view>
-            </view>
-            <view class="timeline-side">
-              <view class="event-card event-card--{{item.side}}">
-                <view class="event-card__head">
-                  <text class="event-card__type">{{item.typeText}}</text>
-                  <view class="event-card__actions">
-                    <text wx:if="{{item.canEdit}}" class="event-edit" data-id="{{item.id}}" bindtap="openEditEvent">编辑</text>
-                    <text wx:if="{{item.canDelete}}" class="event-delete" data-id="{{item.id}}" bindtap="onDeleteEvent">删除</text>
+          <view class="timeline-head">
+            <text class="timeline-head__cell">{{header.homeTeamName}}</text>
+            <text class="timeline-head__cell">时间</text>
+            <text class="timeline-head__cell">{{header.awayTeamName}}</text>
+          </view>
+          <view class="timeline-body">
+            <view class="timeline-row" wx:for="{{events}}" wx:key="id">
+              <view class="timeline-side timeline-side--{{item.side}}">
+                <view class="event-card event-card--{{item.side}}">
+                  <view class="event-card__head">
+                    <text class="event-card__type">{{item.typeText}}</text>
+                    <view class="event-card__actions">
+                      <text wx:if="{{item.canEdit}}" class="event-edit" data-id="{{item.id}}" bindtap="openEditEvent">编辑</text>
+                      <text wx:if="{{item.canDelete}}" class="event-delete" data-id="{{item.id}}" bindtap="onDeleteEvent">删除</text>
+                    </view>
                   </view>
+                  <text class="event-card__detail">{{item.detailText}}</text>
+                  <text class="event-card__team">{{item.teamText}}</text>
                 </view>
-                <text class="event-card__detail">{{item.detailText}}</text>
-                <text class="event-card__team">{{item.teamText}}</text>
+              </view>
+              <view class="timeline-axis">
+                <text class="timeline-time">{{item.timeText}}</text>
+                <view class="timeline-dot"></view>
               </view>
             </view>
           </view>

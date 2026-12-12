@@ -387,22 +387,22 @@ describe('player management rules', () => {
 });
 
 describe('check-in window', () => {
-  // 2026-11-15 20:00 Asia/Shanghai = 12:00Z；报名截止 00:00、锁定 01:00、窗口 12:00–23:59 本地。
+  // 2026-11-15 20:00 Asia/Shanghai = 12:00Z；截止/锁定在前一天 20:00/20:01，窗口为当天 00:00–23:59。
   const match = {
     startAt: '2026-11-15T12:00:00Z',
-    signupDeadline: '2026-11-14T16:00:00Z',
-    cancelLock: '2026-11-14T17:00:00Z',
+    signupDeadline: '2026-11-14T12:00:00Z',
+    cancelLock: '2026-11-14T12:01:00Z',
   };
 
-  it('opens eight hours before start and closes at end of match day', () => {
-    expect(checkInWindowState(match, Date.parse('2026-11-15T03:59:59Z'))).toBe('before');
-    expect(checkInWindowState(match, Date.parse('2026-11-15T04:00:00Z'))).toBe('open');
+  it('opens at match-day start and closes at end of match day', () => {
+    expect(checkInWindowState(match, Date.parse('2026-11-14T15:59:59Z'))).toBe('before');
+    expect(checkInWindowState(match, Date.parse('2026-11-14T16:00:00Z'))).toBe('open');
     expect(checkInWindowState(match, Date.parse('2026-11-15T15:59:59Z'))).toBe('open');
     expect(checkInWindowState(match, Date.parse('2026-11-15T16:00:00Z'))).toBe('after');
   });
 
   it('clamps an early-morning window to signup deadline and lock', () => {
-    // 2026-11-16 01:30 Asia/Shanghai = 17:30Z；开赛前 8 小时早于当日锁定，窗口顺延到 01:00。
+    // 2026-11-16 01:30 Asia/Shanghai = 17:30Z；当天 00:00 早于当日锁定，窗口顺延到 01:00。
     const early = {
       startAt: '2026-11-15T17:30:00Z',
       signupDeadline: '2026-11-15T16:00:00Z',

@@ -139,9 +139,10 @@ INSERT IGNORE INTO registration (match_id, player_id, type, status, registered_a
 SELECT 1002, id, type, 0, '2026-10-25 17:00:00'
 FROM player WHERE id BETWEEN 1001 AND 1010 OR id BETWEEN 1016 AND 1017;
 
--- 签到联调：1003 场开赛时间随脚本执行滚动到 2 小时后，保证 C 端 Playwright 黄金路径处于签到窗口内。
--- 签到窗口自开赛前 8 小时且不早于报名截止/锁定；截止与锁定前置到过去，避免每日 23:00–01:00 锁定尚未到达时窗口未开。
-SET @checkin_start = DATE_ADD(NOW(), INTERVAL 2 HOUR);
+-- 签到联调：1003 场开赛时间随脚本执行滚动到 2 小时后（跨午夜时封顶当天 23:30），
+-- 保证 C 端 Playwright 黄金路径处于签到窗口内（窗口为比赛当天 00:00 至 23:59）。
+-- 截止与锁定前置到过去，避免锁定未到达时窗口顺延。
+SET @checkin_start = LEAST(DATE_ADD(NOW(), INTERVAL 2 HOUR), TIMESTAMP(DATE(NOW()), '23:30:00'));
 SET @checkin_deadline = DATE_SUB(NOW(), INTERVAL 3 HOUR);
 SET @checkin_lock = DATE_SUB(NOW(), INTERVAL 2 HOUR);
 INSERT INTO team_match

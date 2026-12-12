@@ -9,13 +9,13 @@ import {
 describe('checkInWindowState', () => {
   const match = {
     startAt: '2026-11-14T20:00:00+08:00',
-    signupDeadline: '2026-11-14T00:00:00+08:00',
-    cancelLock: '2026-11-14T01:00:00+08:00',
+    signupDeadline: '2026-11-13T20:00:00+08:00',
+    cancelLock: '2026-11-13T20:01:00+08:00',
   };
 
-  it('opens eight hours before kickoff', () => {
-    expect(checkInWindowState(match, Date.parse('2026-11-14T11:59:59+08:00'))).toBe('before');
-    expect(checkInWindowState(match, Date.parse('2026-11-14T12:00:00+08:00'))).toBe('open');
+  it('opens at match-day start', () => {
+    expect(checkInWindowState(match, Date.parse('2026-11-13T23:59:59+08:00'))).toBe('before');
+    expect(checkInWindowState(match, Date.parse('2026-11-14T00:00:00+08:00'))).toBe('open');
   });
 
   it('closes at the end of the Shanghai match day', () => {

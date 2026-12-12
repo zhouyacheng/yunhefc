@@ -66,9 +66,9 @@ class MatchLifecycleIT extends IntegrationTestSupport {
             assertThat(ShanghaiTime.parseLenient(json(result, "$.data.endAt")))
                     .isEqualTo(local("2026-12-20T22:00:00"));
             assertThat(ShanghaiTime.parseLenient(json(result, "$.data.signupDeadline")))
-                    .isEqualTo(local("2026-12-20T00:00:00"));
+                    .isEqualTo(local("2026-12-19T20:00:00"));
             assertThat(ShanghaiTime.parseLenient(json(result, "$.data.cancelLock")))
-                    .isEqualTo(local("2026-12-20T01:00:00"));
+                    .isEqualTo(local("2026-12-19T20:01:00"));
             assertThat(jdbc.queryForObject(
                     "SELECT status FROM registration WHERE match_id = ?", Integer.class, matchId)).isZero();
         }
@@ -148,9 +148,9 @@ class MatchLifecycleIT extends IntegrationTestSupport {
         assertThat(ShanghaiTime.parseLenient(json(result, "$.data.startAt")))
                 .isEqualTo(local("2026-12-25T18:00:00"));
         assertThat(ShanghaiTime.parseLenient(json(result, "$.data.signupDeadline")))
-                .isEqualTo(local("2026-12-25T00:00:00"));
+                .isEqualTo(local("2026-12-24T20:00:00"));
         assertThat(ShanghaiTime.parseLenient(json(result, "$.data.cancelLock")))
-                .isEqualTo(local("2026-12-25T01:00:00"));
+                .isEqualTo(local("2026-12-24T20:01:00"));
         assertThat(auditStatus(matchId, "MATCH_RESCHEDULE", true)).isEqualTo(5);
         assertThat(auditStatus(matchId, "MATCH_RESCHEDULE", false)).isZero();
 

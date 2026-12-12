@@ -2,7 +2,6 @@
 import { SHANGHAI_OFFSET_MS } from './shanghai';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-const CHECK_IN_OPENS_BEFORE_MS = 8 * 60 * 60 * 1000;
 const EVENT_EDIT_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 export type CheckInWindowState = 'open' | 'before' | 'after';
@@ -13,7 +12,7 @@ export interface CheckInWindowMatch {
   cancelLock: string;
 }
 
-/** 签到窗口：开赛前 8 小时且不早于报名截止与锁定时间，至比赛当天 23:59（Asia/Shanghai）。 */
+/** 签到窗口：比赛当天 00:00 起且不早于报名截止与锁定时间，至当天 23:59（Asia/Shanghai）。 */
 export function checkInWindowState(
   match: CheckInWindowMatch,
   now: number = Date.now(),
@@ -22,16 +21,16 @@ export function checkInWindowState(
   if (Number.isNaN(start)) {
     return 'after';
   }
+  const localDayStart =
+    Math.floor((start + SHANGHAI_OFFSET_MS) / DAY_MS) * DAY_MS - SHANGHAI_OFFSET_MS;
   const opensAt = Math.max(
-    start - CHECK_IN_OPENS_BEFORE_MS,
+    localDayStart,
     parseOrAbsent(match.signupDeadline),
     parseOrAbsent(match.cancelLock),
   );
   if (now < opensAt) {
     return 'before';
   }
-  const localDayStart =
-    Math.floor((start + SHANGHAI_OFFSET_MS) / DAY_MS) * DAY_MS - SHANGHAI_OFFSET_MS;
   return now < localDayStart + DAY_MS ? 'open' : 'after';
 }
 

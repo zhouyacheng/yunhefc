@@ -112,9 +112,9 @@ class MatchAdminIT extends IntegrationTestSupport {
         assertThat(startAt).isEqualTo(local("2026-12-01T20:00:00"));
         assertThat(Duration.between(startAt, endAt)).isEqualTo(Duration.ofHours(2));
         assertThat(signupDeadline).isEqualTo(startAt.toLocalDate()
-                .atStartOfDay());
+                .minusDays(1).atTime(20, 0));
         assertThat(cancelLock).isEqualTo(startAt.toLocalDate()
-                .atTime(1, 0));
+                .minusDays(1).atTime(20, 1));
     }
 
     @Test
@@ -184,7 +184,7 @@ class MatchAdminIT extends IntegrationTestSupport {
                 createBody("M03早场", 1, "2026-12-02T01:30:00", "2026-12-02T03:30:00"));
         assertThat(ShanghaiTime.parseLenient(com.jayway.jsonpath.JsonPath.read(
                 early.getResponse().getContentAsString(), "$.data.cancelLock")))
-                .isEqualTo(local("2026-12-02T01:00:00"));
+                .isEqualTo(local("2026-12-01T20:01:00"));
         createExpecting(admin, """
                 {"title":"M03比分","type":1,"startAt":"%s","endAt":"%s","venue":"聚龙足球场",
                  "homeTeamName":"橙队","awayTeamName":"兰队","scoreHome":2}

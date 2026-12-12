@@ -43,16 +43,16 @@ class MatchTimeRulesTest {
         assertRuleViolation(local("2026-12-01T00:30:00"), local("2026-12-01T02:30:00"));
         assertRuleViolation(oneOClock, oneOClock.plus(Duration.ofHours(2)));
         assertThat(MatchTimeRules.validateAndDerive(justAfter, justAfter.plus(Duration.ofHours(2)))
-                .signupDeadline()).isEqualTo(local("2026-12-01T00:00:00"));
+                .signupDeadline()).isEqualTo(local("2026-11-30T20:00:00"));
     }
 
     @Test
-    void derivesDeadlineAndLockFromMatchDay() {
+    void derivesDeadlineAndLockFromPreviousDay() {
         MatchTimeRules.Schedule schedule = MatchTimeRules.validateAndDerive(
                 local("2026-12-01T20:00:00"), local("2026-12-01T22:00:00"));
 
-        assertThat(schedule.signupDeadline()).isEqualTo(local("2026-12-01T00:00:00"));
-        assertThat(schedule.cancelLock()).isEqualTo(local("2026-12-01T01:00:00"));
+        assertThat(schedule.signupDeadline()).isEqualTo(local("2026-11-30T20:00:00"));
+        assertThat(schedule.cancelLock()).isEqualTo(local("2026-11-30T20:01:00"));
     }
 
     private void assertRuleViolation(LocalDateTime start, LocalDateTime end) {

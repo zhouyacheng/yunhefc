@@ -77,9 +77,9 @@ class MatchEditIT extends IntegrationTestSupport {
         assertThat(startAt).isEqualTo(local("2026-12-12T19:00:00"));
         assertThat(endAt).isEqualTo(local("2026-12-12T22:00:00"));
         assertThat(ShanghaiTime.parseLenient(json(result, "$.data.signupDeadline")))
-                .isEqualTo(startAt.toLocalDate().atStartOfDay());
+                .isEqualTo(startAt.toLocalDate().minusDays(1).atTime(20, 0));
         assertThat(ShanghaiTime.parseLenient(json(result, "$.data.cancelLock")))
-                .isEqualTo(startAt.toLocalDate().atTime(1, 0));
+                .isEqualTo(startAt.toLocalDate().minusDays(1).atTime(20, 1));
 
         String auditPayload = jdbc.queryForObject("""
                 SELECT payload_json FROM outbox_event
@@ -159,7 +159,7 @@ class MatchEditIT extends IntegrationTestSupport {
                 .andExpect(status().isOk())
                 .andReturn();
         assertThat(ShanghaiTime.parseLenient(json(early, "$.data.cancelLock")))
-                .isEqualTo(local("2026-12-11T01:00:00"));
+                .isEqualTo(local("2026-12-10T20:01:00"));
         editExpecting(admin, matchId, """
                 {"startAt":"%s","endAt":"%s","version":0}
                 """.formatted(local("2026-12-11T20:00:00"), local("2026-12-11T21:00:00")),
@@ -233,9 +233,9 @@ class MatchEditIT extends IntegrationTestSupport {
                 .andReturn();
         LocalDateTime startAt = ShanghaiTime.parseLenient(json(postponedEdit, "$.data.startAt"));
         assertThat(ShanghaiTime.parseLenient(json(postponedEdit, "$.data.signupDeadline")))
-                .isEqualTo(startAt.toLocalDate().atStartOfDay());
+                .isEqualTo(startAt.toLocalDate().minusDays(1).atTime(20, 0));
         assertThat(ShanghaiTime.parseLenient(json(postponedEdit, "$.data.cancelLock")))
-                .isEqualTo(startAt.toLocalDate().atTime(1, 0));
+                .isEqualTo(startAt.toLocalDate().minusDays(1).atTime(20, 1));
 
         // 编辑不额外产生延期/取消通知，状态变更各自只发一次。
         assertThat(countEvents("MATCH_POSTPONED", postponed)).isEqualTo(1);

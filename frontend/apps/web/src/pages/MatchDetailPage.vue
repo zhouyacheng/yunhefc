@@ -327,12 +327,12 @@ const checkInHint = computed(() => {
     return '仅确认报名的球员可以签到';
   }
   if (windowState.value === 'before') {
-    return '签到未开始：开赛前 8 小时开放（且不早于报名截止与锁定）';
+    return '签到未开始：比赛当天 00:00 开放（且不早于报名截止与锁定）';
   }
   if (windowState.value === 'after') {
     return '签到已结束：比赛当天 23:59 截止';
   }
-  return '签到窗口开放中：开赛前 8 小时起（不早于报名截止与锁定），至比赛当天 23:59';
+  return '签到窗口开放中：比赛当天 00:00 起（不早于报名截止与锁定），至当天 23:59';
 });
 const loginTarget = computed(() => ({
   name: 'login',

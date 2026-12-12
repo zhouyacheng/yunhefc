@@ -595,13 +595,14 @@ describe('system settings', () => {
 });
 
 describe('audit labels', () => {
-  it('maps all 59 actions and 18 target types', () => {
-    expect(Object.keys(AUDIT_ACTION_TEXT)).toHaveLength(59);
+  it('maps all 60 actions and 18 target types', () => {
+    expect(Object.keys(AUDIT_ACTION_TEXT)).toHaveLength(60);
     expect(Object.keys(AUDIT_TARGET_TYPE_TEXT)).toHaveLength(18);
     expect(auditActionText('SETTINGS_UPDATE')).toBe('修改系统设置');
     expect(auditActionText('grouping.generate')).toBe('生成分组');
     expect(auditActionText('MATCH_DELETE')).toBe('删除比赛');
     expect(auditActionText('ACTIVITY_STATUS_CHANGE')).toBe('修改活动状态');
+    expect(auditActionText('ACTIVITY_SIGNUP_ADD')).toBe('补录活动报名');
     expect(auditActionText('ACTIVITY_DELETE')).toBe('删除活动');
     expect(auditActionText('LEDGER_CREATE')).toBe('创建账本流水');
     expect(auditActionText('VOTE_CREATE')).toBe('创建投票');

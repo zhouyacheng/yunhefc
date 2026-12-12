@@ -26,7 +26,6 @@ import com.yunhefc.common.time.ShanghaiTime;
 import com.yunhefc.common.util.DateRanges;
 import com.yunhefc.contracts.player.PlayerReadPort;
 import com.yunhefc.contracts.player.PlayerSnapshot;
-import com.yunhefc.contracts.player.PlayerType;
 import com.yunhefc.contracts.security.AuthPrincipal;
 import com.yunhefc.contracts.security.UserAccountReadPort;
 import com.yunhefc.contracts.team.TeamReadPort;
@@ -34,7 +33,6 @@ import com.yunhefc.infra.storage.ImageUrlSigner;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -64,6 +62,8 @@ public class ActivityApplicationService {
     private final ActivityImageRepository imageRepository;
     private final ImageUrlSigner imageUrlSigner;
     private final ActivitySignupLock signupLock;
+    private final ActivitySignupWriter signupWriter;
+    private final ActivitySignupEligibility signupEligibility;
 
     @Transactional(readOnly = true)
     public PageResponse<ActivitySummary> list(ActivityQuery query) {
@@ -158,17 +158,15 @@ public class ActivityApplicationService {
                 .eq(ActivitySignup::getActivityId, activityId)
                 .eq(ActivitySignup::getPlayerId, player.id())
                 .last("LIMIT 1"));
-        if (existing != null && existing.getStatus() == SignupStatus.CONFIRMED) {
-            throw new BusinessException(ErrorCode.ACTIVITY_SIGNUP_CONFLICT);
-        }
+        ActivityRules.requireNotAlreadySignedUp(existing);
         ActivityRules.validateFamilyAllowed(activity, Boolean.TRUE.equals(request.withFamily()));
         int signupCount = activitySignupMapper.countActive(activityId);
-        if (signupCount >= activity.getCapacity()) {
-            throw new BusinessException(ErrorCode.ACTIVITY_FULL);
-        }
+        ActivityRules.requireCapacityAvailable(activity, signupCount);
+        ActivitySignupWriter.SignupFamily family =
+                ActivitySignupWriter.SignupFamily.of(request.withFamily(), request.familyNote());
         ActivitySignup signup = existing == null
-                ? insertSignup(activityId, player, request, now)
-                : reactivateSignup(existing, request, now);
+                ? signupWriter.insert(activityId, player.id(), family, now)
+                : signupWriter.reactivate(existing, family, now);
         log.info("activity signup created, activityId={}, signupId={}, playerId={}",
                 activityId, signup.getId(), player.id());
         return new ActivitySignupResponse(rosterAssembler.toView(signup, player));
@@ -207,43 +205,6 @@ public class ActivityApplicationService {
         return new ActivityCancelResult(true);
     }
 
-    private ActivitySignup insertSignup(Long activityId, PlayerSnapshot player,
-                                        ActivitySignupRequest request, LocalDateTime now) {
-        ActivitySignup signup = new ActivitySignup();
-        signup.setActivityId(activityId);
-        signup.setPlayerId(player.id());
-        signup.setWithFamily(Boolean.TRUE.equals(request.withFamily()));
-        signup.setFamilyNote(ActivityQueryParsing.normalize(request.familyNote()));
-        signup.setStatus(SignupStatus.CONFIRMED);
-        signup.setSignedUpAt(now);
-        try {
-            activitySignupMapper.insert(signup);
-        } catch (DuplicateKeyException ex) {
-            throw new BusinessException(ErrorCode.ACTIVITY_SIGNUP_CONFLICT);
-        }
-        return signup;
-    }
-
-    /** 重新报名复用原行，写回 status=0 并清空取消信息；不保留历史行。 */
-    private ActivitySignup reactivateSignup(ActivitySignup signup, ActivitySignupRequest request,
-                                            LocalDateTime now) {
-        activitySignupMapper.update(null, new LambdaUpdateWrapper<ActivitySignup>()
-                .eq(ActivitySignup::getId, signup.getId())
-                .set(ActivitySignup::getWithFamily, Boolean.TRUE.equals(request.withFamily()))
-                .set(ActivitySignup::getFamilyNote, ActivityQueryParsing.normalize(request.familyNote()))
-                .set(ActivitySignup::getStatus, SignupStatus.CONFIRMED)
-                .set(ActivitySignup::getSignedUpAt, now)
-                .set(ActivitySignup::getCancelledAt, null)
-                .set(ActivitySignup::getCancelledBy, null));
-        signup.setWithFamily(Boolean.TRUE.equals(request.withFamily()));
-        signup.setFamilyNote(ActivityQueryParsing.normalize(request.familyNote()));
-        signup.setStatus(SignupStatus.CONFIRMED);
-        signup.setSignedUpAt(now);
-        signup.setCancelledAt(null);
-        signup.setCancelledBy(null);
-        return signup;
-    }
-
     /**
      * 仅正式球员可报名；外挂（GUEST）不可报名，与比赛报名口径刻意不同。
      * 管理员资格由权限码与 V17 授权决定，不按角色码硬编码。
@@ -251,7 +212,7 @@ public class ActivityApplicationService {
     private PlayerSnapshot requireEligiblePlayer(AuthPrincipal principal) {
         PlayerSnapshot player = playerReadPort.findByUserId(principal.userId())
                 .orElseThrow(() -> new BusinessException(ErrorCode.FORBIDDEN, "仅正式球员可报名活动"));
-        if (player.type() != PlayerType.PLAYER.code()) {
+        if (!signupEligibility.isFormalPlayer(player)) {
             throw new BusinessException(ErrorCode.FORBIDDEN, "仅正式球员可报名活动");
         }
         return player;

@@ -33,6 +33,7 @@ import {
   isInternalMatchType,
   isOpponentLineupSide,
   lineupEditable,
+  playerLabel,
   positionText,
 } from '@yunhefc/shared';
 import { ElMessage, ElMessageBox } from 'element-plus';
@@ -187,11 +188,6 @@ function playerFor(playerId: number): PlayerLike {
       position: -1,
     }
   );
-}
-
-function playerLabel(player: PlayerLike): string {
-  const jersey = player.jersey === null || player.jersey === undefined ? '' : ` #${player.jersey}`;
-  return `${player.name}${jersey} · ${positionText(player.position)}`;
 }
 
 const starterPlayerIds = computed(

@@ -6,7 +6,9 @@ import com.yunhefc.activity.dto.ActivityDtos.ActivityAdminQuery;
 import com.yunhefc.activity.dto.ActivityDtos.ActivityCreateRequest;
 import com.yunhefc.activity.dto.ActivityDtos.ActivityDeleteRequest;
 import com.yunhefc.activity.dto.ActivityDtos.ActivityDeletionResult;
+import com.yunhefc.activity.dto.ActivityDtos.ActivitySignupCreateRequest;
 import com.yunhefc.activity.dto.ActivityDtos.ActivitySignupRemoveResult;
+import com.yunhefc.activity.dto.ActivityDtos.ActivitySignupResponse;
 import com.yunhefc.activity.dto.ActivityDtos.ActivitySignupView;
 import com.yunhefc.activity.dto.ActivityDtos.ActivityStatusRequest;
 import com.yunhefc.activity.dto.ActivityDtos.ActivityUpdateRequest;
@@ -83,6 +85,15 @@ public class ActivityAdminController {
             @RequestParam(defaultValue = "1") long page,
             @RequestParam(defaultValue = "10") long pageSize) {
         return ApiResponse.ok(activityAdminService.roster(id, page, pageSize));
+    }
+
+    @PostMapping("/{id}/signups")
+    @PreAuthorize("hasAuthority('activity:manage:any')")
+    @Idempotent("ACT-15")
+    public ApiResponse<ActivitySignupResponse> addSignup(
+            @PathVariable Long id,
+            @Valid @RequestBody ActivitySignupCreateRequest request) {
+        return ApiResponse.ok(activityAdminService.addSignup(id, request));
     }
 
     @DeleteMapping("/{id}/signups/{signupId}")

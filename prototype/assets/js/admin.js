@@ -855,9 +855,15 @@
       const formalWait = Y.waitlisted(match, 'PLAYER');
       const guest = Y.confirmed(match, 'GUEST');
       const waitlistCapacity = match.waitlistCapacity ?? Y.state.settings.maxWaitlist;
+      const bulkTargets = [...formal, ...guest].filter((reg) => !Y.attendanceOf(match, reg.playerId));
+      const voided = ['CANCELLED', 'POSTPONED'].includes(match.status);
+      const canMarkAttendance = Y.hasPermission('attendance:mark:any');
       host.innerHTML = `<div class="admin-section-head">
         <div><h1>报名 / 考勤</h1><p class="muted">移除已确认报名会自动递补；临时到场不占名额。</p></div>
-        ${matchPicker(match.id, 'data-match-picker')}
+        <div class="table-actions">
+          ${matchPicker(match.id, 'data-match-picker')}
+          ${canMarkAttendance ? `<button class="btn btn-primary" data-action="bulk-att"${voided || !bulkTargets.length ? ' disabled' : ''}>一键签到</button>` : ''}
+        </div>
       </div>
       <div class="stat-cards">
         <div class="stat-card"><span>正式报名</span><b>${formal.length}</b><small>${match.status === 'CANCELLED' ? '已作废' : `名额 ${match.capacity}`}</small></div>
@@ -875,10 +881,10 @@
         <section class="registration-admin-column">
           <h3>外挂球员 · 不设候补</h3>
           ${guest.map((reg) => regAdminRow(match, reg, false)).join('') || '<div class="empty-inline">暂无外挂球员报名</div>'}
-          ${['CANCELLED', 'POSTPONED'].includes(match.status) || !Y.hasPermission('attendance:mark:any') ? '' : '<button class="btn btn-ghost btn-sm" data-action="temp-add" style="margin-top:10px">+ 补录临时到场</button>'}
+          ${voided || !canMarkAttendance ? '' : '<button class="btn btn-ghost btn-sm" data-action="temp-add" style="margin-top:10px">+ 补录临时到场</button>'}
         </section>
       </div>
-      <section class="admin-form-card" style="margin-top:14px"${['CANCELLED', 'POSTPONED'].includes(match.status) ? ' hidden' : ''}>
+      <section class="admin-form-card" style="margin-top:14px"${voided ? ' hidden' : ''}>
         <h3>临时到场</h3>
         ${(match.attendance || []).filter((item) => item.status === 'TEMP_PRESENT').map((item) => {
           const player = Y.playerById(item.playerId);
@@ -890,6 +896,17 @@
         render();
       });
       bindAttendance(host, match);
+      const bulkButton = $('[data-action="bulk-att"]', host);
+      if (bulkButton) bulkButton.addEventListener('click', () => {
+        if (!window.confirm(`确认将 ${bulkTargets.length} 名未记录考勤的已确认报名球员（正式/外挂）标记为「正常」？已有考勤记录的球员不受影响。`)) return;
+        let failed = 0;
+        bulkTargets.forEach((reg) => {
+          const result = Y.markAttendance(match, reg.playerId, 'PRESENT', 'ADMIN', Y.currentUser().name);
+          if (!result.ok) failed += 1;
+        });
+        Y.toast(failed ? `已签到 ${bulkTargets.length - failed} 人，${failed} 人失败` : `已签到 ${bulkTargets.length} 人`);
+        if (failed < bulkTargets.length) render();
+      });
       const tempButton = $('[data-action="temp-add"]', host);
       if (tempButton) tempButton.addEventListener('click', () => openTempAttendance(match));
     }

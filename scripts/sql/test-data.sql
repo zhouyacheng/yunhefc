@@ -135,6 +135,9 @@ INSERT IGNORE INTO registration (match_id, player_id, type, status, registered_a
 SELECT 1001, id, type, 0, '2026-11-10 17:00:00'
 FROM player WHERE id BETWEEN 1001 AND 1019;
 
+-- 1001 场考勤由 B03 用例产生（含一键签到），重放时清空以恢复「未记录」初始态。
+DELETE FROM attendance WHERE match_id = 1001;
+
 INSERT IGNORE INTO registration (match_id, player_id, type, status, registered_at)
 SELECT 1002, id, type, 0, '2026-10-25 17:00:00'
 FROM player WHERE id BETWEEN 1001 AND 1010 OR id BETWEEN 1016 AND 1017;

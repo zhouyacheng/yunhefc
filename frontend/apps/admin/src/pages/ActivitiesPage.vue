@@ -13,11 +13,13 @@ import type {
   ActivityStatus,
   ActivityType,
   Page,
+  PlayerAdmin,
 } from '@yunhefc/shared';
 import {
   activityStatusCanTransit,
   activityStatusDisabledReason,
   formatDateTime,
+  playerLabel,
 } from '@yunhefc/shared';
 import { usePagedFeed } from '@yunhefc/shared/use-paged-feed';
 import { ElMessage, ElMessageBox } from 'element-plus';
@@ -38,6 +40,13 @@ import {
   activityTypeText,
   validateActivityImage,
 } from '../features/activity/form';
+import {
+  buildAddSignupRequest,
+  collectAllPages,
+  loadConfirmedPlayerIds,
+  pickSignupCandidates,
+  rosterPageForNewSignup,
+} from '../features/activity/add-signup';
 import { useSessionStore } from '../stores/session';
 
 type ActivityDialogMode = 'create' | 'edit';
@@ -170,6 +179,17 @@ const {
 } = rosterFeed;
 
 const actionBusy = ref<string | null>(null);
+
+const addSignupDialog = reactive({
+  visible: false,
+  loading: false,
+  submitting: false,
+  error: '',
+  playerId: null as number | null,
+  withFamily: false,
+  familyNote: '',
+  players: [] as PlayerAdmin[],
+});
 
 const activityDialogTitle = computed(() =>
   activityDialog.mode === 'create' ? '创建活动' : '编辑活动',
@@ -691,6 +711,29 @@ function onRosterSizeChange(next: number): void {
   void rosterFeed.setPageSize(next);
 }
 
+/** 名单写操作后的公共刷新：列表与活动计数；失败不覆盖写操作结果。 */
+async function refreshAfterRosterWrite(activityId: number): Promise<void> {
+  await listFeed.reload();
+  try {
+    rosterDrawer.activity = await fetchAuthoritative(activityId);
+  } catch {
+    // 写操作已成功；头部计数刷新失败不影响名单结果。
+  }
+}
+
+async function refreshRosterAfterConflict(activity: ActivityAdmin): Promise<void> {
+  try {
+    await rosterFeed.reload();
+  } catch {
+    // 冲突刷新失败不覆盖原始冲突提示。
+  }
+  try {
+    await refreshAfterRosterWrite(activity.id);
+  } catch {
+    // 同上。
+  }
+}
+
 async function removeSignup(row: ActivitySignupRow): Promise<void> {
   const activity = rosterDrawer.activity;
   if (!activity || rosterDrawer.busy) {
@@ -713,21 +756,127 @@ async function removeSignup(row: ActivitySignupRow): Promise<void> {
       { idempotencyKey: newIdempotencyKey() },
     );
     ElMessage.success(result.removed ? '报名已移除' : '该报名已不存在');
-    if (rosterRows.value.length === 1 && rosterPage.value > 1) {
-      await rosterFeed.setPage(rosterPage.value - 1);
-    } else {
-      await rosterFeed.reload();
-    }
-    await listFeed.reload();
     try {
-      rosterDrawer.activity = await fetchAuthoritative(activity.id);
+      if (rosterRows.value.length === 1 && rosterPage.value > 1) {
+        await rosterFeed.setPage(rosterPage.value - 1);
+      } else {
+        await rosterFeed.reload();
+      }
+      await refreshAfterRosterWrite(activity.id);
     } catch {
-      // 移除已成功；头部计数刷新失败不影响名单结果。
+      ElMessage.warning('报名已处理，但名单刷新失败，请手动刷新');
     }
   } catch (caught) {
     await reportWriteError(caught);
   } finally {
     rosterDrawer.busy = false;
+  }
+}
+
+const canAddSignup = computed(() => {
+  const status = rosterDrawer.activity?.status;
+  return canManage.value && (status === STATUS_OPEN || status === STATUS_CLOSED);
+});
+
+async function loadAddSignupCandidates(activity: ActivityAdmin): Promise<void> {
+  const [players, confirmedIds] = await Promise.all([
+    collectAllPages((page, pageSize) =>
+      api.get<Page<PlayerAdmin>>('/players', {
+        query: { type: 1, status: 1, page, pageSize },
+      }),
+    ),
+    loadConfirmedPlayerIds((page, pageSize) =>
+      api.get<Page<ActivitySignupRow>>(`/activities/${activity.id}/signups`, {
+        query: { page, pageSize },
+      }),
+    ),
+  ]);
+  addSignupDialog.players = pickSignupCandidates(players, confirmedIds);
+  if (
+    addSignupDialog.playerId !== null &&
+    !addSignupDialog.players.some((player) => player.id === addSignupDialog.playerId)
+  ) {
+    addSignupDialog.playerId = null;
+  }
+}
+
+async function openAddSignup(): Promise<void> {
+  const activity = rosterDrawer.activity;
+  if (!activity) {
+    return;
+  }
+  addSignupDialog.visible = true;
+  addSignupDialog.error = '';
+  addSignupDialog.playerId = null;
+  addSignupDialog.withFamily = false;
+  addSignupDialog.familyNote = '';
+  addSignupDialog.players = [];
+  addSignupDialog.loading = true;
+  try {
+    await loadAddSignupCandidates(activity);
+  } catch (caught) {
+    addSignupDialog.error = describeError(caught, '球员列表加载失败');
+  } finally {
+    addSignupDialog.loading = false;
+  }
+}
+
+async function reportAddSignupError(
+  activity: ActivityAdmin,
+  caught: unknown,
+): Promise<void> {
+  const conflict = await resolveWriteConflict(caught, 'activity', () =>
+    refreshRosterAfterConflict(activity),
+  );
+  if (conflict) {
+    try {
+      await loadAddSignupCandidates(activity);
+    } catch {
+      // 候选刷新失败不覆盖冲突提示。
+    }
+  }
+  addSignupDialog.error = describeError(caught, '补录失败，请稍后重试');
+}
+
+async function submitAddSignup(): Promise<void> {
+  const activity = rosterDrawer.activity;
+  if (!activity || addSignupDialog.playerId === null || addSignupDialog.submitting) {
+    return;
+  }
+  const withFamily = activity.familyAllowed && addSignupDialog.withFamily;
+  const payload = buildAddSignupRequest(
+    addSignupDialog.playerId,
+    withFamily,
+    addSignupDialog.familyNote,
+  );
+  addSignupDialog.submitting = true;
+  addSignupDialog.error = '';
+  try {
+    await api.post(`/activities/${activity.id}/signups`, payload, {
+      idempotencyKey: newIdempotencyKey(),
+    });
+  } catch (caught) {
+    // 写失败：冲突时刷新名单/计数/候选，避免下次重试仍看到陈旧数据。
+    await reportAddSignupError(activity, caught);
+    addSignupDialog.submitting = false;
+    return;
+  }
+  ElMessage.success('已补录报名');
+  addSignupDialog.visible = false;
+  try {
+    // 名单按报名时间升序，补录行在末页，直接跳转避免仍停留在原页看不到新人。
+    const targetPage = rosterPageForNewSignup(rosterTotal.value, rosterPageSize.value);
+    if (targetPage !== rosterPage.value) {
+      await rosterFeed.setPage(targetPage);
+    } else {
+      await rosterFeed.reload();
+    }
+    await refreshAfterRosterWrite(activity.id);
+  } catch {
+    // 补录已成功；刷新失败不能按补录失败提示，否则重试会得到 40916。
+    ElMessage.warning('已补录报名，但名单刷新失败，请手动刷新');
+  } finally {
+    addSignupDialog.submitting = false;
   }
 }
 
@@ -1108,9 +1257,14 @@ onBeforeUnmount(() => {
     </el-dialog>
 
     <el-drawer v-model="rosterDrawer.visible" title="活动名单" size="560px">
-      <div v-if="rosterDrawer.activity" class="roster-head muted small">
-        {{ rosterDrawer.activity.title }} · 有效报名 {{ rosterDrawer.activity.signupCount }}
-        / {{ rosterDrawer.activity.capacity }}
+      <div v-if="rosterDrawer.activity" class="roster-head">
+        <span class="muted small">
+          {{ rosterDrawer.activity.title }} · 有效报名 {{ rosterDrawer.activity.signupCount }}
+          / {{ rosterDrawer.activity.capacity }}
+        </span>
+        <el-button v-if="canAddSignup" size="small" type="primary" @click="openAddSignup">
+          + 补录球员
+        </el-button>
       </div>
       <el-alert
         v-if="rosterError"
@@ -1168,6 +1322,50 @@ onBeforeUnmount(() => {
         />
       </div>
     </el-drawer>
+
+    <el-dialog v-model="addSignupDialog.visible" title="补录球员报名" width="480px">
+      <div v-loading="addSignupDialog.loading">
+        <el-select
+          v-model="addSignupDialog.playerId"
+          filterable
+          placeholder="选择本队正式球员"
+          style="width: 100%"
+          :no-data-text="'没有可补录的球员'"
+        >
+          <el-option
+            v-for="player in addSignupDialog.players"
+            :key="player.id"
+            :value="player.id"
+            :label="playerLabel(player)"
+          />
+        </el-select>
+        <div v-if="rosterDrawer.activity?.familyAllowed" class="family-fields">
+          <el-switch v-model="addSignupDialog.withFamily" active-text="携带家属" />
+          <el-input
+            v-model="addSignupDialog.familyNote"
+            maxlength="255"
+            show-word-limit
+            placeholder="家属备注（可选，如「带老婆孩子 2 人」）"
+            :disabled="!addSignupDialog.withFamily"
+          />
+        </div>
+        <p class="hint">
+          仅可补录本队正式且账号正常的球员；报名中/报名截止可补录，满员时拒绝，不受报名截止时间限制。
+        </p>
+        <p v-if="addSignupDialog.error" class="dialog-error">{{ addSignupDialog.error }}</p>
+      </div>
+      <template #footer>
+        <el-button @click="addSignupDialog.visible = false">取消</el-button>
+        <el-button
+          type="primary"
+          :disabled="addSignupDialog.playerId === null"
+          :loading="addSignupDialog.submitting"
+          @click="submitAddSignup"
+        >
+          补录
+        </el-button>
+      </template>
+    </el-dialog>
   </section>
 </template>
 
@@ -1291,6 +1489,17 @@ onBeforeUnmount(() => {
 }
 
 .roster-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   margin-bottom: 12px;
+}
+
+.family-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
 }
 </style>

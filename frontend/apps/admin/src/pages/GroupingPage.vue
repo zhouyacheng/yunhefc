@@ -30,6 +30,7 @@ import {
   formatSkill,
   groupingStrategyText,
   groupingTeamName,
+  playerLabel,
   positionText,
   skillAriaLabel,
 } from '@yunhefc/shared';
@@ -310,11 +311,6 @@ const teamDiff = computed(() => Math.abs(teamScore('A') - teamScore('B')).toFixe
 
 function playersByPosition(team: GroupingTeam, position: number): GroupedPlayer[] {
   return draftTeams.value[team].filter((player) => inBucket(player.position, position));
-}
-
-function playerLabel(player: { name: string; jersey?: number | null; position: number }): string {
-  const jersey = player.jersey === null || player.jersey === undefined ? '' : ` #${player.jersey}`;
-  return `${player.name}${jersey} · ${positionText(player.position)}`;
 }
 
 function rosterBadge(row: RegistrationRow): {

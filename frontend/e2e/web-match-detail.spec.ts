@@ -257,6 +257,23 @@ test('C03 名单与考勤：分段、候补顺序与左连接', async ({ page })
 
 test('C03 报名冲突：40902 行内提示后端文案并重新拉取详情', async ({ page }) => {
   const errors = collectConsoleErrors(page);
+
+  // 1005 的报名截止随种子执行时间滚动，长时间未重放种子时可能已截止；
+  // mock 详情把截止/锁定推到未来，保证本用例只验证 40902 冲突处理。
+  await page.route('**/api/v1/c/matches/1005', async (route) => {
+    if (route.request().method() !== 'GET') {
+      await route.fallback();
+      return;
+    }
+    const response = await route.fetch();
+    const body = await response.json();
+    const future = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+    body.data.signupDeadline = future;
+    body.data.cancelLock = future;
+    body.data.startAt = future;
+    await route.fulfill({ response, json: body });
+  });
+
   await loginAs(page, '13910000023', 'Passw0rd!');
   await page.goto('/matches/1005');
   await expect(page.getByTestId('signup-button')).toBeVisible();

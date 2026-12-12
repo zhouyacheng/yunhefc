@@ -7,6 +7,7 @@ import com.yunhefc.contracts.match.MatchSnapshot;
 import com.yunhefc.contracts.player.PlayerPublicSnapshot;
 import com.yunhefc.contracts.player.PlayerType;
 import com.yunhefc.contracts.player.Position;
+import com.yunhefc.contracts.registration.ConfirmedRoster;
 import com.yunhefc.contracts.registration.RegistrationReadPort;
 import com.yunhefc.contracts.team.TeamReadPort;
 import com.yunhefc.infra.storage.ImageUrlSigner;
@@ -20,8 +21,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 
@@ -84,10 +83,9 @@ public class TeamPlayersApplicationService {
                 .filter(match -> match.finishedInSeason(season))
                 .map(MatchSnapshot::id)
                 .toList();
-        Map<Long, Integer> counts = new HashMap<>();
-        registrationReadPort.findConfirmedPlayerIdsByMatchIds(matchIds).values().forEach(playerIds ->
-                new HashSet<>(playerIds).forEach(playerId -> counts.merge(playerId, 1, Integer::sum)));
-        return counts;
+        return ConfirmedRoster.of(
+                        registrationReadPort.findConfirmedPlayerIdsByMatchIds(matchIds))
+                .confirmedMatchCountsByPlayer();
     }
 
     private TeamPlayerView toView(RosterStats row, int matchCount) {

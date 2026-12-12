@@ -1,9 +1,9 @@
 package com.yunhefc.stats.domain;
 
-import com.yunhefc.contracts.attendance.AttendanceSnapshot;
 import com.yunhefc.contracts.event.EventStatsSnapshot;
 import com.yunhefc.contracts.grouping.SavedGroupingSnapshot;
 import com.yunhefc.contracts.match.MatchSnapshot;
+import com.yunhefc.contracts.registration.ConfirmedRoster;
 
 import java.util.Collection;
 import java.util.HashMap;
@@ -12,8 +12,8 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * 统计口径：出场=正常/临时到场；进球=GOAL；助攻=GOAL 的助攻人；乌龙=OWN_GOAL 单列；
- * 胜率只统计已保存分组、已结束、比分已知的队内赛，取消比赛不计任何统计。
+ * 统计口径：出场=已结束比赛的 CONFIRMED 报名场次；进球=GOAL；助攻=GOAL 的助攻人；
+ * 乌龙=OWN_GOAL 单列；胜率只统计已保存分组、已结束、比分已知的队内赛，取消比赛不计任何统计。
  */
 public final class StatsAggregator {
 
@@ -21,27 +21,27 @@ public final class StatsAggregator {
     }
 
     public static Map<Long, PlayerTally> tally(Collection<MatchSnapshot> matches,
-                                               Collection<AttendanceSnapshot> attendance,
+                                               ConfirmedRoster confirmedRoster,
                                                Collection<EventStatsSnapshot> events,
                                                Map<Long, SavedGroupingSnapshot> groupings,
                                                Map<Long, InternalMatchScore> internalScores) {
         Set<Long> eligibleMatches = new HashSet<>();
-        for (MatchSnapshot match : matches) {
-            if (!match.cancelled()) {
-                eligibleMatches.add(match.id());
-            }
-        }
-
         Map<Long, MutableTally> tallies = new HashMap<>();
         Map<Long, Set<Long>> appearedByMatch = new HashMap<>();
-        for (AttendanceSnapshot record : attendance) {
-            if (eligibleMatches.contains(record.matchId())
-                    && record.playerId() != null
-                    && record.countsAsAppearance()) {
-                tally(tallies, record.playerId()).appearances++;
-                appearedByMatch.computeIfAbsent(record.matchId(), ignored -> new HashSet<>())
-                        .add(record.playerId());
+        for (MatchSnapshot match : matches) {
+            if (match.cancelled()) {
+                continue;
             }
+            eligibleMatches.add(match.id());
+            if (!match.finished()) {
+                continue;
+            }
+            Set<Long> appeared = confirmedRoster.playerIds(match.id());
+            if (appeared.isEmpty()) {
+                continue;
+            }
+            appearedByMatch.put(match.id(), appeared);
+            appeared.forEach(playerId -> tally(tallies, playerId).appearances++);
         }
         for (EventStatsSnapshot event : events) {
             if (!eligibleMatches.contains(event.matchId())) {
@@ -67,7 +67,7 @@ public final class StatsAggregator {
                 continue;
             }
             Set<Long> appeared = appearedByMatch.getOrDefault(match.id(), Set.of());
-            // 分母只要求场次有分组且球员计入出场；临时到场球员可能不在分组内，仍计入分母。
+            // 分母只要求本场有确认报名且已分组；报名球员不在分组内（异常数据）仍计入分母。
             appeared.forEach(playerId -> tally(tallies, playerId).internalAppearances++);
             // 胜场只能按已保存分组判定一方；不在分组内的球员无归属，不计胜场。
             grouping.playerTeams().forEach((playerId, team) -> {

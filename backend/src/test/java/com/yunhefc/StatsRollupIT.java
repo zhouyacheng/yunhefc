@@ -11,7 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.yunhefc.common.time.ShanghaiTime;
-import com.yunhefc.contracts.attendance.AttendanceReadPort;
+import com.yunhefc.contracts.registration.RegistrationReadPort;
 import com.yunhefc.stats.application.PlayerStatsRow;
 import com.yunhefc.stats.application.StatsQueryService;
 import com.yunhefc.stats.application.StatsRollupApplicationService;
@@ -54,18 +54,21 @@ class StatsRollupIT extends IntegrationTestSupport {
     private ApplicationContext context;
 
     @MockitoSpyBean
-    private AttendanceReadPort attendanceReadPort;
+    private RegistrationReadPort registrationReadPort;
 
     @MockitoSpyBean
     private StatsSummaryWriter summaryWriter;
 
     @Test
-    void rollsUpCurrentSeasonAttendanceAndEventsAndIsIdempotent() throws Exception {
+    void rollsUpCurrentSeasonConfirmedRegistrationsAndEventsAndIsIdempotent() throws Exception {
         String season = currentSeason();
         Long first = insertPlayer("13900006601", "汇总球员一");
         Long second = insertPlayer("13900006602", "汇总球员二");
         Long third = insertPlayer("13900006603", "汇总球员三");
         Long fourth = insertPlayer("13900006604", "汇总球员四");
+        Long waitlisted = insertPlayer("13900006607", "汇总候补");
+        Long cancelledRegistration = insertPlayer("13900006608", "汇总取消报名");
+        Long removedRegistration = insertPlayer("13900006609", "汇总移除报名");
 
         LocalDateTime start = ShanghaiTime.now().minus(Duration.ofHours(3));
         Long counted = insertMatch("stats汇总本季", season, 4, start);
@@ -73,20 +76,23 @@ class StatsRollupIT extends IntegrationTestSupport {
         Long previous = insertMatch("stats汇总上季", previousSeason(), 4, start);
         Long fallback = insertMatch("stats汇总空赛季", "", 4, start);
 
-        attendance(counted, first, 0);
-        attendance(counted, second, 2);
-        attendance(counted, third, 1);
+        registration(counted, first);
+        registration(counted, second);
+        registration(counted, third);
+        registration(counted, waitlisted, 1);
+        registration(counted, cancelledRegistration, 2);
+        registration(counted, removedRegistration, 3);
         event(counted, 0, first, second);
         event(counted, 1, first, null);
         event(counted, 0, third, null);
 
-        attendance(cancelled, first, 0);
+        registration(cancelled, first);
         event(cancelled, 0, first, null);
 
-        attendance(previous, first, 0);
+        registration(previous, first);
         event(previous, 0, first, null);
 
-        attendance(fallback, first, 0);
+        registration(fallback, first);
         event(fallback, 0, first, null);
 
         runJob();
@@ -94,8 +100,12 @@ class StatsRollupIT extends IntegrationTestSupport {
 
         assertStats(first, season, 2, 2, 0);
         assertStats(second, season, 1, 0, 1);
-        assertStats(third, season, 0, 1, 0);
+        assertStats(third, season, 1, 1, 0);
         assertThat(statsRows(season, fourth)).isZero();
+        // 候补、已取消、已移除报名不计入统计出场。
+        assertThat(statsRows(season, waitlisted)).isZero();
+        assertThat(statsRows(season, cancelledRegistration)).isZero();
+        assertThat(statsRows(season, removedRegistration)).isZero();
         assertThat(statsRowCount(season)).isEqualTo(3);
 
         // 历史赛季同样汇总，取消比赛不计入任何赛季。
@@ -113,29 +123,28 @@ class StatsRollupIT extends IntegrationTestSupport {
         LocalDateTime start = ShanghaiTime.now().minus(Duration.ofHours(3));
 
         Long win = insertMatch("stats队内胜", season, 1, 4, start, 2, 1);
-        attendance(win, first, 0);
-        attendance(win, second, 2);
-        attendance(win, absent, 1);
-        // 生产分组只含确认报名；临时到场球员不在分组内。
+        registration(win, first);
+        registration(win, second);
+        registration(win, absent);
         grouping(win, Map.of(first, 0, absent, 0));
 
         Long draw = insertMatch("stats队内平", season, 1, 4, start, 1, 1);
-        attendance(draw, first, 0);
+        registration(draw, first);
         grouping(draw, Map.of(first, 0));
 
         Long ungrouped = insertMatch("stats队内未分组", season, 1, 4, start, 3, 0);
-        attendance(ungrouped, first, 0);
+        registration(ungrouped, first);
 
         Long unknownScore = insertMatch("stats队内无比分", season, 1, 4, start, null, null);
-        attendance(unknownScore, first, 0);
+        registration(unknownScore, first);
         grouping(unknownScore, Map.of(first, 0));
 
         Long training = insertMatch("stats训练", season, 2, 4, start, 3, 0);
-        attendance(training, first, 0);
+        registration(training, first);
         grouping(training, Map.of(first, 0));
 
         Long official = insertMatch("stats对外", season, 0, 4, start, 3, 0);
-        attendance(official, first, 0);
+        registration(official, first);
         grouping(official, Map.of(first, 0));
         event(official, 1, first, null);
 
@@ -144,11 +153,12 @@ class StatsRollupIT extends IntegrationTestSupport {
 
         assertStats(first, season, 6, 0, 0);
         assertInternalStats(first, season, 1, 2, 1);
-        // 临时到场球员计入分母，但不在分组内，无归属不计胜场。
+        // 确认报名但不在分组内：计入分母，无归属不计胜场。
         assertStats(second, season, 1, 0, 0);
         assertInternalStats(second, season, 0, 1, 0);
-        // 缺勤即使已分组也不产生汇总行。
-        assertThat(statsRows(season, absent)).isZero();
+        // 确认报名即计入出场与胜率，不再要求考勤到场。
+        assertStats(absent, season, 1, 0, 0);
+        assertInternalStats(absent, season, 0, 1, 1);
 
         // 改比分后重算覆盖胜场，证明三列按批取数据重算而非累加。
         jdbc.update("UPDATE team_match SET score_home = 2, score_away = 1 WHERE id = ?", draw);
@@ -176,8 +186,8 @@ class StatsRollupIT extends IntegrationTestSupport {
         LocalDateTime start = ShanghaiTime.now().minus(Duration.ofHours(3));
         Long currentMatch = insertMatch("stats隔离本季", currentSeason(), 4, start);
         Long previousMatch = insertMatch("stats隔离上季", previous, 4, start);
-        attendance(currentMatch, player, 0);
-        attendance(previousMatch, player, 0);
+        registration(currentMatch, player);
+        registration(previousMatch, player);
 
         doThrow(new IllegalStateException("season write failed"))
                 .when(summaryWriter).replace(argThat(rows -> rows.stream()
@@ -196,8 +206,8 @@ class StatsRollupIT extends IntegrationTestSupport {
         insertStats(player, season, 9, 8, 7);
         insertMatch("stats汇总失败", season, 4, ShanghaiTime.now().minus(Duration.ofHours(3)));
 
-        doThrow(new IllegalStateException("attendance read failed"))
-                .when(attendanceReadPort).findByMatchIds(any());
+        doThrow(new IllegalStateException("registration read failed"))
+                .when(registrationReadPort).findConfirmedPlayerIdsByMatchIds(any());
 
         runJob();
 
@@ -210,7 +220,7 @@ class StatsRollupIT extends IntegrationTestSupport {
         Long player = insertPlayer("13900006621", "汇总缓存球员");
         LocalDateTime start = ShanghaiTime.now().minus(Duration.ofHours(3));
         Long match = insertMatch("stats汇总缓存", season, 4, start);
-        attendance(match, player, 0);
+        registration(match, player);
         event(match, 0, player, null);
 
         runJob();
@@ -375,10 +385,14 @@ class StatsRollupIT extends IntegrationTestSupport {
                 """, groupingId, playerId, team));
     }
 
-    private void attendance(Long matchId, Long playerId, int status) {
+    private void registration(Long matchId, Long playerId) {
+        registration(matchId, playerId, 0);
+    }
+
+    private void registration(Long matchId, Long playerId, int status) {
         jdbc.update("""
-                INSERT INTO attendance (match_id, player_id, status, source, recorded_at)
-                VALUES (?, ?, ?, 1, NOW(3))
+                INSERT INTO registration (match_id, player_id, type, status, registered_at)
+                VALUES (?, ?, 1, ?, NOW(3))
                 """, matchId, playerId, status);
     }
 

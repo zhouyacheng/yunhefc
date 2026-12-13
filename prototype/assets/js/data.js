@@ -731,18 +731,15 @@
     { cycleId: 1, matchId: 102, matchTitle: '训练赛', startAt: '2026-11-22 19:30', sideA: [1, 2], sideB: [3, 4] }
   ];
 
-  // P-210 球队看板演示数据：位置/地区由 dashboard.js 从正式 ACTIVE 球员现算，这里只补月度序列与近 12 场报名。
+  // P-210 球队看板演示数据：位置/地区由 dashboard.js 从正式 ACTIVE 球员现算，这里只补赛季进球/助攻、月度账本与近 12 场报名。
   const dashboardMonths = Array.from({ length: 12 }, (_, index) => {
     const d = new Date(now.getFullYear(), now.getMonth() - 11 + index, 1);
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
   });
-  const dashboardGoals = [4, 6, 3, 5, 7, 2, 8, 6, 4, 5, 3, 6];
-  const dashboardAssists = [3, 5, 2, 4, 6, 1, 7, 5, 3, 4, 2, 5];
-  const dashboardMonthlyGoalsAssists = dashboardMonths.map((month, index) => ({
-    month,
-    goals: dashboardGoals[index],
-    assists: dashboardAssists[index]
-  }));
+  const dashboardSeasonGoalsAssists = [
+    { season: String(now.getFullYear() - 1), goals: 38, assists: 27 },
+    { season: String(now.getFullYear()), goals: 52, assists: 41 }
+  ];
   const dashboardIncome = [0, 1800, 0, 0, 2400, 0, 0, 1600, 0, 0, 2200, 1200];
   const dashboardExpense = [800, 0, 1400, 950, 0, 1100, 600, 0, 1300, 700, 0, 800];
   const dashboardMonthlyLedger = dashboardMonths.map((month, index) => ({
@@ -773,7 +770,7 @@
     fixedGroupPairings,
     teamSeasonStats,
     dashboardMonths,
-    dashboardMonthlyGoalsAssists,
+    dashboardSeasonGoalsAssists,
     dashboardMonthlyLedger,
     dashboardMatchRegistrations,
     formations,

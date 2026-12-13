@@ -75,7 +75,7 @@ onMounted(boot);
     <header class="page-head">
       <p class="eyebrow">TEAM DASHBOARD</p>
       <h1>球队看板</h1>
-      <p class="muted">近 12 个月运营数据一览</p>
+      <p class="muted">运营数据一览</p>
     </header>
 
     <AccessGate
@@ -95,7 +95,7 @@ onMounted(boot);
       </div>
 
       <template v-else-if="board">
-        <p class="muted small dashboard-window">统计窗口 {{ board.windowText }}</p>
+        <p class="muted small dashboard-window">报名/账本统计窗口 {{ board.windowText }}</p>
 
         <div v-if="!board.anyChart" class="state" data-testid="dashboard-empty">
           <Empty description="管理员暂未开放看板图表" />
@@ -131,7 +131,7 @@ onMounted(boot);
               v-if="goalsOption"
               :option="goalsOption"
               height="240px"
-              aria-label="每月进球与助攻柱状图"
+              aria-label="赛季进球与助攻柱状图"
             />
           </section>
 

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.yunhefc.stats.infrastructure.PlayerStatsSummaryMapper">
+
+    <select id="selectBySeasons" resultType="com.yunhefc.stats.domain.PlayerStatsSummary">
+        SELECT id, team_id, player_id, season, appearances, goals, assists,
+               own_goals, internal_appearances, internal_wins, created_at, updated_at,
+               is_deleted
+        FROM player_stats_summary
+        WHERE team_id = #{teamId} AND is_deleted = 0 AND season IN
+        <foreach collection="seasons" item="season" open="(" separator="," close=")">
+            #{season}
+        </foreach>
+    </select>
+
+</mapper>

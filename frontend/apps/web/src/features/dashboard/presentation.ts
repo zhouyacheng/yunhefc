@@ -24,8 +24,8 @@ export function buildDashboardBoard(view: TeamDashboard): DashboardBoardView {
     playerCount: view.positions.reduce((sum, row) => sum + row.count, 0),
     regionCount: view.regions.length,
     matchCount: view.matchRegistrations.length,
-    totalGoals: view.monthlyGoalsAssists.reduce((sum, row) => sum + row.goals, 0),
-    totalAssists: view.monthlyGoalsAssists.reduce((sum, row) => sum + row.assists, 0),
+    totalGoals: view.seasonGoalsAssists.reduce((sum, row) => sum + row.goals, 0),
+    totalAssists: view.seasonGoalsAssists.reduce((sum, row) => sum + row.assists, 0),
     totalIncome: view.ledgerMonthly.reduce((sum, row) => sum + row.income, 0),
     totalExpense: view.ledgerMonthly.reduce((sum, row) => sum + row.expense, 0),
   };

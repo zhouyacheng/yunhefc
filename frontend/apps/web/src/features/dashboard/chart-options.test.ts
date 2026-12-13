@@ -20,11 +20,10 @@ const EMPTY: TeamDashboard = {
   },
   positions: [0, 1, 2, 3].map((position) => ({ position, positionLabel: '', count: 0 })),
   regions: [],
-  monthlyGoalsAssists: Array.from({ length: 12 }, (_, index) => ({
-    month: `2026-${String(index + 1).padStart(2, '0')}`,
-    goals: 0,
-    assists: 0,
-  })),
+  seasonGoalsAssists: [
+    { season: '2025', goals: 0, assists: 0 },
+    { season: '2026', goals: 0, assists: 0 },
+  ],
   matchRegistrations: [],
   ledgerMonthly: Array.from({ length: 12 }, (_, index) => ({
     month: `2026-${String(index + 1).padStart(2, '0')}`,
@@ -49,9 +48,9 @@ describe('dashboard chart options', () => {
     expect(data[3]!.itemStyle.color).toBe('#eda100');
   });
 
-  it('zero-fills twelve months for goals and ledger', () => {
+  it('zero-fills seasons for goals and twelve months for ledger', () => {
     expect(series(goalsAssistsOption(EMPTY))).toHaveLength(2);
-    expect((series(goalsAssistsOption(EMPTY))[0]!.data as unknown[]).length).toBe(12);
+    expect((series(goalsAssistsOption(EMPTY))[0]!.data as unknown[]).length).toBe(2);
     expect((series(ledgerOption(EMPTY))[0]!.data as unknown[]).length).toBe(12);
   });
 

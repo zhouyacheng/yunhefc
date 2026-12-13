@@ -3,6 +3,7 @@ import type { TeamDashboard } from '@yunhefc/shared';
 import {
   dashboardMatchLabel,
   dashboardMonthTick,
+  dashboardSeasonTick,
   formatAmount,
   positionText,
 } from '@yunhefc/shared';
@@ -21,10 +22,10 @@ const LEGEND = {
   textStyle: { color: AXIS_TEXT },
 } as const;
 
-function monthAxis(months: string[]) {
+function categoryAxis(labels: string[]) {
   return {
     type: 'category' as const,
-    data: months.map(dashboardMonthTick),
+    data: labels,
     axisLabel: { color: AXIS_TEXT },
     axisLine: { lineStyle: { color: AXIS_LINE } },
     axisTick: { show: false },
@@ -41,13 +42,13 @@ function valueAxis(extra: Record<string, unknown> = {}) {
   };
 }
 
-function base(months: string[]): EChartsCoreOption {
+function base(labels: string[]): EChartsCoreOption {
   return {
     animationDuration: 300,
     grid: { left: 8, right: 8, top: 16, bottom: 34, containLabel: true },
     tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
     legend: LEGEND,
-    xAxis: monthAxis(months),
+    xAxis: categoryAxis(labels),
   };
 }
 
@@ -75,9 +76,9 @@ export function positionPieOption(view: TeamDashboard): EChartsCoreOption {
 }
 
 export function goalsAssistsOption(view: TeamDashboard): EChartsCoreOption {
-  const months = view.monthlyGoalsAssists.map((row) => row.month);
+  const seasons = view.seasonGoalsAssists.map((row) => row.season);
   return {
-    ...base(months),
+    ...base(seasons.map(dashboardSeasonTick)),
     yAxis: valueAxis(),
     series: [
       {
@@ -85,14 +86,14 @@ export function goalsAssistsOption(view: TeamDashboard): EChartsCoreOption {
         type: 'bar',
         barMaxWidth: 14,
         itemStyle: { color: SERIES[0], borderRadius: [4, 4, 0, 0] },
-        data: view.monthlyGoalsAssists.map((row) => row.goals),
+        data: view.seasonGoalsAssists.map((row) => row.goals),
       },
       {
         name: '助攻',
         type: 'bar',
         barMaxWidth: 14,
         itemStyle: { color: SERIES[1], borderRadius: [4, 4, 0, 0] },
-        data: view.monthlyGoalsAssists.map((row) => row.assists),
+        data: view.seasonGoalsAssists.map((row) => row.assists),
       },
     ],
     tooltip: {
@@ -181,7 +182,7 @@ export function regionBarOption(view: TeamDashboard): EChartsCoreOption {
 export function ledgerOption(view: TeamDashboard): EChartsCoreOption {
   const months = view.ledgerMonthly.map((row) => row.month);
   return {
-    ...base(months),
+    ...base(months.map(dashboardMonthTick)),
     yAxis: valueAxis({
       minInterval: undefined,
       axisLabel: { color: AXIS_TEXT, formatter: (value: number) => formatAmount(value) },

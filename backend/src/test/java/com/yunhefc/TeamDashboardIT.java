@@ -1,5 +1,6 @@
 package com.yunhefc;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -10,6 +11,7 @@ import org.junit.jupiter.api.Test;
 
 import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
+import java.util.concurrent.TimeUnit;
 
 /**
  * M21 球队看板 DBD-01：权限矩阵、12 个月零填充与各类统计口径（P-210）。
@@ -146,46 +148,59 @@ class TeamDashboardIT extends AccountITSupport {
     }
 
     @Test
-    void monthlyGoalsAssistsZeroFillAndExcludeOwnGoalsCancelledAndOutOfWindow() throws Exception {
+    void seasonGoalsAssistsReadSummaryTableAndExcludeFutureSeasons() throws Exception {
         createPlayerUser("13900000821", "P210射手", 7, 1);
         Long playerId = playerId("13900000821");
 
-        YearMonth current = YearMonth.now(ShanghaiTime.ZONE);
-        long currentMatch = 9101L;
-        long previousMatch = 9102L;
-        long cancelledMatch = 9103L;
-        long outOfWindowMatch = 9104L;
-        insertMatch(currentMatch, current.atDay(5).atTime(16, 0), 4);
-        insertMatch(previousMatch, current.minusMonths(1).atDay(5).atTime(16, 0), 4);
-        insertMatch(cancelledMatch, current.atDay(6).atTime(16, 0), 6);
-        insertMatch(outOfWindowMatch, current.minusMonths(13).atDay(5).atTime(16, 0), 4);
-
-        event(9201L, currentMatch, 0, 0, playerId, playerId); // GOAL + assist
-        event(9202L, currentMatch, 0, 0, playerId, null);     // GOAL
-        event(9203L, currentMatch, 0, 1, playerId, null);     // OWN_GOAL，不计个人进球
-        event(9204L, previousMatch, 0, 0, playerId, null);    // 上一月 GOAL
-        event(9205L, cancelledMatch, 0, 0, playerId, null);   // 取消比赛不计
-        event(9206L, outOfWindowMatch, 0, 0, playerId, null); // 窗口外不计
-        jdbc.update("""
-                INSERT INTO match_event (id, match_id, team, type, player_id, minute, half,
-                    penalty, created_by, is_deleted)
-                VALUES (9207, ?, 0, 0, ?, 12, 0, 0, 1, 1)
-                """, currentMatch, playerId); // 软删除事件不计
+        int currentYear = YearMonth.now(ShanghaiTime.ZONE).getYear();
+        String previous = String.valueOf(currentYear - 1);
+        String current = String.valueOf(currentYear);
+        String future = String.valueOf(currentYear + 1);
+        String departed = String.valueOf(currentYear - 2);
+        summary(playerId, previous, 12, 7);
+        summary(playerId, current, 3, 4);
+        summary(playerId, future, 9, 9);
+        // 汇总表残留的已离队球员不计入球队总量，也不单独展示该赛季。
+        summary(999999L, previous, 50, 50);
+        summary(999999L, departed, 60, 60);
 
         Cookie playerCookie = cLogin("13900000821", PASSWORD);
-        String currentLabel = current.format(MONTH);
-        String previousLabel = current.minusMonths(1).format(MONTH);
         mockMvc.perform(get(PATH).cookie(playerCookie))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.monthlyGoalsAssists.length()").value(12))
-                .andExpect(jsonPath("$.data.monthlyGoalsAssists[0].month")
-                        .value(current.minusMonths(11).format(MONTH)))
-                .andExpect(jsonPath("$.data.monthlyGoalsAssists[11].month").value(currentLabel))
-                .andExpect(jsonPath("$.data.monthlyGoalsAssists[11].goals").value(2))
-                .andExpect(jsonPath("$.data.monthlyGoalsAssists[11].assists").value(1))
-                .andExpect(jsonPath("$.data.monthlyGoalsAssists[10].month").value(previousLabel))
-                .andExpect(jsonPath("$.data.monthlyGoalsAssists[10].goals").value(1))
-                .andExpect(jsonPath("$.data.monthlyGoalsAssists[10].assists").value(0));
+                .andExpect(jsonPath("$.data.seasonGoalsAssists.length()").value(2))
+                .andExpect(jsonPath("$.data.seasonGoalsAssists[0].season").value(previous))
+                .andExpect(jsonPath("$.data.seasonGoalsAssists[0].goals").value(12))
+                .andExpect(jsonPath("$.data.seasonGoalsAssists[0].assists").value(7))
+                .andExpect(jsonPath("$.data.seasonGoalsAssists[1].season").value(current))
+                .andExpect(jsonPath("$.data.seasonGoalsAssists[1].goals").value(3))
+                .andExpect(jsonPath("$.data.seasonGoalsAssists[1].assists").value(4));
+    }
+
+    @Test
+    void dashboardResponseIsCachedForTenMinutesWhileChartsStayRealtime() throws Exception {
+        createPlayerUser("13900000861", "P222缓存", 16, 1);
+        Long playerId = playerId("13900000861");
+        String current = String.valueOf(YearMonth.now(ShanghaiTime.ZONE).getYear());
+        summary(playerId, current, 1, 2);
+
+        Cookie playerCookie = cLogin("13900000861", PASSWORD);
+        mockMvc.perform(get(PATH).cookie(playerCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.seasonGoalsAssists[0].goals").value(1));
+
+        String key = "yunhefc:dashboard:1";
+        assertThat(redisTemplate.hasKey(key)).isTrue();
+        assertThat(redisTemplate.getExpire(key, TimeUnit.SECONDS)).isBetween(540L, 600L);
+
+        // 显隐不进入缓存：修改配置后下一次请求立即生效。
+        jdbc.update("""
+                INSERT INTO system_setting (team_id, setting_key, setting_value, value_type)
+                VALUES (1, 'dashboard.chartVisibility', JSON_OBJECT('goals', FALSE), 'JSON')
+                ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)
+                """);
+        mockMvc.perform(get(PATH).cookie(playerCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.charts.goals").value(false));
     }
 
     @Test
@@ -277,12 +292,12 @@ class TeamDashboardIT extends AccountITSupport {
                 """, matchId, playerId, type, status);
     }
 
-    private void event(long id, long matchId, int team, int type, Long playerId, Long assistId) {
+    private void summary(long playerId, String season, int goals, int assists) {
         jdbc.update("""
-                INSERT INTO match_event (id, match_id, team, type, player_id, assist_player_id,
-                    minute, half, penalty, created_by)
-                VALUES (?, ?, ?, ?, ?, ?, 10, 0, 0, 1)
-                """, id, matchId, team, type, playerId, assistId);
+                INSERT INTO player_stats_summary (team_id, player_id, season, appearances, goals,
+                    assists, internal_appearances, internal_wins, own_goals)
+                VALUES (1, ?, ?, 1, ?, ?, 0, 0, 0)
+                """, playerId, season, goals, assists);
     }
 
     private void ledger(java.time.LocalDateTime occurredAt, int type, String amount,

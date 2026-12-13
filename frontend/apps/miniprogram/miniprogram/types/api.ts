@@ -859,8 +859,8 @@ export interface DashboardRegionCount {
   count: number;
 }
 
-export interface DashboardMonthlyGoalsAssists {
-  month: string;
+export interface DashboardSeasonGoalsAssists {
+  season: string;
   goals: number;
   assists: number;
 }
@@ -894,7 +894,7 @@ export interface TeamDashboard {
   charts: DashboardChartVisibility;
   positions: DashboardPositionCount[];
   regions: DashboardRegionCount[];
-  monthlyGoalsAssists: DashboardMonthlyGoalsAssists[];
+  seasonGoalsAssists: DashboardSeasonGoalsAssists[];
   matchRegistrations: DashboardMatchRegistration[];
   ledgerMonthly: DashboardMonthlyLedger[];
 }

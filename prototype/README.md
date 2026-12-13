@@ -103,7 +103,7 @@ python3 -m http.server 4173 --directory prototype
 - `assets/js/vote.js`：投票 C15（列表/详情、投票/改票/撤票、范围分段、分级可见与终态只读）演示交互；B14 并入 `admin.js`
 - `assets/js/sponsor.js`：赞助墙 C16（三级分组、大小卡布局、简介展示与空态）演示交互；B15 并入 `admin.js`
 - `assets/js/player.js`：球员个人比赛数据 C18（赛季切换、逐场日期/赛季场次、对阵比分、进球与助攻）演示交互
-- `assets/js/dashboard.js`：球队看板 C19（位置/地区分布、月度进球助攻、近 12 场报名人数、月度账本收支）演示交互；图表用 CSS 近似，正式 Web/小程序使用 ECharts
+- `assets/js/dashboard.js`：球队看板 C19（位置/地区分布、赛季进球助攻、近 12 场报名人数、月度账本收支）演示交互；图表用 CSS 近似，正式 Web/小程序使用 ECharts
 - `assets/js/public.js` / `assets/js/admin.js`：页面渲染与交互
 
 ## 数据与重置

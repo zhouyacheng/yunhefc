@@ -51,8 +51,8 @@ export function buildDashboardBoard(view: TeamDashboard): DashboardBoardView {
     playerCount: view.positions.reduce((sum, row) => sum + row.count, 0),
     regionCount: view.regions.length,
     matchCount: view.matchRegistrations.length,
-    totalGoals: view.monthlyGoalsAssists.reduce((sum, row) => sum + row.goals, 0),
-    totalAssists: view.monthlyGoalsAssists.reduce((sum, row) => sum + row.assists, 0),
+    totalGoals: view.seasonGoalsAssists.reduce((sum, row) => sum + row.goals, 0),
+    totalAssists: view.seasonGoalsAssists.reduce((sum, row) => sum + row.assists, 0),
     totalFormal: view.matchRegistrations.reduce((sum, row) => sum + row.formalCount, 0),
     totalGuest: view.matchRegistrations.reduce((sum, row) => sum + row.guestCount, 0),
     incomeText: `¥${ledgerAmountText(
@@ -81,6 +81,10 @@ function monthTick(month: string): string {
   return `${Number(month.split('-')[1])}月`;
 }
 
+function seasonTick(season: string): string {
+  return `${season}赛季`;
+}
+
 function matchLabel(row: TeamDashboard['matchRegistrations'][number]): string {
   if (row.seasonMatchNo !== null) {
     return `${row.season}第${row.seasonMatchNo}场`;
@@ -89,10 +93,10 @@ function matchLabel(row: TeamDashboard['matchRegistrations'][number]): string {
   return `${Number(month)}月${Number(day)}日`;
 }
 
-function monthAxis(months: string[]) {
+function categoryAxis(labels: string[]) {
   return {
     type: 'category',
-    data: months.map(monthTick),
+    data: labels,
     axisLabel: { color: AXIS_TEXT, fontSize: 10 },
     axisLine: { lineStyle: { color: AXIS_LINE } },
     axisTick: { show: false },
@@ -118,7 +122,7 @@ export interface DashboardChartOptions {
 }
 
 export function buildDashboardOptions(view: TeamDashboard): DashboardChartOptions {
-  const months = view.monthlyGoalsAssists.map((row) => row.month);
+  const months = view.ledgerMonthly.map((row) => row.month);
   return {
     positions: {
       tooltip: { trigger: 'item', formatter: '{b}：{c} 人（{d}%）' },
@@ -145,7 +149,7 @@ export function buildDashboardOptions(view: TeamDashboard): DashboardChartOption
       grid: { left: 4, right: 8, top: 16, bottom: 34, containLabel: true },
       tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
       legend: LEGEND,
-      xAxis: monthAxis(months),
+      xAxis: categoryAxis(view.seasonGoalsAssists.map((row) => seasonTick(row.season))),
       yAxis: valueAxis(),
       series: [
         {
@@ -153,14 +157,14 @@ export function buildDashboardOptions(view: TeamDashboard): DashboardChartOption
           type: 'bar',
           barMaxWidth: 10,
           itemStyle: { color: COLORS[0], borderRadius: [4, 4, 0, 0] },
-          data: view.monthlyGoalsAssists.map((row) => row.goals),
+          data: view.seasonGoalsAssists.map((row) => row.goals),
         },
         {
           name: '助攻',
           type: 'bar',
           barMaxWidth: 10,
           itemStyle: { color: COLORS[1], borderRadius: [4, 4, 0, 0] },
-          data: view.monthlyGoalsAssists.map((row) => row.assists),
+          data: view.seasonGoalsAssists.map((row) => row.assists),
         },
       ],
     },
@@ -232,7 +236,7 @@ export function buildDashboardOptions(view: TeamDashboard): DashboardChartOption
       grid: { left: 4, right: 8, top: 16, bottom: 34, containLabel: true },
       tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
       legend: LEGEND,
-      xAxis: monthAxis(months),
+      xAxis: categoryAxis(months.map(monthTick)),
       yAxis: valueAxis({
         minInterval: undefined,
         axisLabel: {

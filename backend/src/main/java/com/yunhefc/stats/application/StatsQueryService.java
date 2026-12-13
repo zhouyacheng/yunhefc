@@ -2,7 +2,6 @@ package com.yunhefc.stats.application;
 
 import com.yunhefc.common.error.BusinessException;
 import com.yunhefc.common.error.ErrorCode;
-import com.yunhefc.common.time.ShanghaiTime;
 import com.yunhefc.contracts.player.PlayerPublicSnapshot;
 import com.yunhefc.contracts.player.PlayerReadPort;
 import com.yunhefc.contracts.player.Position;
@@ -16,14 +15,12 @@ import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Predicate;
-import java.util.regex.Pattern;
 
 /**
  * 统计只读接口：球队页与分组读取汇总结果，允许最多 1 分钟延迟。
@@ -31,9 +28,6 @@ import java.util.regex.Pattern;
 @Service
 @RequiredArgsConstructor
 public class StatsQueryService {
-
-    private static final Pattern SEASON_PATTERN = Pattern.compile("\\d{4}");
-    private static final Predicate<String> IS_SEASON = SEASON_PATTERN.asMatchPredicate();
 
     private enum LeaderboardScope {
         SEASON("season"),
@@ -69,7 +63,7 @@ public class StatsQueryService {
      * 本赛季：按 Asia/Shanghai 的当前年份。
      */
     public String currentSeason() {
-        return String.valueOf(LocalDate.now(ShanghaiTime.ZONE).getYear());
+        return StatsSeasonResolver.current();
     }
 
     /**
@@ -80,7 +74,7 @@ public class StatsQueryService {
             return currentSeason();
         }
         String season = requestedSeason.trim();
-        if (!IS_SEASON.test(season)) {
+        if (!StatsSeasonResolver.isSeason(season)) {
             throw new BusinessException(ErrorCode.VALIDATION_FAILED, "season 必须为四位年份");
         }
         return season;
@@ -159,7 +153,7 @@ public class StatsQueryService {
      */
     private Map<Long, Metrics> careerMetrics(Long teamId, int currentYear) {
         return aggregateSeasons(teamId, season ->
-                IS_SEASON.test(season) && Integer.parseInt(season) <= currentYear);
+                StatsSeasonResolver.isSeason(season) && Integer.parseInt(season) <= currentYear);
     }
 
     /**

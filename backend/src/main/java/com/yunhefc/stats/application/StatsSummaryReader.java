@@ -1,12 +1,11 @@
 package com.yunhefc.stats.application;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.yunhefc.stats.domain.PlayerStatsSummary;
 import com.yunhefc.stats.infrastructure.PlayerStatsSummaryMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Collection;
 import java.util.List;
 
 /**
@@ -20,10 +19,16 @@ public class StatsSummaryReader {
 
     @Transactional(readOnly = true)
     public List<PlayerStatsRow> load(Long teamId, String season) {
-        return statsMapper.selectList(new LambdaQueryWrapper<PlayerStatsSummary>()
-                        .eq(PlayerStatsSummary::getTeamId, teamId)
-                        .eq(PlayerStatsSummary::getSeason, season))
-                .stream()
+        return load(teamId, List.of(season));
+    }
+
+    /** 多赛季批量读取，供看板按赛季汇总，避免逐季查询。 */
+    @Transactional(readOnly = true)
+    public List<PlayerStatsRow> load(Long teamId, Collection<String> seasons) {
+        if (seasons == null || seasons.isEmpty()) {
+            return List.of();
+        }
+        return statsMapper.selectBySeasons(teamId, seasons).stream()
                 .map(summary -> PlayerStatsRow.of(summary, summary.getUpdatedAt()))
                 .toList();
     }

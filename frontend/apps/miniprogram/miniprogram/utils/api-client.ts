@@ -410,7 +410,7 @@ export function fetchTeamStats(season?: string): Promise<TeamStats> {
   return request<TeamStats>('GET', `/team/stats${queryString({ season })}`);
 }
 
-/** DBD-01 球队看板：近 12 个月只读聚合，仅持 dashboard:view:any 的账号可读。 */
+/** DBD-01 球队看板：数据缓存 10 分钟，仅持 dashboard:view:any 的账号可读。 */
 export function fetchTeamDashboard(): Promise<TeamDashboard> {
   return request<TeamDashboard>('GET', '/team/dashboard');
 }

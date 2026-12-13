@@ -29,21 +29,21 @@
     }
 
     const roster = Y.state.players.filter((player) => player.type === 'PLAYER' && player.status === 'ACTIVE');
-    const monthData = Y.DATA.dashboardMonthlyGoalsAssists || [];
+    const seasonData = Y.DATA.dashboardSeasonGoalsAssists || [];
     const ledger = Y.DATA.dashboardMonthlyLedger || [];
     const registrations = Y.DATA.dashboardMatchRegistrations || [];
-    const windowText = monthData.length
-      ? `${monthData[0].month} 至 ${monthData[monthData.length - 1].month}`
+    const windowText = ledger.length
+      ? `${ledger[0].month} 至 ${ledger[ledger.length - 1].month}`
       : '近 12 个月';
-    const totalGoals = monthData.reduce((sum, row) => sum + row.goals, 0);
-    const totalAssists = monthData.reduce((sum, row) => sum + row.assists, 0);
+    const totalGoals = seasonData.reduce((sum, row) => sum + row.goals, 0);
+    const totalAssists = seasonData.reduce((sum, row) => sum + row.assists, 0);
     const totalIncome = ledger.reduce((sum, row) => sum + row.income, 0);
     const totalExpense = ledger.reduce((sum, row) => sum + row.expense, 0);
     const charts = (Y.state.settings && Y.state.settings.dashboardCharts) || {};
     const show = (key) => charts[key] !== false;
     const cards = [
       ['positions', () => positionCard(roster)],
-      ['goals', () => monthlyCard('每月进球 / 助攻', `进球 ${totalGoals} · 助攻 ${totalAssists}`, monthData, 'goals', 'assists', '进球', '助攻')],
+      ['goals', () => monthlyCard('赛季进球 / 助攻', `进球 ${totalGoals} · 助攻 ${totalAssists}`, seasonData, 'goals', 'assists', '进球', '助攻', false, (row) => `${row.season}赛季`)],
       ['registrations', () => registrationCard(registrations)],
       ['regions', () => regionCard(roster)],
       ['ledger', () => monthlyCard('每月账本收支', `收入 ¥${money(totalIncome)} · 支出 ¥${money(totalExpense)}`, ledger, 'income', 'expense', '收入', '支出', true)]
@@ -53,7 +53,7 @@
       <header class="section-head">
         <div>
           <h2>球队看板</h2>
-          <p class="muted">近 12 个月运营数据一览 · 统计窗口 ${esc(windowText)}</p>
+          <p class="muted">运营数据一览 · 报名/账本统计窗口 ${esc(windowText)}</p>
           <p class="muted small">原型用 CSS 近似图表；Web C19 与小程序 MP21 使用 ECharts。</p>
         </div>
       </header>
@@ -89,7 +89,7 @@
       </div>`);
   }
 
-  function monthlyCard(title, summary, rows, firstKey, secondKey, firstLabel, secondLabel, isMoney) {
+  function monthlyCard(title, summary, rows, firstKey, secondKey, firstLabel, secondLabel, isMoney, labelOf) {
     const max = Math.max(1, ...rows.map((row) => Math.max(row[firstKey], row[secondKey])));
     const body = rows.length ? `<div style="display:flex;align-items:flex-end;gap:6px;height:160px">
       ${rows.map((row) => `<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:2px">
@@ -97,7 +97,7 @@
           <i title="${firstLabel} ${row[firstKey]}" style="width:8px;height:${(row[firstKey] / max) * 100}%;min-height:2px;background:${COLORS[0]};border-radius:3px 3px 0 0"></i>
           <i title="${secondLabel} ${row[secondKey]}" style="width:8px;height:${(row[secondKey] / max) * 100}%;min-height:2px;background:${COLORS[1]};border-radius:3px 3px 0 0"></i>
         </div>
-        <span class="muted" style="font-size:10px">${Number(row.month.split('-')[1])}月</span>
+        <span class="muted" style="font-size:10px">${labelOf ? labelOf(row) : `${Number(row.month.split('-')[1])}月`}</span>
       </div>`).join('')}
     </div>` : '<p class="muted">暂无数据</p>';
     const legend = `<div class="muted small" style="margin-top:6px"><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${COLORS[0]};margin-right:4px"></i>${firstLabel} <i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${COLORS[1]};margin:0 4px 0 12px"></i>${secondLabel}${isMoney ? '（元）' : ''}</div>`;

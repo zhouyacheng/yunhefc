@@ -8,6 +8,7 @@ import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 
 @Mapper
@@ -27,6 +28,10 @@ public interface PlayerStatsSummaryMapper extends BaseMapper<PlayerStatsSummary>
             ORDER BY season
             """)
     List<String> selectSeasons(@Param("teamId") Long teamId);
+
+    /** 多赛季批量读取，供看板按赛季汇总；SQL 见 mapper/PlayerStatsSummaryMapper.xml。 */
+    List<PlayerStatsSummary> selectBySeasons(@Param("teamId") Long teamId,
+                                             @Param("seasons") Collection<String> seasons);
 
     /**
      * 按 (team_id, player_id, season) 批量覆盖；重复执行结果一致。

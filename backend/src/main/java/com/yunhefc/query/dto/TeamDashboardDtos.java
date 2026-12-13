@@ -19,7 +19,17 @@ public final class TeamDashboardDtos {
             DashboardChartSettings charts,
             List<PositionCountView> positions,
             List<RegionCountView> regions,
-            List<MonthlyGoalsAssistsView> monthlyGoalsAssists,
+            List<SeasonGoalsAssistsView> seasonGoalsAssists,
+            List<MatchRegistrationView> matchRegistrations,
+            List<MonthlyLedgerView> ledgerMonthly) {
+    }
+
+    /** 缓存载荷：不含 charts，图表显隐每次实时读取。 */
+    public record DashboardDataView(
+            DashboardWindowView window,
+            List<PositionCountView> positions,
+            List<RegionCountView> regions,
+            List<SeasonGoalsAssistsView> seasonGoalsAssists,
             List<MatchRegistrationView> matchRegistrations,
             List<MonthlyLedgerView> ledgerMonthly) {
     }
@@ -35,7 +45,7 @@ public final class TeamDashboardDtos {
     public record RegionCountView(String region, String regionLabel, int count) {
     }
 
-    public record MonthlyGoalsAssistsView(String month, int goals, int assists) {
+    public record SeasonGoalsAssistsView(String season, int goals, int assists) {
     }
 
     public record MatchRegistrationView(

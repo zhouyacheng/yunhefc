@@ -19,9 +19,9 @@ export interface DashboardRegionCount {
   count: number;
 }
 
-export interface DashboardMonthlyGoalsAssists {
-  /** YYYY-MM。 */
-  month: string;
+export interface DashboardSeasonGoalsAssists {
+  /** 四位赛季（自然年）。 */
+  season: string;
   goals: number;
   assists: number;
 }
@@ -65,7 +65,7 @@ export type DashboardChartKey = (typeof DASHBOARD_CHART_KEYS)[number];
 
 export const DASHBOARD_CHART_LABELS: Record<DashboardChartKey, string> = {
   positions: '位置分布',
-  goals: '每月进球 / 助攻',
+  goals: '赛季进球 / 助攻',
   registrations: '每场报名人数',
   regions: '地区分布',
   ledger: '每月账本收支',
@@ -80,7 +80,7 @@ export interface TeamDashboard {
   charts: DashboardChartVisibility;
   positions: DashboardPositionCount[];
   regions: DashboardRegionCount[];
-  monthlyGoalsAssists: DashboardMonthlyGoalsAssists[];
+  seasonGoalsAssists: DashboardSeasonGoalsAssists[];
   matchRegistrations: DashboardMatchRegistration[];
   ledgerMonthly: DashboardMonthlyLedger[];
 }
@@ -88,6 +88,11 @@ export interface TeamDashboard {
 /** 月份轴标签：`2026-01` → `1月`。 */
 export function dashboardMonthTick(month: string): string {
   return `${Number(month.split('-')[1])}月`;
+}
+
+/** 赛季轴标签：`2026` → `2026赛季`。 */
+export function dashboardSeasonTick(season: string): string {
+  return `${season}赛季`;
 }
 
 /** 比赛轴标签：优先赛季场次，缺失时回退 `M月D日`。 */

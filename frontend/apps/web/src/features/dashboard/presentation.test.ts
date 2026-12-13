@@ -22,9 +22,9 @@ const VIEW: TeamDashboard = {
     { region: '上海', regionLabel: '上海', count: 8 },
     { region: null, regionLabel: '未填写', count: 2 },
   ],
-  monthlyGoalsAssists: [
-    { month: '2026-01', goals: 2, assists: 1 },
-    { month: '2026-02', goals: 3, assists: 4 },
+  seasonGoalsAssists: [
+    { season: '2025', goals: 2, assists: 1 },
+    { season: '2026', goals: 3, assists: 4 },
   ],
   matchRegistrations: [
     {

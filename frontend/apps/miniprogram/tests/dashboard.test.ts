@@ -40,11 +40,10 @@ const VIEW: TeamDashboard = {
     { region: '上海', regionLabel: '上海', count: 8 },
     { region: null, regionLabel: '未填写', count: 2 },
   ],
-  monthlyGoalsAssists: Array.from({ length: 12 }, (_, index) => ({
-    month: `2026-${String(index + 1).padStart(2, '0')}`,
-    goals: index === 11 ? 2 : 0,
-    assists: index === 11 ? 1 : 0,
-  })),
+  seasonGoalsAssists: [
+    { season: '2025', goals: 0, assists: 0 },
+    { season: '2026', goals: 2, assists: 1 },
+  ],
   matchRegistrations: [
     {
       matchId: 1,
@@ -107,8 +106,8 @@ describe('dashboard view', () => {
     const options = buildDashboardOptions(VIEW);
     const goals = options.goals.series as Array<{ name: string; data: number[] }>;
     expect(goals.map((row) => row.name)).toEqual(['进球', '助攻']);
-    expect(goals[0]!.data).toHaveLength(12);
-    expect(goals[0]!.data[11]).toBe(2);
+    expect(goals[0]!.data).toHaveLength(2);
+    expect(goals[0]!.data[1]).toBe(2);
 
     const registrations = options.registrations.series as Array<{
       name: string;

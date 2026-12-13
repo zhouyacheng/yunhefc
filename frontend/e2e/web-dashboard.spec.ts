@@ -21,11 +21,10 @@ const DASHBOARD_FIXTURE = {
     { region: '上海', regionLabel: '上海', count: 12 },
     { region: null, regionLabel: '未填写', count: 2 },
   ],
-  monthlyGoalsAssists: Array.from({ length: 12 }, (_, index) => ({
-    month: `2026-${String(index + 1).padStart(2, '0')}`,
-    goals: index === 11 ? 4 : 0,
-    assists: index === 11 ? 3 : 0,
-  })),
+  seasonGoalsAssists: [
+    { season: '2025', goals: 0, assists: 0 },
+    { season: '2026', goals: 4, assists: 3 },
+  ],
   matchRegistrations: [
     {
       matchId: 1002,

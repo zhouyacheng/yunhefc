@@ -1967,44 +1967,88 @@ textarea {
   align-self: center;
 }
 
+/* 公告带与 Hero 同属深色区：全幅、贴顶、靠金色标记与分隔发丝区分层。
+   与小程序 pages/home/index.wxss、prototype style.css 同口径，按 CLAUDE.md §1 同步规则三处同步。 */
 .home-notice {
-  display: flex;
-  gap: 10px;
-  align-items: flex-start;
-  margin-bottom: 16px;
-  padding: 12px 14px;
-  border-radius: 14px;
-  background: #0b1220;
+  width: 100vw;
+  margin: calc(-1 * var(--yh-page-pad-y)) 0 0 calc(50% - 50vw);
+  padding: 16px var(--yh-page-pad-x) 18px;
   color: #fff;
-  box-shadow: 0 10px 24px rgb(11 18 32 / 18%);
+  background: linear-gradient(150deg, #0b1220 0%, var(--yh-navy-2) 100%);
+  border-bottom: 1px solid rgb(255 255 255 / 8%);
 }
 
-.home-notice__icon {
-  font-size: 16px;
-  line-height: 1.4;
+.home-notice__inner {
+  width: min(1180px, 100%);
+  margin: 0 auto;
 }
 
-.home-notice__body {
+.home-notice__head {
   display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 6px;
 }
 
-.home-notice__title {
-  font-size: 14px;
-  line-height: 1.4;
+.home-notice__label {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  color: var(--yh-gold);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.home-notice__rule {
+  width: 2px;
+  height: 10px;
+  background: var(--yh-gold);
+  border-radius: 1px;
+}
+
+.home-notice__actions {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.home-notice__counter {
+  color: rgb(245 196 81 / 85%);
+  font-size: 11px;
+  letter-spacing: 0.06em;
 }
 
 .home-notice__text {
   display: -webkit-box;
   overflow: hidden;
   font-size: 13px;
-  line-height: 1.5;
+  line-height: 1.6;
   color: rgb(255 255 255 / 78%);
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
+}
+
+.home-notice__close {
+  flex: none;
+  padding: 0;
+  color: rgb(255 255 255 / 50%);
+  font-size: 16px;
+  line-height: 1;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.home-notice__close:hover,
+.home-notice__close:focus-visible {
+  color: #fff;
+}
+
+/* 公告带已贴顶，Hero 不再重复抵消页面内边距。 */
+.home-notice + .home-hero {
+  margin-top: 0;
 }
 
 .home-section {

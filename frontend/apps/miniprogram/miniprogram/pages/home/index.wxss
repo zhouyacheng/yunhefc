@@ -3,10 +3,76 @@
   background: var(--yh-bg);
 }
 
+/* 公共消息公告带：与下方 Hero 同属深色区，靠金色标记与分隔发丝区分层。
+   与 Web main.css、prototype style.css 同口径，按 CLAUDE.md §1 同步规则三处同步。 */
 .home-notice {
-  margin: 24rpx var(--yh-page-pad-x) 0;
+  padding: 22rpx var(--yh-page-pad-x) 26rpx;
+  color: #ffffff;
+  background: linear-gradient(150deg, var(--yh-navy) 0%, var(--yh-navy-2) 100%);
+  border-bottom: 1rpx solid rgba(255, 255, 255, 0.08);
+}
+
+.home-notice__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+  margin-bottom: 10rpx;
+}
+
+.home-notice__label {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+  color: var(--yh-gold);
+  font-size: 18rpx;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.home-notice__rule {
+  width: 3rpx;
+  height: 16rpx;
+  background: var(--yh-gold);
+  border-radius: 2rpx;
+}
+
+.home-notice__counter {
+  color: rgba(245, 196, 81, 0.85);
+  font-size: 22rpx;
+  letter-spacing: 0.06em;
+}
+
+.home-notice__actions {
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+}
+
+.home-notice__close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44rpx;
+  height: 44rpx;
+  margin-right: -8rpx;
+  color: rgba(255, 255, 255, 0.5);
+  font-size: 28rpx;
+  line-height: 1;
+}
+
+.home-notice__close--pressed {
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.home-notice__text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   overflow: hidden;
-  border-radius: 20rpx;
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 26rpx;
+  line-height: 1.6;
 }
 
 .state {

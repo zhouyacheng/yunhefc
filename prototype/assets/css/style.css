@@ -3429,37 +3429,78 @@ a.player-card:focus-visible {
   margin-top: 8px;
 }
 
-.notice-section {
-  padding-bottom: 0;
-}
-
-.notice-bar {
-  display: flex;
-  gap: 12px;
-  align-items: flex-start;
-  padding: 14px 18px;
+/* 公告带与 Hero 同属深色区：全幅、贴顶、靠金色标记与分隔发丝区分层。
+   与 Web main.css、小程序 index.wxss 同口径，按 CLAUDE.md §1 同步规则三处同步。 */
+.notice-band {
+  padding: 16px 0 18px;
   color: #ffffff;
-  background: #0b1220;
-  border: 1px solid rgb(255 255 255 / 8%);
+  background: linear-gradient(150deg, #0b1220 0%, #111c33 100%);
+  border-bottom: 1px solid rgb(255 255 255 / 8%);
 }
 
-.notice-bar__icon {
-  font-size: 18px;
-  line-height: 1.4;
-}
-
-.notice-bar__body {
+.notice-band__inner {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  min-width: 0;
 }
 
-.notice-bar__body strong {
-  font-size: 14px;
+.notice-band__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 6px;
 }
 
-.notice-bar__body .muted {
+.notice-band__label {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  color: var(--gold);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.notice-band__rule {
+  width: 2px;
+  height: 10px;
+  background: var(--gold);
+  border-radius: 1px;
+}
+
+.notice-band__actions {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.notice-band__counter {
+  color: rgb(245 196 81 / 85%);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+}
+
+.notice-band__inner .muted {
+  display: -webkit-box;
+  overflow: hidden;
   font-size: 13px;
+  line-height: 1.6;
   color: rgb(255 255 255 / 78%);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.notice-band__close {
+  flex: none;
+  padding: 0;
+  color: rgb(255 255 255 / 50%);
+  font-size: 16px;
+  line-height: 1;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.notice-band__close:hover {
+  color: #ffffff;
 }

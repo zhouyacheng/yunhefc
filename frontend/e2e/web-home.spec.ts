@@ -287,13 +287,24 @@ test('C01 首页：公共消息仅登录可见、轮播、失败静默', async (
   );
 
   await page.locator('.van-tabbar-item').filter({ hasText: '首页' }).click();
-  await expect(page.locator('.home-notice__title')).toHaveText('公告 A');
   await expect(page.locator('.home-notice__text')).toContainText('内容 A');
+  await expect(page.locator('.home-notice__title')).toHaveCount(0);
+  await expect(page.locator('.home-notice__counter')).toHaveText('1 / 2');
+  await expect(page.getByRole('button', { name: '关闭公告' })).toBeVisible();
   await expect(page.locator('.home-notice')).toBeVisible();
   expect(messageRequests.length).toBeGreaterThan(0);
 
   await page.waitForTimeout(4_500);
-  await expect(page.locator('.home-notice__title')).toHaveText('公告 B');
+  await expect(page.locator('.home-notice__text')).toContainText('内容 B');
+  await expect(page.locator('.home-notice__counter')).toHaveText('2 / 2');
+
+  // 关闭只对本次页面会话生效；重新进入首页再次展示。
+  await page.getByRole('button', { name: '关闭公告' }).click();
+  await expect(page.locator('.home-notice')).toHaveCount(0);
+  await page.reload();
+  await expect(page.locator('.home-hero__teams')).toContainText(/橙队.*兰队/);
+  await expect(page.locator('.home-notice__text')).toContainText('内容 A');
+  await expect(page.locator('.home-notice__counter')).toHaveText('1 / 2');
 
   // 无已发布消息时整条隐藏。
   await page.unroute('**/api/v1/c/messages');

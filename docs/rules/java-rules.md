@@ -79,7 +79,7 @@ com.yunhefc.<domain>/
 - controller 不得直接调用 Mapper/Repository，不得包含业务规则。
 - domain 优先使用 MyBatis-Plus 注解声明表映射；不得依赖 Spring Web、Redis、OSS SDK，也不得直接调用 Mapper/Repository 或存储客户端。
 - 跨领域只调用对方 application 服务、contracts 只读 port 或消费事件，不直接访问对方 Mapper/表。
-- 一个本地事务默认只修改一个聚合；四个显式例外：报名生命周期（Match + Registration）、注册建档（User + PlayerProfile）、账号生命周期编排（审核/转正/注销：User + Player + UserRole + Registration）与比赛/活动删除编排（P-182：父记录与报名/考勤/事件/阵容/分组/邀请/相册/账本关联清理同事务，仅限 MAT-15/ACT-14）。例外集中在应用服务层，不得扩散。
+- 一个本地事务默认只修改一个聚合；四个显式例外：报名生命周期（Match + Registration）、注册建档（User + PlayerProfile + UserRole，含自助/邀请注册与管理员手动新建）、账号生命周期编排（审核/转正/注销：User + Player + UserRole + Registration）与比赛/活动删除编排（P-182：父记录与报名/考勤/事件/阵容/分组/邀请/相册/账本关联清理同事务，仅限 MAT-15/ACT-14）。例外集中在应用服务层，不得扩散。
 - 跨域与对 `com.yunhefc.infra` 的依赖由 ArchUnit 在 CI 固化；同域分层与其余依赖约定由评审保证。
 
 ## 4. 命名与代码风格

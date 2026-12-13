@@ -34,6 +34,11 @@ import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
 
 import { api } from '../api/client';
 import SkillStars from '../components/SkillStars.vue';
+import {
+  DEFAULT_PLAYER_SKILL,
+  buildPlayerCreateRequest,
+  playerCreateError,
+} from '../features/players/create';
 import { useSessionStore } from '../stores/session';
 
 interface PlayerFilters {
@@ -68,6 +73,9 @@ const TYPE_OPTIONS = Object.entries(PLAYER_TYPE_TEXT).map(([value, label]) => ({
   value,
   label,
 }));
+const CREATE_TYPE_OPTIONS = Object.entries(PLAYER_TYPE_TEXT)
+  .map(([value, label]) => ({ value: Number(value), label }))
+  .sort((a, b) => b.value - a.value);
 const STATUS_OPTIONS = Object.entries(PLAYER_STATUS_TEXT).map(([value, label]) => ({
   value,
   label,
@@ -82,6 +90,24 @@ const failedAvatars = reactive(new Set<number>());
 const tableRef = ref<TableInstance>();
 const filters = reactive<PlayerFilters>(emptyFilters());
 const actionBusy = ref<string | null>(null);
+
+/** 弹窗代际守卫：关闭/切换后，旧请求的响应不得写回新弹窗。 */
+function dialogGuard() {
+  let sequence = 0;
+  return {
+    open: () => {
+      sequence += 1;
+      return sequence;
+    },
+    current: () => sequence,
+    isCurrent: (value: number) => value === sequence,
+  };
+}
+
+const createGuard = dialogGuard();
+const editGuard = dialogGuard();
+const phoneGuard = dialogGuard();
+const disableGuard = dialogGuard();
 
 /** 筛选 token：key 变更触发清空重取；fetchPage 读 live 筛选。 */
 function filtersKey(): string {
@@ -136,16 +162,36 @@ watch(rows, () => {
   failedAvatars.clear();
 });
 
+const createDialog = reactive({
+  visible: false,
+  submitting: false,
+  error: '',
+});
+
+function emptyCreateForm() {
+  return {
+    phone: '',
+    password: '',
+    type: 1,
+    name: '',
+    jersey: null as number | null,
+    region: '',
+    remark: '',
+    position: 1,
+    secondaryPosition: null as number | null,
+    thirdPosition: null as number | null,
+    skill: DEFAULT_PLAYER_SKILL,
+  };
+}
+
+const createForm = reactive(emptyCreateForm());
+
 const editDialog = reactive({
   visible: false,
   submitting: false,
   error: '',
   player: null as PlayerAdmin | null,
 });
-/** 弹窗代际：关闭/切换球员后，旧请求的响应不得写回新弹窗。 */
-let editDialogSeq = 0;
-let phoneDialogSeq = 0;
-let disableDialogSeq = 0;
 const editForm = reactive({
   name: '',
   jersey: null as number | null,
@@ -319,24 +365,86 @@ async function onAvatarChange(event: Event): Promise<void> {
   }
 }
 
+// ---------------------------------------------------------------- create
+
+function openCreate(): void {
+  if (!canEdit.value) {
+    return;
+  }
+  createGuard.open();
+  Object.assign(createForm, emptyCreateForm());
+  createDialog.error = '';
+  createDialog.submitting = false;
+  createDialog.visible = true;
+}
+
+function normalizeFormPositions(form: {
+  position: number;
+  secondaryPosition: number | null;
+  thirdPosition: number | null;
+}): void {
+  const positions = normalizePlayerPositions(
+    form.position,
+    form.secondaryPosition,
+    form.thirdPosition,
+  );
+  form.secondaryPosition = positions.secondary;
+  form.thirdPosition = positions.third;
+}
+
+async function submitCreate(): Promise<void> {
+  if (createDialog.submitting) {
+    return;
+  }
+  const validationError = playerCreateError(createForm);
+  if (validationError) {
+    createDialog.error = validationError;
+    return;
+  }
+  const seq = createGuard.current();
+  createDialog.submitting = true;
+  createDialog.error = '';
+  try {
+    await api.post<PlayerAdmin>('/players', buildPlayerCreateRequest(createForm), {
+      idempotencyKey: newIdempotencyKey(),
+    });
+    if (!createGuard.isCurrent(seq)) {
+      void listFeed.reloadFromFirst();
+      return;
+    }
+    createDialog.visible = false;
+    ElMessage.success('球员已添加');
+    await listFeed.reloadFromFirst();
+  } catch (caught) {
+    if (!createGuard.isCurrent(seq)) {
+      return;
+    }
+    if (isApiError(caught) && caught.code === ERROR_CODES.PHONE_EXISTS) {
+      createDialog.error = '手机号已注册';
+    } else if (isApiError(caught) && caught.code === ERROR_CODES.DUPLICATE_JERSEY) {
+      createDialog.error = '正式球员号码冲突，请修改号码';
+    } else {
+      createDialog.error = describeError(caught, '添加失败，请稍后重试');
+    }
+  } finally {
+    if (createGuard.isCurrent(seq)) {
+      createDialog.submitting = false;
+    }
+  }
+}
+
 // ---------------------------------------------------------------- edit
 
 /** 保证第一/第二/第三位置互异且第三位置依赖第二位置。 */
-function normalizePositions(): void {
-  const positions = normalizePlayerPositions(
-    editForm.position,
-    editForm.secondaryPosition,
-    editForm.thirdPosition,
-  );
-  editForm.secondaryPosition = positions.secondary;
-  editForm.thirdPosition = positions.third;
+function onPositionChange(): void {
+  normalizeFormPositions(editForm);
 }
 
 function openEdit(row: PlayerAdmin): void {
   if (!canEdit.value) {
     return;
   }
-  editDialogSeq += 1;
+  editGuard.open();
   editDialog.player = row;
   editDialog.error = '';
   editDialog.submitting = false;
@@ -347,14 +455,10 @@ function openEdit(row: PlayerAdmin): void {
   editForm.position = row.position;
   editForm.secondaryPosition = row.secondaryPosition ?? null;
   editForm.thirdPosition = row.thirdPosition ?? null;
-  normalizePositions();
+  normalizeFormPositions(editForm);
   editForm.skill = row.skill;
   resetAvatarState(row);
   editDialog.visible = true;
-}
-
-function onPositionChange(): void {
-  normalizePositions();
 }
 
 async function submitEdit(): Promise<void> {
@@ -374,7 +478,7 @@ async function submitEdit(): Promise<void> {
     editDialog.error = validationError;
     return;
   }
-  const seq = editDialogSeq;
+  const seq = editGuard.current();
   editDialog.submitting = true;
   editDialog.error = '';
   try {
@@ -394,7 +498,7 @@ async function submitEdit(): Promise<void> {
       payload.avatarUrl = avatarObjectKey.value;
     }
     await api.patch<PlayerAdmin>(`/players/${player.id}`, payload);
-    if (seq !== editDialogSeq) {
+    if (!editGuard.isCurrent(seq)) {
       void listFeed.reload();
       return;
     }
@@ -402,7 +506,7 @@ async function submitEdit(): Promise<void> {
     ElMessage.success('球员已更新');
     await listFeed.reload();
   } catch (caught) {
-    if (seq !== editDialogSeq) {
+    if (!editGuard.isCurrent(seq)) {
       return;
     }
     editDialog.error =
@@ -410,7 +514,7 @@ async function submitEdit(): Promise<void> {
         ? '正式球员号码冲突，请修改号码'
         : describeError(caught, '保存失败，请稍后重试');
   } finally {
-    if (seq === editDialogSeq) {
+    if (editGuard.isCurrent(seq)) {
       editDialog.submitting = false;
     }
   }
@@ -495,7 +599,7 @@ function openPhone(row: PlayerAdmin): void {
   if (!canEdit.value || row.userId == null) {
     return;
   }
-  phoneDialogSeq += 1;
+  phoneGuard.open();
   phoneDialog.player = row;
   phoneForm.phone = '';
   phoneDialog.error = '';
@@ -517,12 +621,12 @@ async function submitPhone(): Promise<void> {
     phoneDialog.error = invalid;
     return;
   }
-  const seq = phoneDialogSeq;
+  const seq = phoneGuard.current();
   phoneDialog.submitting = true;
   phoneDialog.error = '';
   try {
     await api.patch(`/users/${player.userId}/phone`, { phone });
-    if (seq !== phoneDialogSeq) {
+    if (!phoneGuard.isCurrent(seq)) {
       void listFeed.reload();
       return;
     }
@@ -530,7 +634,7 @@ async function submitPhone(): Promise<void> {
     ElMessage.success('手机号已换绑');
     await listFeed.reload();
   } catch (caught) {
-    if (seq !== phoneDialogSeq) {
+    if (!phoneGuard.isCurrent(seq)) {
       return;
     }
     phoneDialog.error =
@@ -538,7 +642,7 @@ async function submitPhone(): Promise<void> {
         ? '手机号已注册'
         : describeError(caught, '换绑失败，请稍后重试');
   } finally {
-    if (seq === phoneDialogSeq) {
+    if (phoneGuard.isCurrent(seq)) {
       phoneDialog.submitting = false;
     }
   }
@@ -573,7 +677,7 @@ function openDisable(row: PlayerAdmin): void {
   if (!canEdit.value || !playerDisableable(row)) {
     return;
   }
-  disableDialogSeq += 1;
+  disableGuard.open();
   disableDialog.player = row;
   disableForm.reason = '';
   disableDialog.error = '';
@@ -621,12 +725,12 @@ async function submitDisable(): Promise<void> {
     disableDialog.error = '注销原因不能超过 200 字';
     return;
   }
-  const seq = disableDialogSeq;
+  const seq = disableGuard.current();
   const confirmed = await confirmAction(
     `确认注销「${player.name}」？注销不可恢复，将自动取消未开赛报名并递补。`,
     '确认注销',
   );
-  if (!confirmed || seq !== disableDialogSeq) {
+  if (!confirmed || !disableGuard.isCurrent(seq)) {
     return;
   }
   disableDialog.submitting = true;
@@ -637,7 +741,7 @@ async function submitDisable(): Promise<void> {
       { reason },
       { idempotencyKey: newIdempotencyKey() },
     );
-    if (seq !== disableDialogSeq) {
+    if (!disableGuard.isCurrent(seq)) {
       void listFeed.reload();
       return;
     }
@@ -645,7 +749,7 @@ async function submitDisable(): Promise<void> {
     ElMessage.success('球员已注销');
     await reloadAfterStatusChange();
   } catch (caught) {
-    if (seq !== disableDialogSeq) {
+    if (!disableGuard.isCurrent(seq)) {
       return;
     }
     disableDialog.error =
@@ -653,7 +757,7 @@ async function submitDisable(): Promise<void> {
         ? '不能注销最后一个管理员'
         : describeError(caught, '注销失败，请稍后重试');
   } finally {
-    if (seq === disableDialogSeq) {
+    if (disableGuard.isCurrent(seq)) {
       disableDialog.submitting = false;
     }
   }
@@ -673,8 +777,9 @@ onUnmounted(() => {
     <div class="page-head">
       <div>
         <h2>球员</h2>
-        <p class="muted">审核、外挂转正、注销；历史数据保留。头像为空时显示姓名首字。</p>
+        <p class="muted">新增、审核、外挂转正、注销；历史数据保留。头像为空时显示姓名首字。</p>
       </div>
+      <el-button v-if="canEdit" type="primary" @click="openCreate">新增球员</el-button>
     </div>
 
     <el-alert
@@ -893,6 +998,130 @@ onUnmounted(() => {
     </div>
 
     <el-dialog
+      v-model="createDialog.visible"
+      title="新增球员"
+      width="620px"
+      :show-close="!createDialog.submitting"
+      :close-on-click-modal="!createDialog.submitting"
+      :close-on-press-escape="!createDialog.submitting"
+    >
+      <p class="muted small">
+        创建后账号即为正常状态、免审核；初始密码请线下告知球员，头像可在创建后通过编辑上传。
+      </p>
+      <el-form label-width="88px">
+        <el-form-item label="手机号">
+          <el-input v-model="createForm.phone" maxlength="11" placeholder="11 位手机号" />
+        </el-form-item>
+        <el-form-item label="初始密码">
+          <el-input
+            v-model="createForm.password"
+            type="password"
+            show-password
+            maxlength="64"
+            autocomplete="new-password"
+            placeholder="8–64 位，含字母和数字"
+          />
+        </el-form-item>
+        <el-form-item label="类型">
+          <el-radio-group v-model="createForm.type">
+            <el-radio-button
+              v-for="option in CREATE_TYPE_OPTIONS"
+              :key="option.value"
+              :value="option.value"
+            >
+              {{ option.label }}
+            </el-radio-button>
+          </el-radio-group>
+        </el-form-item>
+        <el-form-item label="姓名">
+          <el-input v-model="createForm.name" maxlength="32" placeholder="请输入姓名" />
+        </el-form-item>
+        <el-form-item label="号码">
+          <el-input-number
+            v-model="createForm.jersey"
+            :min="0"
+            :max="65535"
+            :precision="0"
+            controls-position="right"
+          />
+          <span class="muted small">选填；正式球员号码不可重复</span>
+        </el-form-item>
+        <el-form-item label="地区">
+          <el-input v-model="createForm.region" maxlength="64" placeholder="如：上海" />
+        </el-form-item>
+        <el-form-item label="备注">
+          <el-input
+            v-model="createForm.remark"
+            type="textarea"
+            :rows="2"
+            maxlength="200"
+            show-word-limit
+            placeholder="选填，最多 200 字"
+          />
+        </el-form-item>
+        <el-form-item label="第一位置">
+          <el-select v-model="createForm.position" @change="normalizeFormPositions(createForm)">
+            <el-option
+              v-for="code in POSITION_CODES"
+              :key="code"
+              :label="POSITION_TEXT[code]"
+              :value="code"
+            />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="第二位置">
+          <el-select v-model="createForm.secondaryPosition" @change="normalizeFormPositions(createForm)">
+            <el-option label="无" :value="null" />
+            <el-option
+              v-for="code in POSITION_CODES"
+              :key="code"
+              :label="POSITION_TEXT[code]"
+              :value="code"
+              :disabled="code === createForm.position || code === createForm.thirdPosition"
+            />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="第三位置">
+          <el-select
+            v-model="createForm.thirdPosition"
+            :disabled="createForm.secondaryPosition === null"
+          >
+            <el-option label="无" :value="null" />
+            <el-option
+              v-for="code in POSITION_CODES"
+              :key="code"
+              :label="POSITION_TEXT[code]"
+              :value="code"
+              :disabled="code === createForm.position || code === createForm.secondaryPosition"
+            />
+          </el-select>
+          <span class="muted small">第三位置需先选择第二位置，三者不可重复</span>
+        </el-form-item>
+        <el-form-item label="星级">
+          <el-input-number
+            v-model="createForm.skill"
+            :min="1"
+            :max="5"
+            :precision="2"
+            :step="0.01"
+            :value-on-clear="3"
+            controls-position="right"
+          />
+          <span class="muted small skill-hint">1.00–5.00，最多两位小数。</span>
+        </el-form-item>
+      </el-form>
+      <p v-if="createDialog.error" class="dialog-error">{{ createDialog.error }}</p>
+      <template #footer>
+        <el-button :disabled="createDialog.submitting" @click="createDialog.visible = false">
+          取消
+        </el-button>
+        <el-button type="primary" :loading="createDialog.submitting" @click="submitCreate">
+          创建球员
+        </el-button>
+      </template>
+    </el-dialog>
+
+    <el-dialog
       v-model="editDialog.visible"
       title="编辑球员"
       width="620px"
@@ -980,7 +1209,7 @@ onUnmounted(() => {
           </el-select>
         </el-form-item>
         <el-form-item label="第二位置">
-          <el-select v-model="editForm.secondaryPosition" @change="normalizePositions">
+          <el-select v-model="editForm.secondaryPosition" @change="onPositionChange">
             <el-option label="无" :value="null" />
             <el-option
               v-for="code in POSITION_CODES"

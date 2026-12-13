@@ -128,30 +128,40 @@
   font-weight: 700;
 }
 
-/* 事件时间线：与 C 端移动端一致，左侧时间轴 + 右侧事件卡。 */
+/* 事件时间线：主队事件在轴线左侧、客队事件在轴线右侧。 */
 
 .team-timeline {
   display: flex;
   flex-direction: column;
 }
 
+.timeline-head,
 .timeline-row {
   display: grid;
-  grid-template-columns: 88rpx minmax(0, 1fr);
-  gap: 16rpx;
-  align-items: flex-start;
-  padding: 20rpx 0;
+  grid-template-columns: minmax(0, 1fr) 88rpx minmax(0, 1fr);
+  gap: 12rpx;
 }
 
-.timeline-axis {
+.timeline-head {
+  padding-bottom: 12rpx;
+  color: var(--yh-muted);
+  font-size: 22rpx;
+  text-align: center;
+  border-bottom: 2rpx dashed var(--yh-line);
+}
+
+.timeline-head__cell {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.timeline-body {
   position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8rpx;
 }
 
-.timeline-axis::before {
+/* 单一轴线贯穿整个事件列表，避免相邻行之间的断点。 */
+.timeline-body::before {
   position: absolute;
   top: 0;
   bottom: 0;
@@ -162,16 +172,31 @@
   transform: translateX(-50%);
 }
 
+.timeline-row {
+  align-items: flex-start;
+  padding: 20rpx 0;
+}
+
+.timeline-axis {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8rpx;
+  grid-column: 2;
+}
+
 .timeline-time {
   position: relative;
   z-index: 1;
-  padding: 2rpx 12rpx;
+  padding: 2rpx 8rpx;
   color: var(--yh-muted);
-  font-size: 22rpx;
+  font-size: 20rpx;
+  line-height: 1.2;
+  text-align: center;
   background: var(--yh-surface);
   border: 2rpx solid var(--yh-line);
   border-radius: 999rpx;
-  white-space: nowrap;
 }
 
 .timeline-dot {
@@ -185,6 +210,15 @@
 
 .timeline-side {
   display: flex;
+}
+
+.timeline-side--home {
+  grid-column: 1;
+  justify-content: flex-end;
+}
+
+.timeline-side--away {
+  grid-column: 3;
   justify-content: flex-start;
 }
 
@@ -210,9 +244,10 @@
 
 .event-card__head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12rpx;
+  gap: 4rpx 12rpx;
 }
 
 .event-card__type {
@@ -239,6 +274,7 @@
 
 .event-card__actions {
   display: flex;
+  flex: none;
   align-items: center;
   gap: 20rpx;
 }

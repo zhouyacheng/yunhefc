@@ -3,11 +3,9 @@ package com.yunhefc.auth.application;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.yunhefc.common.time.ShanghaiTime;
-import com.yunhefc.auth.domain.AppRole;
 import com.yunhefc.auth.domain.AppUser;
 import com.yunhefc.auth.domain.InviteLink;
 import com.yunhefc.auth.domain.InviteType;
-import com.yunhefc.auth.domain.RoleCodes;
 import com.yunhefc.auth.domain.UserStatus;
 import com.yunhefc.auth.dto.AuthDtos.AuthResult;
 import com.yunhefc.auth.dto.AuthDtos.LoginRequest;
@@ -18,13 +16,14 @@ import com.yunhefc.auth.dto.AuthDtos.RegisterResult;
 import com.yunhefc.auth.dto.AuthDtos.ResetPasswordRequest;
 import com.yunhefc.auth.dto.AuthDtos.UserSummary;
 import com.yunhefc.auth.dto.AuthDtos.UserView;
-import com.yunhefc.auth.infrastructure.AppRoleMapper;
 import com.yunhefc.auth.infrastructure.AppUserMapper;
 import com.yunhefc.auth.infrastructure.PrincipalMapper;
 import com.yunhefc.auth.infrastructure.PrincipalRow;
 import com.yunhefc.auth.infrastructure.UserRoleMapper;
 import com.yunhefc.audit.application.AuditRecorder;
 import com.yunhefc.common.security.BackendPermissions;
+import com.yunhefc.common.security.PasswordPolicy;
+import com.yunhefc.common.security.PhonePolicy;
 import com.yunhefc.common.security.FixedGroupPermissions;
 import com.yunhefc.common.security.SponsorPermissions;
 import com.yunhefc.common.security.VotePermissions;
@@ -42,7 +41,7 @@ import com.yunhefc.contracts.security.AuthPrincipal;
 import com.yunhefc.contracts.security.UserAccessPort;
 import com.yunhefc.contracts.team.TeamReadPort;
 import com.yunhefc.infra.storage.ImageUrlSigner;
-import com.yunhefc.player.application.PlayerProfileApplicationService;
+import com.yunhefc.player.application.PlayerProfileDraft;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -51,33 +50,28 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.regex.Pattern;
 
 @Service
 @RequiredArgsConstructor
 public class AuthService implements UserAccessPort {
 
     private static final Logger log = LoggerFactory.getLogger(AuthService.class);
-    private static final Pattern PHONE = Pattern.compile("^1\\d{10}$");
-    private static final Pattern PASSWORD = Pattern.compile("^(?=.*[A-Za-z])(?=.*\\d).{8,64}$");
     // 未知账号也执行一次 BCrypt 比较，避免通过响应时延枚举已注册手机号
     private static final String DUMMY_PASSWORD_HASH =
             "$2a$10$dXJ3SW6G7P50lGmMkkmwe.20cQQubK3.HZWzG3YB1tlRy.fqvM/BG";
 
     private final AppUserMapper userMapper;
     private final PrincipalMapper principalMapper;
-    private final AppRoleMapper roleMapper;
     private final UserRoleMapper userRoleMapper;
     private final TeamReadPort teamReadPort;
     private final PlayerReadPort playerReadPort;
-    private final PlayerProfileApplicationService playerProfileService;
+    private final AccountProvisioner accountProvisioner;
     private final NotificationReadPort notificationReadPort;
     private final SmsCodeService smsCodeService;
     private final LoginAttemptService loginAttemptService;
@@ -105,40 +99,24 @@ public class AuthService implements UserAccessPort {
         boolean teamInvite = invite != null && invite.getType() == InviteType.TEAM;
 
         smsCodeService.verify(request.phone(), "REGISTER", request.code());
-        if (userMapper.selectCount(new LambdaQueryWrapper<AppUser>().eq(AppUser::getPhone, request.phone())) > 0) {
-            throw new BusinessException(ErrorCode.PHONE_EXISTS);
-        }
 
         Long teamId = teamReadPort.currentTeamId();
-        LocalDateTime now = ShanghaiTime.now();
-        AppUser user = new AppUser();
-        user.setPhone(request.phone());
-        user.setPasswordHash(passwordEncoder.encode(request.password()));
-        user.setStatus(teamInvite ? UserStatus.ACTIVE : UserStatus.PENDING);
-        user.setLastLoginAt(now);
-        user.setCreatedAt(now);
-        try {
-            userMapper.insert(user);
-        } catch (DuplicateKeyException ex) {
-            log.warn("注册手机号唯一键冲突, phone={}", MaskUtils.maskPhone(request.phone()));
-            throw new BusinessException(ErrorCode.PHONE_EXISTS);
-        }
-
-        PlayerSnapshot player = playerProfileService.createProfile(
-                teamId, user.getId(), request.name(),
-                teamInvite ? PlayerType.PLAYER : PlayerType.GUEST, Position.of(request.position()));
-
-        String roleCode = teamInvite ? RoleCodes.PLAYER : RoleCodes.GUEST;
-        AppRole role = role(teamId, roleCode);
-        if (role == null) {
-            throw new BusinessException(ErrorCode.INTERNAL_ERROR, "默认角色未初始化");
-        }
-        userRoleMapper.upsert(user.getId(), role.getId());
+        PlayerType type = teamInvite ? PlayerType.PLAYER : PlayerType.GUEST;
+        AccountProvisioner.Provisioned provisioned = accountProvisioner.provision(
+                teamId, request.phone(), request.password(),
+                teamInvite ? UserStatus.ACTIVE : UserStatus.PENDING,
+                new PlayerProfileDraft(request.name(), type, Position.of(request.position()),
+                        null, null, null, null, null, null));
+        AppUser user = provisioned.user();
+        PlayerSnapshot player = provisioned.player();
+        userMapper.updateLastLoginAt(user.getId(), ShanghaiTime.now());
+        user.setLastLoginAt(ShanghaiTime.now());
         if (invite != null) {
             inviteService.consume(invite, user.getId());
         }
         auditRecorder.record(teamId, user.getId(), request.name(), "ACCOUNT_REGISTER", "USER",
-                user.getId(), null, java.util.Map.of("status", user.getStatus().code(), "role", roleCode));
+                user.getId(), null, java.util.Map.of(
+                        "status", user.getStatus().code(), "role", provisioned.roleCode()));
         loginAttemptService.clear(request.phone());
         return new RegisterResult(userView(user), playerView(player));
     }
@@ -354,12 +332,6 @@ public class AuthService implements UserAccessPort {
         return new LinkedHashSet<>(userRoleMapper.findPermissionCodes(userId));
     }
 
-    private AppRole role(Long teamId, String code) {
-        return roleMapper.selectOne(new LambdaQueryWrapper<AppRole>()
-                .eq(AppRole::getTeamId, teamId)
-                .eq(AppRole::getCode, code));
-    }
-
     private PlayerView player(Long userId) {
         PlayerSnapshot player = playerByUserId(userId);
         return player == null ? null : playerView(player);
@@ -413,14 +385,14 @@ public class AuthService implements UserAccessPort {
     }
 
     private void validatePhone(String phone) {
-        if (phone == null || !PHONE.matcher(phone).matches()) {
+        if (!PhonePolicy.matches(phone)) {
             throw new BusinessException(ErrorCode.VALIDATION_FAILED, "手机号格式不正确");
         }
     }
 
     private void validatePassword(String password) {
-        if (password == null || !PASSWORD.matcher(password).matches()) {
-            throw new BusinessException(ErrorCode.VALIDATION_FAILED, "密码需 8–64 位且同时包含字母和数字");
+        if (!PasswordPolicy.isValid(password)) {
+            throw new BusinessException(ErrorCode.VALIDATION_FAILED, PasswordPolicy.MESSAGE);
         }
     }
 }

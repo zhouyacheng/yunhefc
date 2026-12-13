@@ -22,12 +22,15 @@ import com.yunhefc.contracts.messaging.RoleChangedEvent;
 import com.yunhefc.contracts.player.PlayerReadPort;
 import com.yunhefc.contracts.player.PlayerSnapshot;
 import com.yunhefc.contracts.player.PlayerType;
+import com.yunhefc.contracts.player.Position;
 import com.yunhefc.contracts.registration.RegistrationLifecyclePort;
 import com.yunhefc.contracts.security.AuthPrincipal;
 import com.yunhefc.infra.outbox.OutboxService;
 import com.yunhefc.player.application.PlayerAdminApplicationService;
 import com.yunhefc.player.application.PlayerProfileApplicationService;
+import com.yunhefc.player.application.PlayerProfileDraft;
 import com.yunhefc.player.dto.PlayerDtos.PlayerAdminView;
+import com.yunhefc.player.dto.PlayerDtos.PlayerCreateRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -39,12 +42,16 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * 账号生命周期编排（P-05 例外）：审核、转正、注销在 auth 应用服务内同步编排
- * 账号、球员、角色与报名；其他业务域不得复制该事务边界。
+ * 账号生命周期编排：建档沿用「注册建档」例外（User + PlayerProfile + UserRole，
+ * 含自助/邀请注册与管理员手动新建）；审核、转正、注销按 P-05 例外编排账号、
+ * 球员、角色与报名。其他业务域不得复制这些事务边界。
  */
 @Service
 @RequiredArgsConstructor
 public class AccountLifecycleApplicationService {
+
+    private static final String TARGET_PLAYER = "PLAYER";
+    private static final String AUDIT_PLAYER_CREATE = "PLAYER_CREATE";
 
     private final AppUserMapper userMapper;
     private final AppRoleMapper roleMapper;
@@ -58,6 +65,34 @@ public class AccountLifecycleApplicationService {
     private final ActivitySignupLifecyclePort activitySignupLifecyclePort;
     private final AuditRecorder auditRecorder;
     private final OutboxService outboxService;
+    private final AccountProvisioner accountProvisioner;
+
+    /**
+     * PLR-11：管理员手动添加球员。同一事务内创建账号、球员档案与默认角色；创建即 ACTIVE、免审核。
+     */
+    @Transactional
+    public PlayerAdminView create(PlayerCreateRequest request) {
+        AuthPrincipal actor = CurrentUser.principal();
+        Long teamId = actor.teamId();
+        PlayerType type = playerType(request.type());
+        PlayerProfileDraft draft = new PlayerProfileDraft(
+                request.name(), type, parsePosition(request.position(), "第一位置"),
+                request.jersey(), parsePosition(request.secondaryPosition(), "第二位置"),
+                parsePosition(request.thirdPosition(), "第三位置"),
+                request.region(), request.remark(), request.skill());
+        AccountProvisioner.Provisioned provisioned = accountProvisioner.provision(
+                teamId, request.phone().strip(), request.password(), UserStatus.ACTIVE, draft);
+        PlayerSnapshot player = provisioned.player();
+
+        Map<String, Object> after = new LinkedHashMap<>();
+        after.put("status", UserStatus.ACTIVE.code());
+        after.put("type", type.code());
+        after.put("role", provisioned.roleCode());
+        after.put("name", player.name());
+        after.put("jersey", request.jersey());
+        auditRecorder.recordCurrent(AUDIT_PLAYER_CREATE, TARGET_PLAYER, player.id(), null, after);
+        return playerAdminService.adminView(teamId, player.id());
+    }
 
     /**
      * 仅 PENDING 可审核；ACTIVE 幂等返回，不重复写审计与通知；DISABLED 不可恢复。
@@ -183,6 +218,24 @@ public class AccountLifecycleApplicationService {
         return roleMapper.selectOne(new LambdaQueryWrapper<AppRole>()
                 .eq(AppRole::getTeamId, teamId)
                 .eq(AppRole::getCode, code));
+    }
+
+    private PlayerType playerType(Integer code) {
+        if (code == null || (code != PlayerType.GUEST.code() && code != PlayerType.PLAYER.code())) {
+            throw new BusinessException(ErrorCode.VALIDATION_FAILED, "球员类型必须为 0 或 1");
+        }
+        return PlayerType.of(code);
+    }
+
+    private Position parsePosition(Integer code, String field) {
+        if (code == null) {
+            return null;
+        }
+        try {
+            return Position.of(code);
+        } catch (IllegalArgumentException ex) {
+            throw new BusinessException(ErrorCode.VALIDATION_FAILED, field + "必须为 0–3");
+        }
     }
 
     private Map<String, Object> snapshot(PlayerSnapshot player, List<String> roles) {

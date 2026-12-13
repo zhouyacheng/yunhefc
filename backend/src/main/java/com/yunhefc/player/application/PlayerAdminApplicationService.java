@@ -165,7 +165,7 @@ public class PlayerAdminApplicationService {
         try {
             playerMapper.update(null, update);
         } catch (DuplicateKeyException ex) {
-            throw new BusinessException(ErrorCode.DUPLICATE_JERSEY);
+            throw PlayerWriteConflict.translate(ex, teamId, playerId);
         }
 
         Player updated = playerMapper.selectById(playerId);

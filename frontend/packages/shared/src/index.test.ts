@@ -36,6 +36,7 @@ import {
   PERMISSION_GROUP_LABELS,
   permissionGroupLabel,
   phoneError,
+  passwordError,
   playerApprovable,
   playerConvertible,
   playerDisableable,
@@ -384,6 +385,13 @@ describe('player management rules', () => {
     expect(phoneError('23910000001')).toBe('手机号格式不正确');
     expect(phoneError('1391000000')).toBe('手机号格式不正确');
   });
+
+  it('validates AUTH-01/03 password policy', () => {
+    expect(passwordError('Passw0rd!')).toBeNull();
+    expect(passwordError('a1')).toBe('密码需为 8–64 位');
+    expect(passwordError('passwordonly')).toBe('密码需同时包含字母和数字');
+    expect(passwordError('1234567890')).toBe('密码需同时包含字母和数字');
+  });
 });
 
 describe('check-in window', () => {
@@ -595,8 +603,8 @@ describe('system settings', () => {
 });
 
 describe('audit labels', () => {
-  it('maps all 60 actions and 18 target types', () => {
-    expect(Object.keys(AUDIT_ACTION_TEXT)).toHaveLength(60);
+  it('maps all 61 actions and 18 target types', () => {
+    expect(Object.keys(AUDIT_ACTION_TEXT)).toHaveLength(61);
     expect(Object.keys(AUDIT_TARGET_TYPE_TEXT)).toHaveLength(18);
     expect(auditActionText('SETTINGS_UPDATE')).toBe('修改系统设置');
     expect(auditActionText('grouping.generate')).toBe('生成分组');

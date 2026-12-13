@@ -6,8 +6,8 @@ import com.yunhefc.common.error.BusinessException;
 import com.yunhefc.common.error.ErrorCode;
 import com.yunhefc.contracts.player.PlayerSnapshot;
 import com.yunhefc.contracts.player.PlayerType;
-import com.yunhefc.contracts.player.Position;
 import com.yunhefc.player.domain.Player;
+import com.yunhefc.player.domain.PlayerPositions;
 import com.yunhefc.player.infrastructure.PlayerMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DuplicateKeyException;
@@ -24,17 +24,41 @@ import java.util.Optional;
 @RequiredArgsConstructor
 public class PlayerProfileApplicationService {
 
+    private static final BigDecimal DEFAULT_SKILL = new BigDecimal("3.00");
+
     private final PlayerMapper playerMapper;
 
-    public PlayerSnapshot createProfile(Long teamId, Long userId, String name, PlayerType type, Position position) {
+    /**
+     * 注册与管理员手动新建共用的建档入口；球员字段校验与位置层级由球员域统一执行。
+     */
+    @Transactional
+    public PlayerSnapshot createProfile(Long teamId, Long userId, PlayerProfileDraft draft) {
+        String name = normalizeRequired(draft.name(), "姓名");
+        String region = normalize(draft.region());
+        String remark = normalize(draft.remark());
+        BigDecimal skill = draft.skill() == null ? DEFAULT_SKILL : draft.skill();
+        validateSkillScale(skill);
+        PlayerPositions.Resolved positions = PlayerPositions.resolve(draft.position(),
+                PlayerPositions.OptionalPosition.of(draft.secondaryPosition()),
+                PlayerPositions.OptionalPosition.of(draft.thirdPosition()), null, null);
+
         Player player = new Player();
         player.setTeamId(teamId);
         player.setUserId(userId);
         player.setName(name);
-        player.setType(type);
-        player.setPosition(position);
-        player.setSkill(new BigDecimal("3.00"));
-        playerMapper.insert(player);
+        player.setType(draft.type());
+        player.setPosition(draft.position());
+        player.setJersey(draft.jersey());
+        player.setSecondaryPosition(positions.secondary());
+        player.setThirdPosition(positions.third());
+        player.setRegion(region);
+        player.setRemark(remark);
+        player.setSkill(skill);
+        try {
+            playerMapper.insert(player);
+        } catch (DuplicateKeyException ex) {
+            throw PlayerWriteConflict.translate(ex, teamId, userId);
+        }
         return PlayerReadAdapter.toSnapshot(player);
     }
 
@@ -66,6 +90,28 @@ public class PlayerProfileApplicationService {
         }
         promote(player, jersey);
         return Optional.of(PlayerReadAdapter.toSnapshot(player));
+    }
+
+    private String normalizeRequired(String value, String field) {
+        String normalized = normalize(value);
+        if (normalized == null) {
+            throw new BusinessException(ErrorCode.VALIDATION_FAILED, field + "不能为空");
+        }
+        return normalized;
+    }
+
+    private String normalize(String value) {
+        if (value == null) {
+            return null;
+        }
+        String stripped = value.strip();
+        return stripped.isBlank() ? null : stripped;
+    }
+
+    private void validateSkillScale(BigDecimal skill) {
+        if (skill.stripTrailingZeros().scale() > 2) {
+            throw new BusinessException(ErrorCode.VALIDATION_FAILED, "星级最多两位小数");
+        }
     }
 
     private void promote(Player player, Integer jersey) {

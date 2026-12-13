@@ -172,6 +172,11 @@ async function mockSession(page: Page, permissions = CONTENT_PERMS, status = 1):
     (url) => url.pathname === '/api/v1/c/notifications/unread-count',
     (route) => fulfill(route, { count: 0 }),
   );
+  // 首页登录后拉取公告条（MSC-01），未 mock 会打到真实后端并因无会话 401。
+  await page.route(
+    (url) => url.pathname === '/api/v1/c/messages',
+    (route) => fulfill(route, { items: [] }),
+  );
   await page.route(
     (url) => url.pathname === '/api/v1/c/auth/csrf',
     (route) => fulfill(route, { token: 'csrf-token' }),

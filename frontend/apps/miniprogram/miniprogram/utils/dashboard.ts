@@ -37,6 +37,8 @@ export interface DashboardBoardView {
   matchCount: number;
   totalGoals: number;
   totalAssists: number;
+  monthlyGoals: number;
+  monthlyAssists: number;
   totalFormal: number;
   totalGuest: number;
   incomeText: string;
@@ -44,6 +46,8 @@ export interface DashboardBoardView {
 }
 
 export function buildDashboardBoard(view: TeamDashboard): DashboardBoardView {
+  const season = sumGoalsAssists(view.seasonGoalsAssists);
+  const monthly = sumGoalsAssists(view.monthlyGoalsAssists);
   return {
     windowText: `${view.window.fromMonth} 至 ${view.window.toMonth}`,
     charts: view.charts,
@@ -51,8 +55,10 @@ export function buildDashboardBoard(view: TeamDashboard): DashboardBoardView {
     playerCount: view.positions.reduce((sum, row) => sum + row.count, 0),
     regionCount: view.regions.length,
     matchCount: view.matchRegistrations.length,
-    totalGoals: view.seasonGoalsAssists.reduce((sum, row) => sum + row.goals, 0),
-    totalAssists: view.seasonGoalsAssists.reduce((sum, row) => sum + row.assists, 0),
+    totalGoals: season.goals,
+    totalAssists: season.assists,
+    monthlyGoals: monthly.goals,
+    monthlyAssists: monthly.assists,
     totalFormal: view.matchRegistrations.reduce((sum, row) => sum + row.formalCount, 0),
     totalGuest: view.matchRegistrations.reduce((sum, row) => sum + row.guestCount, 0),
     incomeText: `¥${ledgerAmountText(
@@ -62,6 +68,15 @@ export function buildDashboardBoard(view: TeamDashboard): DashboardBoardView {
       view.ledgerMonthly.reduce((sum, row) => sum + row.expense, 0),
     )}`,
   };
+}
+
+function sumGoalsAssists(
+  rows: ReadonlyArray<{ goals: number; assists: number }>,
+): { goals: number; assists: number } {
+  return rows.reduce(
+    (sum, row) => ({ goals: sum.goals + row.goals, assists: sum.assists + row.assists }),
+    { goals: 0, assists: 0 },
+  );
 }
 
 const COLORS = ['#2a78d6', '#eb6834', '#1baf7a', '#eda100'] as const;
@@ -116,9 +131,40 @@ function valueAxis(extra: Record<string, unknown> = {}) {
 export interface DashboardChartOptions {
   positions: Record<string, unknown>;
   goals: Record<string, unknown>;
+  monthlyGoals: Record<string, unknown>;
   registrations: Record<string, unknown>;
   regions: Record<string, unknown>;
   ledger: Record<string, unknown>;
+}
+
+function goalsAssistsBarOption(
+  labels: string[],
+  rows: ReadonlyArray<{ goals: number; assists: number }>,
+): Record<string, unknown> {
+  return {
+    animationDuration: 300,
+    grid: { left: 4, right: 8, top: 16, bottom: 34, containLabel: true },
+    tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+    legend: LEGEND,
+    xAxis: categoryAxis(labels),
+    yAxis: valueAxis(),
+    series: [
+      {
+        name: '进球',
+        type: 'bar',
+        barMaxWidth: 10,
+        itemStyle: { color: COLORS[0], borderRadius: [4, 4, 0, 0] },
+        data: rows.map((row) => row.goals),
+      },
+      {
+        name: '助攻',
+        type: 'bar',
+        barMaxWidth: 10,
+        itemStyle: { color: COLORS[1], borderRadius: [4, 4, 0, 0] },
+        data: rows.map((row) => row.assists),
+      },
+    ],
+  };
 }
 
 export function buildDashboardOptions(view: TeamDashboard): DashboardChartOptions {
@@ -144,30 +190,14 @@ export function buildDashboardOptions(view: TeamDashboard): DashboardChartOption
         },
       ],
     },
-    goals: {
-      animationDuration: 300,
-      grid: { left: 4, right: 8, top: 16, bottom: 34, containLabel: true },
-      tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
-      legend: LEGEND,
-      xAxis: categoryAxis(view.seasonGoalsAssists.map((row) => seasonTick(row.season))),
-      yAxis: valueAxis(),
-      series: [
-        {
-          name: '进球',
-          type: 'bar',
-          barMaxWidth: 10,
-          itemStyle: { color: COLORS[0], borderRadius: [4, 4, 0, 0] },
-          data: view.seasonGoalsAssists.map((row) => row.goals),
-        },
-        {
-          name: '助攻',
-          type: 'bar',
-          barMaxWidth: 10,
-          itemStyle: { color: COLORS[1], borderRadius: [4, 4, 0, 0] },
-          data: view.seasonGoalsAssists.map((row) => row.assists),
-        },
-      ],
-    },
+    goals: goalsAssistsBarOption(
+      view.seasonGoalsAssists.map((row) => seasonTick(row.season)),
+      view.seasonGoalsAssists,
+    ),
+    monthlyGoals: goalsAssistsBarOption(
+      view.monthlyGoalsAssists.map((row) => monthTick(row.month)),
+      view.monthlyGoalsAssists,
+    ),
     registrations: {
       animationDuration: 300,
       grid: { left: 4, right: 8, top: 16, bottom: 56, containLabel: true },

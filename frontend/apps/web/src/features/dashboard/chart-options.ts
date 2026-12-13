@@ -75,10 +75,12 @@ export function positionPieOption(view: TeamDashboard): EChartsCoreOption {
   };
 }
 
-export function goalsAssistsOption(view: TeamDashboard): EChartsCoreOption {
-  const seasons = view.seasonGoalsAssists.map((row) => row.season);
+function goalsAssistsBarOption(
+  labels: string[],
+  rows: ReadonlyArray<{ goals: number; assists: number }>,
+): EChartsCoreOption {
   return {
-    ...base(seasons.map(dashboardSeasonTick)),
+    ...base(labels),
     yAxis: valueAxis(),
     series: [
       {
@@ -86,14 +88,14 @@ export function goalsAssistsOption(view: TeamDashboard): EChartsCoreOption {
         type: 'bar',
         barMaxWidth: 14,
         itemStyle: { color: SERIES[0], borderRadius: [4, 4, 0, 0] },
-        data: view.seasonGoalsAssists.map((row) => row.goals),
+        data: rows.map((row) => row.goals),
       },
       {
         name: '助攻',
         type: 'bar',
         barMaxWidth: 14,
         itemStyle: { color: SERIES[1], borderRadius: [4, 4, 0, 0] },
-        data: view.seasonGoalsAssists.map((row) => row.assists),
+        data: rows.map((row) => row.assists),
       },
     ],
     tooltip: {
@@ -102,6 +104,20 @@ export function goalsAssistsOption(view: TeamDashboard): EChartsCoreOption {
       formatter: (params: unknown) => axisTooltip(params),
     },
   };
+}
+
+export function goalsAssistsOption(view: TeamDashboard): EChartsCoreOption {
+  return goalsAssistsBarOption(
+    view.seasonGoalsAssists.map((row) => dashboardSeasonTick(row.season)),
+    view.seasonGoalsAssists,
+  );
+}
+
+export function monthlyGoalsAssistsOption(view: TeamDashboard): EChartsCoreOption {
+  return goalsAssistsBarOption(
+    view.monthlyGoalsAssists.map((row) => dashboardMonthTick(row.month)),
+    view.monthlyGoalsAssists,
+  );
 }
 
 export function registrationsOption(view: TeamDashboard): EChartsCoreOption {

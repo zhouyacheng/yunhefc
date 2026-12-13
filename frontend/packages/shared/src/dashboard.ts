@@ -26,6 +26,14 @@ export interface DashboardSeasonGoalsAssists {
   assists: number;
 }
 
+/** 近 12 个自然月的进球/助攻（P-223）。 */
+export interface DashboardMonthlyGoalsAssists {
+  /** YYYY-MM。 */
+  month: string;
+  goals: number;
+  assists: number;
+}
+
 export interface DashboardMatchRegistration {
   matchId: number;
   title: string;
@@ -43,10 +51,11 @@ export interface DashboardMonthlyLedger {
   expense: number;
 }
 
-/** 管理后台配置的图表显隐（P-211）。 */
+/** 管理后台配置的图表显隐（P-211/P-223）。 */
 export interface DashboardChartVisibility {
   positions: boolean;
   goals: boolean;
+  monthlyGoals: boolean;
   registrations: boolean;
   regions: boolean;
   ledger: boolean;
@@ -56,6 +65,7 @@ export interface DashboardChartVisibility {
 export const DASHBOARD_CHART_KEYS = [
   'positions',
   'goals',
+  'monthlyGoals',
   'registrations',
   'regions',
   'ledger',
@@ -66,6 +76,7 @@ export type DashboardChartKey = (typeof DASHBOARD_CHART_KEYS)[number];
 export const DASHBOARD_CHART_LABELS: Record<DashboardChartKey, string> = {
   positions: '位置分布',
   goals: '赛季进球 / 助攻',
+  monthlyGoals: '月度进球 / 助攻',
   registrations: '每场报名人数',
   regions: '地区分布',
   ledger: '每月账本收支',
@@ -81,6 +92,7 @@ export interface TeamDashboard {
   positions: DashboardPositionCount[];
   regions: DashboardRegionCount[];
   seasonGoalsAssists: DashboardSeasonGoalsAssists[];
+  monthlyGoalsAssists: DashboardMonthlyGoalsAssists[];
   matchRegistrations: DashboardMatchRegistration[];
   ledgerMonthly: DashboardMonthlyLedger[];
 }

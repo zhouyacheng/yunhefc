@@ -201,15 +201,18 @@ class SettingsIT extends IntegrationTestSupport {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.settings.dashboardCharts.positions").value(false))
                 .andExpect(jsonPath("$.data.settings.dashboardCharts.goals").value(true))
+                .andExpect(jsonPath("$.data.settings.dashboardCharts.monthlyGoals").value(true))
                 .andExpect(jsonPath("$.data.settings.dashboardCharts.registrations").value(true))
                 .andExpect(jsonPath("$.data.settings.dashboardCharts.regions").value(true))
                 .andExpect(jsonPath("$.data.settings.dashboardCharts.ledger").value(false));
 
-        patchSettings(admin, "{\"settings\":{\"dashboardCharts\":{\"goals\":false}}}",
+        patchSettings(admin,
+                "{\"settings\":{\"dashboardCharts\":{\"goals\":false,\"monthlyGoals\":false}}}",
                 UUID.randomUUID().toString())
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.settings.dashboardCharts.positions").value(false))
                 .andExpect(jsonPath("$.data.settings.dashboardCharts.goals").value(false))
+                .andExpect(jsonPath("$.data.settings.dashboardCharts.monthlyGoals").value(false))
                 .andExpect(jsonPath("$.data.settings.dashboardCharts.ledger").value(false));
 
         assertThat(jdbc.queryForObject("""

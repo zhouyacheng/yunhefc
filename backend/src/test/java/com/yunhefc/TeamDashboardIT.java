@@ -58,6 +58,7 @@ class TeamDashboardIT extends AccountITSupport {
                         .value(YearMonth.now(ShanghaiTime.ZONE).format(MONTH)))
                 .andExpect(jsonPath("$.data.charts.positions").value(true))
                 .andExpect(jsonPath("$.data.charts.goals").value(true))
+                .andExpect(jsonPath("$.data.charts.monthlyGoals").value(true))
                 .andExpect(jsonPath("$.data.charts.registrations").value(true))
                 .andExpect(jsonPath("$.data.charts.regions").value(true))
                 .andExpect(jsonPath("$.data.charts.ledger").value(true));
@@ -69,8 +70,8 @@ class TeamDashboardIT extends AccountITSupport {
         jdbc.update("""
                 INSERT INTO system_setting (team_id, setting_key, setting_value, value_type)
                 VALUES (1, 'dashboard.chartVisibility',
-                    JSON_OBJECT('positions', FALSE, 'goals', TRUE, 'registrations', FALSE,
-                        'regions', TRUE, 'ledger', FALSE), 'JSON')
+                    JSON_OBJECT('positions', FALSE, 'goals', TRUE, 'monthlyGoals', FALSE,
+                        'registrations', FALSE, 'regions', TRUE, 'ledger', FALSE), 'JSON')
                 """);
 
         Cookie player = cLogin("13900000851", PASSWORD);
@@ -78,6 +79,7 @@ class TeamDashboardIT extends AccountITSupport {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.charts.positions").value(false))
                 .andExpect(jsonPath("$.data.charts.goals").value(true))
+                .andExpect(jsonPath("$.data.charts.monthlyGoals").value(false))
                 .andExpect(jsonPath("$.data.charts.registrations").value(false))
                 .andExpect(jsonPath("$.data.charts.regions").value(true))
                 .andExpect(jsonPath("$.data.charts.ledger").value(false))
@@ -98,6 +100,7 @@ class TeamDashboardIT extends AccountITSupport {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.charts.positions").value(true))
                 .andExpect(jsonPath("$.data.charts.goals").value(false))
+                .andExpect(jsonPath("$.data.charts.monthlyGoals").value(true))
                 .andExpect(jsonPath("$.data.charts.registrations").value(true))
                 .andExpect(jsonPath("$.data.charts.regions").value(true))
                 .andExpect(jsonPath("$.data.charts.ledger").value(true));
@@ -110,6 +113,7 @@ class TeamDashboardIT extends AccountITSupport {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.charts.positions").value(true))
                 .andExpect(jsonPath("$.data.charts.goals").value(true))
+                .andExpect(jsonPath("$.data.charts.monthlyGoals").value(true))
                 .andExpect(jsonPath("$.data.charts.registrations").value(true))
                 .andExpect(jsonPath("$.data.charts.regions").value(true))
                 .andExpect(jsonPath("$.data.charts.ledger").value(true));
@@ -174,6 +178,39 @@ class TeamDashboardIT extends AccountITSupport {
                 .andExpect(jsonPath("$.data.seasonGoalsAssists[1].season").value(current))
                 .andExpect(jsonPath("$.data.seasonGoalsAssists[1].goals").value(3))
                 .andExpect(jsonPath("$.data.seasonGoalsAssists[1].assists").value(4));
+    }
+
+    @Test
+    void monthlyGoalsAssistsAttributeMatchMonthAndExcludeGuestsAndOutOfWindow() throws Exception {
+        createPlayerUser("13900000871", "P223射手", 17, 1);
+        Long shooterId = playerId("13900000871");
+        Long guestUser = insertUser("13900000872", "GUEST");
+        Long guestId = insertPlayer(guestUser, "P223外挂", 32, 0);
+
+        YearMonth current = YearMonth.now(ShanghaiTime.ZONE);
+        insertMatch(9401L, current.minusMonths(1).atDay(10).atTime(16, 0), 4);
+        insertMatch(9402L, current.atDay(10).atTime(16, 0), 4);
+        insertMatch(9403L, current.minusMonths(13).atDay(10).atTime(16, 0), 4);
+        event(9401L, 0, shooterId, null);
+        event(9402L, 0, shooterId, shooterId);
+        event(9402L, 1, shooterId, null);
+        event(9402L, 0, guestId, shooterId);
+        event(9403L, 0, shooterId, null);
+
+        Cookie playerCookie = cLogin("13900000871", PASSWORD);
+        mockMvc.perform(get(PATH).cookie(playerCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.monthlyGoalsAssists.length()").value(12))
+                .andExpect(jsonPath("$.data.monthlyGoalsAssists[10].month")
+                        .value(current.minusMonths(1).format(MONTH)))
+                .andExpect(jsonPath("$.data.monthlyGoalsAssists[10].goals").value(1))
+                .andExpect(jsonPath("$.data.monthlyGoalsAssists[10].assists").value(0))
+                .andExpect(jsonPath("$.data.monthlyGoalsAssists[11].month")
+                        .value(current.format(MONTH)))
+                // 外挂进球不计，但本队在册球员的两次助攻均计（含外挂进球的助攻人）。
+                .andExpect(jsonPath("$.data.monthlyGoalsAssists[11].goals").value(1))
+                .andExpect(jsonPath("$.data.monthlyGoalsAssists[11].assists").value(2))
+                .andExpect(jsonPath("$.data.monthlyGoalsAssists[0].goals").value(0));
     }
 
     @Test
@@ -290,6 +327,14 @@ class TeamDashboardIT extends AccountITSupport {
                 INSERT INTO registration (match_id, player_id, type, status, registered_at)
                 VALUES (?, ?, ?, ?, NOW())
                 """, matchId, playerId, type, status);
+    }
+
+    private void event(long matchId, int type, Long playerId, Long assistPlayerId) {
+        jdbc.update("""
+                INSERT INTO match_event (match_id, team, type, player_id, assist_player_id,
+                    minute, half, penalty, created_by)
+                VALUES (?, 0, ?, ?, ?, 10, 1, 0, 1)
+                """, matchId, type, playerId, assistPlayerId);
     }
 
     private void summary(long playerId, String season, int goals, int assists) {

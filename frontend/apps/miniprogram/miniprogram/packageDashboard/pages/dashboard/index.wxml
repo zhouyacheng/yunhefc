@@ -29,7 +29,7 @@
     </view>
 
     <block wx:elif="{{board}}">
-      <text class="muted small dashboard-window">报名/账本统计窗口 {{board.windowText}}</text>
+      <text class="muted small dashboard-window">近 12 个月统计窗口 {{board.windowText}}</text>
 
       <view wx:if="{{!board.anyChart}}" class="state card">
         <van-empty description="管理员暂未开放看板图表" />
@@ -50,6 +50,14 @@
           <text class="muted small">进球 {{board.totalGoals}} · 助攻 {{board.totalAssists}}</text>
         </view>
         <ec-canvas id="goals" canvas-id="dashboard-goals" ec="{{ec}}" class="dashboard-chart" />
+      </view>
+
+      <view wx:if="{{board.charts.monthlyGoals}}" class="dashboard-card">
+        <view class="dashboard-card__head">
+          <text class="dashboard-card__title">月度进球 / 助攻</text>
+          <text class="muted small">近 12 个月 · 进球 {{board.monthlyGoals}} · 助攻 {{board.monthlyAssists}}</text>
+        </view>
+        <ec-canvas id="monthly-goals" canvas-id="dashboard-monthly-goals" ec="{{ec}}" class="dashboard-chart" />
       </view>
 
       <view wx:if="{{board.charts.registrations}}" class="dashboard-card">

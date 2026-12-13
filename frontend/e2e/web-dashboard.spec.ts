@@ -7,6 +7,7 @@ const DASHBOARD_FIXTURE = {
   charts: {
     positions: true,
     goals: true,
+    monthlyGoals: true,
     registrations: true,
     regions: true,
     ledger: true,
@@ -25,6 +26,11 @@ const DASHBOARD_FIXTURE = {
     { season: '2025', goals: 0, assists: 0 },
     { season: '2026', goals: 4, assists: 3 },
   ],
+  monthlyGoalsAssists: Array.from({ length: 12 }, (_, index) => ({
+    month: `2026-${String(index + 1).padStart(2, '0')}`,
+    goals: index === 11 ? 4 : 0,
+    assists: index === 11 ? 2 : 0,
+  })),
   matchRegistrations: [
     {
       matchId: 1002,
@@ -73,7 +79,7 @@ test('C19：外挂不可见', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test('C19：正式球员看到五张图表与入口顺序', async ({ page }) => {
+test('C19：正式球员看到六张图表与入口顺序', async ({ page }) => {
   const errors = collectConsoleErrors(page);
   await loginAs(page);
   await page.locator('.van-tabbar-item').filter({ hasText: '首页' }).click();
@@ -87,8 +93,9 @@ test('C19：正式球员看到五张图表与入口顺序', async ({ page }) => 
   await page.locator('.home-entry[href="/dashboard"]').click();
   await expect(page).toHaveURL(/\/dashboard$/);
   await expect(page.getByRole('heading', { level: 1, name: '球队看板' })).toBeVisible();
-  await expect(page.getByTestId('echart')).toHaveCount(5);
+  await expect(page.getByTestId('echart')).toHaveCount(6);
   await expect(page.getByTestId('dashboard-positions')).toContainText('位置分布');
+  await expect(page.getByTestId('dashboard-monthly-goals')).toContainText('月度进球 / 助攻');
   await expect(page.getByTestId('dashboard-ledger')).toContainText('每月账本收支');
 
   expect(errors).toEqual([]);
@@ -109,6 +116,7 @@ test('C19：按配置只渲染开启的图表', async ({ page }) => {
           charts: {
             positions: false,
             goals: true,
+            monthlyGoals: false,
             registrations: false,
             regions: false,
             ledger: false,
@@ -120,6 +128,7 @@ test('C19：按配置只渲染开启的图表', async ({ page }) => {
 
   await page.goto('/dashboard');
   await expect(page.getByTestId('dashboard-goals')).toBeVisible();
+  await expect(page.getByTestId('dashboard-monthly-goals')).toHaveCount(0);
   await expect(page.getByTestId('dashboard-positions')).toHaveCount(0);
   await expect(page.getByTestId('dashboard-registrations')).toHaveCount(0);
   await expect(page.getByTestId('dashboard-regions')).toHaveCount(0);
@@ -144,6 +153,7 @@ test('C19：全部图表关闭时展示空态', async ({ page }) => {
           charts: {
             positions: false,
             goals: false,
+            monthlyGoals: false,
             registrations: false,
             regions: false,
             ledger: false,
@@ -179,9 +189,10 @@ test('C19：加载失败可重试并展示摘要', async ({ page }) => {
   await page.getByRole('button', { name: '重试' }).click();
 
   await expect(page.getByTestId('dashboard-goals')).toContainText('进球 4 · 助攻 3');
+  await expect(page.getByTestId('dashboard-monthly-goals')).toContainText('进球 4 · 助攻 2');
   await expect(page.getByTestId('dashboard-registrations')).toContainText('正式 10 / 外挂 2');
   await expect(page.getByTestId('dashboard-ledger')).toContainText('¥1,200.00');
-  await expect(page.getByTestId('echart')).toHaveCount(5);
+  await expect(page.getByTestId('echart')).toHaveCount(6);
   // 首次请求为主动 abort，浏览器会记录 ERR_FAILED；只断言没有其它脚本错误。
   expect(errors.filter((message) => !message.includes('ERR_FAILED'))).toEqual([]);
 });

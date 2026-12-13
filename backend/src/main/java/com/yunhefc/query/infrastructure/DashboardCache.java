@@ -38,6 +38,7 @@ public class DashboardCache implements DashboardCachePort {
                 && data.positions() != null
                 && data.regions() != null
                 && data.seasonGoalsAssists() != null
+                && data.monthlyGoalsAssists() != null
                 && data.matchRegistrations() != null
                 && data.ledgerMonthly() != null;
     }

@@ -20,6 +20,7 @@ public final class TeamDashboardDtos {
             List<PositionCountView> positions,
             List<RegionCountView> regions,
             List<SeasonGoalsAssistsView> seasonGoalsAssists,
+            List<MonthlyGoalsAssistsView> monthlyGoalsAssists,
             List<MatchRegistrationView> matchRegistrations,
             List<MonthlyLedgerView> ledgerMonthly) {
     }
@@ -30,6 +31,7 @@ public final class TeamDashboardDtos {
             List<PositionCountView> positions,
             List<RegionCountView> regions,
             List<SeasonGoalsAssistsView> seasonGoalsAssists,
+            List<MonthlyGoalsAssistsView> monthlyGoalsAssists,
             List<MatchRegistrationView> matchRegistrations,
             List<MonthlyLedgerView> ledgerMonthly) {
     }
@@ -46,6 +48,10 @@ public final class TeamDashboardDtos {
     }
 
     public record SeasonGoalsAssistsView(String season, int goals, int assists) {
+    }
+
+    /** 近 12 个自然月的进球/助攻，月份为 YYYY-MM。 */
+    public record MonthlyGoalsAssistsView(String month, int goals, int assists) {
     }
 
     public record MatchRegistrationView(

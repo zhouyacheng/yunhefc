@@ -10,6 +10,11 @@
     { code: 'FORWARD', label: '前锋' }
   ];
 
+  const sumGoalsAssists = (rows) => rows.reduce(
+    (sum, row) => ({ goals: sum.goals + row.goals, assists: sum.assists + row.assists }),
+    { goals: 0, assists: 0 }
+  );
+
   document.addEventListener('DOMContentLoaded', () => {
     if (document.body.dataset.page === 'dashboard') initDashboard();
   });
@@ -30,13 +35,18 @@
 
     const roster = Y.state.players.filter((player) => player.type === 'PLAYER' && player.status === 'ACTIVE');
     const seasonData = Y.DATA.dashboardSeasonGoalsAssists || [];
+    const monthlyGoalsData = Y.DATA.dashboardMonthlyGoalsAssists || [];
     const ledger = Y.DATA.dashboardMonthlyLedger || [];
     const registrations = Y.DATA.dashboardMatchRegistrations || [];
     const windowText = ledger.length
       ? `${ledger[0].month} 至 ${ledger[ledger.length - 1].month}`
       : '近 12 个月';
-    const totalGoals = seasonData.reduce((sum, row) => sum + row.goals, 0);
-    const totalAssists = seasonData.reduce((sum, row) => sum + row.assists, 0);
+    const seasonTotals = sumGoalsAssists(seasonData);
+    const monthlyTotals = sumGoalsAssists(monthlyGoalsData);
+    const totalGoals = seasonTotals.goals;
+    const totalAssists = seasonTotals.assists;
+    const monthlyGoals = monthlyTotals.goals;
+    const monthlyAssists = monthlyTotals.assists;
     const totalIncome = ledger.reduce((sum, row) => sum + row.income, 0);
     const totalExpense = ledger.reduce((sum, row) => sum + row.expense, 0);
     const charts = (Y.state.settings && Y.state.settings.dashboardCharts) || {};
@@ -44,6 +54,7 @@
     const cards = [
       ['positions', () => positionCard(roster)],
       ['goals', () => monthlyCard('赛季进球 / 助攻', `进球 ${totalGoals} · 助攻 ${totalAssists}`, seasonData, 'goals', 'assists', '进球', '助攻', false, (row) => `${row.season}赛季`)],
+      ['monthlyGoals', () => monthlyCard('月度进球 / 助攻', `近 12 个月 · 进球 ${monthlyGoals} · 助攻 ${monthlyAssists}`, monthlyGoalsData, 'goals', 'assists', '进球', '助攻', false)],
       ['registrations', () => registrationCard(registrations)],
       ['regions', () => regionCard(roster)],
       ['ledger', () => monthlyCard('每月账本收支', `收入 ¥${money(totalIncome)} · 支出 ¥${money(totalExpense)}`, ledger, 'income', 'expense', '收入', '支出', true)]
@@ -53,7 +64,7 @@
       <header class="section-head">
         <div>
           <h2>球队看板</h2>
-          <p class="muted">运营数据一览 · 报名/账本统计窗口 ${esc(windowText)}</p>
+          <p class="muted">运营数据一览 · 近 12 个月统计窗口 ${esc(windowText)}</p>
           <p class="muted small">原型用 CSS 近似图表；Web C19 与小程序 MP21 使用 ECharts。</p>
         </div>
       </header>

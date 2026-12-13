@@ -48,6 +48,7 @@ public class TeamDashboardApplicationService {
                 data.positions(),
                 data.regions(),
                 data.seasonGoalsAssists(),
+                data.monthlyGoalsAssists(),
                 data.matchRegistrations(),
                 data.ledgerMonthly());
     }

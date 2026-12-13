@@ -115,6 +115,7 @@ Page({
     const charts: Array<[string, Record<string, unknown>, boolean]> = [
       ['#positions', options.positions, board.charts.positions],
       ['#goals', options.goals, board.charts.goals],
+      ['#monthly-goals', options.monthlyGoals, board.charts.monthlyGoals],
       ['#registrations', options.registrations, board.charts.registrations],
       ['#regions', options.regions, board.charts.regions],
       ['#ledger', options.ledger, board.charts.ledger],

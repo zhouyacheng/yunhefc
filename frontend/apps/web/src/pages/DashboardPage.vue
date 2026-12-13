@@ -10,6 +10,7 @@ import { getTeamDashboard } from '../features/dashboard/api';
 import {
   goalsAssistsOption,
   ledgerOption,
+  monthlyGoalsAssistsOption,
   positionPieOption,
   registrationsOption,
   regionBarOption,
@@ -33,6 +34,9 @@ const positionOption = computed(() =>
   dashboard.value ? positionPieOption(dashboard.value) : null,
 );
 const goalsOption = computed(() => (dashboard.value ? goalsAssistsOption(dashboard.value) : null));
+const monthlyGoalsOption = computed(() =>
+  dashboard.value ? monthlyGoalsAssistsOption(dashboard.value) : null,
+);
 const registrationsChart = computed(() =>
   dashboard.value ? registrationsOption(dashboard.value) : null,
 );
@@ -95,7 +99,7 @@ onMounted(boot);
       </div>
 
       <template v-else-if="board">
-        <p class="muted small dashboard-window">报名/账本统计窗口 {{ board.windowText }}</p>
+        <p class="muted small dashboard-window">近 12 个月统计窗口 {{ board.windowText }}</p>
 
         <div v-if="!board.anyChart" class="state" data-testid="dashboard-empty">
           <Empty description="管理员暂未开放看板图表" />
@@ -132,6 +136,25 @@ onMounted(boot);
               :option="goalsOption"
               height="240px"
               aria-label="赛季进球与助攻柱状图"
+            />
+          </section>
+
+          <section
+            v-if="board.charts.monthlyGoals"
+            class="card dashboard-card"
+            data-testid="dashboard-monthly-goals"
+          >
+            <header class="dashboard-card__head">
+              <h2>{{ DASHBOARD_CHART_LABELS.monthlyGoals }}</h2>
+              <span class="muted small"
+                >近 12 个月 · 进球 {{ board.monthlyGoals }} · 助攻 {{ board.monthlyAssists }}</span
+              >
+            </header>
+            <EChart
+              v-if="monthlyGoalsOption"
+              :option="monthlyGoalsOption"
+              height="240px"
+              aria-label="近 12 个月进球与助攻柱状图"
             />
           </section>
 

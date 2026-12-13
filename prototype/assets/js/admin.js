@@ -1535,7 +1535,8 @@
       });
       const selected = (field, value) => playerFilters[field] === value ? ' selected' : '';
       host.innerHTML = `<div class="admin-section-head">
-        <div><h1>球员</h1><p class="muted">审核、外挂转正、注销；历史数据保留。</p></div>
+        <div><h1>球员</h1><p class="muted">新增、审核、外挂转正、注销；历史数据保留。</p></div>
+        ${Y.hasPermission('player:edit:any') ? '<button class="btn btn-primary btn-sm" data-player-create>新增球员</button>' : ''}
       </div>
       <form class="schedule-filters" data-player-filter-form>
         <label class="filter-field grow"><span>姓名</span><input class="input input-sm" data-player-filter="name" placeholder="搜索球员姓名" value="${esc(playerFilters.name)}"></label>
@@ -1686,7 +1687,78 @@
         playerPage = 1;
         render();
       });
+      const createButton = $('[data-player-create]', host);
+      if (createButton) createButton.addEventListener('click', openPlayerCreator);
       renderTable();
+    }
+
+    function openPlayerCreator() {
+      if (!Y.hasPermission('player:edit:any')) { Y.toast('没有编辑球员的权限'); return; }
+      const positions = Y.GROUP_POSITIONS.map((code) => [code, Y.positionLabel(code)]);
+      const body = `<form id="player-create-form" class="form-grid">
+        <label>手机号<input class="input" name="phone" maxlength="11" placeholder="11 位手机号" required></label>
+        <label>初始密码<input class="input" type="password" name="password" maxlength="64" placeholder="8–64 位，含字母和数字" required></label>
+        <label>类型<select class="input" name="type"><option value="PLAYER" selected>正式</option><option value="GUEST">外挂</option></select></label>
+        <label>姓名<input class="input" name="name" maxlength="32" required></label>
+        <label>号码<input class="input" type="number" name="jersey" min="0" max="65535" placeholder="选填；正式球员唯一"></label>
+        <label>地区<input class="input" name="region" maxlength="64"></label>
+        <label class="full">备注<textarea class="input" name="remark" maxlength="200" rows="2"></textarea></label>
+        <label>第一位置<select class="input" name="position">${positions.map(([value, label]) => `<option value="${value}"${value === 'DEFENDER' ? ' selected' : ''}>${label}</option>`).join('')}</select></label>
+        <label>第二位置<select class="input" name="secondary"><option value="">无</option>${positions.map(([value, label]) => `<option value="${value}">${label}</option>`).join('')}</select></label>
+        <label>第三位置<select class="input" name="third"><option value="">无</option>${positions.map(([value, label]) => `<option value="${value}">${label}</option>`).join('')}</select></label>
+        <label>星级<input class="input" type="number" name="skill" min="1" max="5" step="0.01" value="3.00"></label>
+        <div class="full muted small">创建后账号即为正常状态、免审核；初始密码请线下告知球员，头像可在创建后通过编辑上传。</div>
+      </form>`;
+      const modal = Y.openModal('新增球员', body, '<button class="btn btn-primary" id="player-create-submit">创建球员</button><button class="btn btn-ghost" data-close-modal>取消</button>');
+      const form = modal.querySelector('#player-create-form');
+      const syncPositions = () => Y.syncPositionSelects(form);
+      ['position', 'secondary', 'third'].forEach((name) => {
+        form.querySelector(`[name="${name}"]`).addEventListener('change', syncPositions);
+      });
+      syncPositions();
+      modal.querySelector('#player-create-submit').addEventListener('click', () => {
+        if (!form.reportValidity()) return;
+        const data = new FormData(form);
+        const phone = String(data.get('phone') || '').trim();
+        const password = String(data.get('password') || '');
+        if (!/^1\d{10}$/.test(phone)) { Y.toast('手机号格式不正确'); return; }
+        if (!/^(?=.*[A-Za-z])(?=.*\d).{8,64}$/.test(password)) { Y.toast('密码需为 8–64 位且同时包含字母和数字'); return; }
+        const duplicatePhone = Y.state.players.some((item) => item.phone && item.phone === phone);
+        if (duplicatePhone) { Y.toast('手机号已注册'); return; }
+        const type = String(data.get('type'));
+        const jersey = String(data.get('jersey') || '').trim() === '' ? null : Number(data.get('jersey'));
+        const name = String(data.get('name') || '').trim();
+        const duplicate = type === 'PLAYER' && jersey !== null && Y.state.players.some((item) => item.type === 'PLAYER' && Number(item.jersey) === jersey);
+        if (duplicate) { Y.toast('球衣号已被其他正式球员占用，请修改号码'); return; }
+        const skill = Number(data.get('skill'));
+        if (!(skill >= 1 && skill <= 5) || Number(skill.toFixed(2)) !== skill) { Y.toast('星级必须为 1.00–5.00，最多两位小数'); return; }
+        const nextId = Math.max(0, ...Y.state.players.map((player) => Number(player.id))) + 1;
+        Y.state.players.push({
+          id: nextId,
+          phone,
+          name,
+          jersey,
+          position: String(data.get('position')),
+          secondary: String(data.get('secondary') || '') || null,
+          third: String(data.get('third') || '') || null,
+          region: String(data.get('region') || '').trim(),
+          remark: String(data.get('remark') || '').trim(),
+          type,
+          status: 'ACTIVE',
+          skill,
+          appearances: 0,
+          goals: 0,
+          assists: 0,
+          color: type === 'PLAYER' ? '#0f766e' : '#7c2d12',
+          admin: false,
+          wechat: false
+        });
+        Y.save();
+        Y.addAudit(Y.currentUser().name, '新增球员', name);
+        Y.closeModal();
+        Y.toast('球员已添加');
+        render();
+      });
     }
 
     function openPlayerEditor(player) {
@@ -1739,7 +1811,7 @@
         if (!form.reportValidity()) return;
         const data = new FormData(form);
         const jersey = Number(data.get('jersey'));
-        const duplicate = player.type === 'PLAYER' && Y.state.players.some((item) => item.id !== player.id && item.status === 'ACTIVE' && item.type === 'PLAYER' && Number(item.jersey) === jersey);
+        const duplicate = player.type === 'PLAYER' && Y.state.players.some((item) => item.id !== player.id && item.type === 'PLAYER' && Number(item.jersey) === jersey);
         if (duplicate) {
           Y.toast('球衣号已被其他正式球员占用，请修改号码');
           return;

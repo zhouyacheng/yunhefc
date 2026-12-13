@@ -24,6 +24,7 @@ import com.yunhefc.common.error.BusinessException;
 import com.yunhefc.common.error.ErrorCode;
 import com.yunhefc.common.security.AuthSessionService;
 import com.yunhefc.common.security.Hashing;
+import com.yunhefc.common.security.PhonePolicy;
 import com.yunhefc.common.time.ShanghaiTime;
 import com.yunhefc.common.util.MaskUtils;
 import com.yunhefc.contracts.player.PlayerReadPort;
@@ -33,6 +34,7 @@ import com.yunhefc.contracts.player.Position;
 import com.yunhefc.contracts.security.SessionKeys;
 import com.yunhefc.infra.storage.ImageUrlSigner;
 import com.yunhefc.player.application.PlayerProfileApplicationService;
+import com.yunhefc.player.application.PlayerProfileDraft;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
@@ -45,14 +47,12 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
-import java.util.regex.Pattern;
 
 @Service
 @RequiredArgsConstructor
 public class MiniAuthService {
 
     private static final Logger log = LoggerFactory.getLogger(MiniAuthService.class);
-    private static final Pattern PHONE = Pattern.compile("^1\\d{10}$");
     private static final int OPENID_HASH_PREFIX_LENGTH = 12;
 
     private final MiniProgramProperties properties;
@@ -112,7 +112,7 @@ public class MiniAuthService {
 
     private AuthResponse bindPhoneInternal(MiniBindPhoneRequest request, String openid,
                                            HttpServletRequest servletRequest, HttpServletResponse response) {
-        if (request.phone() == null || !PHONE.matcher(request.phone()).matches()) {
+        if (!PhonePolicy.matches(request.phone())) {
             log.warn("mini bind phone rejected, invalid phone format");
             throw new BusinessException(ErrorCode.VALIDATION_FAILED, "手机号格式不正确");
         }
@@ -169,8 +169,9 @@ public class MiniAuthService {
             throw new BusinessException(ErrorCode.BUSINESS_RULE_VIOLATION, "该微信已绑定其他账号");
         }
 
-        playerProfileService.createProfile(teamId, user.getId(), request.name(),
-                PlayerType.GUEST, Position.of(request.position()));
+        playerProfileService.createProfile(teamId, user.getId(), new PlayerProfileDraft(
+                request.name(), PlayerType.GUEST, Position.of(request.position()),
+                null, null, null, null, null, null));
 
         AppRole role = roleMapper.selectOne(new LambdaQueryWrapper<AppRole>()
                 .eq(AppRole::getTeamId, teamId)

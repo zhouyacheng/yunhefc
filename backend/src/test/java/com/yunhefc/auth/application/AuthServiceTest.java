@@ -11,9 +11,7 @@ import com.yunhefc.common.time.ShanghaiTime;
 import com.yunhefc.auth.domain.AppUser;
 import com.yunhefc.auth.domain.UserStatus;
 import com.yunhefc.auth.dto.AuthDtos.LoginRequest;
-import com.yunhefc.auth.dto.AuthDtos.RegisterRequest;
 import com.yunhefc.auth.dto.AuthDtos.ResetPasswordRequest;
-import com.yunhefc.auth.infrastructure.AppRoleMapper;
 import com.yunhefc.auth.infrastructure.AppUserMapper;
 import com.yunhefc.auth.infrastructure.UserRoleMapper;
 import com.yunhefc.audit.application.AuditRecorder;
@@ -23,7 +21,6 @@ import com.yunhefc.contracts.notification.NotificationReadPort;
 import com.yunhefc.contracts.player.PlayerReadPort;
 import com.yunhefc.contracts.team.TeamReadPort;
 import com.yunhefc.infra.storage.ImageUrlSigner;
-import com.yunhefc.player.application.PlayerProfileApplicationService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -42,15 +39,13 @@ class AuthServiceTest {
     @Mock
     private AppUserMapper userMapper;
     @Mock
-    private AppRoleMapper roleMapper;
-    @Mock
     private UserRoleMapper userRoleMapper;
     @Mock
     private TeamReadPort teamReadPort;
     @Mock
     private PlayerReadPort playerReadPort;
     @Mock
-    private PlayerProfileApplicationService playerProfileService;
+    private AccountProvisioner accountProvisioner;
     @Mock
     private NotificationReadPort notificationReadPort;
     @Mock
@@ -70,21 +65,6 @@ class AuthServiceTest {
 
     @InjectMocks
     private AuthService authService;
-
-    @Test
-    void registerMapsDuplicatePhoneToConflict() {
-        RegisterRequest request = new RegisterRequest("13900000001", "123456", "Passw0rd!", "球员", 0, null);
-        when(passwordEncoder.encode("Passw0rd!")).thenReturn("hash");
-        when(userMapper.selectCount(any())).thenReturn(0L);
-        when(teamReadPort.currentTeamId()).thenReturn(1L);
-        when(userMapper.insert(any(AppUser.class)))
-                .thenThrow(new DuplicateKeyException(
-                        "Duplicate entry '13900000001' for key 'app_user.uk_user_phone'"));
-
-        assertThatThrownBy(() -> authService.register(request))
-                .isInstanceOf(BusinessException.class)
-                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.PHONE_EXISTS);
-    }
 
     @Test
     void changePhoneMapsUniqueRaceToConflict() {

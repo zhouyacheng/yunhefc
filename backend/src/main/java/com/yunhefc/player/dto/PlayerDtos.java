@@ -3,11 +3,14 @@ package com.yunhefc.player.dto;
 import com.fasterxml.jackson.annotation.JsonAnySetter;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.databind.JsonNode;
+import com.yunhefc.common.security.PhonePolicy;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.Getter;
 import lombok.Setter;
@@ -74,6 +77,22 @@ public final class PlayerDtos {
 
     public record PlayerDisableRequest(
             @NotBlank @Size(max = 200) String reason) {
+    }
+
+    public record PlayerCreateRequest(
+            @NotBlank @Pattern(regexp = PhonePolicy.REGEX, message = "手机号格式不正确") String phone,
+            @NotBlank @Size(min = 8, max = 64, message = "密码需为 8–64 位") String password,
+            @NotNull @Min(0) @Max(1) Integer type,
+            @NotBlank @Size(max = 32) String name,
+            @Min(0) @Max(65535) Integer jersey,
+            @Size(max = 64) String region,
+            @Size(max = 200) String remark,
+            @NotNull @Min(0) @Max(3) Integer position,
+            @Min(0) @Max(3) Integer secondaryPosition,
+            @Min(0) @Max(3) Integer thirdPosition,
+            @DecimalMin(value = "1.00", message = SKILL_MESSAGE)
+            @DecimalMax(value = "5.00", message = SKILL_MESSAGE)
+            BigDecimal skill) {
     }
 
     public record PlayerUpdateRequest(

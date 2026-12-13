@@ -1,6 +1,20 @@
 /** 手机号规则；AUTH-11 与 C 端注册/登录共用。 */
 export const PHONE_PATTERN = /^1\d{10}$/;
 
+export const PASSWORD_MIN_LENGTH = 8;
+export const PASSWORD_MAX_LENGTH = 64;
+
+/** AUTH-01/03 密码规则：8–64 位且同时包含字母和数字。 */
+export function passwordError(password: string): string | null {
+  if (password.length < PASSWORD_MIN_LENGTH || password.length > PASSWORD_MAX_LENGTH) {
+    return `密码需为 ${PASSWORD_MIN_LENGTH}–${PASSWORD_MAX_LENGTH} 位`;
+  }
+  if (!/[A-Za-z]/.test(password) || !/\d/.test(password)) {
+    return '密码需同时包含字母和数字';
+  }
+  return null;
+}
+
 export interface User {
   id: number;
   name: string;

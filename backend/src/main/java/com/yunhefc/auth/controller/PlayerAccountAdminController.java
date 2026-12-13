@@ -5,6 +5,7 @@ import com.yunhefc.common.api.ApiResponse;
 import com.yunhefc.common.idempotency.Idempotent;
 import com.yunhefc.player.dto.PlayerDtos.PlayerAdminView;
 import com.yunhefc.player.dto.PlayerDtos.PlayerConvertRequest;
+import com.yunhefc.player.dto.PlayerDtos.PlayerCreateRequest;
 import com.yunhefc.player.dto.PlayerDtos.PlayerDisableRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -24,6 +25,13 @@ import org.springframework.web.bind.annotation.RestController;
 public class PlayerAccountAdminController {
 
     private final AccountLifecycleApplicationService accountLifecycleService;
+
+    @PostMapping
+    @PreAuthorize("hasAuthority('player:edit:any')")
+    @Idempotent("PLR-11")
+    public ApiResponse<PlayerAdminView> create(@Valid @RequestBody PlayerCreateRequest request) {
+        return ApiResponse.ok(accountLifecycleService.create(request));
+    }
 
     @PostMapping("/{id}/approve")
     @PreAuthorize("hasAuthority('user:approve:any')")

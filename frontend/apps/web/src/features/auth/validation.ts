@@ -1,10 +1,13 @@
 import { ERROR_CODES } from '@yunhefc/api-client';
-import { PHONE_PATTERN } from '@yunhefc/shared';
+import {
+  PASSWORD_MAX_LENGTH,
+  PASSWORD_MIN_LENGTH,
+  PHONE_PATTERN,
+  passwordError,
+} from '@yunhefc/shared';
 
-export { PHONE_PATTERN };
+export { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, PHONE_PATTERN };
 export const SMS_CODE_PATTERN = /^\d{6}$/;
-export const PASSWORD_MIN_LENGTH = 8;
-export const PASSWORD_MAX_LENGTH = 64;
 
 export interface InviteAvailability {
   status: number;
@@ -20,13 +23,7 @@ export function validateSmsCode(value: string): string | undefined {
 }
 
 export function validatePassword(value: string): string | undefined {
-  if (value.length < PASSWORD_MIN_LENGTH || value.length > PASSWORD_MAX_LENGTH) {
-    return `密码需为 ${PASSWORD_MIN_LENGTH}–${PASSWORD_MAX_LENGTH} 位`;
-  }
-  if (!/[A-Za-z]/.test(value) || !/\d/.test(value)) {
-    return '密码需同时包含字母和数字';
-  }
-  return undefined;
+  return passwordError(value) ?? undefined;
 }
 
 export function validateName(value: string): string | undefined {

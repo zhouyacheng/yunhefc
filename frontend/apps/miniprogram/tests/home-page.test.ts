@@ -1,5 +1,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import type { MessagePublic } from '../miniprogram/types/api';
+
 const mocks = vi.hoisted(() => ({
   sessionReady: vi.fn(),
   getUser: vi.fn(),
@@ -36,14 +38,13 @@ interface HomePage {
   data: {
     quickEntries: Array<{ icon: string; title: string; url: string }>;
     canEnterAdmin: boolean;
-    noticeMessages: Array<{ id: number; title: string; content: string }>;
+    noticeMessages: MessagePublic[];
     noticeIndex: number;
-    noticeText: string;
   };
   setData(patch: Record<string, unknown>): void;
   bootstrap(): Promise<void>;
   rotateNotice(): void;
-  noticeLine(message: { title: string; content: string }): string;
+  closeNotice(): void;
 }
 
 let pageConfig!: Record<string, unknown> & { data: Record<string, unknown> };
@@ -271,13 +272,18 @@ describe('MP06 首页入口', () => {
   });
 });
 
+/** 公告条当前展示的消息：由列表与轮播下标派生。 */
+function visibleNotice(page: HomePage): MessagePublic | null {
+  return page.data.noticeMessages[page.data.noticeIndex] ?? null;
+}
+
 describe('MP06 公共消息公告条', () => {
   it('未登录不请求、不展示', async () => {
     const page = pageInstance();
     await page.bootstrap();
 
     expect(mocks.listHomeMessages).not.toHaveBeenCalled();
-    expect(page.data.noticeText).toBe('');
+    expect(visibleNotice(page)).toBeNull();
   });
 
   it('登录后展示第一条并按 4 秒轮播顺序切换', async () => {
@@ -291,12 +297,12 @@ describe('MP06 公共消息公告条', () => {
 
     const page = pageInstance();
     await page.bootstrap();
-    expect(page.data.noticeText).toBe('公告 A：内容 A');
+    expect(visibleNotice(page)?.content).toBe('内容 A');
 
     page.rotateNotice();
-    expect(page.data.noticeText).toBe('公告 B：内容 B');
+    expect(visibleNotice(page)?.content).toBe('内容 B');
     page.rotateNotice();
-    expect(page.data.noticeText).toBe('公告 A：内容 A');
+    expect(visibleNotice(page)?.content).toBe('内容 A');
   });
 
   it('待审核与外挂登录后同样可见', async () => {
@@ -310,16 +316,26 @@ describe('MP06 公共消息公告条', () => {
       });
       const page = pageInstance();
       await page.bootstrap();
-      expect(page.data.noticeText).toBe('队内公告：内容');
+      expect(visibleNotice(page)?.title).toBe('队内公告');
+      expect(visibleNotice(page)?.content).toBe('内容');
     }
   });
 
-  it('正文摘要截断到 40 字', () => {
+  it('关闭后本次进入隐藏，再次进入首页重新展示', async () => {
+    mocks.getUser.mockReturnValue({ id: 1, status: 1, roles: ['PLAYER'] });
+    mocks.listHomeMessages.mockResolvedValue({
+      items: [{ id: 11, title: '公告 A', content: '内容 A', publishedAt: null }],
+    });
+
     const page = pageInstance();
-    expect(page.noticeLine({ title: '公告', content: '正'.repeat(41) })).toBe(
-      `公告：${'正'.repeat(40)}…`,
-    );
-    expect(page.noticeLine({ title: '公告', content: '短文' })).toBe('公告：短文');
+    await page.bootstrap();
+    page.closeNotice();
+    expect(visibleNotice(page)).toBeNull();
+
+    // 再次进入首页（onShow 会重新 bootstrap）。
+    await page.bootstrap();
+    expect(visibleNotice(page)?.content).toBe('内容 A');
+    expect(mocks.listHomeMessages).toHaveBeenCalledTimes(2);
   });
 
   it('无已发布消息时隐藏', async () => {
@@ -330,7 +346,7 @@ describe('MP06 公共消息公告条', () => {
     await page.bootstrap();
 
     expect(page.data.noticeMessages).toEqual([]);
-    expect(page.data.noticeText).toBe('');
+    expect(visibleNotice(page)).toBeNull();
   });
 
   it('加载失败静默，不影响首页', async () => {
@@ -340,7 +356,7 @@ describe('MP06 公共消息公告条', () => {
     const page = pageInstance();
     await page.bootstrap();
 
-    expect(page.data.noticeText).toBe('');
+    expect(visibleNotice(page)).toBeNull();
     expect(page.data.quickEntries.length).toBeGreaterThan(0);
   });
 });

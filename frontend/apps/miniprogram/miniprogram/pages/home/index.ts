@@ -46,7 +46,7 @@ Page({
     adminBusy: false,
     noticeMessages: [] as MessagePublic[],
     noticeIndex: 0,
-    noticeText: '',
+    noticeClosed: false,
   },
 
   /** 主加载 + 30 秒 CTA 周期共用的代次登记表；随页面实例回收。 */
@@ -87,6 +87,8 @@ Page({
   },
 
   async bootstrap() {
+    // 每次进入首页重新展示公告：关闭仅对本次进入有效（onShow 每次都会走到这里）。
+    this.setData({ noticeClosed: false });
     // 等启动静默登录结束再加载，保证 myRegistration 与 CTA 使用当前身份。
     await sessionReady();
     const permissions = getPermissions();
@@ -122,7 +124,7 @@ Page({
     if (user) {
       await this.loadNotice();
     } else {
-      this.setData({ noticeMessages: [], noticeIndex: 0, noticeText: '' });
+      this.setData({ noticeMessages: [], noticeIndex: 0 });
     }
     await this.load(true);
   },
@@ -172,13 +174,15 @@ Page({
   },
 
   async loadNotice() {
+    if (this.data.noticeClosed) {
+      return;
+    }
     try {
       const { items } = await listHomeMessages();
       const messages = items ?? [];
       this.setData({
         noticeMessages: messages,
         noticeIndex: 0,
-        noticeText: messages[0] ? this.noticeLine(messages[0]) : '',
       });
     } catch {
       // 公告条失败静默，不影响首页比赛内容。
@@ -191,13 +195,12 @@ Page({
       return;
     }
     const index = (this.data.noticeIndex + 1) % messages.length;
-    this.setData({ noticeIndex: index, noticeText: this.noticeLine(messages[index]) });
+    this.setData({ noticeIndex: index });
   },
 
-  noticeLine(message: MessagePublic): string {
-    const content =
-      message.content.length > 40 ? `${message.content.slice(0, 40)}…` : message.content;
-    return `${message.title}：${content}`;
+  /** 关闭公告条：仅本次进入隐藏，不落本地。 */
+  closeNotice() {
+    this.setData({ noticeClosed: true, noticeMessages: [], noticeIndex: 0 });
   },
 
   retry() {

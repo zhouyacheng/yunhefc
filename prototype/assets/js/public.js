@@ -57,16 +57,17 @@
     ];
     const homeEntries = `<section class="container section"><div style="display:flex;flex-direction:column;gap:12px">${homeEntryLinks.map(({ icon, title, href }) => `<a class="card between" href="${href}" style="text-decoration:none;color:inherit"><span>${icon} ${title}</span><span class="link">查看 →</span></a>`).join('')}</div></section>`;
     // P-224：公共消息公告条仅登录可见，多条 4 秒轮播；不弹窗、无已读。
+    // 关闭仅对本次页面会话生效，不落本地，重新进入后再次展示。
     const noticeMessages = (Y.state.messages || [])
       .filter((message) => message.status === 1 && message.publishedAt)
       .sort((a, b) => new Date(b.publishedAt) - new Date(a.publishedAt))
       .slice(0, 10);
     const noticeBar = homeUser.id && noticeMessages.length
-      ? `<section class="container section notice-section"><div class="card notice-bar" id="home-notice"><span class="notice-bar__icon">🔔</span><div class="notice-bar__body"><strong id="home-notice-title">${noticeMessages[0].title}</strong><div class="muted" id="home-notice-text">${noticeMessages[0].content}</div></div></div></section>`
+      ? `<section class="notice-band" id="home-notice"><div class="container notice-band__inner"><div class="notice-band__head"><span class="notice-band__label"><span class="notice-band__rule"></span>公告</span><span class="notice-band__actions">${noticeMessages.length > 1 ? `<span class="notice-band__counter" id="home-notice-counter">1 / ${noticeMessages.length}</span>` : ''}<button class="notice-band__close" type="button" data-close-notice aria-label="关闭公告">✕</button></span></div><div class="muted" id="home-notice-text">${noticeMessages[0].content}</div></div></section>`
       : '';
     if (!next) {
       host.innerHTML = `${noticeBar}<section class="container section"><div class="empty-state card"><h2>暂无比赛</h2><p class="muted">还没有比赛记录，等管理员排期后这里会显示最近一场。</p><a class="btn btn-primary" href="matches.html">查看比赛</a></div></section>${homeEntries}`;
-      startNoticeRotation(noticeMessages);
+      initNotice(noticeMessages);
       return;
     }
     const nextConfirmed = Y.confirmed(next, 'PLAYER').length;
@@ -174,20 +175,44 @@
         if (result.ok) setTimeout(() => location.reload(), 600);
       });
     }
-    startNoticeRotation(noticeMessages);
+    initNotice(noticeMessages);
+  }
+
+  let noticeRotationTimer = null;
+
+  function initNotice(messages) {
+    startNoticeRotation(messages);
+    bindNoticeClose();
   }
 
   function startNoticeRotation(messages) {
+    if (noticeRotationTimer) {
+      clearInterval(noticeRotationTimer);
+      noticeRotationTimer = null;
+    }
     if (!messages || messages.length <= 1) return;
-    const title = document.getElementById('home-notice-title');
     const text = document.getElementById('home-notice-text');
-    if (!title || !text) return;
+    const counter = document.getElementById('home-notice-counter');
+    if (!text) return;
     let index = 0;
-    setInterval(() => {
+    noticeRotationTimer = setInterval(() => {
       index = (index + 1) % messages.length;
-      title.textContent = messages[index].title;
       text.textContent = messages[index].content;
+      if (counter) counter.textContent = `${index + 1} / ${messages.length}`;
     }, 4000);
+  }
+
+  function bindNoticeClose() {
+    const close = document.querySelector('[data-close-notice]');
+    if (!close) return;
+    close.addEventListener('click', () => {
+      if (noticeRotationTimer) {
+        clearInterval(noticeRotationTimer);
+        noticeRotationTimer = null;
+      }
+      const section = close.closest('.notice-band');
+      if (section) section.remove();
+    });
   }
 
   function sortMatches(a, b) {

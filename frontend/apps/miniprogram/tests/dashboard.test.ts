@@ -26,6 +26,7 @@ const VIEW: TeamDashboard = {
   charts: {
     positions: true,
     goals: true,
+    monthlyGoals: true,
     registrations: true,
     regions: true,
     ledger: true,
@@ -44,6 +45,11 @@ const VIEW: TeamDashboard = {
     { season: '2025', goals: 0, assists: 0 },
     { season: '2026', goals: 2, assists: 1 },
   ],
+  monthlyGoalsAssists: Array.from({ length: 12 }, (_, index) => ({
+    month: `2026-${String(index + 1).padStart(2, '0')}`,
+    goals: index === 11 ? 2 : 1,
+    assists: index === 11 ? 1 : 0,
+  })),
   matchRegistrations: [
     {
       matchId: 1,
@@ -80,6 +86,8 @@ describe('dashboard view', () => {
     expect(board.matchCount).toBe(1);
     expect(board.totalGoals).toBe(2);
     expect(board.totalAssists).toBe(1);
+    expect(board.monthlyGoals).toBe(13);
+    expect(board.monthlyAssists).toBe(1);
     expect(board.totalFormal).toBe(8);
     expect(board.totalGuest).toBe(2);
     expect(board.incomeText).toBe('¥1,200.00');
@@ -93,6 +101,7 @@ describe('dashboard view', () => {
       charts: {
         positions: false,
         goals: false,
+        monthlyGoals: false,
         registrations: false,
         regions: false,
         ledger: false,
@@ -102,12 +111,17 @@ describe('dashboard view', () => {
     expect(board.charts.ledger).toBe(false);
   });
 
-  it('builds five ECharts options with fixed series and zero fill', () => {
+  it('builds six ECharts options with fixed series and zero fill', () => {
     const options = buildDashboardOptions(VIEW);
     const goals = options.goals.series as Array<{ name: string; data: number[] }>;
     expect(goals.map((row) => row.name)).toEqual(['进球', '助攻']);
     expect(goals[0]!.data).toHaveLength(2);
     expect(goals[0]!.data[1]).toBe(2);
+
+    const monthly = options.monthlyGoals.series as Array<{ name: string; data: number[] }>;
+    expect(monthly.map((row) => row.name)).toEqual(['进球', '助攻']);
+    expect(monthly[0]!.data).toHaveLength(12);
+    expect(monthly[0]!.data[11]).toBe(2);
 
     const registrations = options.registrations.series as Array<{
       name: string;

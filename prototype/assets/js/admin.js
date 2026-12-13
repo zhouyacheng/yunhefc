@@ -2126,7 +2126,7 @@
     function renderSettings(host) {
       const settings = Y.state.settings;
       const charts = settings.dashboardCharts || {};
-      const chartLabels = { positions: '位置分布', goals: '赛季进球 / 助攻', registrations: '每场报名人数', regions: '地区分布', ledger: '每月账本收支' };
+      const chartLabels = { positions: '位置分布', goals: '赛季进球 / 助攻', monthlyGoals: '月度进球 / 助攻', registrations: '每场报名人数', regions: '地区分布', ledger: '每月账本收支' };
       const chartRow = (key) => `<label style="display:flex;align-items:center;gap:8px"><input type="checkbox" data-chart="${key}" ${charts[key] !== false ? 'checked' : ''}> ${chartLabels[key]}</label>`;
       host.innerHTML = `<div class="admin-section-head">
         <div><h1>系统设置</h1><p class="muted">报名默认参数、自动建赛与球队看板图表显隐；报名参数新建比赛时自动带入，可在比赛里覆盖。</p></div>
@@ -2144,6 +2144,7 @@
         <div class="admin-form-row" style="margin-top:8px">
           ${chartRow('positions')}
           ${chartRow('goals')}
+          ${chartRow('monthlyGoals')}
           ${chartRow('registrations')}
           ${chartRow('regions')}
           ${chartRow('ledger')}

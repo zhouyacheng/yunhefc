@@ -11,12 +11,16 @@ export interface DashboardBoardView {
   matchCount: number;
   totalGoals: number;
   totalAssists: number;
+  monthlyGoals: number;
+  monthlyAssists: number;
   totalIncome: number;
   totalExpense: number;
 }
 
 export function buildDashboardBoard(view: TeamDashboard): DashboardBoardView {
   const { window } = view;
+  const season = sumGoalsAssists(view.seasonGoalsAssists);
+  const monthly = sumGoalsAssists(view.monthlyGoalsAssists);
   return {
     windowText: `${window.fromMonth} 至 ${window.toMonth}`,
     charts: view.charts,
@@ -24,11 +28,22 @@ export function buildDashboardBoard(view: TeamDashboard): DashboardBoardView {
     playerCount: view.positions.reduce((sum, row) => sum + row.count, 0),
     regionCount: view.regions.length,
     matchCount: view.matchRegistrations.length,
-    totalGoals: view.seasonGoalsAssists.reduce((sum, row) => sum + row.goals, 0),
-    totalAssists: view.seasonGoalsAssists.reduce((sum, row) => sum + row.assists, 0),
+    totalGoals: season.goals,
+    totalAssists: season.assists,
+    monthlyGoals: monthly.goals,
+    monthlyAssists: monthly.assists,
     totalIncome: view.ledgerMonthly.reduce((sum, row) => sum + row.income, 0),
     totalExpense: view.ledgerMonthly.reduce((sum, row) => sum + row.expense, 0),
   };
+}
+
+function sumGoalsAssists(
+  rows: ReadonlyArray<{ goals: number; assists: number }>,
+): { goals: number; assists: number } {
+  return rows.reduce(
+    (sum, row) => ({ goals: sum.goals + row.goals, assists: sum.assists + row.assists }),
+    { goals: 0, assists: 0 },
+  );
 }
 
 export function dashboardMoneyText(value: number): string {

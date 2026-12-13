@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import {
   goalsAssistsOption,
   ledgerOption,
+  monthlyGoalsAssistsOption,
   positionPieOption,
   registrationsOption,
   regionBarOption,
@@ -14,6 +15,7 @@ const EMPTY: TeamDashboard = {
   charts: {
     positions: true,
     goals: true,
+    monthlyGoals: true,
     registrations: true,
     regions: true,
     ledger: true,
@@ -24,6 +26,11 @@ const EMPTY: TeamDashboard = {
     { season: '2025', goals: 0, assists: 0 },
     { season: '2026', goals: 0, assists: 0 },
   ],
+  monthlyGoalsAssists: Array.from({ length: 12 }, (_, index) => ({
+    month: `2026-${String(index + 1).padStart(2, '0')}`,
+    goals: 0,
+    assists: 0,
+  })),
   matchRegistrations: [],
   ledgerMonthly: Array.from({ length: 12 }, (_, index) => ({
     month: `2026-${String(index + 1).padStart(2, '0')}`,
@@ -52,6 +59,12 @@ describe('dashboard chart options', () => {
     expect(series(goalsAssistsOption(EMPTY))).toHaveLength(2);
     expect((series(goalsAssistsOption(EMPTY))[0]!.data as unknown[]).length).toBe(2);
     expect((series(ledgerOption(EMPTY))[0]!.data as unknown[]).length).toBe(12);
+  });
+
+  it('renders twelve months of goals and assists', () => {
+    const stacks = series(monthlyGoalsAssistsOption(EMPTY));
+    expect(stacks.map((row) => row.name)).toEqual(['进球', '助攻']);
+    expect((stacks[0]!.data as unknown[]).length).toBe(12);
   });
 
   it('renders registrations as a formal/guest stack', () => {

@@ -8,6 +8,7 @@ const VIEW: TeamDashboard = {
   charts: {
     positions: true,
     goals: true,
+    monthlyGoals: true,
     registrations: true,
     regions: true,
     ledger: true,
@@ -25,6 +26,10 @@ const VIEW: TeamDashboard = {
   seasonGoalsAssists: [
     { season: '2025', goals: 2, assists: 1 },
     { season: '2026', goals: 3, assists: 4 },
+  ],
+  monthlyGoalsAssists: [
+    { month: '2026-01', goals: 1, assists: 0 },
+    { month: '2026-02', goals: 2, assists: 2 },
   ],
   matchRegistrations: [
     {
@@ -54,6 +59,8 @@ describe('buildDashboardBoard', () => {
     expect(board.matchCount).toBe(1);
     expect(board.totalGoals).toBe(5);
     expect(board.totalAssists).toBe(5);
+    expect(board.monthlyGoals).toBe(3);
+    expect(board.monthlyAssists).toBe(2);
     expect(board.totalIncome).toBe(1200);
     expect(board.totalExpense).toBe(900.5);
   });

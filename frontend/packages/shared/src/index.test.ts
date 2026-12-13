@@ -554,6 +554,7 @@ describe('system settings', () => {
     dashboardCharts: {
       positions: true,
       goals: true,
+      monthlyGoals: true,
       registrations: true,
       regions: true,
       ledger: true,

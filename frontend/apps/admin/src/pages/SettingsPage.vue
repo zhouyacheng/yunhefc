@@ -30,13 +30,11 @@ const session = useSessionStore();
 const canManage = computed(() => hasPermission(session.permissions, SETTINGS_MANAGE_ANY));
 
 function allChartsVisible(): DashboardChartVisibility {
-  return {
-    positions: true,
-    goals: true,
-    registrations: true,
-    regions: true,
-    ledger: true,
-  };
+  const charts = {} as DashboardChartVisibility;
+  for (const key of DASHBOARD_CHART_KEYS) {
+    charts[key] = true;
+  }
+  return charts;
 }
 
 function emptyForm(): SettingsForm {

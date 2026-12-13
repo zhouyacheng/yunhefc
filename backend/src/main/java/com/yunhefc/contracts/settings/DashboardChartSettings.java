@@ -12,9 +12,9 @@ import java.util.Map;
  */
 public record DashboardChartSettings(@JsonValue Map<String, Boolean> values) {
 
-    /** 图表键；新增图表只改这一处与前端键表。 */
-    public static final List<String> KEYS =
-            List.of("positions", "goals", "registrations", "regions", "ledger");
+    /** 图表键；新增图表需同步前端键表、DTO 与页面渲染。 */
+    public static final List<String> KEYS = List.of(
+            "positions", "goals", "monthlyGoals", "registrations", "regions", "ledger");
 
     public static final DashboardChartSettings ALL_VISIBLE = allVisible();
 

@@ -865,6 +865,13 @@ export interface DashboardSeasonGoalsAssists {
   assists: number;
 }
 
+/** 近 12 个自然月的进球/助攻（P-223）。 */
+export interface DashboardMonthlyGoalsAssists {
+  month: string;
+  goals: number;
+  assists: number;
+}
+
 export interface DashboardMatchRegistration {
   matchId: number;
   title: string;
@@ -884,6 +891,7 @@ export interface DashboardMonthlyLedger {
 export interface DashboardChartVisibility {
   positions: boolean;
   goals: boolean;
+  monthlyGoals: boolean;
   registrations: boolean;
   regions: boolean;
   ledger: boolean;
@@ -895,6 +903,7 @@ export interface TeamDashboard {
   positions: DashboardPositionCount[];
   regions: DashboardRegionCount[];
   seasonGoalsAssists: DashboardSeasonGoalsAssists[];
+  monthlyGoalsAssists: DashboardMonthlyGoalsAssists[];
   matchRegistrations: DashboardMatchRegistration[];
   ledgerMonthly: DashboardMonthlyLedger[];
 }

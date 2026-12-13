@@ -1,4 +1,5 @@
 import type { Invite } from './auth';
+import { seasonMatchText } from './match';
 
 /** INV-03/INV-05 响应；token 只在 INV-03 创建比赛邀请时一次性返回。 */
 export interface InviteCreated {
@@ -58,6 +59,12 @@ export function inviteQuotaText(invite: Pick<Invite, 'usedCount' | 'maxUses'>): 
   return `${invite.usedCount} / ${invite.maxUses == null ? '不限' : invite.maxUses}`;
 }
 
-export function inviteMatchTitle(invite: Pick<Invite, 'match'>): string {
-  return invite.match?.title || '—';
+/** 关联比赛展示：赛程场次文案 + 比赛标题，如「2026赛季第52场（累计209场）橙队VS兰队」；赛季为空时只显示标题。 */
+export function inviteMatchLabel(invite: Pick<Invite, 'match'>): string {
+  const match = invite.match;
+  if (!match || !match.title) {
+    return '—';
+  }
+  const ordinal = match.season ? seasonMatchText(match) : '';
+  return `${ordinal}${match.title}`;
 }

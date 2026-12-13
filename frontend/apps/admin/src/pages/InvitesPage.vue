@@ -4,7 +4,7 @@ import { INVITE_MANAGE_ANY, hasPermission } from '@yunhefc/permissions';
 import type { Invite, InviteCreated, InviteType, MatchSummary, Page } from '@yunhefc/shared';
 import {
   formatDateTime,
-  inviteMatchTitle,
+  inviteMatchLabel,
   inviteQuotaText,
   inviteStatusMeta,
   inviteTypeText,
@@ -349,8 +349,8 @@ onUnmounted(() => {
         <el-table-column label="类型" width="110">
           <template #default="{ row }">{{ inviteTypeText(row.type) }}</template>
         </el-table-column>
-        <el-table-column label="关联比赛" min-width="180">
-          <template #default="{ row }">{{ inviteMatchTitle(row) }}</template>
+        <el-table-column label="关联比赛" min-width="260">
+          <template #default="{ row }">{{ inviteMatchLabel(row) }}</template>
         </el-table-column>
         <el-table-column label="邀请人" width="130">
           <template #default="{ row }">{{ row.inviter?.name ?? '—' }}</template>

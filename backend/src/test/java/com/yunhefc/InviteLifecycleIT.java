@@ -160,6 +160,9 @@ class InviteLifecycleIT extends IntegrationTestSupport {
         mockMvc.perform(get("/api/v1/c/invites/" + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.matchId").value(matchId))
+                .andExpect(jsonPath("$.data.match.season").value("2026"))
+                .andExpect(jsonPath("$.data.match.seasonMatchNo").value(103))
+                .andExpect(jsonPath("$.data.match.totalMatchNo").value(103))
                 .andExpect(jsonPath("$.data.typeLabel").value("MATCH"))
                 .andExpect(jsonPath("$.data.inviter.id").isNumber())
                 .andExpect(jsonPath("$.data.inviter.roles").isArray());

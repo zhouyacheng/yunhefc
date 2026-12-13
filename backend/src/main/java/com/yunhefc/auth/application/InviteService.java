@@ -15,7 +15,7 @@ import com.yunhefc.auth.dto.AuthDtos.InviteCreateRequest;
 import com.yunhefc.auth.dto.AuthDtos.InviteCreatedView;
 import com.yunhefc.auth.dto.AuthDtos.MatchInviteCreatedView;
 import com.yunhefc.auth.dto.AuthDtos.InviteView;
-import com.yunhefc.auth.dto.AuthDtos.MatchSummary;
+import com.yunhefc.auth.dto.AuthDtos.InviteMatchSummary;
 import com.yunhefc.auth.dto.AuthDtos.TeamView;
 import com.yunhefc.auth.dto.AuthDtos.UserSummary;
 import com.yunhefc.auth.infrastructure.AppRoleMapper;
@@ -359,7 +359,9 @@ public class InviteService {
                 invite.getType().label(),
                 team == null ? null : new TeamView(team.getId(), team.getName(), team.getShortName()),
                 invite.getMatchId(),
-                match == null ? null : new MatchSummary(match.id(), match.title(), match.startAt(),
+                match == null ? null
+                        : new InviteMatchSummary(match.id(), match.title(), match.season(),
+                        match.seasonMatchNo(), match.totalMatchNo(), match.startAt(),
                         match.endAt(), match.venue(), match.status(), match.homeTeamName(),
                         match.awayTeamName()),
                 inviter,

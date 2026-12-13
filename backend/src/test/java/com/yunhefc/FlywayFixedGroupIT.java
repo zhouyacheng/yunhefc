@@ -45,7 +45,7 @@ class FlywayFixedGroupIT {
         assertThat(repeat.migrationsExecuted).as("重复 migrate 应为空转").isZero();
 
         try (Connection connection = connect()) {
-            assertThat(schemaVersion(connection)).isEqualTo("36");
+            assertThat(schemaVersion(connection)).isEqualTo("38");
             assertThat(countOf(connection, """
                     SELECT COUNT(*) FROM flyway_schema_history
                     WHERE success = 1 AND version IN ('28', '29', '31', '32')
@@ -123,8 +123,8 @@ class FlywayFixedGroupIT {
                     SELECT COUNT(*) FROM notification WHERE id = 9501 AND type = 16
                     """)).isEqualTo(1);
 
-            assertThat(countOf(connection, "SELECT COUNT(*) FROM permission")).isEqualTo(45);
-            assertThat(countOf(connection, "SELECT COUNT(*) FROM role_permission")).isEqualTo(70);
+            assertThat(countOf(connection, "SELECT COUNT(*) FROM permission")).isEqualTo(46);
+            assertThat(countOf(connection, "SELECT COUNT(*) FROM role_permission")).isEqualTo(71);
             assertThat(countOf(connection, """
                     SELECT COUNT(*) FROM permission WHERE code LIKE 'fixedgroup:%'
                     """)).isEqualTo(2);

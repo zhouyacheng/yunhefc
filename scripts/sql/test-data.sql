@@ -705,6 +705,31 @@ ON DUPLICATE KEY UPDATE
 
 -- END 赞助 fixtures
 
+-- =========================================================================
+-- BEGIN 公共消息 fixtures（C01/MP06 顶部公告条 / B18 消息中心）
+-- =========================================================================
+-- 固定 id 2101–2104，创建/修改人为测试管理员 1001：
+--   2101/2102 已发布（公告条按 published_at 倒序展示），2103 草稿、2104 已下架（C 端均不可见）。
+INSERT INTO message
+  (id, team_id, title, content, status, published_at, created_by, updated_by)
+VALUES
+  (2101, @team_id, '本周六比赛改到周日 14:00',
+   '因场地原因，本周六队内赛调整到周日 14:00，请留意报名截止时间。', 1, NOW(3), 1001, 1001),
+  (2102, @team_id, '队服订购截止本周五',
+   '新赛季队服订购本周五 20:00 截止，需要订购的队友请在群内接龙。', 1,
+   NOW(3) - INTERVAL 1 DAY, 1001, 1001),
+  (2103, @team_id, '草稿：年度总结会',
+   '年度总结会时间待定。', 0, NULL, 1001, 1001),
+  (2104, @team_id, '已下架示例',
+   '该消息已下架，不应出现在首页公告条。', 2,
+   NOW(3) - INTERVAL 2 DAY, 1001, 1001)
+ON DUPLICATE KEY UPDATE
+  team_id = VALUES(team_id), title = VALUES(title), content = VALUES(content),
+  status = VALUES(status), published_at = VALUES(published_at),
+  updated_by = VALUES(updated_by), is_deleted = 0;
+
+-- END 公共消息 fixtures
+
 COMMIT;
 
 -- 说明：
@@ -717,3 +742,4 @@ COMMIT;
 --    重放会先清空该场报名/考勤再重建，保证名额与状态确定。
 -- 6. 赞助 2001–2005 覆盖白金/黄金/特别支持三级与组内排序（部分简介为空）；
 --    Logo 为测试对象键，OSS 中无对应文件时页面回退显示名称占位。
+-- 7. 公共消息 2101–2104 覆盖已发布/草稿/已下架；重放会复位状态，供 C01/MP06 公告条与 B18 走查。

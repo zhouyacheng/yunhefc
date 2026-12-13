@@ -81,11 +81,14 @@ export const AUDIT_ACTION_TEXT: Readonly<Record<string, string>> = {
   SPONSOR_UPDATE: '编辑赞助商',
   SPONSOR_MOVE: '调整赞助商顺序',
   SPONSOR_DELETE: '删除赞助商',
+  MESSAGE_CREATE: '创建公共消息',
+  MESSAGE_UPDATE: '编辑公共消息',
+  MESSAGE_DELETE: '删除公共消息',
   SETTINGS_UPDATE: '修改系统设置',
   SCHEDULED_JOB_UPDATE: '修改定时任务',
 };
 
-/** 18 个对象类型中文标签；未知码按原值展示。 */
+/** 19 个对象类型中文标签；未知码按原值展示。 */
 export const AUDIT_TARGET_TYPE_TEXT: Readonly<Record<string, string>> = {
   USER: '用户',
   ROLE: '角色',
@@ -98,6 +101,7 @@ export const AUDIT_TARGET_TYPE_TEXT: Readonly<Record<string, string>> = {
   LEDGER_CATEGORY: '账本分类',
   VOTE: '投票',
   SPONSOR: '赞助商',
+  MESSAGE: '公共消息',
   REGISTRATION: '报名',
   ATTENDANCE: '考勤',
   EVENT: '事件',

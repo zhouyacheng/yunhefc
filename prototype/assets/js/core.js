@@ -35,6 +35,7 @@
       invites: clone(DATA.invites || []),
       customFormations: clone(DATA.customFormations || []),
       sponsors: clone(DATA.sponsors || []),
+      messages: clone(DATA.messages || []),
       fixedGroupCycles: clone(DATA.fixedGroupCycles || []),
       fixedGroupPairings: clone(DATA.fixedGroupPairings || [])
     };
@@ -95,7 +96,7 @@
     let changed = false;
     const mark = () => { changed = true; };
     const defaults = defaultState();
-    ['players', 'matches', 'roles', 'permissions', 'notifications', 'audit', 'invites', 'sponsors', 'fixedGroupCycles', 'fixedGroupPairings'].forEach((key) => {
+    ['players', 'matches', 'roles', 'permissions', 'notifications', 'audit', 'invites', 'sponsors', 'messages', 'fixedGroupCycles', 'fixedGroupPairings'].forEach((key) => {
       if (!Array.isArray(loaded[key])) {
         loaded[key] = defaults[key];
         mark();
@@ -124,9 +125,9 @@
     }
     const allPermissionCodes = loaded.permissions.map((permission) => permission.code);
     const adminRole = loaded.roles.find((role) => role.code === 'ADMIN');
-    if (adminRole && (loaded.permissionVersion !== 3 || allPermissionCodes.some((code) => !adminRole.permissions.includes(code)))) {
+    if (adminRole && (loaded.permissionVersion !== 4 || allPermissionCodes.some((code) => !adminRole.permissions.includes(code)))) {
       adminRole.permissions = allPermissionCodes.slice();
-      loaded.permissionVersion = 3;
+      loaded.permissionVersion = 4;
       mark();
     }
     for (const match of loaded.matches) {
@@ -383,14 +384,15 @@
     invites: 'invite:manage:any',
     votes: 'vote:manage:any',
     sponsors: 'sponsor:manage:any',
-    fixedgroups: 'fixedgroup:manage:any'
+    fixedgroups: 'fixedgroup:manage:any',
+    messages: 'message:manage:any'
   };
 
   const ADMIN_ENTRY_PERMISSIONS = [
     'match:create:any', 'match:edit:any', 'match:status:any', 'registration:remove:any',
     'attendance:mark:any', 'event:edit:any', 'event:delete:any', 'lineup:edit:any',
     'grouping:generate:any', 'player:edit:any', 'role:manage:any', 'settings:manage:any',
-    'invite:manage:any', 'vote:manage:any'
+    'invite:manage:any', 'vote:manage:any', 'message:manage:any'
   ];
 
   function canAccessAdmin(player) {

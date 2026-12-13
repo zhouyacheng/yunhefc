@@ -565,6 +565,7 @@
     { code: 'sponsor:manage:any', label: '管理赞助商（创建/编辑/删除/排序/Logo）', group: '赞助' },
     { code: 'fixedgroup:view:any', label: '浏览季度固定小组公示与组对历史', group: '固定小组' },
     { code: 'fixedgroup:manage:any', label: '管理季度固定小组（生成/调整/公示/互换）', group: '固定小组' },
+    { code: 'message:manage:any', label: '管理公共消息（创建/编辑/发布/下架/删除）', group: '消息中心' },
     { code: 'dashboard:view:any', label: '浏览球队看板', group: '球队看板' }
   ];
 
@@ -602,6 +603,14 @@
     { id: 3, name: '城北联', tier: 1, logoText: '城北联', logoColor: '#b45309', description: '', sortOrder: 1, createdBy: '管理员', createdAt: '2026-11-02 09:30' },
     { id: 4, name: '老街咖啡', tier: 2, logoText: '老街咖啡', logoColor: '#7c3aed', description: '', sortOrder: 0, createdBy: '管理员', createdAt: '2026-11-03 14:20' },
     { id: 5, name: '星河影像', tier: 2, logoText: '星河影像', logoColor: '#be123c', description: '比赛跟拍与精彩集锦。', sortOrder: 1, createdBy: '管理员', createdAt: '2026-11-03 14:25' }
+  ];
+
+  // P-224 公共消息演示数据：2101/2102 已发布（公告条按发布时间倒序），2103 草稿、2104 已下架。
+  const messages = [
+    { id: 2101, title: '本周六比赛改到周日 14:00', content: '因场地原因，本周六队内赛调整到周日 14:00，请留意报名截止时间。', status: 1, publishedAt: '2026-12-13 10:00', createdAt: '2026-12-12 20:00', updatedAt: '2026-12-13 10:00' },
+    { id: 2102, title: '队服订购截止本周五', content: '新赛季队服订购本周五 20:00 截止，需要订购的队友请在群内接龙。', status: 1, publishedAt: '2026-12-12 18:00', createdAt: '2026-12-12 09:00', updatedAt: '2026-12-12 18:00' },
+    { id: 2103, title: '草稿：年度总结会', content: '年度总结会时间待定。', status: 0, publishedAt: null, createdAt: '2026-12-11 16:00', updatedAt: '2026-12-11 16:00' },
+    { id: 2104, title: '已下架示例', content: '该消息已下架，不应出现在首页公告条。', status: 2, publishedAt: '2026-12-10 10:00', createdAt: '2026-12-10 09:00', updatedAt: '2026-12-11 09:00' }
   ];
 
   const settings = {
@@ -789,6 +798,7 @@
     audit,
     customFormations,
     sponsors,
+    messages,
     settings,
     demoUsers: [
       { id: 0, label: '未登录访客', role: 'VISITOR', name: '访客' },

@@ -9,7 +9,7 @@ export type AdminNavGroup = {
 export const ADMIN_NAV_GROUPS = [
   {
     label: '运营',
-    sections: ['matches', 'registrations', 'events', 'activities', 'votes', 'sponsors'],
+    sections: ['matches', 'registrations', 'events', 'activities', 'votes', 'sponsors', 'messages'],
   },
   { label: '战术', sections: ['lineup', 'grouping', 'fixedgroups'] },
   { label: '球队', sections: ['players', 'roles', 'ledger'] },
@@ -38,4 +38,5 @@ export const SECTION_LABELS: Record<AdminSection, string> = {
   votes: '投票管理',
   sponsors: '赞助管理',
   fixedgroups: '固定小组',
+  messages: '消息中心',
 };

@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   getPermissions: vi.fn(),
   listRecentMatches: vi.fn(),
   fetchMatchDetail: vi.fn(),
+  listHomeMessages: vi.fn(),
   issueAdminTicket: vi.fn(),
   signupMatch: vi.fn(),
   adminEntryUrl: vi.fn(),
@@ -16,6 +17,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('../miniprogram/utils/api-client', () => ({
   fetchMatchDetail: mocks.fetchMatchDetail,
   issueAdminTicket: mocks.issueAdminTicket,
+  listHomeMessages: mocks.listHomeMessages,
   listRecentMatches: mocks.listRecentMatches,
   signupMatch: mocks.signupMatch,
 }));
@@ -34,9 +36,14 @@ interface HomePage {
   data: {
     quickEntries: Array<{ icon: string; title: string; url: string }>;
     canEnterAdmin: boolean;
+    noticeMessages: Array<{ id: number; title: string; content: string }>;
+    noticeIndex: number;
+    noticeText: string;
   };
   setData(patch: Record<string, unknown>): void;
   bootstrap(): Promise<void>;
+  rotateNotice(): void;
+  noticeLine(message: { title: string; content: string }): string;
 }
 
 let pageConfig!: Record<string, unknown> & { data: Record<string, unknown> };
@@ -60,6 +67,8 @@ beforeEach(() => {
     pageSize: 10,
     totalPages: 0,
   });
+  mocks.listHomeMessages.mockResolvedValue({ items: [] });
+  mocks.listHomeMessages.mockClear();
 });
 
 afterEach(() => {
@@ -259,5 +268,79 @@ describe('MP06 首页入口', () => {
     expect(blocked.data.quickEntries).not.toContainEqual(
       expect.objectContaining({ title: '看板' }),
     );
+  });
+});
+
+describe('MP06 公共消息公告条', () => {
+  it('未登录不请求、不展示', async () => {
+    const page = pageInstance();
+    await page.bootstrap();
+
+    expect(mocks.listHomeMessages).not.toHaveBeenCalled();
+    expect(page.data.noticeText).toBe('');
+  });
+
+  it('登录后展示第一条并按 4 秒轮播顺序切换', async () => {
+    mocks.getUser.mockReturnValue({ id: 1, status: 1, roles: ['PLAYER'] });
+    mocks.listHomeMessages.mockResolvedValue({
+      items: [
+        { id: 11, title: '公告 A', content: '内容 A', publishedAt: null },
+        { id: 12, title: '公告 B', content: '内容 B', publishedAt: null },
+      ],
+    });
+
+    const page = pageInstance();
+    await page.bootstrap();
+    expect(page.data.noticeText).toBe('公告 A：内容 A');
+
+    page.rotateNotice();
+    expect(page.data.noticeText).toBe('公告 B：内容 B');
+    page.rotateNotice();
+    expect(page.data.noticeText).toBe('公告 A：内容 A');
+  });
+
+  it('待审核与外挂登录后同样可见', async () => {
+    for (const user of [
+      { id: 2, status: 0, roles: ['GUEST'] },
+      { id: 3, status: 1, roles: ['GUEST'] },
+    ]) {
+      mocks.getUser.mockReturnValue(user);
+      mocks.listHomeMessages.mockResolvedValue({
+        items: [{ id: 21, title: '队内公告', content: '内容', publishedAt: null }],
+      });
+      const page = pageInstance();
+      await page.bootstrap();
+      expect(page.data.noticeText).toBe('队内公告：内容');
+    }
+  });
+
+  it('正文摘要截断到 40 字', () => {
+    const page = pageInstance();
+    expect(page.noticeLine({ title: '公告', content: '正'.repeat(41) })).toBe(
+      `公告：${'正'.repeat(40)}…`,
+    );
+    expect(page.noticeLine({ title: '公告', content: '短文' })).toBe('公告：短文');
+  });
+
+  it('无已发布消息时隐藏', async () => {
+    mocks.getUser.mockReturnValue({ id: 1, status: 1, roles: ['PLAYER'] });
+    mocks.listHomeMessages.mockResolvedValue({ items: [] });
+
+    const page = pageInstance();
+    await page.bootstrap();
+
+    expect(page.data.noticeMessages).toEqual([]);
+    expect(page.data.noticeText).toBe('');
+  });
+
+  it('加载失败静默，不影响首页', async () => {
+    mocks.getUser.mockReturnValue({ id: 1, status: 1, roles: ['PLAYER'] });
+    mocks.listHomeMessages.mockRejectedValue(new Error('network'));
+
+    const page = pageInstance();
+    await page.bootstrap();
+
+    expect(page.data.noticeText).toBe('');
+    expect(page.data.quickEntries.length).toBeGreaterThan(0);
   });
 });

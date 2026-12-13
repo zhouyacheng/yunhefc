@@ -1967,6 +1967,46 @@ textarea {
   align-self: center;
 }
 
+.home-notice {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin-bottom: 16px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: #0b1220;
+  color: #fff;
+  box-shadow: 0 10px 24px rgb(11 18 32 / 18%);
+}
+
+.home-notice__icon {
+  font-size: 16px;
+  line-height: 1.4;
+}
+
+.home-notice__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.home-notice__title {
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.home-notice__text {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 1.5;
+  color: rgb(255 255 255 / 78%);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
 .home-section {
   margin-bottom: 32px;
 }

@@ -243,3 +243,83 @@ test('C01 首页：无比赛显示空态', async ({ page }) => {
 
   expect(errors).toEqual([]);
 });
+
+test('C01 首页：公共消息仅登录可见、轮播、失败静默', async ({ page }) => {
+  const errors = collectConsoleErrors(page);
+  const messageRequests: string[] = [];
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname === '/api/v1/c/messages') {
+      messageRequests.push(request.url());
+    }
+  });
+
+  await page.goto('/');
+  await expect(page.locator('.home-notice')).toHaveCount(0);
+  expect(messageRequests).toEqual([]);
+
+  await loginAs(page);
+  await page.route('**/api/v1/c/messages', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        code: 0,
+        message: 'success',
+        data: {
+          items: [
+            {
+              id: 1,
+              title: '公告 A',
+              content: '内容 A',
+              publishedAt: '2026-12-13T10:00:00+08:00',
+            },
+            {
+              id: 2,
+              title: '公告 B',
+              content: '内容 B',
+              publishedAt: '2026-12-12T10:00:00+08:00',
+            },
+          ],
+        },
+        requestId: 'e2e-message',
+      }),
+    }),
+  );
+
+  await page.locator('.van-tabbar-item').filter({ hasText: '首页' }).click();
+  await expect(page.locator('.home-notice__title')).toHaveText('公告 A');
+  await expect(page.locator('.home-notice__text')).toContainText('内容 A');
+  await expect(page.locator('.home-notice')).toBeVisible();
+  expect(messageRequests.length).toBeGreaterThan(0);
+
+  await page.waitForTimeout(4_500);
+  await expect(page.locator('.home-notice__title')).toHaveText('公告 B');
+
+  // 无已发布消息时整条隐藏。
+  await page.unroute('**/api/v1/c/messages');
+  await page.route('**/api/v1/c/messages', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        code: 0,
+        message: 'success',
+        data: { items: [] },
+        requestId: 'e2e-message-empty',
+      }),
+    }),
+  );
+  await page.reload();
+  await expect(page.locator('.home-hero__teams')).toContainText(/橙队.*兰队/);
+  await expect(page.locator('.home-notice')).toHaveCount(0);
+
+  // 失败静默：不展示公告条，首页其余内容正常。
+  await page.unroute('**/api/v1/c/messages');
+  await page.route('**/api/v1/c/messages', (route) => route.fulfill({ status: 500, body: '{}' }));
+  await page.reload();
+  await expect(page.locator('.home-hero__teams')).toContainText(/橙队.*兰队/);
+  await expect(page.locator('.home-notice')).toHaveCount(0);
+
+  // 失败场景会由浏览器记录一次 500 资源错误，属预期；其余 console error 仍需为零。
+  expect(errors.filter((line) => !line.includes('status of 500'))).toEqual([]);
+});

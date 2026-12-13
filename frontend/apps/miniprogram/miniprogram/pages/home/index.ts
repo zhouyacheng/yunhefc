@@ -1,6 +1,11 @@
-import type { MatchDetail, MatchSummary } from '../../types/api';
+import type { MatchDetail, MatchSummary, MessagePublic } from '../../types/api';
 import { adminEntryUrl } from '../../utils/admin-entry';
-import { fetchMatchDetail, issueAdminTicket, listRecentMatches } from '../../utils/api-client';
+import {
+  fetchMatchDetail,
+  issueAdminTicket,
+  listHomeMessages,
+  listRecentMatches,
+} from '../../utils/api-client';
 import { contentVisible } from '../../utils/content';
 import { dashboardVisible } from '../../utils/dashboard';
 import { fixedGroupVisible } from '../../utils/fixedgroup';
@@ -39,6 +44,9 @@ Page({
     canEnterAdmin: false,
     quickEntries: [] as QuickEntryView[],
     adminBusy: false,
+    noticeMessages: [] as MessagePublic[],
+    noticeIndex: 0,
+    noticeText: '',
   },
 
   /** 主加载 + 30 秒 CTA 周期共用的代次登记表；随页面实例回收。 */
@@ -54,6 +62,8 @@ Page({
   onLoad() {
     // CTA 截止随时间漂移：30 秒同步一次，由 show/hide/dispose 统一管生命周期。
     this.guardedLoads().every(30_000, () => this.syncCta());
+    // 公共消息公告条：多条每 4 秒轮播；单条或空态由 rotateNotice 自行跳过。
+    this.guardedLoads().every(4_000, () => this.rotateNotice());
   },
 
   onShow() {
@@ -109,6 +119,11 @@ Page({
       canEnterAdmin: hasBackendPermission(permissions, user?.roles),
       quickEntries,
     });
+    if (user) {
+      await this.loadNotice();
+    } else {
+      this.setData({ noticeMessages: [], noticeIndex: 0, noticeText: '' });
+    }
     await this.load(true);
   },
 
@@ -154,6 +169,35 @@ Page({
       return;
     }
     this.setData({ hero: heroView(heroDetail, Date.now()) });
+  },
+
+  async loadNotice() {
+    try {
+      const { items } = await listHomeMessages();
+      const messages = items ?? [];
+      this.setData({
+        noticeMessages: messages,
+        noticeIndex: 0,
+        noticeText: messages[0] ? this.noticeLine(messages[0]) : '',
+      });
+    } catch {
+      // 公告条失败静默，不影响首页比赛内容。
+    }
+  },
+
+  rotateNotice() {
+    const messages = this.data.noticeMessages;
+    if (messages.length <= 1) {
+      return;
+    }
+    const index = (this.data.noticeIndex + 1) % messages.length;
+    this.setData({ noticeIndex: index, noticeText: this.noticeLine(messages[index]) });
+  },
+
+  noticeLine(message: MessagePublic): string {
+    const content =
+      message.content.length > 40 ? `${message.content.slice(0, 40)}…` : message.content;
+    return `${message.title}：${content}`;
   },
 
   retry() {

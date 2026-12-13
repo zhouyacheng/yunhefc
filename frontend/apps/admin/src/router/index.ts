@@ -60,6 +60,9 @@ function sectionComponent(section: AdminSection) {
   if (section === 'fixedgroups') {
     return () => import('../pages/FixedGroupsPage.vue');
   }
+  if (section === 'messages') {
+    return () => import('../pages/MessagesPage.vue');
+  }
   return () => import('../pages/SectionPage.vue');
 }
 

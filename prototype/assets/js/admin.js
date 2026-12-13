@@ -97,6 +97,7 @@
       ['events', '📋', '事件 / 比分'],
       ['votes', '🗳️', '投票管理'],
       ['sponsors', '🤝', '赞助管理'],
+      ['messages', '📢', '消息中心'],
       ['lineup', '🧩', '阵容'],
       ['grouping', '⚖️', '队内分组'],
       ['fixedgroups', '🗂️', '季度固定小组'],
@@ -109,7 +110,7 @@
     ];
     // 02 §2.4：侧栏按运营 / 战术 / 球队 / 系统分组。
     const navGroups = [
-      ['运营', ['matches', 'registrations', 'events', 'votes', 'sponsors']],
+      ['运营', ['matches', 'registrations', 'events', 'votes', 'sponsors', 'messages']],
       ['战术', ['lineup', 'grouping', 'fixedgroups']],
       ['球队', ['players', 'roles']],
       ['系统', ['invites', 'settings', 'jobs', 'audit']]
@@ -177,6 +178,7 @@
         if (section === 'events') renderEvents(host);
         if (section === 'votes') renderVotes(host);
         if (section === 'sponsors') renderSponsors(host);
+        if (section === 'messages') renderMessages(host);
         if (section === 'lineup') renderLineup(host);
         if (section === 'grouping') renderGrouping(host);
         if (section === 'fixedgroups') renderFixedGroups(host);
@@ -2195,6 +2197,114 @@
       { jobName: 'voteAutoCloseJob', title: '投票截止自动终态', description: '每分钟关闭已到截止时间的投票。', jobClass: 'VoteAutoCloseJob', cron: '0 * * * * ?', enabled: true, last: '2026-12-09 10:20', next: '2026-12-09 10:21' },
       { jobName: 'matchAutoCreateJob', title: '自动创建周赛', description: '每周一 09:00 创建本周六的队内赛。', jobClass: 'MatchAutoCreateJob', cron: '0 0 9 ? * MON', enabled: true, last: '2026-12-07 09:00', next: '2026-12-14 09:00' }
     ];
+
+    /* ---------------- 消息中心（P-224） ---------------- */
+    function renderMessages(host) {
+      const canManage = Y.hasPermission('message:manage:any');
+      const statusText = (status) => ({ 0: '草稿', 1: '已发布', 2: '已下架' }[status] || '未知');
+      const messages = (Y.state.messages || []).slice()
+        .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+      const rows = messages.map((message) => `<tr>
+        <td><strong>${Y.escapeHtml(message.title)}</strong><div class="muted small">${Y.escapeHtml(message.content.length > 40 ? `${message.content.slice(0, 40)}…` : message.content)}</div></td>
+        <td><span class="badge ${message.status === 1 ? 'badge-open' : ''}">${statusText(message.status)}</span></td>
+        <td class="muted small">${Y.escapeHtml(message.publishedAt || '—')}</td>
+        <td class="muted small">${Y.escapeHtml(message.createdAt || '—')}</td>
+        <td>${canManage ? `<button class="btn btn-ghost btn-sm" data-message-edit="${message.id}">编辑</button>
+          <button class="btn btn-ghost btn-sm" data-message-toggle="${message.id}">${message.status === 1 ? '下架' : '发布'}</button>
+          <button class="btn btn-ghost btn-sm" data-message-delete="${message.id}">删除</button>` : '<span class="muted small">只读</span>'}</td>
+      </tr>`).join('');
+      host.innerHTML = `<div class="admin-section-head">
+        <div><h1>消息中心</h1><p class="muted">公共消息发布后出现在 C 端与小程序首页顶部公告条；仅登录用户可见，不弹窗、不记录已读。</p></div>
+        ${canManage ? '<button class="btn btn-primary btn-sm" data-message-create>新建消息</button>' : ''}
+      </div>
+      <div class="table-wrap"><table class="data-table">
+        <thead><tr><th>标题 / 正文</th><th>状态</th><th>发布时间</th><th>创建时间</th><th>操作</th></tr></thead>
+        <tbody>${rows || '<tr><td colspan="5" class="muted">暂无消息</td></tr>'}</tbody>
+      </table></div>`;
+
+      const now = () => new Date().toISOString().slice(0, 16).replace('T', ' ');
+
+      function openForm(editing, message) {
+        if (!canManage) return;
+        const allowedStatuses = editing
+          ? (message.status === 0 ? [0, 1] : message.status === 1 ? [1, 2] : [2, 1])
+          : [0, 1];
+        const options = allowedStatuses
+          .map((status) => `<option value="${status}" ${message && message.status === status ? 'selected' : ''}>${statusText(status)}</option>`)
+          .join('');
+        const modal = Y.openModal(editing ? '编辑消息' : '新建消息', `<form class="form-stack">
+          <label>标题<input class="input" id="message-title" maxlength="128" value="${Y.escapeHtml(message ? message.title : '')}"></label>
+          <label>正文<textarea class="input" id="message-content" rows="6" maxlength="2000">${Y.escapeHtml(message ? message.content : '')}</textarea></label>
+          <label>状态<select class="input" id="message-status">${options}</select></label>
+        </form>`, '<button class="btn btn-primary" id="message-submit">保存</button><button class="btn btn-ghost" data-close-modal>取消</button>');
+        $('#message-submit', modal).addEventListener('click', () => {
+          const title = $('#message-title', modal).value.trim();
+          const content = $('#message-content', modal).value.trim();
+          const status = Number($('#message-status', modal).value);
+          if (!title) { Y.toast('请输入消息标题'); return; }
+          if (!content) { Y.toast('请输入消息正文'); return; }
+          if (!editing && status === 2) { Y.toast('新建只能保存为草稿或直接发布'); return; }
+          const timestamp = now();
+          if (editing) {
+            message.title = title;
+            message.content = content;
+            message.status = status;
+            if (status === 1 && !message.publishedAt) message.publishedAt = timestamp;
+            message.updatedAt = timestamp;
+          } else {
+            const id = Math.max(2100, ...(Y.state.messages || []).map((item) => Number(item.id) || 0)) + 1;
+            Y.state.messages.push({
+              id,
+              title,
+              content,
+              status,
+              publishedAt: status === 1 ? timestamp : null,
+              createdAt: timestamp,
+              updatedAt: timestamp
+            });
+          }
+          Y.save();
+          Y.addAudit(Y.currentUser().name, editing ? '编辑公共消息' : '创建公共消息', title);
+          Y.closeModal();
+          Y.toast('消息已保存');
+          renderMessages(host);
+        });
+      }
+
+      const create = $('[data-message-create]', host);
+      if (create) create.addEventListener('click', () => openForm(false, null));
+
+      $$('[data-message-edit]', host).forEach((button) => button.addEventListener('click', () => {
+        const message = Y.state.messages.find((item) => Number(item.id) === Number(button.dataset.messageEdit));
+        if (message) openForm(true, message);
+      }));
+
+      $$('[data-message-toggle]', host).forEach((button) => button.addEventListener('click', () => {
+        if (!canManage) return;
+        const message = Y.state.messages.find((item) => Number(item.id) === Number(button.dataset.messageToggle));
+        if (!message) return;
+        const target = message.status === 1 ? 2 : 1;
+        if (target === 2 && !window.confirm(`下架「${message.title}」？下架后将从首页公告条移除。`)) return;
+        message.status = target;
+        if (target === 1) message.publishedAt = now();
+        message.updatedAt = now();
+        Y.save();
+        Y.addAudit(Y.currentUser().name, target === 1 ? '发布公共消息' : '下架公共消息', message.title);
+        Y.toast(target === 1 ? '消息已发布' : '消息已下架');
+        renderMessages(host);
+      }));
+
+      $$('[data-message-delete]', host).forEach((button) => button.addEventListener('click', () => {
+        if (!canManage) return;
+        const message = Y.state.messages.find((item) => Number(item.id) === Number(button.dataset.messageDelete));
+        if (!message || !window.confirm(`删除「${message.title}」？删除后首页与列表均不再展示。`)) return;
+        Y.state.messages = Y.state.messages.filter((item) => Number(item.id) !== Number(message.id));
+        Y.save();
+        Y.addAudit(Y.currentUser().name, '删除公共消息', message.title);
+        Y.toast('消息已删除');
+        renderMessages(host);
+      }));
+    }
 
     function renderJobs(host) {
       const canManage = Y.hasPermission('job:manage:any');

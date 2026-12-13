@@ -3,6 +3,12 @@
   background: var(--yh-bg);
 }
 
+.home-notice {
+  margin: 24rpx var(--yh-page-pad-x) 0;
+  overflow: hidden;
+  border-radius: 20rpx;
+}
+
 .state {
   display: flex;
   flex-direction: column;

@@ -1,3 +1,5 @@
+import type { SeasonMatch } from './match';
+
 /** 手机号规则；AUTH-11 与 C 端注册/登录共用。 */
 export const PHONE_PATTERN = /^1\d{10}$/;
 
@@ -91,7 +93,7 @@ export type InviteType = 0 | 1;
 export type InviteStatus = 0 | 1 | 2;
 
 /** INV-04 的 match 摘要子集；比赛被删除时后端返回 null。 */
-export interface InviteMatchSummary {
+export interface InviteMatchSummary extends SeasonMatch {
   id: number;
   title: string;
   startAt: string;

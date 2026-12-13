@@ -2040,9 +2040,12 @@
         <thead><tr><th>类型</th><th>关联比赛</th><th>邀请人</th><th>有效期</th><th>已用/上限</th><th>状态</th><th>操作</th></tr></thead>
         <tbody>${rows.map((invite) => {
           const match = invite.matchId ? Y.matchById(invite.matchId) : null;
+          // 与正式实现同口径：赛季为空或标题缺失时不展示场次文案。
+          const ordinal = match && match.season && match.seasonMatchNo != null && match.totalMatchNo != null
+            ? Y.matchOrdinalLabel(match) : '';
           return `<tr>
             <td>${invite.type === 'TEAM' ? '入队邀请' : '比赛邀请'}</td>
-            <td>${match ? esc(match.title) : '—'}</td>
+            <td>${match && match.title ? `${ordinal}${esc(match.title)}` : '—'}</td>
             <td>${esc(invite.inviter || '—')}</td>
             <td>${Y.formatDateTime(invite.expiresAt)}</td>
             <td>${invite.usedCount || 0}/${invite.maxUses == null ? '不限' : invite.maxUses}</td>

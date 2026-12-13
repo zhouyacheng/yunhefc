@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { Invite } from './auth';
-import { inviteMatchTitle, inviteQuotaText, inviteStatusMeta, inviteTypeText } from './index';
+import { inviteMatchLabel, inviteQuotaText, inviteStatusMeta, inviteTypeText } from './index';
 
 const NOW = Date.parse('2026-11-13T12:00:00Z');
 
@@ -12,6 +12,23 @@ function invite(overrides: Partial<StatusInput> = {}): StatusInput {
     status: 0,
     expiresAt: '2026-11-20T12:00:00Z',
     exhausted: false,
+    ...overrides,
+  };
+}
+
+function matchFixture(
+  overrides: Partial<NonNullable<Invite['match']>> = {},
+): NonNullable<Invite['match']> {
+  return {
+    id: 1005,
+    title: '橙队VS兰队',
+    season: '2026',
+    seasonMatchNo: 52,
+    totalMatchNo: 209,
+    startAt: '2026-11-20T12:00:00Z',
+    endAt: '2026-11-20T14:00:00Z',
+    venue: '聚龙足球场',
+    status: 0,
     ...overrides,
   };
 }
@@ -56,20 +73,19 @@ describe('invite display helpers', () => {
     expect(inviteQuotaText({ usedCount: 0, maxUses: null })).toBe('0 / 不限');
   });
 
-  it('reads the match title defensively', () => {
-    expect(
-      inviteMatchTitle({
-        match: {
-          id: 1005,
-          title: '橙队VS兰队',
-          startAt: '2026-11-20T12:00:00Z',
-          endAt: '2026-11-20T14:00:00Z',
-          venue: '聚龙足球场',
-          status: 0,
-        },
-      }),
-    ).toBe('橙队VS兰队');
-    expect(inviteMatchTitle({ match: null })).toBe('—');
-    expect(inviteMatchTitle({})).toBe('—');
+  it('composes season ordinal with the match title', () => {
+    expect(inviteMatchLabel({ match: matchFixture() })).toBe(
+      '2026赛季第52场（累计209场）橙队VS兰队',
+    );
+  });
+
+  it('falls back to the title when the season is empty', () => {
+    expect(inviteMatchLabel({ match: matchFixture({ season: '' }) })).toBe('橙队VS兰队');
+  });
+
+  it('renders — for a missing match or title', () => {
+    expect(inviteMatchLabel({ match: null })).toBe('—');
+    expect(inviteMatchLabel({})).toBe('—');
+    expect(inviteMatchLabel({ match: matchFixture({ title: '' }) })).toBe('—');
   });
 });

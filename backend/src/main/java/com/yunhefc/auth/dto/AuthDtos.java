@@ -126,9 +126,13 @@ public final class AuthDtos {
     public record TeamView(Long id, String name, String shortName) {
     }
 
-    public record MatchSummary(
+    /** 邀请关联比赛的摘要子集，与 match 域 MatchSummary 区分，避免同名类型漂移。 */
+    public record InviteMatchSummary(
             Long id,
             String title,
+            String season,
+            Integer seasonMatchNo,
+            Integer totalMatchNo,
             LocalDateTime startAt,
             LocalDateTime endAt,
             String venue,
@@ -143,7 +147,7 @@ public final class AuthDtos {
             String typeLabel,
             TeamView team,
             Long matchId,
-            MatchSummary match,
+            InviteMatchSummary match,
             UserSummary inviter,
             LocalDateTime expiresAt,
             Integer maxUses,

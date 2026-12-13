@@ -56,8 +56,17 @@
         : []),
     ];
     const homeEntries = `<section class="container section"><div style="display:flex;flex-direction:column;gap:12px">${homeEntryLinks.map(({ icon, title, href }) => `<a class="card between" href="${href}" style="text-decoration:none;color:inherit"><span>${icon} ${title}</span><span class="link">查看 →</span></a>`).join('')}</div></section>`;
+    // P-224：公共消息公告条仅登录可见，多条 4 秒轮播；不弹窗、无已读。
+    const noticeMessages = (Y.state.messages || [])
+      .filter((message) => message.status === 1 && message.publishedAt)
+      .sort((a, b) => new Date(b.publishedAt) - new Date(a.publishedAt))
+      .slice(0, 10);
+    const noticeBar = homeUser.id && noticeMessages.length
+      ? `<section class="container section notice-section"><div class="card notice-bar" id="home-notice"><span class="notice-bar__icon">🔔</span><div class="notice-bar__body"><strong id="home-notice-title">${noticeMessages[0].title}</strong><div class="muted" id="home-notice-text">${noticeMessages[0].content}</div></div></div></section>`
+      : '';
     if (!next) {
-      host.innerHTML = `<section class="container section"><div class="empty-state card"><h2>暂无比赛</h2><p class="muted">还没有比赛记录，等管理员排期后这里会显示最近一场。</p><a class="btn btn-primary" href="matches.html">查看比赛</a></div></section>${homeEntries}`;
+      host.innerHTML = `${noticeBar}<section class="container section"><div class="empty-state card"><h2>暂无比赛</h2><p class="muted">还没有比赛记录，等管理员排期后这里会显示最近一场。</p><a class="btn btn-primary" href="matches.html">查看比赛</a></div></section>${homeEntries}`;
+      startNoticeRotation(noticeMessages);
       return;
     }
     const nextConfirmed = Y.confirmed(next, 'PLAYER').length;
@@ -79,7 +88,7 @@
     const cta = Y.isVisitor() ? '登录后报名' : Y.isPending() ? '账号待审核' : registration ? '已报名 / 查看' : signupGate.ok ? capacityCta : signupGate.message;
     const ctaDisabled = Boolean(user.id && !registration && (!signupGate.ok || (myType === 'GUEST' ? guestFull : (formalFull && waitlistFull))));
 
-    host.innerHTML = `<section class="hero">
+    host.innerHTML = `${noticeBar}<section class="hero">
       <div class="container hero-grid">
         <div class="hero-copy">
           <span class="eyebrow">YUNHE FC · 2026</span>
@@ -165,6 +174,20 @@
         if (result.ok) setTimeout(() => location.reload(), 600);
       });
     }
+    startNoticeRotation(noticeMessages);
+  }
+
+  function startNoticeRotation(messages) {
+    if (!messages || messages.length <= 1) return;
+    const title = document.getElementById('home-notice-title');
+    const text = document.getElementById('home-notice-text');
+    if (!title || !text) return;
+    let index = 0;
+    setInterval(() => {
+      index = (index + 1) % messages.length;
+      title.textContent = messages[index].title;
+      text.textContent = messages[index].content;
+    }, 4000);
   }
 
   function sortMatches(a, b) {

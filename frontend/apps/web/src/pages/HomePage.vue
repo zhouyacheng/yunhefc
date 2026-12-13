@@ -1,7 +1,13 @@
 <script setup lang="ts">
 import { isApiError, newIdempotencyKey } from '@yunhefc/api-client';
 import { LEDGER_VIEW_ANY, hasBackendPermission, hasPermission } from '@yunhefc/permissions';
-import type { MatchDetail, MatchSummary, Page, Registration } from '@yunhefc/shared';
+import type {
+  MatchDetail,
+  MatchSummary,
+  MessagePublic,
+  Page,
+  Registration,
+} from '@yunhefc/shared';
 import {
   formatDayStartTime,
   matchStatusText,
@@ -9,10 +15,11 @@ import {
   seasonMatchText,
 } from '@yunhefc/shared';
 import { Button, Empty, Loading, Tag } from 'vant';
-import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 
 import { api } from '../api/client';
+import HomeNoticeBar from '../components/HomeNoticeBar.vue';
 import MatchCard from '../components/MatchCard.vue';
 import { adminUrl, openAdmin } from '../features/admin-handoff/admin-handoff';
 import { isPending } from '../features/auth/user-status';
@@ -20,6 +27,7 @@ import { contentVisible } from '../features/content/access';
 import { dashboardVisible } from '../features/dashboard/access';
 import { fixedGroupVisible } from '../features/fixedgroup/access';
 import { homeCta, type HomeCtaResult } from '../features/home/cta';
+import { listHomeMessages } from '../features/message/api';
 import { queuePercent, scoreText, statusTone, winnerSide } from '../features/matches/presentation';
 import { voteVisible } from '../features/vote/access';
 import { useSessionStore } from '../stores/session';
@@ -78,6 +86,37 @@ const registering = ref(false);
 const now = ref(Date.now());
 let requestSeq = 0;
 let deadlineTimer: ReturnType<typeof setInterval> | null = null;
+const messages = ref<MessagePublic[]>([]);
+let messageSeq = 0;
+
+/** 公告条仅登录可见：会话就绪后拉取，未登录不请求；失败静默。 */
+async function loadMessages(): Promise<void> {
+  const seq = ++messageSeq;
+  try {
+    const result = await listHomeMessages();
+    if (seq !== messageSeq) {
+      return;
+    }
+    messages.value = result.items;
+  } catch {
+    if (seq === messageSeq) {
+      messages.value = [];
+    }
+  }
+}
+
+watch(
+  () => session.isAuthenticated,
+  (authenticated) => {
+    if (!authenticated) {
+      messageSeq += 1;
+      messages.value = [];
+      return;
+    }
+    void loadMessages();
+  },
+  { immediate: true },
+);
 
 const cta = computed<HomeCtaResult | null>(() => {
   const detail = hero.value;
@@ -213,6 +252,8 @@ onUnmounted(() => {
 
 <template>
   <section class="page">
+    <HomeNoticeBar v-if="messages.length > 0" :messages="messages" />
+
     <div v-if="loading" class="state"><Loading size="24">加载中…</Loading></div>
 
     <div v-else-if="error" class="state">

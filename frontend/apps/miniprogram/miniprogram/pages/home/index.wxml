@@ -1,6 +1,16 @@
 <import src="../../templates/match-card.wxml" />
 
 <view class="home">
+  <van-notice-bar
+    wx:if="{{noticeText}}"
+    custom-class="home-notice"
+    left-icon="volume-o"
+    text="{{noticeText}}"
+    scrollable="{{false}}"
+    color="#ffffff"
+    background="#0b1220"
+  />
+
   <view wx:if="{{loading && !hero}}" class="state">
     <van-loading size="20px">加载中…</van-loading>
   </view>

@@ -3428,3 +3428,38 @@ a.player-card:focus-visible {
   flex-basis: 100%;
   margin-top: 8px;
 }
+
+.notice-section {
+  padding-bottom: 0;
+}
+
+.notice-bar {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 14px 18px;
+  color: #ffffff;
+  background: #0b1220;
+  border: 1px solid rgb(255 255 255 / 8%);
+}
+
+.notice-bar__icon {
+  font-size: 18px;
+  line-height: 1.4;
+}
+
+.notice-bar__body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.notice-bar__body strong {
+  font-size: 14px;
+}
+
+.notice-bar__body .muted {
+  font-size: 13px;
+  color: rgb(255 255 255 / 78%);
+}

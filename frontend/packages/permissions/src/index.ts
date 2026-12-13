@@ -34,6 +34,7 @@ export const MATCH_CREATE_ANY = 'match:create:any' as const;
 export const MATCH_EDIT_ANY = 'match:edit:any' as const;
 export const MATCH_STATUS_ANY = 'match:status:any' as const;
 export const MATCH_VIEW_ANY = 'match:view:any' as const;
+export const MESSAGE_MANAGE_ANY = 'message:manage:any' as const;
 export const PLAYER_EDIT_ANY = 'player:edit:any' as const;
 export const PLAYER_EDIT_OWN = 'player:edit:own' as const;
 export const PLAYER_VIEW_ANY = 'player:view:any' as const;
@@ -81,6 +82,7 @@ export const PERMISSIONS = {
   MATCH_EDIT_ANY,
   MATCH_STATUS_ANY,
   MATCH_VIEW_ANY,
+  MESSAGE_MANAGE_ANY,
   PLAYER_EDIT_ANY,
   PLAYER_EDIT_OWN,
   PLAYER_VIEW_ANY,
@@ -132,6 +134,7 @@ export const ADMIN_SECTIONS = [
   'votes',
   'sponsors',
   'fixedgroups',
+  'messages',
 ] as const;
 
 export type AdminSection = (typeof ADMIN_SECTIONS)[number];
@@ -158,6 +161,7 @@ export const ADMIN_SECTION_PERMISSIONS: Record<AdminSection, readonly Permission
   votes: [VOTE_MANAGE_ANY],
   sponsors: [SPONSOR_MANAGE_ANY],
   fixedgroups: [FIXEDGROUP_MANAGE_ANY],
+  messages: [MESSAGE_MANAGE_ANY],
 };
 
 export function hasPermission(

@@ -10,7 +10,7 @@ describe('ADMIN_NAV_GROUPS', () => {
     ).toEqual([
       {
         label: '运营',
-        sections: ['matches', 'registrations', 'events', 'activities', 'votes', 'sponsors'],
+        sections: ['matches', 'registrations', 'events', 'activities', 'votes', 'sponsors', 'messages'],
       },
       { label: '战术', sections: ['lineup', 'grouping', 'fixedgroups'] },
       { label: '球队', sections: ['players', 'roles', 'ledger'] },

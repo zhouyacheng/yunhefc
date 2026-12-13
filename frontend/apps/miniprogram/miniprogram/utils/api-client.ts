@@ -42,6 +42,7 @@ import type {
   MatchEvent,
   MatchStatusUpdate,
   MatchSummary,
+  MessagePublicList,
   MiniLoginResult,
   MyMatchRegistration,
   MyRegistration,
@@ -785,6 +786,13 @@ export function withdrawVoteBallot(id: number): Promise<{ withdrawn: boolean }> 
 /** SPA-01：公开赞助墙，免登录；只返回非空等级分组。 */
 export function listSponsors(): Promise<SponsorPublicList> {
   return request<SponsorPublicList>('GET', '/sponsors');
+}
+
+// ---- 公共消息（M22，05 §3.23 MSC-01） ----
+
+/** MSC-01：仅登录可读，返回已发布最多 10 条。 */
+export function listHomeMessages(): Promise<MessagePublicList> {
+  return request<MessagePublicList>('GET', '/messages');
 }
 
 // ---- 季度固定小组（M20，05 §3.21 FGR-01） ----

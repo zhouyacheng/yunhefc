@@ -48,7 +48,7 @@ class FlywayMigrationIT {
 
     @Test
     void migratesEmptyDatabaseAndSeedsReferenceData() {
-        assertThat(count("SELECT COUNT(*) FROM flyway_schema_history WHERE success = 1")).isEqualTo(35);
+        assertThat(count("SELECT COUNT(*) FROM flyway_schema_history WHERE success = 1")).isEqualTo(37);
         assertThat(count("""
                 SELECT COUNT(*) FROM team
                 WHERE id = 1 AND ABS(TIMESTAMPDIFF(MINUTE, created_at, NOW())) <= 5
@@ -58,7 +58,7 @@ class FlywayMigrationIT {
                 WHERE table_schema = DATABASE()
                   AND table_name <> 'flyway_schema_history'
                   AND table_name NOT LIKE 'QRTZ\\_%'
-                """)).isEqualTo(45);
+                """)).isEqualTo(46);
         assertThat(count("""
                 SELECT COUNT(*) FROM information_schema.tables
                 WHERE table_schema = DATABASE() AND table_name LIKE 'QRTZ_%'
@@ -100,7 +100,7 @@ class FlywayMigrationIT {
                   AND index_name <> 'PRIMARY'
                   AND table_name <> 'flyway_schema_history'
                   AND table_name NOT LIKE 'QRTZ\\_%'
-                """)).isEqualTo(94);
+                """)).isEqualTo(96);
 
         assertThat(count("""
                 SELECT COUNT(*) FROM information_schema.tables
@@ -140,8 +140,8 @@ class FlywayMigrationIT {
 
         assertThat(count("SELECT COUNT(*) FROM team")).isEqualTo(1);
         assertThat(count("SELECT COUNT(*) FROM app_role")).isEqualTo(3);
-        assertThat(count("SELECT COUNT(*) FROM permission")).isEqualTo(45);
-        assertThat(count("SELECT COUNT(*) FROM role_permission")).isEqualTo(70);
+        assertThat(count("SELECT COUNT(*) FROM permission")).isEqualTo(46);
+        assertThat(count("SELECT COUNT(*) FROM role_permission")).isEqualTo(71);
         assertThat(count("""
                 SELECT COUNT(*) FROM role_permission rp
                 JOIN permission p ON p.id = rp.permission_id
@@ -216,6 +216,23 @@ class FlywayMigrationIT {
                 SELECT COUNT(*) FROM role_permission rp
                 JOIN permission p ON p.id = rp.permission_id
                 WHERE p.code = 'sponsor:manage:any'
+                  AND rp.role_id = (SELECT id FROM app_role WHERE code = 'ADMIN')
+                """)).isEqualTo(1);
+        assertThat(count("""
+                SELECT COUNT(*) FROM information_schema.tables
+                WHERE table_schema = DATABASE() AND table_name = 'message'
+                """)).isEqualTo(1);
+        assertThat(count("""
+                SELECT COUNT(DISTINCT index_name) FROM information_schema.statistics
+                WHERE table_schema = DATABASE() AND table_name = 'message'
+                  AND index_name <> 'PRIMARY'
+                """)).isEqualTo(2);
+        assertThat(count("SELECT COUNT(*) FROM permission WHERE code = 'message:manage:any'"))
+                .isEqualTo(1);
+        assertThat(count("""
+                SELECT COUNT(*) FROM role_permission rp
+                JOIN permission p ON p.id = rp.permission_id
+                WHERE p.code = 'message:manage:any'
                   AND rp.role_id = (SELECT id FROM app_role WHERE code = 'ADMIN')
                 """)).isEqualTo(1);
         assertThat(count("""

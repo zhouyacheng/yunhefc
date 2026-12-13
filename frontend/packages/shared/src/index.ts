@@ -15,6 +15,7 @@ export * from './leaderboard';
 export * from './ledger';
 export * from './lineup';
 export * from './match';
+export * from './message';
 export * from './notification';
 export * from './player';
 export * from './role';

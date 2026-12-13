@@ -907,3 +907,14 @@ export interface TeamDashboard {
   matchRegistrations: DashboardMatchRegistration[];
   ledgerMonthly: DashboardMonthlyLedger[];
 }
+
+export interface MessagePublic {
+  id: number;
+  title: string;
+  content: string;
+  publishedAt: string | null;
+}
+
+export interface MessagePublicList {
+  items: MessagePublic[];
+}

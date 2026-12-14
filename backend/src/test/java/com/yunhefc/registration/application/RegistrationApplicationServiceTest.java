@@ -53,7 +53,7 @@ class RegistrationApplicationServiceTest {
     private final OutboxService outboxService = mock(OutboxService.class);
     private final RegistrationApplicationService service = new RegistrationApplicationService(
             registrationMapper, matchPort, playerReadPort, userAccountReadPort, cancellationService,
-            outboxService);
+            new RegistrationWriter(registrationMapper), outboxService);
 
     @AfterEach
     void clearSecurityContext() {

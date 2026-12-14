@@ -32,6 +32,7 @@ import com.yunhefc.common.api.PageResponse;
 import com.yunhefc.common.error.BusinessException;
 import com.yunhefc.common.error.ErrorCode;
 import com.yunhefc.common.optimisticlock.VersionedWrite;
+import com.yunhefc.common.player.PlayerAccountEligibility;
 import com.yunhefc.common.security.CurrentUser;
 import com.yunhefc.common.time.ShanghaiTime;
 import com.yunhefc.common.util.DateRanges;
@@ -39,7 +40,6 @@ import com.yunhefc.common.util.LikePattern;
 import com.yunhefc.contracts.messaging.ActivityCancelledEvent;
 import com.yunhefc.contracts.messaging.ActivityCreatedEvent;
 import com.yunhefc.contracts.messaging.EventTypes;
-import com.yunhefc.contracts.player.PlayerReadPort;
 import com.yunhefc.contracts.player.PlayerSnapshot;
 import com.yunhefc.contracts.security.AuthPrincipal;
 import com.yunhefc.infra.outbox.OutboxService;
@@ -79,8 +79,7 @@ public class ActivityAdminApplicationService {
     private final TeamActivityMapper teamActivityMapper;
     private final ActivitySignupMapper activitySignupMapper;
     private final ActivityRosterAssembler rosterAssembler;
-    private final PlayerReadPort playerReadPort;
-    private final ActivitySignupEligibility signupEligibility;
+    private final PlayerAccountEligibility playerEligibility;
     private final ActivityImageRepository imageRepository;
     private final ActivitySignupLock signupLock;
     private final ActivitySignupWriter signupWriter;
@@ -346,7 +345,8 @@ public class ActivityAdminApplicationService {
         signupLock.acquire(activityId);
         TeamActivity activity = requireActivity(principal.teamId(), activityId);
         ActivityStatusMachine.requireAddableSignup(activity.getStatus());
-        PlayerSnapshot player = requireFormalPlayer(principal.teamId(), request.playerId());
+        PlayerSnapshot player = playerEligibility.requireFormalActivePlayer(
+                principal.teamId(), request.playerId());
         ActivitySignup existing = activitySignupMapper.selectOne(new LambdaQueryWrapper<ActivitySignup>()
                 .eq(ActivitySignup::getActivityId, activityId)
                 .eq(ActivitySignup::getPlayerId, player.id())
@@ -374,25 +374,6 @@ public class ActivityAdminApplicationService {
         AuthPrincipal principal = CurrentUser.principal();
         StoredImage stored = imageStore.store(file, ACTIVITY_IMAGE_POLICY, principal.userId());
         return new ActivityImageUploadView(stored.objectKey(), stored.signedUrl());
-    }
-
-    /** 补录对象必须属于本队且为正式（PLAYER）球员，账号须 ACTIVE；与 ACTIVITY-03 口径一致。 */
-    private PlayerSnapshot requireFormalPlayer(Long teamId, Long playerId) {
-        PlayerSnapshot player = playerReadPort.findByIds(teamId, List.of(playerId)).stream()
-                .findFirst()
-                .orElseThrow(() -> invalidPlayer("球员不存在"));
-        if (!signupEligibility.isFormalPlayer(player)) {
-            throw invalidPlayer("仅正式球员可补录报名");
-        }
-        if (!signupEligibility.isActiveAccount(player.userId())) {
-            throw invalidPlayer("该球员账号不可用");
-        }
-        return player;
-    }
-
-    private BusinessException invalidPlayer(String message) {
-        return new BusinessException(ErrorCode.VALIDATION_FAILED, message,
-                Map.of("details", Map.of("playerId", message)));
     }
 
     /** FIL-03 生成的对象键：activity/{uploaderUserId}/{ULID}.{ext}；布局判定在 ImageStore，不校验 owner。 */

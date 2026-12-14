@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import com.yunhefc.common.time.ShanghaiTime;
 
 class MatchSnapshotTest {
@@ -30,8 +31,24 @@ class MatchSnapshotTest {
         assertThat(snapshot(null, null).effectiveSeason()).isNull();
     }
 
+    @Test
+    void adminRegistrationOpenOnlyBeforeStart() {
+        for (int status : List.of(0, 1, 2)) {
+            assertThat(snapshotWithStatus(status).adminRegistrationOpen()).isTrue();
+        }
+        for (int status : List.of(3, 4, 5, 6)) {
+            assertThat(snapshotWithStatus(status).adminRegistrationOpen()).isFalse();
+        }
+        assertThat(snapshotWithStatus(null).adminRegistrationOpen()).isFalse();
+    }
+
     private static MatchSnapshot snapshot(String season, LocalDateTime startAt) {
         return new MatchSnapshot(1L, 1L, "测试", startAt, startAt, null, null, 30, 4, 2,
                 "场地", 4, "橙队", "兰队", null, season, 1, null, true, null, null);
+    }
+
+    private static MatchSnapshot snapshotWithStatus(Integer status) {
+        return new MatchSnapshot(1L, 1L, "测试", START, START, null, null, 30, 4, 2,
+                "场地", status, "橙队", "兰队", null, "2026", 1, null, true, null, null);
     }
 }

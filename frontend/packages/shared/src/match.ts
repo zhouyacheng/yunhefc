@@ -533,6 +533,11 @@ export function matchCancellable(status: number | null | undefined): boolean {
   );
 }
 
+/** 管理员补录报名仅对未开赛的报名中/报名截止/锁定（0–2）开放。 */
+export function matchRegistrationAddable(status: number | null | undefined): boolean {
+  return status === 0 || status === 1 || status === MATCH_STATUS_LOCKED;
+}
+
 /** 自动/手动切换仅对普通状态 0–4 开放；已延期与已取消由专用流程管理。 */
 export function matchManualToggleable(status: number | null | undefined): boolean {
   return (

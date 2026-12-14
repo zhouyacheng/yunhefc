@@ -1,11 +1,11 @@
 import type { ActivitySignupRow, Page, PlayerAdmin } from '@yunhefc/shared';
 import { describe, expect, it, vi } from 'vitest';
 
+import { collectAllPages } from '../paging/collect-pages';
+import { pickSignupCandidates } from '../players/candidates';
 import {
   buildAddSignupRequest,
-  collectAllPages,
   loadConfirmedPlayerIds,
-  pickSignupCandidates,
   rosterPageForNewSignup,
 } from './add-signup';
 

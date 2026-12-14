@@ -15,7 +15,6 @@ import com.yunhefc.contracts.security.AuthPrincipal;
 import com.yunhefc.contracts.security.UserAccountReadPort;
 import com.yunhefc.infra.outbox.OutboxService;
 import com.yunhefc.registration.domain.Registration;
-import com.yunhefc.registration.domain.RegistrationPolicy;
 import com.yunhefc.registration.domain.RegistrationStatus;
 import com.yunhefc.registration.domain.RegistrationType;
 import com.yunhefc.registration.dto.RegistrationDtos.CancellationResult;
@@ -24,7 +23,6 @@ import com.yunhefc.registration.infrastructure.RegistrationMapper;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -42,6 +40,7 @@ public class RegistrationApplicationService {
     private final PlayerReadPort playerReadPort;
     private final UserAccountReadPort userAccountReadPort;
     private final RegistrationCancellationService registrationCancellationService;
+    private final RegistrationWriter registrationWriter;
     private final OutboxService outboxService;
 
     /**
@@ -70,26 +69,8 @@ public class RegistrationApplicationService {
 
         RegistrationType type = player.type() == PlayerType.PLAYER.code()
                 ? RegistrationType.PLAYER : RegistrationType.GUEST;
-        int confirmedInPool = registrationMapper.countByTypeAndStatus(
-                matchId, type.code(), RegistrationStatus.CONFIRMED.code());
-        int waitlistCount = registrationMapper.countByTypeAndStatus(
-                matchId, RegistrationType.PLAYER.code(), RegistrationStatus.WAITLISTED.code());
-        RegistrationStatus status = RegistrationPolicy.decide(type, confirmedInPool, waitlistCount,
-                match.capacity(), match.guestCapacity(), match.waitlistCapacity());
-
-        Registration registration = new Registration();
-        registration.setMatchId(matchId);
-        registration.setPlayerId(player.id());
-        registration.setType(type);
-        registration.setStatus(status);
-        registration.setRegisteredAt(now);
-        try {
-            registrationMapper.insert(registration);
-        } catch (DuplicateKeyException ex) {
-            log.debug("registration unique key conflict, matchId={}, playerId={}",
-                    matchId, player.id(), ex);
-            throw new BusinessException(ErrorCode.DUPLICATE_ACTIVE_REGISTRATION);
-        }
+        Registration registration = registrationWriter.create(match, player.id(), type, now);
+        RegistrationStatus status = registration.getStatus();
         if (status == RegistrationStatus.CONFIRMED) {
             outboxService.append(match.teamId(), "MATCH", matchId,
                     EventTypes.REGISTRATION_CONFIRMED,
@@ -97,7 +78,7 @@ public class RegistrationApplicationService {
         }
         log.info("registration created, registrationId={}, matchId={}, playerId={}, status={}",
                 registration.getId(), matchId, player.id(), status.code());
-        return toView(registration);
+        return RegistrationView.of(registration);
     }
 
     /**
@@ -171,17 +152,4 @@ public class RegistrationApplicationService {
         }
     }
 
-    private static RegistrationView toView(Registration registration) {
-        return new RegistrationView(
-                registration.getId(),
-                registration.getPlayerId(),
-                registration.getType().code(),
-                registration.getType().label(),
-                registration.getStatus().code(),
-                registration.getStatus().label(),
-                registration.getRegisteredAt(),
-                registration.getCancelledAt(),
-                registration.getStatus() == RegistrationStatus.CONFIRMED
-                        || registration.getStatus() == RegistrationStatus.WAITLISTED);
-    }
 }

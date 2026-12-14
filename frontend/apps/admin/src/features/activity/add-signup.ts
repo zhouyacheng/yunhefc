@@ -2,20 +2,9 @@ import type {
   ActivitySignupCreateRequest,
   ActivitySignupRow,
   Page,
-  PlayerAdmin,
 } from '@yunhefc/shared';
 
 import { collectAllPages } from '../paging/collect-pages';
-
-export { collectAllPages };
-
-/** 已报名球员不再进入候选；后端仍会兜底 40916。 */
-export function pickSignupCandidates(
-  players: PlayerAdmin[],
-  confirmedPlayerIds: ReadonlySet<number>,
-): PlayerAdmin[] {
-  return players.filter((player) => !confirmedPlayerIds.has(player.id));
-}
 
 export async function loadConfirmedPlayerIds(
   fetchRosterPage: (page: number, pageSize: number) => Promise<Page<ActivitySignupRow>>,

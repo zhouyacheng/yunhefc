@@ -4,12 +4,17 @@ import com.yunhefc.common.time.ShanghaiTime;
 import com.yunhefc.audit.application.AuditRecorder;
 import com.yunhefc.common.error.BusinessException;
 import com.yunhefc.common.error.ErrorCode;
+import com.yunhefc.common.player.PlayerAccountEligibility;
 import com.yunhefc.common.security.CurrentUser;
 import com.yunhefc.contracts.match.MatchRegistrationContextPort;
 import com.yunhefc.contracts.match.MatchSnapshot;
+import com.yunhefc.contracts.player.PlayerSnapshot;
 import com.yunhefc.contracts.security.AuthPrincipal;
 import com.yunhefc.registration.domain.Registration;
 import com.yunhefc.registration.domain.RegistrationStatus;
+import com.yunhefc.registration.domain.RegistrationType;
+import com.yunhefc.registration.dto.RegistrationDtos.RegistrationCreateRequest;
+import com.yunhefc.registration.dto.RegistrationDtos.RegistrationView;
 import com.yunhefc.registration.dto.RegistrationDtos.RemovalResult;
 import com.yunhefc.registration.infrastructure.RegistrationMapper;
 import lombok.RequiredArgsConstructor;
@@ -32,6 +37,8 @@ public class RegistrationAdminApplicationService {
     private final RegistrationMapper registrationMapper;
     private final MatchRegistrationContextPort matchRegistrationContextPort;
     private final RegistrationCancellationService registrationCancellationService;
+    private final RegistrationWriter registrationWriter;
+    private final PlayerAccountEligibility playerEligibility;
     private final AuditRecorder auditRecorder;
 
     /**
@@ -60,12 +67,46 @@ public class RegistrationAdminApplicationService {
         Optional<Long> promotedPlayerId = registrationCancellationService
                 .removeAndPromote(registration, principal.userId(), now, match);
         auditRecorder.recordCurrent("REGISTRATION_REMOVE", "REGISTRATION", registrationId,
-                auditBefore(registration),
+                registrationSnapshot(registration),
                 auditAfter(registration, principal.userId(), now, promotedPlayerId.orElse(null)));
         log.info("registration removed, registrationId={}, matchId={}, playerId={}, promotedPlayerId={}",
                 registrationId, registration.getMatchId(), registration.getPlayerId(),
                 promotedPlayerId.orElse(null));
         return new RemovalResult(true, promotedPlayerId.orElse(null), promotedPlayerId.isPresent());
+    }
+
+    /**
+     * REG-08：管理员补录本队正式且账号 ACTIVE 的球员。仅比赛状态 0/1/2 可补录，
+     * 不校验报名截止与开赛时间；按正式池名额确认/候补；不发通知，写审计。
+     */
+    @Transactional
+    public RegistrationView add(Long matchId, RegistrationCreateRequest request) {
+        AuthPrincipal principal = CurrentUser.principal();
+        MatchSnapshot match = matchRegistrationContextPort
+                .lockForRegistration(matchId, principal.teamId())
+                .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "比赛不存在"));
+        requireAddable(match);
+
+        PlayerSnapshot player = playerEligibility.requireFormalActivePlayer(
+                principal.teamId(), request.playerId());
+        if (registrationMapper.countActiveRegistration(matchId, player.id()) > 0) {
+            throw new BusinessException(ErrorCode.DUPLICATE_ACTIVE_REGISTRATION);
+        }
+
+        Registration registration = registrationWriter.create(match, player.id(),
+                RegistrationType.PLAYER, ShanghaiTime.now());
+        RegistrationStatus status = registration.getStatus();
+        auditRecorder.recordCurrent("REGISTRATION_ADD", "REGISTRATION", registration.getId(),
+                null, registrationSnapshot(registration));
+        log.info("registration added by admin, registrationId={}, matchId={}, playerId={}, status={}",
+                registration.getId(), matchId, player.id(), status.code());
+        return RegistrationView.of(registration);
+    }
+
+    private void requireAddable(MatchSnapshot match) {
+        if (!match.adminRegistrationOpen()) {
+            throw new BusinessException(ErrorCode.MATCH_STATE_CONFLICT, "比赛当前不可补录报名");
+        }
     }
 
     private void requireRemovable(Registration registration, MatchSnapshot match) {
@@ -78,7 +119,7 @@ public class RegistrationAdminApplicationService {
         }
     }
 
-    private static Map<String, Object> auditBefore(Registration registration) {
+    private static Map<String, Object> registrationSnapshot(Registration registration) {
         Map<String, Object> values = new LinkedHashMap<>();
         values.put("playerId", registration.getPlayerId());
         values.put("type", registration.getType().code());
@@ -89,7 +130,7 @@ public class RegistrationAdminApplicationService {
 
     private static Map<String, Object> auditAfter(Registration registration, Long removedBy,
                                                   LocalDateTime now, Long promotedPlayerId) {
-        Map<String, Object> values = auditBefore(registration);
+        Map<String, Object> values = registrationSnapshot(registration);
         values.put("status", RegistrationStatus.REMOVED.code());
         values.put("cancelledAt", now);
         values.put("cancelledBy", removedBy);

@@ -34,7 +34,7 @@ class FixedGroupStatsAggregatorTest {
     private static final int OWN_GOAL = 1;
 
     @Test
-    void countsAttendanceInsideWindowAndRegisteredPeriod() {
+    void countsAttendanceAcrossAllEligibleMatchesForEveryRosterPlayer() {
         List<MatchSnapshot> matches = List.of(
                 match(1, INTERNAL, FINISHED, LocalDate.of(2026, 10, 5)),
                 match(2, INTERNAL, FINISHED, LocalDate.of(2026, 12, 15)),
@@ -45,10 +45,10 @@ class FixedGroupStatsAggregatorTest {
                 match(7, INTERNAL, FINISHED, LocalDate.of(2026, 9, 30)),
                 match(8, INTERNAL, FINISHED, LocalDate.of(2026, 12, 16)));
         List<FixedGroupRosterPlayer> roster = List.of(
-                player(1, "4.00", 1, LocalDate.of(2026, 1, 1)),
-                player(2, "3.50", 2, LocalDate.of(2026, 11, 1)),
-                player(3, "3.00", 3, LocalDate.of(2026, 12, 15)),
-                player(4, "2.50", 1, LocalDate.of(2026, 12, 16)));
+                player(1, "4.00", 1),
+                player(2, "3.50", 2),
+                player(3, "3.00", 3),
+                player(4, "2.50", 1));
         List<AttendanceSnapshot> attendance = List.of(
                 attendance(1, 1, PRESENT),
                 attendance(2, 1, TEMP_PRESENT),
@@ -76,19 +76,19 @@ class FixedGroupStatsAggregatorTest {
         assertThat(first.winRate()).isNull();
 
         FixedGroupPlayerStat second = stat(stats, 2);
-        assertThat(second.attendanceTotal()).isEqualTo(3);
+        assertThat(second.attendanceTotal()).isEqualTo(4);
         assertThat(second.attendancePresent()).isEqualTo(3);
-        assertThat(second.attendanceRate()).isEqualByComparingTo("1.0000");
+        assertThat(second.attendanceRate()).isEqualByComparingTo("0.7500");
 
         FixedGroupPlayerStat third = stat(stats, 3);
-        assertThat(third.attendanceTotal()).isEqualTo(1);
+        assertThat(third.attendanceTotal()).isEqualTo(4);
         assertThat(third.attendancePresent()).isZero();
         assertThat(third.attendanceRate()).isEqualByComparingTo("0.0000");
 
         FixedGroupPlayerStat fourth = stat(stats, 4);
-        assertThat(fourth.attendanceTotal()).isZero();
-        assertThat(fourth.attendancePresent()).isZero();
-        assertThat(fourth.attendanceRate()).isEqualByComparingTo("0.0000");
+        assertThat(fourth.attendanceTotal()).isEqualTo(4);
+        assertThat(fourth.attendancePresent()).isEqualTo(1);
+        assertThat(fourth.attendanceRate()).isEqualByComparingTo("0.2500");
     }
 
     @Test
@@ -98,10 +98,10 @@ class FixedGroupStatsAggregatorTest {
                 match(2, INTERNAL, FINISHED, LocalDate.of(2026, 12, 15)),
                 match(3, INTERNAL, FINISHED, LocalDate.of(2026, 11, 20)));
         List<FixedGroupRosterPlayer> roster = List.of(
-                player(1, "4.00", 1, LocalDate.of(2026, 1, 1)),
-                player(2, "3.50", 2, LocalDate.of(2026, 1, 1)),
-                player(3, "3.00", 3, LocalDate.of(2026, 1, 1)),
-                player(5, "2.00", 1, LocalDate.of(2026, 1, 1)));
+                player(1, "4.00", 1),
+                player(2, "3.50", 2),
+                player(3, "3.00", 3),
+                player(5, "2.00", 1));
         List<AttendanceSnapshot> attendance = List.of(
                 attendance(1, 1, PRESENT),
                 attendance(1, 2, PRESENT),
@@ -136,8 +136,8 @@ class FixedGroupStatsAggregatorTest {
                 match(3, INTERNAL, FINISHED, LocalDate.of(2026, 9, 30)),
                 match(4, INTERNAL, CANCELLED, LocalDate.of(2026, 11, 25)));
         List<FixedGroupRosterPlayer> roster = List.of(
-                player(1, "4.00", 1, LocalDate.of(2026, 1, 1)),
-                player(2, "3.50", 2, LocalDate.of(2026, 1, 1)));
+                player(1, "4.00", 1),
+                player(2, "3.50", 2));
         List<EventStatsSnapshot> events = List.of(
                 event(1, GOAL, 1, 2L),
                 event(1, OWN_GOAL, 1, null),
@@ -159,7 +159,7 @@ class FixedGroupStatsAggregatorTest {
     void zeroMatchesYieldZeroRateAndNullWinRate() {
         List<FixedGroupPlayerStat> stats = FixedGroupStatsAggregator.aggregate(
                 WINDOW,
-                List.of(player(1, "3.00", 2, LocalDate.of(2026, 1, 1))),
+                List.of(player(1, "3.00", 2)),
                 List.of(), List.of(), List.of(), Map.of(), Map.of());
 
         assertThat(stat(stats, 1).attendanceTotal()).isZero();
@@ -172,7 +172,7 @@ class FixedGroupStatsAggregatorTest {
     void defaultsMissingSkillToThreeStars() {
         List<FixedGroupPlayerStat> stats = FixedGroupStatsAggregator.aggregate(
                 WINDOW,
-                List.of(new FixedGroupRosterPlayer(1L, null, 2, null, null, null)),
+                List.of(new FixedGroupRosterPlayer(1L, null, 2, null, null)),
                 List.of(), List.of(), List.of(), Map.of(), Map.of());
 
         assertThat(stat(stats, 1).star()).isEqualByComparingTo("3.00");
@@ -201,9 +201,8 @@ class FixedGroupStatsAggregatorTest {
         return new EventStatsSnapshot(matchId, type, playerId, assistPlayerId);
     }
 
-    private static FixedGroupRosterPlayer player(long id, String skill, int position, LocalDate joined) {
-        return new FixedGroupRosterPlayer(id, new BigDecimal(skill), position, null, null,
-                joined.atStartOfDay());
+    private static FixedGroupRosterPlayer player(long id, String skill, int position) {
+        return new FixedGroupRosterPlayer(id, new BigDecimal(skill), position, null, null);
     }
 
     private static SavedGroupingSnapshot grouping(long matchId, Map<Long, Integer> playerTeams) {

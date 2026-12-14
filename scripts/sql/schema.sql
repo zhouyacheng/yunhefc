@@ -643,7 +643,7 @@ CREATE TABLE fixed_group_member (
   player_id           BIGINT UNSIGNED  NOT NULL COMMENT '球员ID(正式且ACTIVE快照)',
   rank_no             INT UNSIGNED     NOT NULL COMMENT '周期内排序名次;从1起',
   attendance_present  INT UNSIGNED     NOT NULL DEFAULT 0 COMMENT '窗口出勤次数(PRESENT+TEMP_PRESENT)',
-  attendance_total    INT UNSIGNED     NOT NULL DEFAULT 0 COMMENT '窗口在册期间可统计的比赛数',
+  attendance_total    INT UNSIGNED     NOT NULL DEFAULT 0 COMMENT '窗口已结束且未取消的球队比赛总数(不按球员建档日裁剪)',
   attendance_rate     DECIMAL(5, 4)    NOT NULL DEFAULT 0.0000 COMMENT '出勤率;present/total,total为0时为0',
   star                DECIMAL(3, 2)    NOT NULL COMMENT '生成时球员星级快照',
   win_rate            DECIMAL(5, 4)    NULL COMMENT '窗口队内赛胜率;无队内赛出场为空,排序按0处理',

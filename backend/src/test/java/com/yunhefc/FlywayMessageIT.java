@@ -17,8 +17,9 @@ import java.sql.Statement;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * 必须使用全新空库：从 V36 升到最新（V38），验证 V37（message 表 + 2 索引）与
- * V38（message:manage:any 仅授 ADMIN）纯增量、不动存量数据，并验证重复 migrate 幂等。
+ * 必须使用全新空库：从 V36 升到最新（V39），验证 V37（message 表 + 2 索引）、
+ * V38（message:manage:any 仅授 ADMIN）与 V39（列注释更新）纯增量、不动存量数据，
+ * 并验证重复 migrate 幂等。
  */
 @Testcontainers
 class FlywayMessageIT {
@@ -31,7 +32,7 @@ class FlywayMessageIT {
             .withReuse(false);
 
     @Test
-    void upgradesFromV36ToV38Idempotently() throws Exception {
+    void upgradesFromV36ToLatestIdempotently() throws Exception {
         migrateTo("36");
 
         try (Connection connection = connect()) {
@@ -43,11 +44,11 @@ class FlywayMessageIT {
         assertThat(repeat.migrationsExecuted).as("重复 migrate 应为空转").isZero();
 
         try (Connection connection = connect()) {
-            assertThat(schemaVersion(connection)).isEqualTo("38");
+            assertThat(schemaVersion(connection)).isEqualTo("39");
             assertThat(countOf(connection, """
                     SELECT COUNT(*) FROM flyway_schema_history
-                    WHERE success = 1 AND version IN ('37', '38')
-                    """)).isEqualTo(2);
+                    WHERE success = 1 AND version IN ('37', '38', '39')
+                    """)).isEqualTo(3);
 
             assertThat(countOf(connection, """
                     SELECT COUNT(*) FROM information_schema.tables

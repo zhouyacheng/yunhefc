@@ -89,8 +89,7 @@ public class FixedGroupStatisticsApplicationService {
                         player.skill(),
                         player.position(),
                         player.secondaryPosition(),
-                        player.thirdPosition(),
-                        player.joinedAt()))
+                        player.thirdPosition()))
                 .toList();
     }
 

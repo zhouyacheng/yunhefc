@@ -642,7 +642,7 @@
   };
 
   // P-191 季度固定小组演示数据：只取正式 ACTIVE 球员；用合成的出勤/胜率快照按
-  // 出勤率→星级→胜率→进球助攻排序，前 N=min(32, floor(人数/4)*4) 名蛇形分入固定组，其余进机动池。
+  // 季度出场数→出勤率→星级→胜率→进球助攻排序，前 N=min(32, floor(人数/4)*4) 名蛇形分入固定组，其余进机动池。
   const fixedEligible = players.filter((player) => player.type === 'PLAYER' && player.status === 'ACTIVE');
   function fixedStat(player) {
     const total = 8 + (player.appearances % 5);
@@ -659,7 +659,8 @@
     };
   }
   const fixedRanked = fixedEligible.map((player) => ({ player, stat: fixedStat(player) }))
-    .sort((a, b) => b.stat.attendanceRate - a.stat.attendanceRate
+    .sort((a, b) => b.stat.attendancePresent - a.stat.attendancePresent
+      || b.stat.attendanceRate - a.stat.attendanceRate
       || b.stat.star - a.stat.star
       || b.stat.winRate - a.stat.winRate
       || (b.stat.goals + b.stat.assists) - (a.stat.goals + a.stat.assists)

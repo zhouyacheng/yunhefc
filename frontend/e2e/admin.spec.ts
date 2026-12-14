@@ -1619,7 +1619,10 @@ test('B 端：B02 名单抽屉补录正式球员', async ({ page }) => {
       data: { token: string; headerName?: string };
     };
     const title = `E2E补录比赛${Date.now()}`;
-    const startAt = new Date(Date.now() + 72 * 60 * 60 * 1000);
+    const startAt = futureInstant(3);
+    const endAt = new Date(startAt.getTime() + 2 * 60 * 60 * 1000);
+    const localDateTime = (date: Date) =>
+      `${shanghaiDateTimeInput(date).replace(' ', 'T')}:00`;
     const created = await page.request.post('/api/v1/b/matches', {
       headers: {
         [csrf.data.headerName ?? 'X-XSRF-TOKEN']: csrf.data.token,
@@ -1629,8 +1632,8 @@ test('B 端：B02 名单抽屉补录正式球员', async ({ page }) => {
         title,
         type: 1,
         season: String(new Date().getFullYear()),
-        startAt: startAt.toISOString(),
-        endAt: new Date(startAt.getTime() + 2 * 60 * 60 * 1000).toISOString(),
+        startAt: localDateTime(startAt),
+        endAt: localDateTime(endAt),
         venue: '聚龙足球场',
         homeTeamName: '橙队',
         awayTeamName: '兰队',

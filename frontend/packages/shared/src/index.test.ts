@@ -25,6 +25,7 @@ import {
   matchCapacityError,
   matchManualToggleable,
   matchPostponable,
+  matchRegistrationAddable,
   matchReschedulable,
   matchScheduleError,
   matchScorePairError,
@@ -217,6 +218,16 @@ describe('match management rules', () => {
     expect(matchManualToggleable(6)).toBe(false);
     expect(matchManualToggleable(null)).toBe(false);
     expect(matchManualToggleable(undefined)).toBe(false);
+  });
+
+  it('管理员补录仅开放报名中/报名截止/锁定', () => {
+    expect([0, 1, 2].every((status) => matchRegistrationAddable(status))).toBe(true);
+    expect(matchRegistrationAddable(3)).toBe(false);
+    expect(matchRegistrationAddable(4)).toBe(false);
+    expect(matchRegistrationAddable(5)).toBe(false);
+    expect(matchRegistrationAddable(6)).toBe(false);
+    expect(matchRegistrationAddable(null)).toBe(false);
+    expect(matchRegistrationAddable(undefined)).toBe(false);
   });
 
   it('validates a four-digit season and paired scores', () => {
@@ -615,14 +626,15 @@ describe('system settings', () => {
 });
 
 describe('audit labels', () => {
-  it('maps all 64 actions and 19 target types', () => {
-    expect(Object.keys(AUDIT_ACTION_TEXT)).toHaveLength(64);
+  it('maps all 65 actions and 19 target types', () => {
+    expect(Object.keys(AUDIT_ACTION_TEXT)).toHaveLength(65);
     expect(Object.keys(AUDIT_TARGET_TYPE_TEXT)).toHaveLength(19);
     expect(auditActionText('SETTINGS_UPDATE')).toBe('修改系统设置');
     expect(auditActionText('grouping.generate')).toBe('生成分组');
     expect(auditActionText('MATCH_DELETE')).toBe('删除比赛');
     expect(auditActionText('ACTIVITY_STATUS_CHANGE')).toBe('修改活动状态');
     expect(auditActionText('ACTIVITY_SIGNUP_ADD')).toBe('补录活动报名');
+    expect(auditActionText('REGISTRATION_ADD')).toBe('补录报名');
     expect(auditActionText('ACTIVITY_DELETE')).toBe('删除活动');
     expect(auditActionText('LEDGER_CREATE')).toBe('创建账本流水');
     expect(auditActionText('VOTE_CREATE')).toBe('创建投票');

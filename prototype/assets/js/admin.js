@@ -445,6 +445,11 @@
       const paged = active.slice((current - 1) * size, current * size);
       const formal = confirmed.filter((item) => item.type === 'PLAYER').length;
       const guest = confirmed.filter((item) => item.type === 'GUEST').length;
+      const canAddRegistration = Y.hasPermission('registration:remove:any')
+        && ['SIGNUP_OPEN', 'SIGNUP_CLOSED', 'LOCKED'].includes(match.status);
+      const registeredIds = new Set(active.map((item) => item.playerId));
+      const candidates = Y.state.players.filter((player) => player.type === 'PLAYER'
+        && player.status === 'ACTIVE' && !registeredIds.has(player.id));
       const statusText = { CONFIRMED: '已确认', WAITLISTED: '候补中' };
       const rowsHtml = paged.map((registration) => {
         const player = Y.playerById(registration.playerId) || { name: `#${registration.playerId}` };
@@ -461,7 +466,8 @@
         ${active.length
           ? `<div class="table-wrap"><table class="data-table"><thead><tr><th>姓名</th><th>号码</th><th>位置</th><th>类型</th><th>状态</th><th>报名时间</th></tr></thead><tbody>${rowsHtml}</tbody></table></div>${Y.paginationHtml(current, totalPages, active.length, size)}`
           : '<div class="empty-inline">暂无报名</div>'}`;
-      const modal = Y.openModal('比赛名单', body, '<button class="btn btn-ghost" data-close-modal>关闭</button>');
+      const footer = `${canAddRegistration ? '<button class="btn btn-primary" data-add-registration>补录球员</button>' : ''}<button class="btn btn-ghost" data-close-modal>关闭</button>`;
+      const modal = Y.openModal('比赛名单', body, footer);
       modal.querySelectorAll('[data-page]').forEach((button) => {
         button.addEventListener('click', () => {
           if (!button.disabled) openRosterModal(match, Number(button.dataset.page), size);
@@ -471,6 +477,46 @@
       if (sizeSelect) {
         sizeSelect.addEventListener('change', () => openRosterModal(match, 1, Number(sizeSelect.value)));
       }
+      const addButton = modal.querySelector('[data-add-registration]');
+      if (addButton) {
+        addButton.addEventListener('click', () => openAddRegistrationModal(match, candidates, size));
+      }
+    }
+
+    function openAddRegistrationModal(match, candidates, size) {
+      if (!candidates.length) {
+        Y.toast('没有可补录的球员');
+        return;
+      }
+      const options = candidates.map((player) => `<option value="${player.id}">${esc(player.name)} #${player.jersey == null ? '—' : esc(String(player.jersey))} · ${esc(Y.positionShort(player.position))}</option>`).join('');
+      const modal = Y.openModal('补录球员报名', `<form id="add-registration-form" class="form-stack">
+        <label>球员<select name="playerId" required>${options}</select></label>
+        <p class="muted small">仅可选择本队正式且账号正常的球员；已确认与候补球员不会列出。名额满时自动进入候补。</p>
+      </form>`, '<button class="btn btn-primary" data-add-registration-submit>补录</button><button class="btn btn-ghost" data-close-modal>取消</button>');
+      modal.querySelector('[data-add-registration-submit]').addEventListener('click', () => {
+        const form = modal.querySelector('#add-registration-form');
+        if (!form.reportValidity()) return;
+        const playerId = Number(new FormData(form).get('playerId'));
+        const confirmed = match.registrations.filter((item) => item.status === 'CONFIRMED' && item.type === 'PLAYER').length;
+        const waitlist = match.registrations.filter((item) => item.status === 'WAITLISTED' && item.type === 'PLAYER').length;
+        let status;
+        if (confirmed < match.capacity) {
+          status = 'CONFIRMED';
+        } else if (waitlist < match.waitlistCapacity) {
+          status = 'WAITLISTED';
+        } else {
+          Y.toast('正式名额与候补均已满');
+          return;
+        }
+        const targetPage = Math.max(1, Math.floor(
+          (status === 'CONFIRMED' ? confirmed : confirmed + waitlist) / size,
+        ) + 1);
+        match.registrations.push({ playerId, type: 'PLAYER', status, at: new Date().toISOString() });
+        Y.addAudit(Y.currentUser().name, 'REGISTRATION_ADD', `比赛 ${match.title}`, { playerId, status });
+        Y.save();
+        Y.toast('已补录报名');
+        openRosterModal(match, targetPage, size);
+      });
     }
 
     function localInput(date) {

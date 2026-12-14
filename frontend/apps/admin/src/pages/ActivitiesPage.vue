@@ -42,11 +42,11 @@ import {
 } from '../features/activity/form';
 import {
   buildAddSignupRequest,
-  collectAllPages,
   loadConfirmedPlayerIds,
-  pickSignupCandidates,
   rosterPageForNewSignup,
 } from '../features/activity/add-signup';
+import { collectAllPages } from '../features/paging/collect-pages';
+import { pickSignupCandidates } from '../features/players/candidates';
 import { useSessionStore } from '../stores/session';
 
 type ActivityDialogMode = 'create' | 'edit';

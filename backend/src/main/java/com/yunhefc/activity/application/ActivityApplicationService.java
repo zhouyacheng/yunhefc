@@ -21,6 +21,7 @@ import com.yunhefc.activity.infrastructure.TeamActivityMapper;
 import com.yunhefc.common.api.PageResponse;
 import com.yunhefc.common.error.BusinessException;
 import com.yunhefc.common.error.ErrorCode;
+import com.yunhefc.common.player.PlayerAccountEligibility;
 import com.yunhefc.common.security.CurrentUser;
 import com.yunhefc.common.time.ShanghaiTime;
 import com.yunhefc.common.util.DateRanges;
@@ -63,7 +64,7 @@ public class ActivityApplicationService {
     private final ImageUrlSigner imageUrlSigner;
     private final ActivitySignupLock signupLock;
     private final ActivitySignupWriter signupWriter;
-    private final ActivitySignupEligibility signupEligibility;
+    private final PlayerAccountEligibility playerEligibility;
 
     @Transactional(readOnly = true)
     public PageResponse<ActivitySummary> list(ActivityQuery query) {
@@ -212,7 +213,7 @@ public class ActivityApplicationService {
     private PlayerSnapshot requireEligiblePlayer(AuthPrincipal principal) {
         PlayerSnapshot player = playerReadPort.findByUserId(principal.userId())
                 .orElseThrow(() -> new BusinessException(ErrorCode.FORBIDDEN, "仅正式球员可报名活动"));
-        if (!signupEligibility.isFormalPlayer(player)) {
+        if (!playerEligibility.isFormalPlayer(player)) {
             throw new BusinessException(ErrorCode.FORBIDDEN, "仅正式球员可报名活动");
         }
         return player;

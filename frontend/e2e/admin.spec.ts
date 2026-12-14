@@ -1606,6 +1606,168 @@ test('B 端：B02 名单抽屉只读展示已确认与候补', async ({ page }) 
   expect(errors).toEqual([]);
 });
 
+test('B 端：B02 名单抽屉补录正式球员', async ({ page }) => {
+  const errors = collectConsoleErrors(page);
+  await loginAdmin(page);
+
+  let createdMatchId: number | null = null;
+  let createdVersion: number | null = null;
+  try {
+    const csrfResponse = await page.request.get('/api/v1/b/auth/csrf');
+    expect(csrfResponse.ok()).toBe(true);
+    const csrf = (await csrfResponse.json()) as {
+      data: { token: string; headerName?: string };
+    };
+    const title = `E2E补录比赛${Date.now()}`;
+    const startAt = new Date(Date.now() + 72 * 60 * 60 * 1000);
+    const created = await page.request.post('/api/v1/b/matches', {
+      headers: {
+        [csrf.data.headerName ?? 'X-XSRF-TOKEN']: csrf.data.token,
+        'Idempotency-Key': `e2e-match-add-${Date.now()}`,
+      },
+      data: {
+        title,
+        type: 1,
+        season: String(new Date().getFullYear()),
+        startAt: startAt.toISOString(),
+        endAt: new Date(startAt.getTime() + 2 * 60 * 60 * 1000).toISOString(),
+        venue: '聚龙足球场',
+        homeTeamName: '橙队',
+        awayTeamName: '兰队',
+        capacity: 30,
+        guestCapacity: 4,
+        waitlistCapacity: 2,
+      },
+    });
+    expect(created.ok()).toBe(true);
+    const createdBody = (await created.json()) as {
+      data: { id: number; version: number };
+    };
+    createdMatchId = createdBody.data.id;
+    createdVersion = createdBody.data.version;
+
+    await page.reload();
+    await page.locator('.season-filter').click();
+    await page
+      .locator('.el-select__popper:visible .el-select-dropdown__item')
+      .filter({ hasText: String(new Date().getFullYear()) })
+      .first()
+      .click();
+
+    const row = matchRow(page, title);
+    await expect(row).toBeVisible();
+    await row.getByRole('button', { name: '名单' }).click();
+    const drawer = page.locator('.el-drawer').filter({ hasText: '比赛名单' });
+    await expect(drawer).toBeVisible();
+
+    await drawer.getByRole('button', { name: '补录球员' }).click();
+    const dialog = page.locator('.el-dialog').filter({ hasText: '补录球员报名' });
+    await expect(dialog).toBeVisible();
+    await dialog.locator('.el-select').click();
+    const option = page.locator('.el-select-dropdown:visible .el-select-dropdown__item').first();
+    await expect(option).toBeVisible();
+    const selectedLabel = (await option.textContent())?.trim() ?? '';
+    await option.click();
+    await dialog.getByRole('button', { name: '补录' }).click();
+    await expect(page.getByText('已补录报名')).toBeVisible();
+    await expect(drawer.locator('.el-table__row')).toHaveCount(1);
+    await expect(drawer).toContainText('正式 1 / 30');
+
+    // 已报名球员不再出现在候选中。
+    await drawer.getByRole('button', { name: '补录球员' }).click();
+    const reopenDialog = page.locator('.el-dialog').filter({ hasText: '补录球员报名' });
+    await expect(reopenDialog).toBeVisible();
+    await reopenDialog.locator('.el-select').click();
+    await expect(
+      page.locator('.el-select-dropdown:visible .el-select-dropdown__item', { hasText: selectedLabel }),
+    ).toHaveCount(0);
+    await reopenDialog.locator('.el-dialog__header').click();
+    await reopenDialog.getByRole('button', { name: '取消' }).click();
+    await expect(reopenDialog).toBeHidden();
+
+    await page.keyboard.press('Escape');
+    await expect(drawer).toBeHidden();
+    await expect(row).toContainText('1 / 0 / 0');
+    expect(errors).toEqual([]);
+  } finally {
+    // 清理本用例新建的比赛，避免本地 dev 库随 E2E 重复运行累积。
+    if (createdMatchId !== null && createdVersion !== null) {
+      const csrfResponse = await page.request.get('/api/v1/b/auth/csrf');
+      expect.soft(csrfResponse.ok(), 'cleanup csrf').toBe(true);
+      if (csrfResponse.ok()) {
+        const csrf = (await csrfResponse.json()) as {
+          data: { token: string; headerName?: string };
+        };
+        const deleted = await page.request.delete(`/api/v1/b/matches/${createdMatchId}`, {
+          headers: {
+            [csrf.data.headerName ?? 'X-XSRF-TOKEN']: csrf.data.token,
+            'Idempotency-Key': `e2e-match-delete-${Date.now()}`,
+          },
+          data: { version: createdVersion },
+        });
+        expect.soft(deleted.ok(), `cleanup match ${createdMatchId}`).toBe(true);
+      }
+    }
+  }
+});
+
+test('B 端：B02 补录 40902 冲突刷新候选', async ({ page }) => {
+  const errors = collectConsoleErrors(page);
+  let playerRequests = 0;
+  page.on('request', (request) => {
+    const url = new URL(request.url());
+    if (request.method() === 'GET' && url.pathname === '/api/v1/b/players') {
+      playerRequests += 1;
+    }
+  });
+  await page.route('**/api/v1/b/matches/*/registrations', async (route) => {
+    if (route.request().method() !== 'POST') {
+      await route.continue();
+      return;
+    }
+    // 200 + 错误 envelope，避免浏览器把 409 记入 console error。
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        code: 40902,
+        message: '已有有效报名/候补',
+        data: null,
+        requestId: 'e2e-conflict',
+      }),
+    });
+  });
+  await loginAdmin(page);
+
+  await page.locator('.season-filter').click();
+  await page
+    .locator('.el-select__popper:visible .el-select-dropdown__item')
+    .filter({ hasText: String(new Date().getFullYear()) })
+    .first()
+    .click();
+
+  const row = matchRow(page, '报名满员联调赛');
+  await expect(row).toBeVisible();
+  await row.getByRole('button', { name: '名单' }).click();
+  const drawer = page.locator('.el-drawer').filter({ hasText: '比赛名单' });
+  await drawer.getByRole('button', { name: '补录球员' }).click();
+  const dialog = page.locator('.el-dialog').filter({ hasText: '补录球员报名' });
+  await dialog.locator('.el-select').click();
+  await page.locator('.el-select-dropdown:visible .el-select-dropdown__item').first().click();
+
+  const before = playerRequests;
+  await dialog.getByRole('button', { name: '补录' }).click();
+  await expect(dialog.locator('.dialog-error')).toContainText('已有有效报名/候补');
+  // 40902 属 match 写冲突域：应刷新名单/列表并重新拉取候选。
+  await expect.poll(() => playerRequests).toBeGreaterThan(before);
+  await expect(page.getByText('已补录报名')).toHaveCount(0);
+
+  await dialog.getByRole('button', { name: '取消' }).click();
+  await page.keyboard.press('Escape');
+  await page.unroute('**/api/v1/b/matches/*/registrations');
+  expect(errors).toEqual([]);
+});
+
 test('B 端：B02 只读权限不显示写操作', async ({ page }) => {
   const errors = collectConsoleErrors(page);
   await page.route('**/api/v1/b/me', async (route) => {
@@ -1634,12 +1796,12 @@ test('B 端：B02 只读权限不显示写操作', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test('B 端：B02 无 match:status:any 不显示自动/手动切换', async ({ page }) => {
+test('B 端：B02 无 match:status:any 不显示自动/手动切换，无 registration:remove:any 不显示补录', async ({ page }) => {
   const errors = collectConsoleErrors(page);
   await page.route('**/api/v1/b/me', async (route) => {
     const response = await route.fetch();
     const body = await response.json();
-    body.data.permissions = ['match:view:any', 'match:edit:any'];
+    body.data.permissions = ['match:view:any', 'match:edit:any', 'attendance:view:any'];
     body.data.sections = ['matches'];
     await route.fulfill({
       status: response.status(),
@@ -1655,6 +1817,14 @@ test('B 端：B02 无 match:status:any 不显示自动/手动切换', async ({ p
   await expect(page.getByRole('button', { name: '更多' }).first()).toBeVisible();
   await expect(page.getByRole('button', { name: '状态' }).first()).toBeVisible();
   await expect(page.getByRole('button', { name: /转为手动|转为自动/ })).toHaveCount(0);
+
+  // 有名单查看权限但无 registration:remove:any 时，补录入口不展示。
+  await page.getByRole('button', { name: '名单' }).first().click();
+  const drawer = page.locator('.el-drawer').filter({ hasText: '比赛名单' });
+  await expect(drawer).toBeVisible();
+  await expect(drawer.getByRole('button', { name: '补录球员' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(drawer).toBeHidden();
 
   expect(errors).toEqual([]);
 });

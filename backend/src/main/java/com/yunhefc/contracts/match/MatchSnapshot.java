@@ -117,4 +117,13 @@ public record MatchSnapshot(
                 || status == MatchStatusCodes.IN_PROGRESS
                 || status == MatchStatusCodes.POSTPONED);
     }
+
+    /**
+     * 管理员补录报名：仅未开赛的报名中/报名截止/锁定；不校验报名截止与开赛时间。
+     */
+    public boolean adminRegistrationOpen() {
+        return status != null && (status == MatchStatusCodes.SIGNUP_OPEN
+                || status == MatchStatusCodes.SIGNUP_CLOSED
+                || status == MatchStatusCodes.LOCKED);
+    }
 }

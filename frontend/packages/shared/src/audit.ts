@@ -87,9 +87,13 @@ export const AUDIT_ACTION_TEXT: Readonly<Record<string, string>> = {
   MESSAGE_DELETE: '删除公共消息',
   SETTINGS_UPDATE: '修改系统设置',
   SCHEDULED_JOB_UPDATE: '修改定时任务',
+  FIXED_GROUP_GENERATE: '生成固定小组',
+  FIXED_GROUP_ADJUST: '调整固定小组',
+  FIXED_GROUP_PUBLISH: '公示固定小组',
+  FIXED_GROUP_SWAP: '互换固定小组',
 };
 
-/** 19 个对象类型中文标签；未知码按原值展示。 */
+/** 20 个对象类型中文标签；未知码按原值展示。 */
 export const AUDIT_TARGET_TYPE_TEXT: Readonly<Record<string, string>> = {
   USER: '用户',
   ROLE: '角色',
@@ -110,6 +114,7 @@ export const AUDIT_TARGET_TYPE_TEXT: Readonly<Record<string, string>> = {
   team_match: '队内赛',
   SETTINGS: '系统设置',
   SCHEDULED_JOB: '定时任务',
+  FIXED_GROUP_CYCLE: '固定小组周期',
 };
 
 export function auditActionText(code: string): string {

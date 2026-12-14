@@ -626,9 +626,9 @@ describe('system settings', () => {
 });
 
 describe('audit labels', () => {
-  it('maps all 65 actions and 19 target types', () => {
-    expect(Object.keys(AUDIT_ACTION_TEXT)).toHaveLength(65);
-    expect(Object.keys(AUDIT_TARGET_TYPE_TEXT)).toHaveLength(19);
+  it('maps all 69 actions and 20 target types', () => {
+    expect(Object.keys(AUDIT_ACTION_TEXT)).toHaveLength(69);
+    expect(Object.keys(AUDIT_TARGET_TYPE_TEXT)).toHaveLength(20);
     expect(auditActionText('SETTINGS_UPDATE')).toBe('修改系统设置');
     expect(auditActionText('grouping.generate')).toBe('生成分组');
     expect(auditActionText('MATCH_DELETE')).toBe('删除比赛');
@@ -647,7 +647,12 @@ describe('audit labels', () => {
     expect(auditActionText('MESSAGE_UPDATE')).toBe('编辑公共消息');
     expect(auditActionText('MESSAGE_DELETE')).toBe('删除公共消息');
     expect(auditActionText('SCHEDULED_JOB_UPDATE')).toBe('修改定时任务');
+    expect(auditActionText('FIXED_GROUP_GENERATE')).toBe('生成固定小组');
+    expect(auditActionText('FIXED_GROUP_ADJUST')).toBe('调整固定小组');
+    expect(auditActionText('FIXED_GROUP_PUBLISH')).toBe('公示固定小组');
+    expect(auditActionText('FIXED_GROUP_SWAP')).toBe('互换固定小组');
     expect(auditTargetTypeText('SCHEDULED_JOB')).toBe('定时任务');
+    expect(auditTargetTypeText('FIXED_GROUP_CYCLE')).toBe('固定小组周期');
     expect(auditTargetTypeText('SPONSOR')).toBe('赞助商');
     expect(auditTargetTypeText('MESSAGE')).toBe('公共消息');
     expect(auditTargetTypeText('team_match')).toBe('队内赛');

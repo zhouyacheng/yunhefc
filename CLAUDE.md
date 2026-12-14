@@ -99,6 +99,7 @@ deploy/            Docker Compose、Nginx、Dockerfile、RUNBOOK
 
 - 注释只写业务意图、复杂逻辑、关键设计原因；保持简洁。
 - 未经明确要求不提交 git；提交前先确认分支与变更范围。
+- 提交信息、PR 描述与代码注释中不得出现任何 Claude 署名行，包括 `Co-Authored-By: Claude`、`🤖 Generated with [Claude Code]` 及其他 AI 署名。
 - 不允许切换到main/prod分支, main/prod分支不允许提交和推送, 在main/prod分支时先进行提示
 
 ## 6. 验证清单

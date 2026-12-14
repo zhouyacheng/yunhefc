@@ -530,17 +530,16 @@ public class LineupApplicationService {
     }
 
     /**
-     * P-182 比赛删除级联：比赛行已锁定，伪删除该场主客双方阵容与槽位。
+     * P-182 比赛删除级联：比赛行已锁定，物理删除该场主客双方阵容与槽位。
+     * 唯一键 (match_id, side) 与 (lineup_id, slot_key/player_id) 不含 is_deleted，
+     * 伪删除会让恢复后的比赛无法重建阵容。
      */
     @Transactional
     public void deleteByLockedMatch(Long matchId) {
-        List<Lineup> lineups = lineupMapper.selectList(new LambdaQueryWrapper<Lineup>()
-                .eq(Lineup::getMatchId, matchId));
-        for (Lineup lineup : lineups) {
-            lineupSlotMapper.delete(new LambdaQueryWrapper<LineupSlot>()
-                    .eq(LineupSlot::getLineupId, lineup.getId()));
+        for (Long lineupId : lineupMapper.selectIdsByMatchId(matchId)) {
+            lineupSlotMapper.deleteByLineupId(lineupId);
         }
-        lineupMapper.delete(new LambdaQueryWrapper<Lineup>().eq(Lineup::getMatchId, matchId));
+        lineupMapper.deletePhysicalByMatchId(matchId);
     }
 
     private record State(Lineup lineup, FormationTemplate template,

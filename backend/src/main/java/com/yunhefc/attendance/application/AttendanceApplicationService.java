@@ -85,19 +85,24 @@ public class AttendanceApplicationService {
             throw violation("不在签到窗口内（比赛当天 00:00 起且不早于报名截止与锁定时间，至当天 23:59）");
         }
 
+        LocalDateTime now = ShanghaiTime.now();
         Attendance attendance = new Attendance();
         attendance.setMatchId(matchId);
         attendance.setPlayerId(registration.playerId());
         attendance.setStatus(AttendanceStatus.PRESENT);
         attendance.setSource(AttendanceSource.SELF);
         attendance.setRecordedBy(principal.userId());
-        attendance.setRecordedAt(ShanghaiTime.now());
+        attendance.setRecordedAt(now);
         try {
             attendanceMapper.insert(attendance);
         } catch (DuplicateKeyException ex) {
             // 并发/重试下另一请求已写入：返回同一条记录，保证签到幂等。
             log.debug("attendance unique key conflict, matchId={}, playerId={}",
                     matchId, registration.playerId(), ex);
+            Optional<Attendance> revived = tryReviveSoftDeleted(attendance);
+            if (revived.isPresent()) {
+                return toView(revived.get());
+            }
             return findByMatchAndPlayer(matchId, registration.playerId())
                     .map(AttendanceApplicationService::toView)
                     .orElseThrow(() -> new BusinessException(
@@ -234,6 +239,10 @@ public class AttendanceApplicationService {
             attendanceMapper.insert(attendance);
             return attendance;
         } catch (DuplicateKeyException ex) {
+            Optional<Attendance> revived = tryReviveSoftDeleted(attendance);
+            if (revived.isPresent()) {
+                return revived.get();
+            }
             Attendance saved = findByMatchAndPlayer(matchId, playerId)
                     .orElseThrow(() -> new BusinessException(
                             ErrorCode.BUSINESS_RULE_VIOLATION, "考勤写入失败，请稍后重试"));
@@ -244,6 +253,28 @@ public class AttendanceApplicationService {
             attendanceMapper.updateById(saved);
             return saved;
         }
+    }
+
+    /**
+     * 比赛删除级联伪删除的考勤仍占用唯一键，重新写入时复活原行并沿用原 id。
+     * 命中返回复活后的记录；未命中返回 empty，由调用方按并发重复处理。
+     */
+    private Optional<Attendance> tryReviveSoftDeleted(Attendance draft) {
+        Attendance blocking = attendanceMapper.selectIncludingDeletedForUpdate(
+                draft.getMatchId(), draft.getPlayerId());
+        if (blocking == null || !blocking.isSoftDeleted()) {
+            return Optional.empty();
+        }
+        blocking.revive(draft.getStatus(), draft.getSource(), draft.getRecordedBy(),
+                draft.getRecordedAt());
+        if (attendanceMapper.markRevived(blocking) == 0) {
+            return Optional.empty();
+        }
+        log.info("attendance revived from soft-deleted row, attendanceId={}, matchId={}, "
+                        + "playerId={}, status={}",
+                blocking.getId(), blocking.getMatchId(), blocking.getPlayerId(),
+                blocking.getStatus().code());
+        return Optional.of(blocking);
     }
 
     private void requireAttendanceOpen(MatchSnapshot match) {

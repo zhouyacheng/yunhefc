@@ -1,6 +1,8 @@
 package com.yunhefc;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -211,6 +213,21 @@ abstract class IntegrationTestSupport {
         return csrfToken(mockMvc.perform(get("/api/v1/b/auth/csrf").cookie(cookie))
                 .andExpect(status().isOk())
                 .andReturn());
+    }
+
+    /**
+     * MAT-15 删除比赛后恢复比赛行，构造「删除后恢复」的残留态：
+     * 报名/考勤仍为伪删除，阵容/分组已物理删除。
+     */
+    protected void deleteMatchAndRestoreRow(Cookie admin, Long matchId) throws Exception {
+        mockMvc.perform(delete("/api/v1/b/matches/" + matchId)
+                        .cookie(admin)
+                        .with(csrf())
+                        .header("Idempotency-Key", UUID.randomUUID().toString())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"version\":0}"))
+                .andExpect(status().isOk());
+        jdbc.update("UPDATE team_match SET is_deleted = 0 WHERE id = ?", matchId);
     }
 
     /** AUTH-02 仍需 CSRF；小程序端会先取 /auth/csrf，这里等价模拟。 */

@@ -154,6 +154,36 @@ class RegistrationSignupIT extends IntegrationTestSupport {
     }
 
     @Test
+    void signupRevivesRegistrationsSoftDeletedByMatchDeleteCascade() throws Exception {
+        Cookie admin = bAdminLogin("13900000731");
+        Cookie player = playerLogin("13900000732", "复活报名");
+        Long matchId = createMatch(admin, "M04复活报名", "2099-06-10T20:00:00");
+        setCapacities(matchId, 2, 1, 1);
+
+        MvcResult result = signup(player, matchId, UUID.randomUUID().toString())
+                .andExpect(status().isOk())
+                .andReturn();
+        Long registrationId = JsonPath.<Number>read(
+                result.getResponse().getContentAsString(), "$.data.registration.id").longValue();
+
+        // MAT-15 删除比赛会级联伪删除报名；随后恢复比赛行，模拟生产上比赛被恢复后的残留状态。
+        deleteMatchAndRestoreRow(admin, matchId);
+
+        signup(player, matchId, UUID.randomUUID().toString())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.registration.id").value(registrationId))
+                .andExpect(jsonPath("$.data.registration.status").value(0));
+
+        assertThat(jdbc.queryForObject(
+                "SELECT COUNT(*) FROM registration WHERE match_id = ?", Integer.class, matchId))
+                .isEqualTo(1);
+        assertThat(jdbc.queryForObject(
+                "SELECT is_deleted FROM registration WHERE id = ?", Integer.class, registrationId))
+                .isZero();
+        assertThat(countStatus(matchId, 0)).isEqualTo(1);
+    }
+
+    @Test
     void signupRequiresOpenMatchDeadlineAndPlayerProfile() throws Exception {
         Cookie admin = bAdminLogin("13900000711");
         Cookie player = playerLogin("13900000712", "资格校验");

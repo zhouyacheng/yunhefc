@@ -197,6 +197,62 @@ class AttendanceAdminIT extends IntegrationTestSupport {
     }
 
     @Test
+    void markRevivesSoftDeletedAttendance() throws Exception {
+        Cookie admin = bAdminLogin("13900003561");
+        Long player = playerLoginOnly("13900003562", "考勤复活球员", 1);
+        Long matchId = insertMatch("M05考勤复活", 2);
+        register(matchId, player, 1, 0);
+        // 模拟比赛删除级联后又恢复比赛：历史考勤被伪删除但仍占用唯一键。
+        Long attendanceId = insertAttendance(matchId, player, 1, 2, "2099-09-01 10:00:00");
+        jdbc.update("UPDATE attendance SET is_deleted = 1 WHERE id = ?", attendanceId);
+
+        mockMvc.perform(put("/api/v1/b/matches/" + matchId + "/attendance/" + player)
+                        .cookie(admin)
+                        .with(csrf())
+                        .header("Idempotency-Key", UUID.randomUUID().toString())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":0}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.attendance.id").value(attendanceId))
+                .andExpect(jsonPath("$.data.attendance.status").value(0))
+                .andExpect(jsonPath("$.data.attendance.source").value(1));
+
+        assertThat(jdbc.queryForObject(
+                "SELECT is_deleted FROM attendance WHERE id = ?", Integer.class, attendanceId))
+                .isZero();
+        assertThat(jdbc.queryForObject(
+                "SELECT COUNT(*) FROM attendance WHERE match_id = ?", Integer.class, matchId))
+                .isEqualTo(1);
+    }
+
+    @Test
+    void tempPresentRevivesSoftDeletedAttendance() throws Exception {
+        Cookie admin = bAdminLogin("13900003563");
+        Long player = playerLoginOnly("13900003564", "临时复活球员", 1);
+        Long matchId = insertMatch("M05临场复活", 2);
+        Long attendanceId = insertAttendance(matchId, player, 0, 2, "2099-09-01 10:00:00");
+        jdbc.update("UPDATE attendance SET is_deleted = 1 WHERE id = ?", attendanceId);
+
+        mockMvc.perform(post("/api/v1/b/matches/" + matchId + "/attendance/temp")
+                        .cookie(admin)
+                        .with(csrf())
+                        .header("Idempotency-Key", UUID.randomUUID().toString())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"playerId\":" + player + "}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.attendance.id").value(attendanceId))
+                .andExpect(jsonPath("$.data.attendance.status").value(2))
+                .andExpect(jsonPath("$.data.attendance.source").value(1));
+
+        assertThat(jdbc.queryForObject(
+                "SELECT is_deleted FROM attendance WHERE id = ?", Integer.class, attendanceId))
+                .isZero();
+        assertThat(jdbc.queryForObject(
+                "SELECT COUNT(*) FROM attendance WHERE match_id = ?", Integer.class, matchId))
+                .isEqualTo(1);
+    }
+
+    @Test
     void markRejectsCancelledAndPostponedMatches() throws Exception {
         Cookie admin = bAdminLogin("13900003521");
         Long player = playerLoginOnly("13900003522", "考勤作废球员", 1);

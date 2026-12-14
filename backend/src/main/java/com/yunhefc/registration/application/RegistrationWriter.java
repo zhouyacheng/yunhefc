@@ -15,6 +15,7 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDateTime;
+import java.util.Optional;
 
 /**
  * 报名分池判定与写入；自助报名与管理员补录共用，调用方负责前置资格与重复校验。
@@ -47,8 +48,32 @@ class RegistrationWriter {
         } catch (DuplicateKeyException ex) {
             log.debug("registration unique key conflict, matchId={}, playerId={}",
                     match.id(), playerId, ex);
-            throw new BusinessException(ErrorCode.DUPLICATE_ACTIVE_REGISTRATION);
+            return tryReviveSoftDeleted(registration)
+                    .orElseThrow(() -> new BusinessException(
+                            ErrorCode.DUPLICATE_ACTIVE_REGISTRATION));
         }
         return registration;
+    }
+
+    /**
+     * 比赛删除级联伪删除的报名仍占用唯一键，重新报名时复活原行并沿用原 id。
+     * 命中返回复活后的报名；未命中返回 empty，由调用方按重复处理。
+     */
+    private Optional<Registration> tryReviveSoftDeleted(Registration registration) {
+        Registration blocking = registrationMapper.selectActiveIncludingDeletedForUpdate(
+                registration.getMatchId(), registration.getPlayerId());
+        if (blocking == null || !blocking.isSoftDeleted()) {
+            return Optional.empty();
+        }
+        blocking.reviveOnReRegister(registration.getType(), registration.getStatus(),
+                registration.getRegisteredAt());
+        if (registrationMapper.markRevived(blocking) == 0) {
+            return Optional.empty();
+        }
+        log.info("registration revived from soft-deleted row, registrationId={}, matchId={}, "
+                        + "playerId={}, status={}",
+                blocking.getId(), blocking.getMatchId(), blocking.getPlayerId(),
+                blocking.getStatus().code());
+        return Optional.of(blocking);
     }
 }

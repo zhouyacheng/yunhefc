@@ -131,6 +131,27 @@ class AttendanceAbsenceIT extends IntegrationTestSupport {
     }
 
     @Test
+    void softDeletedAttendanceCountsAsExistingAndIsNotOverwritten() {
+        Long matchId = insertMatch("M05缺勤伪删除残留", 4,
+                ShanghaiTime.now().minus(7, ChronoUnit.HOURS),
+                ShanghaiTime.now().minus(1, ChronoUnit.HOURS));
+        Long hidden = insertPlayer("13900003651", "缺勤残留球员", 1);
+        register(matchId, hidden, 0);
+        insertAttendance(matchId, hidden, 0, 0);
+        jdbc.update("UPDATE attendance SET is_deleted = 1 WHERE match_id = ? AND player_id = ?",
+                matchId, hidden);
+
+        assertThat(absenceService.markDueAbsences()).isZero();
+
+        assertThat(jdbc.queryForObject("""
+                SELECT COUNT(*) FROM attendance WHERE match_id = ? AND player_id = ?
+                """, Integer.class, matchId, hidden)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("""
+                SELECT is_deleted FROM attendance WHERE match_id = ? AND player_id = ?
+                """, Integer.class, matchId, hidden)).isEqualTo(1);
+    }
+
+    @Test
     void quartzJobRunsEveryTenMinutes() {
         JobDetail detail = context.getBean("attendanceAbsenceJobDetail", JobDetail.class);
         assertThat(detail.getJobClass()).isEqualTo(AttendanceAbsenceJob.class);

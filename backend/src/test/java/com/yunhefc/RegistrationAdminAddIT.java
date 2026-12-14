@@ -228,6 +228,35 @@ class RegistrationAdminAddIT extends IntegrationTestSupport {
                 """, Integer.class, registrationId)).isEqualTo(1);
     }
 
+    @Test
+    void addRevivesRegistrationsSoftDeletedByMatchDeleteCascade() throws Exception {
+        Cookie admin = bAdminLogin("13900002218");
+        playerLogin("13900002219", "补录复活");
+        Long matchId = createMatch(admin, "M04补录复活", "2099-09-08T20:00:00");
+        Long targetPlayerId = playerId("13900002219");
+
+        add(admin, matchId, targetPlayerId, UUID.randomUUID().toString())
+                .andExpect(status().isOk());
+        Long registrationId = jdbc.queryForObject(
+                "SELECT id FROM registration WHERE match_id = ?", Long.class, matchId);
+
+        // MAT-15 删除比赛会级联伪删除报名；随后恢复比赛行，模拟生产上比赛被恢复后的残留状态。
+        deleteMatchAndRestoreRow(admin, matchId);
+
+        add(admin, matchId, targetPlayerId, UUID.randomUUID().toString())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(0))
+                .andExpect(jsonPath("$.data.registration.id").value(registrationId))
+                .andExpect(jsonPath("$.data.registration.status").value(0));
+
+        assertThat(jdbc.queryForObject(
+                "SELECT COUNT(*) FROM registration WHERE match_id = ?", Integer.class, matchId))
+                .isEqualTo(1);
+        assertThat(jdbc.queryForObject(
+                "SELECT is_deleted FROM registration WHERE id = ?", Integer.class, registrationId))
+                .isZero();
+    }
+
     private ResultActions add(Cookie cookie, Long matchId, Long playerId, String idempotencyKey)
             throws Exception {
         return mockMvc.perform(post("/api/v1/b/matches/" + matchId + "/registrations")

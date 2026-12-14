@@ -92,10 +92,8 @@ class MatchDeleteIT extends AccountITSupport {
                 .isEqualTo(1);
         assertThat(count("SELECT COUNT(*) FROM match_event WHERE match_id = ? AND is_deleted = 1", matchId))
                 .isEqualTo(1);
-        assertThat(count("SELECT COUNT(*) FROM lineup WHERE match_id = ? AND is_deleted = 1", matchId))
-                .isEqualTo(1);
-        assertThat(count("SELECT COUNT(*) FROM lineup_slot WHERE lineup_id = ? AND is_deleted = 1", lineupId))
-                .isEqualTo(1);
+        assertThat(count("SELECT COUNT(*) FROM lineup WHERE match_id = ?", matchId)).isZero();
+        assertThat(count("SELECT COUNT(*) FROM lineup_slot WHERE lineup_id = ?", lineupId)).isZero();
         assertThat(count("SELECT COUNT(*) FROM match_grouping WHERE match_id = ?", matchId)).isZero();
         assertThat(count("SELECT COUNT(*) FROM match_grouping_player WHERE grouping_id = ?", groupingId))
                 .isZero();

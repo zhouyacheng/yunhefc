@@ -308,6 +308,34 @@ class AttendanceCheckInIT extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.data.attendance.statusLabel").value("PRESENT"));
     }
 
+    @Test
+    void softDeletedAttendanceIsRevivedOnCheckIn() throws Exception {
+        Cookie player = playerLogin("13900002561", "签到复活");
+        Long matchId = insertOpenMatch("M05签到复活", 2);
+        Long targetPlayerId = playerId("13900002561");
+        register(matchId, targetPlayerId, 1, 0);
+        // 模拟比赛删除级联后又恢复比赛：历史考勤被伪删除但仍占用唯一键。
+        Long attendanceId = insertAttendance(matchId, targetPlayerId, 1, 1);
+        jdbc.update("UPDATE attendance SET is_deleted = 1 WHERE id = ?", attendanceId);
+
+        mockMvc.perform(post("/api/v1/c/matches/" + matchId + "/check-in")
+                        .cookie(player)
+                        .with(csrf())
+                        .header("Idempotency-Key", UUID.randomUUID().toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(0))
+                .andExpect(jsonPath("$.data.attendance.id").value(attendanceId))
+                .andExpect(jsonPath("$.data.attendance.status").value(0))
+                .andExpect(jsonPath("$.data.attendance.source").value(0));
+
+        assertThat(jdbc.queryForObject(
+                "SELECT is_deleted FROM attendance WHERE id = ?", Integer.class, attendanceId))
+                .isZero();
+        assertThat(jdbc.queryForObject(
+                "SELECT COUNT(*) FROM attendance WHERE match_id = ?", Integer.class, matchId))
+                .isEqualTo(1);
+    }
+
     /**
      * 窗口已开放的比赛：开赛取当天 02:00（晚于 01:00 下限），窗口为当天 00:00 至次日 00:00，
      * 无论当前时刻均处于窗口内；截止与锁定按规则落在前一天。

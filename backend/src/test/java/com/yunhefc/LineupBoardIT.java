@@ -133,6 +133,35 @@ class LineupBoardIT extends IntegrationTestSupport {
     }
 
     @Test
+    void saveAfterMatchDeleteAndRestoreStartsFresh() throws Exception {
+        Cookie admin = adminLogin("13900004195", "阵容删除恢复管理员");
+        Long matchId = insertMatch("M07删除恢复", 1, 2, null, 1);
+        List<Long> players = insertPlayers(matchId, 10, 495);
+        Long templateId = presetId();
+        List<String> slots = slotKeys(templateId);
+
+        save(admin, matchId, HOME, templateId, slots, players.subList(0, 8),
+                players.subList(8, 10), 0)
+                .andExpect(status().isOk());
+        Long lineupId = lineupId(matchId, HOME);
+
+        // MAT-15 物理删除阵容与槽位；恢复比赛行后重新保存阵容从头生成。
+        deleteMatchAndRestoreRow(admin, matchId);
+        assertThat(jdbc.queryForObject(
+                "SELECT COUNT(*) FROM lineup WHERE match_id = ?", Integer.class, matchId)).isZero();
+        assertThat(jdbc.queryForObject(
+                "SELECT COUNT(*) FROM lineup_slot WHERE lineup_id = ?", Integer.class, lineupId))
+                .isZero();
+        // 同时恢复级联伪删除的报名（实际为球员重新报名/复活后）再保存阵容。
+        jdbc.update("UPDATE registration SET is_deleted = 0 WHERE match_id = ?", matchId);
+
+        save(admin, matchId, HOME, templateId, slots, players.subList(0, 8),
+                players.subList(8, 10), 0)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.version").value(1));
+    }
+
+    @Test
     void rejectsTerminalAndPostponedMatches() throws Exception {
         Cookie admin = adminLogin("13900004121", "阵容状态管理员");
         Long templateId = presetId();

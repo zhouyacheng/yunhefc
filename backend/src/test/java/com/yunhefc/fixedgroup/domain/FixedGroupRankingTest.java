@@ -12,7 +12,21 @@ import static org.assertj.core.api.Assertions.assertThat;
 class FixedGroupRankingTest {
 
     @Test
-    void ordersByAttendanceStarWinRateThenGoalsPlusAssists() {
+    void ordersByAttendanceCountThenAttendanceRateThenStarWhenCountsTie() {
+        List<FixedGroupPlayerStat> stats = List.of(
+                stat(1).attendance(6, 10, "0.6000").star("3.00").build(),
+                stat(2).attendance(5, 8, "0.6250").star("3.00").build(),
+                stat(3).attendance(6, 12, "0.5000").star("3.00").build(),
+                stat(4).attendance(6, 10, "0.6000").star("4.00").build());
+
+        List<FixedGroupRankedPlayer> ranked = FixedGroupRanking.rank(stats, 7L);
+
+        assertThat(ranked).extracting(player -> player.player().playerId())
+                .containsExactly(4L, 1L, 3L, 2L);
+    }
+
+    @Test
+    void ordersByAttendanceRateStarWinRateThenGoalsPlusAssistsWhenCountsTie() {
         List<FixedGroupPlayerStat> stats = List.of(
                 stat(1, "0.9000", "3.00", null, 0, 0),
                 stat(2, "0.8000", "4.00", "0.0000", 0, 0),
@@ -82,9 +96,54 @@ class FixedGroupRankingTest {
 
     private static FixedGroupPlayerStat stat(long playerId, String attendanceRate, String star,
                                              String winRate, int goals, int assists) {
-        return new FixedGroupPlayerStat(playerId, 0, 0,
-                new BigDecimal(attendanceRate), new BigDecimal(star),
-                winRate == null ? null : new BigDecimal(winRate),
-                goals, assists, 1, null, null);
+        return stat(playerId).attendance(0, 0, attendanceRate).star(star).winRate(winRate)
+                .goals(goals, assists).build();
+    }
+
+    private static PlayerStatBuilder stat(long playerId) {
+        return new PlayerStatBuilder(playerId);
+    }
+
+    private static final class PlayerStatBuilder {
+        private final long playerId;
+        private int attendancePresent;
+        private int attendanceTotal;
+        private BigDecimal attendanceRate = BigDecimal.ZERO;
+        private BigDecimal star = new BigDecimal("3.00");
+        private BigDecimal winRate;
+        private int goals;
+        private int assists;
+
+        private PlayerStatBuilder(long playerId) {
+            this.playerId = playerId;
+        }
+
+        PlayerStatBuilder attendance(int present, int total, String rate) {
+            this.attendancePresent = present;
+            this.attendanceTotal = total;
+            this.attendanceRate = new BigDecimal(rate);
+            return this;
+        }
+
+        PlayerStatBuilder star(String value) {
+            this.star = new BigDecimal(value);
+            return this;
+        }
+
+        PlayerStatBuilder winRate(String value) {
+            this.winRate = value == null ? null : new BigDecimal(value);
+            return this;
+        }
+
+        PlayerStatBuilder goals(int goals, int assists) {
+            this.goals = goals;
+            this.assists = assists;
+            return this;
+        }
+
+        FixedGroupPlayerStat build() {
+            return new FixedGroupPlayerStat(playerId, attendancePresent, attendanceTotal,
+                    attendanceRate, star, winRate, goals, assists, 1, null, null);
+        }
     }
 }

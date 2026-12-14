@@ -9,7 +9,10 @@ import java.util.Map;
 import java.util.SplittableRandom;
 
 /**
- * 季度排名（GROUP-16）：出勤率 → 星级 → 胜率 → 进球+助攻 → 进球数降序。
+ * 季度排名（GROUP-16）：季度出场数（考勤到场次数）→ 出勤率 → 星级 → 胜率 → 进球+助攻 → 进球数降序。
+ *
+ * <p>季度出场数与出勤率分子同源；P-229 后新周期分母统一，两者排序等价，仍将出场数列为首要键
+ * 以显式表达权重，并对分母不同的历史快照按原始到场次数优先。
  *
  * <p>胜率为空按 0 参与排序；进球+助攻合计相同再比进球。以上仍完全并列时，
  * 以落库种子驱动的随机数决定先后，保证同一输入 + 同一种子结果稳定。
@@ -17,6 +20,11 @@ import java.util.SplittableRandom;
 public final class FixedGroupRanking {
 
     private static final Comparator<FixedGroupPlayerStat> ORDER = (left, right) -> {
+        int byAttendanceCount = Integer.compare(
+                right.attendancePresent(), left.attendancePresent());
+        if (byAttendanceCount != 0) {
+            return byAttendanceCount;
+        }
         int byAttendance = right.attendanceRate().compareTo(left.attendanceRate());
         if (byAttendance != 0) {
             return byAttendance;

@@ -2,6 +2,7 @@
 import type { QueryParams } from '@yunhefc/api-client';
 import { describeError, newIdempotencyKey, resolveWriteConflict } from '@yunhefc/api-client';
 import {
+  ATTENDANCE_VIEW_ANY,
   MATCH_CREATE_ANY,
   MATCH_EDIT_ANY,
   MATCH_STATUS_ANY,
@@ -17,6 +18,7 @@ import type {
   MatchType,
   MatchUpdate,
   Page,
+  RegistrationRow,
   SystemSettings,
 } from '@yunhefc/shared';
 import {
@@ -25,6 +27,8 @@ import {
   MATCH_STATUS_POSTPONED,
   MATCH_STATUS_TEXT,
   MATCH_TYPE_TEXT,
+  REGISTRATION_STATUS,
+  REGISTRATION_STATUS_TEXT,
   capacityDefaults,
   formatDateTime,
   matchCancellable,
@@ -41,6 +45,8 @@ import {
   matchStatusText,
   matchStatusTone,
   matchTypeText,
+  playerTypeText,
+  positionText,
 } from '@yunhefc/shared';
 import { usePagedFeed } from '@yunhefc/shared/use-paged-feed';
 import type { TableInstance } from 'element-plus';
@@ -48,6 +54,8 @@ import { ElMessage, ElMessageBox } from 'element-plus';
 import { computed, onMounted, reactive, ref } from 'vue';
 
 import { api } from '../api/client';
+import { orderRosterRows, rosterSummary } from '../features/match-roster/roster';
+import { collectAllPages } from '../features/paging/collect-pages';
 import {
   SHANGHAI_OFFSET_MS,
   fromPickerDate,
@@ -94,6 +102,7 @@ const canCreate = computed(() => hasPermission(session.permissions, MATCH_CREATE
 const canEdit = computed(() => hasPermission(session.permissions, MATCH_EDIT_ANY));
 const canStatus = computed(() => hasPermission(session.permissions, MATCH_STATUS_ANY));
 const canViewSettings = computed(() => hasPermission(session.permissions, SETTINGS_VIEW_ANY));
+const canViewRoster = computed(() => hasPermission(session.permissions, ATTENDANCE_VIEW_ANY));
 
 const statusOptions = [
   { value: '', text: '全部状态' },
@@ -189,6 +198,22 @@ const cancelDialog = reactive({
   match: null as MatchAdmin | null,
 });
 const cancelForm = reactive({ reason: '' });
+
+const rosterDrawer = reactive({
+  visible: false,
+  match: null as MatchAdmin | null,
+  loading: false,
+  error: '',
+});
+const rosterRows = ref<RegistrationRow[]>([]);
+const rosterPage = ref(1);
+const rosterPageSize = ref(10);
+const rosterCounts = computed(() => rosterSummary(rosterRows.value));
+const pagedRosterRows = computed(() => {
+  const start = (rosterPage.value - 1) * rosterPageSize.value;
+  return rosterRows.value.slice(start, start + rosterPageSize.value);
+});
+let rosterSeq = 0;
 
 const actionBusy = ref<string | null>(null);
 let matchSubmitKey: string | null = null;
@@ -410,6 +435,69 @@ function openCancel(row: MatchAdmin): void {
   cancelForm.reason = '';
   cancelDialog.error = '';
   cancelDialog.visible = true;
+}
+
+// ---------------------------------------------------------------- roster
+
+/** 报名名单接口按单一 status 过滤，确认与候补分两次全量读取后合并。 */
+function fetchAllRegistrations(matchId: number, status: number): Promise<RegistrationRow[]> {
+  return collectAllPages((page, pageSize) =>
+    api.get<Page<RegistrationRow>>(`/matches/${matchId}/registrations`, {
+      query: { status, page, pageSize },
+    }),
+  );
+}
+
+async function loadRoster(matchId: number): Promise<void> {
+  const seq = ++rosterSeq;
+  rosterDrawer.loading = true;
+  rosterDrawer.error = '';
+  try {
+    const [confirmed, waitlist] = await Promise.all([
+      fetchAllRegistrations(matchId, REGISTRATION_STATUS.CONFIRMED),
+      fetchAllRegistrations(matchId, REGISTRATION_STATUS.WAITLISTED),
+    ]);
+    if (seq !== rosterSeq) {
+      return;
+    }
+    rosterRows.value = orderRosterRows(confirmed, waitlist);
+    rosterPage.value = 1;
+  } catch (caught) {
+    if (seq !== rosterSeq) {
+      return;
+    }
+    rosterRows.value = [];
+    rosterDrawer.error = describeError(caught, '名单加载失败，请稍后重试');
+  } finally {
+    if (seq === rosterSeq) {
+      rosterDrawer.loading = false;
+    }
+  }
+}
+
+function openRoster(row: MatchAdmin): void {
+  if (!canViewRoster.value) {
+    return;
+  }
+  // 换比赛先清空，避免加载期间头部短暂显示上一场的人数。
+  rosterRows.value = [];
+  rosterPage.value = 1;
+  rosterDrawer.match = row;
+  rosterDrawer.visible = true;
+  void loadRoster(row.id);
+}
+
+function onRosterPageChange(next: number): void {
+  rosterPage.value = next;
+}
+
+function onRosterSizeChange(next: number): void {
+  rosterPageSize.value = next;
+  rosterPage.value = 1;
+}
+
+function registrationStatusTag(status: number): 'success' | 'warning' {
+  return status === REGISTRATION_STATUS.CONFIRMED ? 'success' : 'warning';
 }
 
 // ---------------------------------------------------------------- validation
@@ -982,13 +1070,22 @@ onMounted(loadSeasons);
         <template #default="{ row }">{{ formatDateTime(row.createdAt) }}</template>
       </el-table-column>
       <el-table-column
-        v-if="canCreate || canEdit || canStatus"
+        v-if="canCreate || canEdit || canStatus || canViewRoster"
         label="操作"
-        width="210"
+        width="250"
         fixed="right"
       >
         <template #default="{ row }">
           <div class="row-actions">
+            <el-button
+              v-if="canViewRoster"
+              link
+              type="primary"
+              size="small"
+              @click="openRoster(row)"
+            >
+              名单
+            </el-button>
             <el-dropdown
               v-if="canStatus || canEdit"
               trigger="click"
@@ -1298,6 +1395,73 @@ onMounted(loadSeasons);
         </el-button>
       </template>
     </el-dialog>
+
+    <el-drawer v-model="rosterDrawer.visible" title="比赛名单" size="560px">
+      <div v-if="rosterDrawer.match" class="roster-head">
+        <span class="muted small">
+          {{ rosterDrawer.match.title }} · 正式 {{ rosterCounts.formal }} /
+          {{ rosterDrawer.match.capacity }} · 外挂 {{ rosterCounts.guest }} /
+          {{ rosterDrawer.match.guestCapacity }} · 候补 {{ rosterCounts.waitlist }} /
+          {{ rosterDrawer.match.waitlistCapacity }}
+        </span>
+      </div>
+      <el-alert
+        v-if="rosterDrawer.error"
+        class="page-error"
+        type="error"
+        :title="rosterDrawer.error"
+        :closable="false"
+        show-icon
+      >
+        <el-button
+          size="small"
+          @click="rosterDrawer.match && loadRoster(rosterDrawer.match.id)"
+        >
+          重试
+        </el-button>
+      </el-alert>
+      <el-table
+        v-loading="rosterDrawer.loading"
+        :data="pagedRosterRows"
+        empty-text="暂无报名"
+        stripe
+      >
+        <el-table-column label="姓名" min-width="110">
+          <template #default="{ row }">{{ row.player.name }}</template>
+        </el-table-column>
+        <el-table-column label="号码" width="70">
+          <template #default="{ row }">{{ row.player.jersey ?? '—' }}</template>
+        </el-table-column>
+        <el-table-column label="位置" width="90">
+          <template #default="{ row }">{{ positionText(row.player.position) }}</template>
+        </el-table-column>
+        <el-table-column label="类型" width="70">
+          <template #default="{ row }">{{ playerTypeText(row.type) }}</template>
+        </el-table-column>
+        <el-table-column label="状态" width="90">
+          <template #default="{ row }">
+            <el-tag :type="registrationStatusTag(row.status)" effect="light" size="small">
+              {{ REGISTRATION_STATUS_TEXT[row.status] ?? row.statusLabel }}
+            </el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column label="报名时间" min-width="160">
+          <template #default="{ row }">{{ formatDateTime(row.registeredAt) }}</template>
+        </el-table-column>
+      </el-table>
+      <div class="table-footer">
+        <el-pagination
+          :current-page="rosterPage"
+          :page-size="rosterPageSize"
+          background
+          layout="total, sizes, prev, pager, next"
+          :total="rosterRows.length"
+          :page-sizes="[10, 20, 50, 100]"
+          @current-change="onRosterPageChange"
+          @size-change="onRosterSizeChange"
+        />
+      </div>
+    </el-drawer>
   </section>
 </template>
 
@@ -1335,5 +1499,9 @@ onMounted(loadSeasons);
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+.roster-head {
+  margin-bottom: 12px;
 }
 </style>

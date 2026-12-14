@@ -1555,6 +1555,57 @@ test('B 端：B02 比赛列表字段与赛季编辑', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test('B 端：B02 名单抽屉只读展示已确认与候补', async ({ page }) => {
+  const errors = collectConsoleErrors(page);
+  // 记录名单请求的 status，确认只查已确认（0）与候补（1）。
+  const rosterStatuses = new Set<string>();
+  page.on('request', (request) => {
+    const url = new URL(request.url());
+    if (request.method() === 'GET' && url.pathname.includes('/registrations')) {
+      const status = url.searchParams.get('status');
+      if (status !== null) {
+        rosterStatuses.add(status);
+      }
+    }
+  });
+  await loginAdmin(page);
+
+  // 限定当年赛季，避免本地累积的 2077/2078 E2E 比赛占满首页。
+  await page.locator('.season-filter').click();
+  await page
+    .locator('.el-select__popper:visible .el-select-dropdown__item')
+    .filter({ hasText: String(new Date().getFullYear()) })
+    .first()
+    .click();
+
+  // 1006 报名满员：正式 30 / 外挂 4 / 候补 2，种子内无已取消/已移除。
+  const row = matchRow(page, '报名满员联调赛');
+  await expect(row).toBeVisible();
+  await row.getByRole('button', { name: '名单' }).click();
+
+  const drawer = page.locator('.el-drawer').filter({ hasText: '比赛名单' });
+  await expect(drawer).toBeVisible();
+  await expect(drawer).toContainText('报名满员联调赛');
+  await expect(drawer).toContainText('正式 30 / 30');
+  await expect(drawer).toContainText('外挂 4 / 4');
+  await expect(drawer).toContainText('候补 2 / 2');
+  expect([...rosterStatuses].sort()).toEqual(['0', '1']);
+
+  // 默认每页 10 条：第 1 页全为已确认；第 4 页末尾两行才是候补，证明已确认在前。
+  const rows = drawer.locator('.el-table__body tr');
+  await expect(rows).toHaveCount(10);
+  await expect(rows.first()).toContainText('已确认');
+  await drawer.locator('.el-pager li').filter({ hasText: /^4$/ }).click();
+  await expect(rows).toHaveCount(6);
+  await expect(rows.nth(4)).toContainText('候补中');
+  await expect(rows.nth(5)).toContainText('候补中');
+  await expect(rows.nth(0)).toContainText('已确认');
+
+  await page.keyboard.press('Escape');
+  await expect(drawer).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
 test('B 端：B02 只读权限不显示写操作', async ({ page }) => {
   const errors = collectConsoleErrors(page);
   await page.route('**/api/v1/b/me', async (route) => {

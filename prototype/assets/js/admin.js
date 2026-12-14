@@ -255,6 +255,7 @@
       matchPage = paged.page;
       const canEdit = Y.hasPermission('match:edit:any');
       const canStatus = Y.hasPermission('match:status:any');
+      const canViewRoster = Y.hasPermission('attendance:view:any');
       const statusOptionsHtml = ['ALL', ...MATCH_STATUS_CODES]
         .map((code) => `<option value="${code}"${matchFilters.status === code ? ' selected' : ''}>${code === 'ALL' ? '全部状态' : Y.statusLabel(code)}</option>`)
         .join('');
@@ -299,6 +300,7 @@
           <td>${match.createdAt ? Y.formatDateTime(match.createdAt) : '—'}</td>
           <td><div class="table-actions">
             <a class="btn btn-ghost btn-sm" href="match.html?id=${match.id}">查看</a>
+            ${canViewRoster ? `<button class="btn btn-ghost btn-sm" data-match-roster="${match.id}">名单</button>` : ''}
             ${canEdit ? `<button class="btn btn-ghost btn-sm" data-match-edit="${match.id}">编辑</button>` : ''}
             ${canEdit && match.status === 'POSTPONED' ? `<button class="btn btn-ghost btn-sm" data-match-reschedule="${match.id}">重新排期</button>` : ''}
             ${canEdit && !Y.isTerminalMatch(match) && match.status !== 'POSTPONED' ? `<button class="btn btn-ghost btn-sm" data-match-postpone="${match.id}">延期</button>` : ''}
@@ -399,6 +401,9 @@
           render();
         });
       });
+      $$('[data-match-roster]', host).forEach((button) => {
+        button.addEventListener('click', () => openRosterModal(Y.matchById(button.dataset.matchRoster)));
+      });
       [
         {
           selector: 'data-match-auto',
@@ -426,6 +431,46 @@
         });
       });
       bindGo(host);
+    }
+
+    function openRosterModal(match, page, pageSize) {
+      if (!match) return;
+      const size = pageSize || 10;
+      // 与正式实现一致：只列已确认与候补，已取消/已移除外。
+      const confirmed = match.registrations.filter((item) => item.status === 'CONFIRMED');
+      const waitlist = match.registrations.filter((item) => item.status === 'WAITLISTED');
+      const active = [...confirmed, ...waitlist];
+      const totalPages = Math.max(1, Math.ceil(active.length / size));
+      const current = Math.min(Math.max(page || 1, 1), totalPages);
+      const paged = active.slice((current - 1) * size, current * size);
+      const formal = confirmed.filter((item) => item.type === 'PLAYER').length;
+      const guest = confirmed.filter((item) => item.type === 'GUEST').length;
+      const statusText = { CONFIRMED: '已确认', WAITLISTED: '候补中' };
+      const rowsHtml = paged.map((registration) => {
+        const player = Y.playerById(registration.playerId) || { name: `#${registration.playerId}` };
+        return `<tr>
+          <td>${esc(player.name)}</td>
+          <td>${player.jersey == null ? '—' : esc(String(player.jersey))}</td>
+          <td>${esc(Y.positionShort(player.position))}</td>
+          <td>${registration.type === 'PLAYER' ? '正式' : '外挂'}</td>
+          <td>${statusText[registration.status] || '—'}</td>
+          <td>${Y.formatDateTime(registration.at)}</td>
+        </tr>`;
+      }).join('');
+      const body = `<p class="muted small">${esc(match.title)} · 正式 ${formal} / ${match.capacity} · 外挂 ${guest} / ${match.guestCapacity} · 候补 ${waitlist.length} / ${match.waitlistCapacity}</p>
+        ${active.length
+          ? `<div class="table-wrap"><table class="data-table"><thead><tr><th>姓名</th><th>号码</th><th>位置</th><th>类型</th><th>状态</th><th>报名时间</th></tr></thead><tbody>${rowsHtml}</tbody></table></div>${Y.paginationHtml(current, totalPages, active.length, size)}`
+          : '<div class="empty-inline">暂无报名</div>'}`;
+      const modal = Y.openModal('比赛名单', body, '<button class="btn btn-ghost" data-close-modal>关闭</button>');
+      modal.querySelectorAll('[data-page]').forEach((button) => {
+        button.addEventListener('click', () => {
+          if (!button.disabled) openRosterModal(match, Number(button.dataset.page), size);
+        });
+      });
+      const sizeSelect = modal.querySelector('[data-page-size]');
+      if (sizeSelect) {
+        sizeSelect.addEventListener('change', () => openRosterModal(match, 1, Number(sizeSelect.value)));
+      }
     }
 
     function localInput(date) {

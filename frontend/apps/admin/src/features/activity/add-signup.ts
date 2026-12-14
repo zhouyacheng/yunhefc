@@ -5,23 +5,9 @@ import type {
   PlayerAdmin,
 } from '@yunhefc/shared';
 
-const PAGE_SIZE = 100;
+import { collectAllPages } from '../paging/collect-pages';
 
-/** 逐页读取直到 total，避免候选球员或已报名集合只取前 100 条。 */
-export async function collectAllPages<T>(
-  fetchPage: (page: number, pageSize: number) => Promise<Page<T>>,
-): Promise<T[]> {
-  const items: T[] = [];
-  let page = 1;
-  for (;;) {
-    const result = await fetchPage(page, PAGE_SIZE);
-    items.push(...result.items);
-    if (result.items.length < PAGE_SIZE || items.length >= result.total) {
-      return items;
-    }
-    page += 1;
-  }
-}
+export { collectAllPages };
 
 /** 已报名球员不再进入候选；后端仍会兜底 40916。 */
 export function pickSignupCandidates(

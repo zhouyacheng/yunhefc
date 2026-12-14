@@ -33,7 +33,7 @@ public interface PlayerReadPort {
     int countPublicRoster(Long teamId);
 
     /**
-     * 季度统计的在册名单：正式且账号 ACTIVE，附建档时间用于「在册期间」口径。
+     * 季度固定小组的在册名单：正式且账号 ACTIVE；建档时间用于机动池动态补入（P-195）。
      */
     List<PlayerRosterSnapshot> findActiveRoster(Long teamId);
 }

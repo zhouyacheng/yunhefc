@@ -7,7 +7,6 @@ import com.yunhefc.contracts.match.MatchSnapshot;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -21,10 +20,10 @@ import java.util.TreeMap;
  * 季度统计口径（GROUP-16）：
  *
  * <ul>
- *   <li>出勤：窗口内已结束且未取消的全部球队比赛；分母只计算比赛日不早于球员建档时间
- *       （在册期间）；{@code PRESENT + TEMP_PRESENT} 计出勤，无比赛按 0。</li>
+ *   <li>出勤：分母为窗口内已结束且未取消的全部球队比赛（不按球员建档日裁剪）；
+ *       分子为该球员在这些比赛中考勤为 {@code PRESENT + TEMP_PRESENT} 的场次数，无比赛按 0。</li>
  *   <li>胜率：沿用队内赛胜率口径——已保存分组、已结束未取消、比分已知；平局计分母不计胜，
- *       限定窗口与在册期间；无出场为 null。</li>
+ *       限定窗口；无出场为 null。</li>
  *   <li>进球+助攻：窗口内事件汇总，乌龙不计；助攻只统计进球事件的助攻人。</li>
  *   <li>星级取 {@code player.skill}，缺省 3.00。</li>
  * </ul>
@@ -54,6 +53,7 @@ public final class FixedGroupStatsAggregator {
         for (FixedGroupRosterPlayer player : roster) {
             players.put(player.playerId(), player);
         }
+        Set<Long> rosterPlayerIds = players.keySet();
 
         Map<Long, MatchSnapshot> eligibleById = new HashMap<>();
         for (MatchSnapshot match : eligibleMatches(window, matches)) {
@@ -64,10 +64,8 @@ public final class FixedGroupStatsAggregator {
         Map<Long, Set<Long>> appeared = new HashMap<>();
         for (AttendanceSnapshot record : attendance) {
             MatchSnapshot match = eligibleById.get(record.matchId());
-            if (match == null || record.playerId() == null || !record.countsAsAppearance()) {
-                continue;
-            }
-            if (!eligibleFor(players, record.playerId(), match, window)) {
+            if (match == null || record.playerId() == null || !record.countsAsAppearance()
+                    || !isCurrentRosterMember(rosterPlayerIds, record.playerId())) {
                 continue;
             }
             present.merge(record.playerId(), 1, Integer::sum);
@@ -82,11 +80,10 @@ public final class FixedGroupStatsAggregator {
             if (match == null || !event.personalGoal()) {
                 continue;
             }
-            if (eligibleFor(players, event.playerId(), match, window)) {
+            if (isCurrentRosterMember(rosterPlayerIds, event.playerId())) {
                 goals.merge(event.playerId(), 1, Integer::sum);
             }
-            if (event.assistPlayerId() != null
-                    && eligibleFor(players, event.assistPlayerId(), match, window)) {
+            if (isCurrentRosterMember(rosterPlayerIds, event.assistPlayerId())) {
                 assists.merge(event.assistPlayerId(), 1, Integer::sum);
             }
         }
@@ -114,15 +111,10 @@ public final class FixedGroupStatsAggregator {
             }
         }
 
+        int total = eligibleById.size();
         List<FixedGroupPlayerStat> stats = new ArrayList<>(players.size());
         for (FixedGroupRosterPlayer player : players.values()) {
             Long playerId = player.playerId();
-            int total = 0;
-            for (MatchSnapshot match : eligibleById.values()) {
-                if (eligibleFor(players, playerId, match, window)) {
-                    total++;
-                }
-            }
             int presentCount = present.getOrDefault(playerId, 0);
             int appearances = internalAppearances.getOrDefault(playerId, 0);
             int wins = internalWins.getOrDefault(playerId, 0);
@@ -154,17 +146,10 @@ public final class FixedGroupStatsAggregator {
     }
 
     /**
-     * 比赛日不早于球员建档日；建档时间为空（历史脏数据）时按窗口起点处理。
+     * 只统计当前在册名单内的球员；窗口与比赛资格已由调用方过滤。
      */
-    private static boolean eligibleFor(Map<Long, FixedGroupRosterPlayer> players, Long playerId,
-                                       MatchSnapshot match, FixedGroupWindow window) {
-        FixedGroupRosterPlayer player = players.get(playerId);
-        if (player == null || match.startAt() == null) {
-            return false;
-        }
-        LocalDate joined = player.joinedAt() == null
-                ? window.windowStart() : player.joinedAt().toLocalDate();
-        return !match.startAt().toLocalDate().isBefore(joined);
+    private static boolean isCurrentRosterMember(Set<Long> rosterPlayerIds, Long playerId) {
+        return playerId != null && rosterPlayerIds.contains(playerId);
     }
 
     private static BigDecimal ratio(int numerator, int denominator) {

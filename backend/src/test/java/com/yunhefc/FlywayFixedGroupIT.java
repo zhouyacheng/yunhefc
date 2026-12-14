@@ -17,7 +17,7 @@ import java.sql.ResultSet;
 import java.sql.Statement;
 
 /**
- * 必须使用全新空库：从生产当前版本 V27 升到最新（V36），验证 V28（固定小组五表 + 8 索引 + 注释）
+ * 必须使用全新空库：从生产当前版本 V27 升到最新（V39），验证 V28（固定小组五表 + 8 索引 + 注释）
  * 与 V29/V30/V31/V32/V33（固定小组权限、正式球员事件权限、固定小组权限文案、外挂查看权限、球员备注）
  * 纯增量、不动存量数据，并验证重复 migrate 幂等。
  */
@@ -45,7 +45,7 @@ class FlywayFixedGroupIT {
         assertThat(repeat.migrationsExecuted).as("重复 migrate 应为空转").isZero();
 
         try (Connection connection = connect()) {
-            assertThat(schemaVersion(connection)).isEqualTo("38");
+            assertThat(schemaVersion(connection)).isEqualTo("39");
             assertThat(countOf(connection, """
                     SELECT COUNT(*) FROM flyway_schema_history
                     WHERE success = 1 AND version IN ('28', '29', '31', '32')
@@ -103,6 +103,12 @@ class FlywayFixedGroupIT {
                     SELECT COUNT(*) FROM information_schema.columns
                     WHERE table_schema = DATABASE() AND table_name = 'fixed_group_member'
                       AND column_name = 'win_rate' AND is_nullable = 'YES'
+                    """)).isEqualTo(1);
+            assertThat(countOf(connection, """
+                    SELECT COUNT(*) FROM information_schema.columns
+                    WHERE table_schema = DATABASE() AND table_name = 'fixed_group_member'
+                      AND column_name = 'attendance_total'
+                      AND column_comment = '窗口已结束且未取消的球队比赛总数(不按球员建档日裁剪)'
                     """)).isEqualTo(1);
 
             // 列注释同步扩为新增枚举，存量数据不变。

@@ -286,7 +286,7 @@ describe('MP06 公共消息公告条', () => {
     expect(visibleNotice(page)).toBeNull();
   });
 
-  it('登录后展示第一条并按 4 秒轮播顺序切换', async () => {
+  it('登录后展示第一条并按 5 秒轮播顺序切换', async () => {
     mocks.getUser.mockReturnValue({ id: 1, status: 1, roles: ['PLAYER'] });
     mocks.listHomeMessages.mockResolvedValue({
       items: [

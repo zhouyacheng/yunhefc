@@ -23,7 +23,7 @@ function resetTimer(): void {
   }
   timer = setInterval(() => {
     currentIndex.value = (currentIndex.value + 1) % messagesToShow.value.length;
-  }, 4_000);
+  }, 5_000);
 }
 
 function dismissAll(): void {

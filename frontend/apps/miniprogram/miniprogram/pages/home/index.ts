@@ -62,8 +62,8 @@ Page({
   onLoad() {
     // CTA 截止随时间漂移：30 秒同步一次，由 show/hide/dispose 统一管生命周期。
     this.guardedLoads().every(30_000, () => this.syncCta());
-    // 公共消息公告条：多条每 4 秒轮播；单条或空态由 rotateNotice 自行跳过。
-    this.guardedLoads().every(4_000, () => this.rotateNotice());
+    // 公共消息公告条：多条每 5 秒轮播；单条或空态由 rotateNotice 自行跳过。
+    this.guardedLoads().every(5_000, () => this.rotateNotice());
   },
 
   onShow() {

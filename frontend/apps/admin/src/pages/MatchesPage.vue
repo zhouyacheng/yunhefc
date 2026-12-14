@@ -30,6 +30,7 @@ import {
   matchCancellable,
   matchCapacityError,
   matchCreationMethodText,
+  matchManualToggleable,
   matchPostponable,
   matchReschedulable,
   matchScheduleError,
@@ -591,6 +592,48 @@ function statusChoicesFor(row: MatchAdmin): MatchStatusCommandOption[] {
   });
 }
 
+const MANUAL_STATUS_TOGGLE = {
+  toManual: {
+    label: '转为手动',
+    success: '已转为手动',
+    confirm: (title: string) => `「${title}」转为手动后停止自动流转，状态需手动维护。确认？`,
+  },
+  toAutomatic: {
+    label: '转为自动',
+    success: '已转为自动',
+    confirm: (title: string) => `「${title}」转为自动后，系统将按时间自动流转状态。确认？`,
+  },
+} as const;
+
+function manualToggleCopy(row: MatchAdmin) {
+  return row.manualStatus ? MANUAL_STATUS_TOGGLE.toAutomatic : MANUAL_STATUS_TOGGLE.toManual;
+}
+
+function manualToggleAvailable(row: MatchAdmin): boolean {
+  return canStatus.value && matchManualToggleable(row.status);
+}
+
+function manualToggleLabel(row: MatchAdmin): string {
+  return manualToggleCopy(row).label;
+}
+
+async function toggleManualStatus(row: MatchAdmin): Promise<void> {
+  if (!manualToggleAvailable(row) || actionBusy.value !== null) {
+    return;
+  }
+  const copy = manualToggleCopy(row);
+  try {
+    await ElMessageBox.confirm(copy.confirm(row.title), copy.label, {
+      type: 'warning',
+      confirmButtonText: '确认',
+      cancelButtonText: '取消',
+    });
+  } catch {
+    return;
+  }
+  await changeStatus(row, null, !row.manualStatus);
+}
+
 function statusItemDisabled(row: MatchAdmin, choice: MatchStatusCommandOption): boolean {
   return actionBusy.value !== null || choice.status === row.status || choice.disabled;
 }
@@ -652,19 +695,44 @@ async function deleteMatchRow(row: MatchAdmin): Promise<void> {
   }
 }
 
-async function changeStatus(row: MatchAdmin, targetStatus: number): Promise<void> {
+async function changeStatus(
+  row: MatchAdmin,
+  targetStatus: number | null,
+  manualStatus?: boolean,
+): Promise<void> {
   if (!canStatus.value || actionBusy.value !== null) {
     return;
   }
-  actionBusy.value = `status:${row.id}`;
+  const manualTarget = typeof manualStatus === 'boolean' ? manualStatus : null;
+  actionBusy.value = `${manualTarget !== null ? 'manual' : 'status'}:${row.id}`;
   try {
     const detail = await fetchAuthoritative(row.id);
-    await api.post<MatchAdmin>(
-      `/matches/${detail.id}/status`,
-      { status: targetStatus, version: detail.version },
-      { idempotencyKey: newIdempotencyKey() },
+    if (manualTarget !== null) {
+      if (!matchManualToggleable(detail.status)) {
+        ElMessage.warning('当前状态不可切换自动/手动，请刷新后重试');
+        await listFeed.reload();
+        return;
+      }
+      if (detail.manualStatus !== row.manualStatus) {
+        ElMessage.warning('比赛状态控制已被他人修改，请刷新后重试');
+        await listFeed.reload();
+        return;
+      }
+    }
+    // 切换自动/手动（targetStatus=null）以刚读到的状态提交，避免期间自动流转后把状态回退。
+    const payload: { status: number; version: number; manualStatus?: boolean } = {
+      status: targetStatus ?? detail.status,
+      version: detail.version,
+      ...(manualTarget === null ? {} : { manualStatus: manualTarget }),
+    };
+    await api.post<MatchAdmin>(`/matches/${detail.id}/status`, payload, {
+      idempotencyKey: newIdempotencyKey(),
+    });
+    ElMessage.success(
+      manualTarget === null
+        ? '比赛状态已更新'
+        : (manualTarget ? MANUAL_STATUS_TOGGLE.toManual : MANUAL_STATUS_TOGGLE.toAutomatic).success,
     );
-    ElMessage.success('比赛状态已更新');
     await listFeed.reload();
   } catch (caught) {
     await reportWriteError(caught);
@@ -916,7 +984,7 @@ onMounted(loadSeasons);
       <el-table-column
         v-if="canCreate || canEdit || canStatus"
         label="操作"
-        width="150"
+        width="210"
         fixed="right"
       >
         <template #default="{ row }">
@@ -967,6 +1035,16 @@ onMounted(loadSeasons);
                 </el-dropdown-menu>
               </template>
             </el-dropdown>
+            <el-button
+              v-if="manualToggleAvailable(row)"
+              link
+              type="primary"
+              size="small"
+              :disabled="actionBusy !== null"
+              @click="toggleManualStatus(row)"
+            >
+              {{ manualToggleLabel(row) }}
+            </el-button>
             <el-button
               v-if="canStatus"
               link

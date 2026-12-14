@@ -78,10 +78,10 @@
     if (!Y.hasPermission('match:status:any')) return { ok: false, message: '没有变更比赛状态的权限' };
     if (!match) return { ok: false, message: '比赛不存在' };
     if (match.status === nextStatus) {
-      if (options && options.manual === false) {
-        match.manualStatus = false;
+      if (options && typeof options.manual === 'boolean') {
+        match.manualStatus = options.manual;
         save();
-        addAudit(actorName || '管理员', '恢复自动流转', match.title);
+        addAudit(actorName || '管理员', options.manual ? '转为手动流转' : '转为自动流转', match.title);
         return { ok: true };
       }
       return { ok: false, message: '状态未变化' };
@@ -377,8 +377,12 @@
     return changed;
   }
 
+  function isManualToggleStatus(status) {
+    return status !== 'POSTPONED' && status !== 'CANCELLED';
+  }
+
   Object.assign(Y, {
-    matchSnapshot, notifyRegistrants, deriveAutoStatus, autoTransitionMatches, setMatchStatus, STATUS_TRANSITIONS, statusOptions,
+    matchSnapshot, notifyRegistrants, deriveAutoStatus, autoTransitionMatches, setMatchStatus, STATUS_TRANSITIONS, statusOptions, isManualToggleStatus,
     cancelMatch, postponeMatch, rescheduleMatch, nextOrdinals, matchesByStartDesc, nextMatch, registrationOf, confirmed, waitlisted, identityType,
     signupGate, cancelGate, signup, promote, cancelSignup, removeRegistration, cancelPlayerRegistrations, attendanceOf,
     markAttendance, checkInWindow, checkIn, autoMarkAbsences

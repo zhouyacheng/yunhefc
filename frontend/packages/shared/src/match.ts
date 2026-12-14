@@ -533,6 +533,17 @@ export function matchCancellable(status: number | null | undefined): boolean {
   );
 }
 
+/** 自动/手动切换仅对普通状态 0–4 开放；已延期与已取消由专用流程管理。 */
+export function matchManualToggleable(status: number | null | undefined): boolean {
+  return (
+    status === 0 ||
+    status === 1 ||
+    status === 2 ||
+    status === 3 ||
+    status === MATCH_STATUS_FINISHED
+  );
+}
+
 export interface MatchStatusCommandOption {
   status: MatchStatus;
   label: string;

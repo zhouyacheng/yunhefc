@@ -1362,6 +1362,10 @@ test('B 端：B02 创建 → 编辑 → 延期 → 重新排期 → 取消', asy
   );
   await postponeDialog.getByRole('button', { name: '确认延期' }).click();
   await expect(matchRow(page, editedTitle).getByText('已延期')).toBeVisible();
+  // 已延期不显示状态控制切换（仅普通状态 0–4 可见）。
+  await expect(
+    matchRow(page, editedTitle).getByRole('button', { name: /转为手动|转为自动/ }),
+  ).toHaveCount(0);
 
   // 已延期仍可编辑基本信息，保存后状态保持已延期。
   await chooseRowAction(page, matchRow(page, editedTitle), '编辑');
@@ -1398,6 +1402,10 @@ test('B 端：B02 创建 → 编辑 → 延期 → 重新排期 → 取消', asy
   await expect(messageBox).toBeVisible();
   await messageBox.getByRole('button', { name: '确认取消' }).click();
   await expect(matchRow(page, editedTitle).getByText('已取消')).toBeVisible();
+  // 已取消同样不显示状态控制切换。
+  await expect(
+    matchRow(page, editedTitle).getByRole('button', { name: /转为手动|转为自动/ }),
+  ).toHaveCount(0);
 
   // 已取消仍可编辑名称，保存后状态保持已取消。
   await chooseRowAction(page, matchRow(page, editedTitle), '编辑');
@@ -1522,6 +1530,28 @@ test('B 端：B02 比赛列表字段与赛季编辑', async ({ page }) => {
   await expect(editedRow.locator('td').nth(2)).toHaveText(String(edited.seasonMatchNo));
   await expect(editedRow.locator('td').nth(2)).toHaveText(/^\d+$/);
 
+  // P-226：状态控制可在手动/自动间切换，切换只改 manualStatus、不改比赛状态。
+  await expect(editedRow.locator('td').nth(9)).toHaveText('自动');
+  await editedRow.getByRole('button', { name: '转为手动' }).click();
+  const manualBox = page.locator('.el-message-box');
+  await expect(manualBox).toContainText('停止自动流转');
+  await manualBox.getByRole('button', { name: '确认' }).click();
+  await expect(editedRow.locator('td').nth(9)).toHaveText('手动');
+  await expect(editedRow.locator('td').nth(7)).toHaveText('报名中');
+  await expect(editedRow.getByRole('button', { name: '转为自动' })).toBeVisible();
+
+  await editedRow.getByRole('button', { name: '转为自动' }).click();
+  await expect(manualBox).toContainText('按时间自动流转');
+  await manualBox.getByRole('button', { name: '确认' }).click();
+  await expect(editedRow.locator('td').nth(9)).toHaveText('自动');
+  await expect(editedRow.locator('td').nth(7)).toHaveText('报名中');
+
+  // 已结束属于普通状态（0–4），切换按钮仍可见；状态下拉重置后为手动覆盖。
+  await chooseStatus(page, editedRow, '已结束');
+  await expect(editedRow.locator('td').nth(7)).toHaveText('已结束');
+  await expect(editedRow.locator('td').nth(9)).toHaveText('手动');
+  await expect(editedRow.getByRole('button', { name: '转为自动' })).toBeVisible();
+
   expect(errors).toEqual([]);
 });
 
@@ -1541,13 +1571,39 @@ test('B 端：B02 只读权限不显示写操作', async ({ page }) => {
   await loginAdmin(page);
 
   await expect(page).toHaveURL(/\/admin\/matches$/);
-  await expect(page.getByText('橙队VS兰队').first()).toBeVisible();
+  await expect(page.locator('.el-table__row').first()).toBeVisible();
   await expect(page.getByRole('button', { name: '新建比赛' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: '状态' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: '更多' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /转为手动|转为自动/ })).toHaveCount(0);
   await expect(page.locator('.el-table__header th').filter({ hasText: '操作' })).toHaveCount(0);
   await expect(page.getByRole('menuitem', { name: '比赛管理' })).toBeVisible();
   await expect(page.getByRole('menuitem', { name: '报名/考勤' })).toHaveCount(0);
+
+  expect(errors).toEqual([]);
+});
+
+test('B 端：B02 无 match:status:any 不显示自动/手动切换', async ({ page }) => {
+  const errors = collectConsoleErrors(page);
+  await page.route('**/api/v1/b/me', async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    body.data.permissions = ['match:view:any', 'match:edit:any'];
+    body.data.sections = ['matches'];
+    await route.fulfill({
+      status: response.status(),
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  });
+  await loginAdmin(page);
+
+  await expect(page).toHaveURL(/\/admin\/matches$/);
+  await expect(page.locator('.el-table__row').first()).toBeVisible();
+  // 有编辑权时操作列与「状态/更多」可用，但切换按钮需 match:status:any。
+  await expect(page.getByRole('button', { name: '更多' }).first()).toBeVisible();
+  await expect(page.getByRole('button', { name: '状态' }).first()).toBeVisible();
+  await expect(page.getByRole('button', { name: /转为手动|转为自动/ })).toHaveCount(0);
 
   expect(errors).toEqual([]);
 });

@@ -303,7 +303,11 @@
             ${canEdit && match.status === 'POSTPONED' ? `<button class="btn btn-ghost btn-sm" data-match-reschedule="${match.id}">重新排期</button>` : ''}
             ${canEdit && !Y.isTerminalMatch(match) && match.status !== 'POSTPONED' ? `<button class="btn btn-ghost btn-sm" data-match-postpone="${match.id}">延期</button>` : ''}
             ${canStatus && !Y.isTerminalMatch(match) ? `<button class="btn btn-ghost btn-sm" data-match-cancel="${match.id}">取消</button>` : ''}
-            ${canStatus && match.manualStatus && !Y.isTerminalMatch(match) && match.status !== 'POSTPONED' ? `<button class="btn btn-ghost btn-sm" data-match-auto="${match.id}">恢复自动</button>` : ''}
+            ${canStatus && Y.isManualToggleStatus(match.status)
+              ? match.manualStatus
+                ? `<button class="btn btn-ghost btn-sm" data-match-auto="${match.id}">转为自动</button>`
+                : `<button class="btn btn-ghost btn-sm" data-match-manual="${match.id}">转为手动</button>`
+              : ''}
             ${canStatus ? `<button class="btn btn-ghost btn-sm" data-match-delete="${match.id}" style="color:#dc2626">删除</button>` : ''}
             <button class="btn btn-ghost btn-sm" data-go="registrations" data-match-id="${match.id}">报名</button>
             <button class="btn btn-ghost btn-sm" data-go="lineup" data-match-id="${match.id}">阵容</button>
@@ -395,12 +399,30 @@
           render();
         });
       });
-      $$('[data-match-auto]', host).forEach((button) => {
-        button.addEventListener('click', () => {
-          const match = Y.matchById(button.dataset.matchAuto);
-          const result = Y.setMatchStatus(match, match.status, Y.currentUser().name, { manual: false });
-          Y.toast(result.ok ? '已恢复自动流转' : result.message);
-          render();
+      [
+        {
+          selector: 'data-match-auto',
+          datasetKey: 'matchAuto',
+          manual: false,
+          confirm: '转为自动后，系统将按时间自动流转状态。确认？',
+          toast: '已转为自动',
+        },
+        {
+          selector: 'data-match-manual',
+          datasetKey: 'matchManual',
+          manual: true,
+          confirm: '转为手动后停止自动流转，状态需手动维护。确认？',
+          toast: '已转为手动',
+        },
+      ].forEach(({ selector, datasetKey, manual, confirm, toast }) => {
+        $$(`[${selector}]`, host).forEach((button) => {
+          button.addEventListener('click', () => {
+            if (!window.confirm(confirm)) return;
+            const match = Y.matchById(button.dataset[datasetKey]);
+            const result = Y.setMatchStatus(match, match.status, Y.currentUser().name, { manual });
+            Y.toast(result.ok ? toast : result.message);
+            render();
+          });
         });
       });
       bindGo(host);

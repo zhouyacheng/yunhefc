@@ -23,6 +23,7 @@ import {
   isPage,
   matchCancellable,
   matchCapacityError,
+  matchManualToggleable,
   matchPostponable,
   matchReschedulable,
   matchScheduleError,
@@ -208,6 +209,14 @@ describe('match management rules', () => {
     expect(matchCancellable(6)).toBe(false);
     expect(matchCancellable(null)).toBe(false);
     expect(matchCancellable(undefined)).toBe(false);
+  });
+
+  it('limits manual/auto toggle to ordinary statuses', () => {
+    expect([0, 1, 2, 3, 4].every((status) => matchManualToggleable(status))).toBe(true);
+    expect(matchManualToggleable(5)).toBe(false);
+    expect(matchManualToggleable(6)).toBe(false);
+    expect(matchManualToggleable(null)).toBe(false);
+    expect(matchManualToggleable(undefined)).toBe(false);
   });
 
   it('validates a four-digit season and paired scores', () => {

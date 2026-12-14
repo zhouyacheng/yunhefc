@@ -56,7 +56,7 @@
         : []),
     ];
     const homeEntries = `<section class="container section"><div style="display:flex;flex-direction:column;gap:12px">${homeEntryLinks.map(({ icon, title, href }) => `<a class="card between" href="${href}" style="text-decoration:none;color:inherit"><span>${icon} ${title}</span><span class="link">查看 →</span></a>`).join('')}</div></section>`;
-    // P-224：公共消息公告条仅登录可见，多条 4 秒轮播；不弹窗、无已读。
+    // P-224：公共消息公告条仅登录可见，多条 5 秒轮播；不弹窗、无已读。
     // 关闭仅对本次页面会话生效，不落本地，重新进入后再次展示。
     const noticeMessages = (Y.state.messages || [])
       .filter((message) => message.status === 1 && message.publishedAt)
@@ -199,7 +199,7 @@
       index = (index + 1) % messages.length;
       text.textContent = messages[index].content;
       if (counter) counter.textContent = `${index + 1} / ${messages.length}`;
-    }, 4000);
+    }, 5000);
   }
 
   function bindNoticeClose() {

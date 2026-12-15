@@ -11,6 +11,11 @@ export interface PlayerMatchRowView extends PlayerMatchRecord {
   assistsText: string;
 }
 
+/** MP20 球员个人比赛数据页路径，保留所选赛季。 */
+export function playerMatchesUrl(playerId: number, season: string): string {
+  return `/pages/team-player/index?playerId=${playerId}&season=${encodeURIComponent(season)}`;
+}
+
 /** 日期只取 ISO 前 10 位（YYYY-MM-DD）；异常值降级为「—」。 */
 export function playerMatchDateText(startAt: string | null | undefined): string {
   const value = (startAt ?? '').trim();

@@ -16,7 +16,11 @@ import {
 import { LEADERBOARD_BOARDS, type LeaderboardBoardKey } from '../features/leaderboard/ranking';
 import { buildLeaderboardRows, type LeaderboardRow } from '../features/leaderboard/rows';
 import { avatarInitial, avatarSrc } from '../features/team/merge-stats';
-import { currentShanghaiSeason, mergeSeasonOptions } from '../features/team/query';
+import {
+  currentShanghaiSeason,
+  mergeSeasonOptions,
+  playerMatchesPath,
+} from '../features/team/query';
 
 const route = useRoute();
 const router = useRouter();
@@ -184,7 +188,11 @@ onMounted(() => {
           <li v-for="row in rankedRows" :key="row.entry.playerId" class="lb-row">
             <span class="lb-rank">{{ row.rank }}</span>
 
-            <span class="lb-player">
+            <RouterLink
+              class="lb-player"
+              :to="playerMatchesPath(row.entry.playerId, query.season)"
+              :aria-label="`${row.entry.name} 的比赛数据`"
+            >
               <img
                 v-if="showAvatar(row.entry)"
                 class="lb-avatar"
@@ -201,7 +209,7 @@ onMounted(() => {
               <span class="lb-info">
                 <b class="lb-name">{{ row.entry.name }}</b>
               </span>
-            </span>
+            </RouterLink>
 
             <span class="lb-stats">
               <span class="lb-stat lb-stat--current" :aria-label="`${mainLabel} ${row.currentText}`">
@@ -373,6 +381,12 @@ onMounted(() => {
   gap: 10px;
   align-items: center;
   min-width: 0;
+  color: inherit;
+  text-decoration: none;
+}
+
+.lb-player:hover .lb-name {
+  color: var(--yh-green);
 }
 
 .lb-avatar {

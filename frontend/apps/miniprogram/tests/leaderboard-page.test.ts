@@ -7,7 +7,10 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('../miniprogram/utils/api-client', () => mocks);
 
-const captured = vi.hoisted(() => ({ page: null as unknown }));
+const captured = vi.hoisted(() => ({
+  page: null as unknown,
+  navigateTo: vi.fn(),
+}));
 
 interface PageInstance {
   data: {
@@ -21,6 +24,7 @@ interface PageInstance {
   onLoad: (query: Record<string, string | undefined>) => void;
   loadWindows: () => Promise<void>;
   loadBoards: () => Promise<void>;
+  onPlayerTap: (event: { currentTarget: { dataset: { id: number } } }) => void;
 }
 
 beforeAll(async () => {
@@ -43,10 +47,13 @@ beforeEach(() => {
   vi.setSystemTime(new Date('2026-06-01T00:00:00Z'));
   mocks.fetchLeaderboards.mockReset();
   mocks.listMatchSeasons.mockReset();
+  captured.navigateTo.mockReset();
+  vi.stubGlobal('wx', { navigateTo: captured.navigateTo });
 });
 
 afterEach(() => {
   vi.useRealTimers();
+  vi.unstubAllGlobals();
 });
 
 describe('MP09 排行榜页', () => {
@@ -87,5 +94,19 @@ describe('MP09 排行榜页', () => {
 
     expect(mocks.fetchLeaderboards).toHaveBeenCalledWith({ season: '2026', scope: 'season' });
     expect(page.data.mainLabel).toBe('当前赛季');
+  });
+
+  it('点击球员进入个人比赛数据页并保留所选赛季', async () => {
+    mocks.listMatchSeasons.mockResolvedValue(['2025', '2026']);
+    mocks.fetchLeaderboards.mockResolvedValue({ season: '2025', scope: 'season', items: [] });
+    const page = pageInstance();
+
+    page.onLoad({ season: '2025' });
+    await page.loadWindows();
+    page.onPlayerTap({ currentTarget: { dataset: { id: 1036 } } });
+
+    expect(captured.navigateTo).toHaveBeenCalledWith({
+      url: '/pages/team-player/index?playerId=1036&season=2025',
+    });
   });
 });

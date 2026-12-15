@@ -228,6 +228,10 @@ test('C10 排行榜：访客默认出场榜、7 榜切换不重新请求', async
   // 出场降序；零出场球员仍保留在计数榜。
   await expect(names(page)).toHaveText(['排行甲', '排行乙', '排行丙', '排行戊', '排行丁']);
   await expect(ranks(page)).toHaveText(['1', '2', '3', '4', '5']);
+  await expect(page.locator('.lb-row').first().locator('.lb-player')).toHaveAttribute(
+    'href',
+    `/team/11`,
+  );
 
   // P-86：名次表头标签隐藏但保留占位；表头与行内球员列起点一致。
   const headRank = page.locator('.lb-head-rank');
@@ -320,6 +324,10 @@ test('C10 排行榜：赛季切换写入 URL 并按窗口重新请求', async ({
   await expect(page).toHaveURL(/\/leaderboards\?season=2025$/);
   await expect(names(page).first()).toHaveText('排行甲');
   await expect(page.locator('.lb-head-stat--current')).toHaveText('2025 赛季');
+  await expect(page.locator('.lb-row').first().locator('.lb-player')).toHaveAttribute(
+    'href',
+    `/team/11?season=2025`,
+  );
   expect(requests).toHaveLength(2);
   expect(requests[1]?.get('season')).toBe('2025');
   expect(requests[1]?.get('scope')).toBe('season');

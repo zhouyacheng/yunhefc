@@ -131,6 +131,10 @@
   overflow: hidden;
 }
 
+.lb-player--pressed {
+  opacity: 0.6;
+}
+
 .lb-avatar {
   flex: none;
   width: 40rpx;

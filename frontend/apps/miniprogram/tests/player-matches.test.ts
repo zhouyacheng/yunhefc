@@ -5,6 +5,7 @@ import {
   buildPlayerMatchRows,
   playerMatchDateText,
   playerMatchScoreText,
+  playerMatchesUrl,
 } from '../miniprogram/utils/player-matches';
 
 describe('playerMatchDateText', () => {
@@ -90,5 +91,11 @@ describe('buildPlayerMatchRows', () => {
 
   it('无数据返回空数组', () => {
     expect(buildPlayerMatchRows(null)).toEqual([]);
+  });
+
+  it('playerMatchesUrl 保留球员与所选赛季', () => {
+    expect(playerMatchesUrl(1036, '2025')).toBe(
+      '/pages/team-player/index?playerId=1036&season=2025',
+    );
   });
 });

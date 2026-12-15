@@ -56,7 +56,14 @@
           aria-label="名次 {{item.rank}}"
         >{{item.rank}}</text>
 
-        <view class="lb-player">
+        <view
+          class="lb-player"
+          data-id="{{item.playerId}}"
+          bindtap="onPlayerTap"
+          hover-class="lb-player--pressed"
+          aria-role="button"
+          aria-label="{{item.name}} 的比赛数据"
+        >
           <image
             wx:if="{{item.avatarUrl}}"
             class="lb-avatar"

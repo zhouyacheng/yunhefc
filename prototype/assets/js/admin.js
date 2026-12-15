@@ -99,7 +99,7 @@
       ['votes', '🗳️', '投票管理'],
       ['sponsors', '🤝', '赞助管理'],
       ['messages', '📢', '消息中心'],
-      ['statsimports', '📊', '历史排行榜数据管理'],
+      ['statsimports', '📊', '历史排行榜'],
       ['lineup', '🧩', '阵容'],
       ['grouping', '⚖️', '队内分组'],
       ['fixedgroups', '🗂️', '季度固定小组'],
@@ -2457,7 +2457,7 @@
           <button class="btn btn-ghost btn-sm" data-stats-import-delete="${row.id}">删除</button>` : '<span class="muted small">只读</span>'}</td>
       </tr>`).join('');
       host.innerHTML = `<div class="admin-section-head">
-        <div><h1>历史排行榜数据管理</h1><p class="muted">维护旧系统导入的排行榜基线（player_stats_import）；仅在排行榜读取时叠加，不影响其他统计入口。</p></div>
+        <div><h1>历史排行榜</h1><p class="muted">维护旧系统导入的排行榜基线（player_stats_import）；仅在排行榜读取时叠加，不影响其他统计入口。</p></div>
         ${canManage ? '<button class="btn btn-primary btn-sm" data-stats-import-create>新增数据</button>' : ''}
       </div>
       <div class="filter-row">

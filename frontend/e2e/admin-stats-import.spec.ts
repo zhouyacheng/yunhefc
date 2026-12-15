@@ -14,7 +14,7 @@ test('B19：历史排行榜数据新增、编辑、筛选与删除', async ({ pa
   await expect(page).toHaveURL(/\/admin\/matches$/);
 
   await page.goto('/admin/stats-imports');
-  await expect(page.locator('.stats-imports-page h2')).toHaveText('历史排行榜数据管理');
+  await expect(page.locator('.stats-imports-page h2')).toHaveText('历史排行榜');
 
   await page.getByRole('button', { name: '新增数据' }).click();
   const dialog = page.locator('.el-dialog');
@@ -67,7 +67,7 @@ test('B19：无 stats:manage:any 的账号被拒绝', async ({ page }) => {
 
   await page.goto('/admin/stats-imports');
   await expect(page.locator('.forbidden-gate')).toBeVisible();
-  await expect(page.locator('.forbidden-gate')).toContainText('历史排行榜数据管理');
+  await expect(page.locator('.forbidden-gate')).toContainText('历史排行榜');
 
   expect(errors).toEqual([]);
 });

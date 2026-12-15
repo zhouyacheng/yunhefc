@@ -20,7 +20,10 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
 
 /**
  * 统计只读接口：球队页与分组读取汇总结果，允许最多 1 分钟延迟。
@@ -58,6 +61,7 @@ public class StatsQueryService {
     private final PlayerReadPort playerReadPort;
     private final StatsCache statsCache;
     private final ImageUrlSigner imageUrlSigner;
+    private final StatsImportReader importReader;
 
     /**
      * 本赛季：按 Asia/Shanghai 的当前年份。
@@ -121,12 +125,13 @@ public class StatsQueryService {
         String season = scope == LeaderboardScope.ALL ? null : resolveSeason(requestedSeason);
         boolean includeTotals = scope != LeaderboardScope.ALL;
         int currentYear = Integer.parseInt(currentSeason());
-        Map<Long, Metrics> careerTotals = careerMetrics(teamId, currentYear);
+        ImportedBaseline imported = importedBaseline(teamId);
+        Map<Long, Metrics> careerTotals = careerMetrics(teamId, currentYear, imported);
         Map<Long, Metrics> metrics = scope == LeaderboardScope.ALL
                 ? careerTotals
-                : seasonMetrics(teamId, season);
+                : seasonMetrics(teamId, season, imported);
         Map<Long, Metrics> historical = includeTotals
-                ? historyBeforeCurrentYear(teamId, currentYear, careerTotals)
+                ? historyBeforeCurrentYear(teamId, currentYear, careerTotals, imported)
                 : Map.of();
         List<LeaderboardEntry> items = playerReadPort.findPublicRoster(teamId).stream()
                 .sorted(Comparator.comparing(PlayerPublicSnapshot::id))
@@ -141,41 +146,54 @@ public class StatsQueryService {
         return new LeaderboardView(season, scope.code(), items);
     }
 
-    private Map<Long, Metrics> seasonMetrics(Long teamId, String season) {
+    private ImportedBaseline importedBaseline(Long teamId) {
+        return new ImportedBaseline(importReader.loadLeaderboardBaseline(teamId).stream()
+                .collect(Collectors.groupingBy(StatsImportRow::season)));
+    }
+
+    private Map<Long, Metrics> seasonMetrics(Long teamId, String season,
+                                             ImportedBaseline imported) {
         Map<Long, Metrics> metrics = new HashMap<>();
         seasonStats(teamId, season)
                 .forEach((playerId, row) -> metrics.put(playerId, Metrics.of(row)));
+        imported.forSeason(season).forEach(row ->
+                metrics.merge(row.playerId(), Metrics.of(row), Metrics::plus));
         return metrics;
     }
 
     /**
      * 生涯累计：不晚于当前自然年的所有赛季（未来赛季不计）。
      */
-    private Map<Long, Metrics> careerMetrics(Long teamId, int currentYear) {
+    private Map<Long, Metrics> careerMetrics(Long teamId, int currentYear,
+                                             ImportedBaseline imported) {
         return aggregateSeasons(teamId, season ->
-                StatsSeasonResolver.isSeason(season) && Integer.parseInt(season) <= currentYear);
+                StatsImportReader.LEGACY_HISTORY_SEASON.equals(season)
+                        || (StatsSeasonResolver.isSeason(season) && Integer.parseInt(season) <= currentYear),
+                imported);
     }
 
     /**
      * 历史累计 = 生涯累计 − 当前自然年赛季；避免对全部赛季重复聚合。
      */
     private Map<Long, Metrics> historyBeforeCurrentYear(Long teamId, int currentYear,
-                                                        Map<Long, Metrics> careerTotals) {
-        Map<Long, Metrics> current = seasonMetrics(teamId, String.valueOf(currentYear));
+                                                        Map<Long, Metrics> careerTotals,
+                                                        ImportedBaseline imported) {
+        Map<Long, Metrics> current = seasonMetrics(teamId, String.valueOf(currentYear), imported);
         Map<Long, Metrics> history = new HashMap<>();
         careerTotals.forEach((playerId, total) ->
                 history.put(playerId, total.minus(current.getOrDefault(playerId, Metrics.ZERO))));
         return history;
     }
 
-    private Map<Long, Metrics> aggregateSeasons(Long teamId, Predicate<String> include) {
+    private Map<Long, Metrics> aggregateSeasons(Long teamId, Predicate<String> include,
+                                                ImportedBaseline imported) {
         Map<Long, Metrics> totals = new HashMap<>();
-        for (String season : summaryReader.seasons(teamId)) {
+        for (String season : imported.mergeSeasons(summaryReader.seasons(teamId))) {
             if (!include.test(season)) {
                 continue;
             }
-            seasonStats(teamId, season).forEach((playerId, row) ->
-                    totals.merge(playerId, Metrics.of(row), Metrics::plus));
+            seasonMetrics(teamId, season, imported).forEach((playerId, metrics) ->
+                    totals.merge(playerId, metrics, Metrics::plus));
         }
         return totals;
     }
@@ -243,6 +261,19 @@ public class StatsQueryService {
     private record Cumulative(Metrics history, Metrics career) {
     }
 
+    private record ImportedBaseline(Map<String, List<StatsImportRow>> bySeason) {
+
+        private List<StatsImportRow> forSeason(String season) {
+            return bySeason.getOrDefault(season, List.of());
+        }
+
+        private Set<String> mergeSeasons(List<String> summarySeasons) {
+            Set<String> seasons = new TreeSet<>(summarySeasons);
+            seasons.addAll(bySeason.keySet());
+            return seasons;
+        }
+    }
+
     private record Metrics(int appearances, int goals, int assists,
                            int ownGoals, int internalAppearances, int internalWins) {
 
@@ -251,6 +282,10 @@ public class StatsQueryService {
         private static Metrics of(PlayerStatsRow row) {
             return new Metrics(row.appearances(), row.goals(), row.assists(),
                     row.ownGoals(), row.internalAppearances(), row.internalWins());
+        }
+
+        private static Metrics of(StatsImportRow row) {
+            return new Metrics(row.appearances(), row.goals(), row.assists(), 0, 0, 0);
         }
 
         private Metrics plus(Metrics other) {

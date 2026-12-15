@@ -104,7 +104,7 @@ deploy/            Docker Compose、Nginx、Dockerfile、RUNBOOK
 
 ## 6. 验证清单
 
-- `grep -c '^CREATE TABLE' scripts/sql/schema.sql` = 46；业务索引 = 96；业务外键 = 0；`CHECK` = 0。
+- `grep -c '^CREATE TABLE' scripts/sql/schema.sql` = 47；业务索引 = 98；业务外键 = 0；`CHECK` = 0。
 - `quartz.sql` = 11 表、5 框架外键。
 - 基础设施术语收口：`grep -rn 'RDS PITR\|阿里云 RDS\|yunhefc_migrator\|yunhefc_app' docs/ deploy/ scripts/ CLAUDE.md` 仅允许出现在 cutover、历史记录或「已被 P-168 取代」注记中。
 - 受版本控制文件不含明文口令：`DB_PASSWORD`/`MYSQL_ROOT_PASSWORD` 只写服务器 `.env`（600），示例一律用 `__CHANGE_ME__` 或占位符。

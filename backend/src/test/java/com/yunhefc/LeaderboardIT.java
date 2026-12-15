@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import com.yunhefc.stats.application.StatsImportReader;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
@@ -66,6 +67,33 @@ class LeaderboardIT extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.data.items[1].history.appearances").value(0))
                 .andExpect(jsonPath("$.data.items[1].history.winRate").value(nullValue()))
                 .andExpect(jsonPath("$.data.items[1].history.goalsPerMatch").value(0.0));
+    }
+
+    @Test
+    void addsLegacyImportToSeasonAndRecomputesHistoryAndCareer() throws Exception {
+        int current = Integer.parseInt(season());
+        Long player = formalPlayer("13900007045", "排行迁移球员", 45, 3);
+        insertStats(player, season(), 4, 3, 2, 1, 4, 3);
+        insertImport(player, "HIST", 2, 1, 1);
+        insertImport(player, season(), 3, 2, 1);
+
+        mockMvc.perform(get("/api/v1/c/team/leaderboards"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items[0].appearances").value(7))
+                .andExpect(jsonPath("$.data.items[0].goals").value(5))
+                .andExpect(jsonPath("$.data.items[0].assists").value(3))
+                .andExpect(jsonPath("$.data.items[0].goalsPerMatch").value(0.71))
+                .andExpect(jsonPath("$.data.items[0].history.appearances").value(2))
+                .andExpect(jsonPath("$.data.items[0].history.goals").value(1))
+                .andExpect(jsonPath("$.data.items[0].career.appearances").value(9))
+                .andExpect(jsonPath("$.data.items[0].career.goals").value(6))
+                .andExpect(jsonPath("$.data.items[0].career.assists").value(4));
+
+        mockMvc.perform(get("/api/v1/c/team/leaderboards")
+                        .param("season", String.valueOf(current - 1)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items[0].appearances").value(0))
+                .andExpect(jsonPath("$.data.items[0].history.appearances").value(2));
     }
 
     @Test
@@ -288,5 +316,15 @@ class LeaderboardIT extends IntegrationTestSupport {
                 VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?)
                 """, playerId, season, appearances, goals, assists,
                 ownGoals, internalAppearances, internalWins);
+    }
+
+    private void insertImport(Long playerId, String season,
+                              int appearances, int goals, int assists) {
+        jdbc.update("""
+                INSERT INTO player_stats_import (team_id, player_id, season, source,
+                    legacy_player_id, appearances, goals, assists)
+                VALUES (1, ?, ?, ?, ?, ?, ?, ?)
+                """, playerId, season, StatsImportReader.LEGACY_LEADERBOARD_SOURCE,
+                playerId, appearances, goals, assists);
     }
 }

@@ -17,8 +17,8 @@ import java.sql.Statement;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * 必须使用全新空库：从 V36 升到最新（V39），验证 V37（message 表 + 2 索引）、
- * V38（message:manage:any 仅授 ADMIN）与 V39（列注释更新）纯增量、不动存量数据，
+ * 必须使用全新空库：从 V36 升到最新（V40），验证 V37（message 表 + 2 索引）、
+ * V38（message:manage:any 仅授 ADMIN）、V39（列注释更新）与 V40（球员统计导入表）纯增量、不动存量数据，
  * 并验证重复 migrate 幂等。
  */
 @Testcontainers
@@ -44,7 +44,7 @@ class FlywayMessageIT {
         assertThat(repeat.migrationsExecuted).as("重复 migrate 应为空转").isZero();
 
         try (Connection connection = connect()) {
-            assertThat(schemaVersion(connection)).isEqualTo("39");
+            assertThat(schemaVersion(connection)).isEqualTo("40");
             assertThat(countOf(connection, """
                     SELECT COUNT(*) FROM flyway_schema_history
                     WHERE success = 1 AND version IN ('37', '38', '39')

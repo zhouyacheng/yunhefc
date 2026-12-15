@@ -48,7 +48,7 @@ class FlywayMigrationIT {
 
     @Test
     void migratesEmptyDatabaseAndSeedsReferenceData() {
-        assertThat(count("SELECT COUNT(*) FROM flyway_schema_history WHERE success = 1")).isEqualTo(38);
+        assertThat(count("SELECT COUNT(*) FROM flyway_schema_history WHERE success = 1")).isEqualTo(39);
         assertThat(count("""
                 SELECT COUNT(*) FROM team
                 WHERE id = 1 AND ABS(TIMESTAMPDIFF(MINUTE, created_at, NOW())) <= 5
@@ -58,7 +58,7 @@ class FlywayMigrationIT {
                 WHERE table_schema = DATABASE()
                   AND table_name <> 'flyway_schema_history'
                   AND table_name NOT LIKE 'QRTZ\\_%'
-                """)).isEqualTo(46);
+                """)).isEqualTo(47);
         assertThat(count("""
                 SELECT COUNT(*) FROM information_schema.tables
                 WHERE table_schema = DATABASE() AND table_name LIKE 'QRTZ_%'
@@ -100,7 +100,7 @@ class FlywayMigrationIT {
                   AND index_name <> 'PRIMARY'
                   AND table_name <> 'flyway_schema_history'
                   AND table_name NOT LIKE 'QRTZ\\_%'
-                """)).isEqualTo(96);
+                """)).isEqualTo(98);
 
         assertThat(count("""
                 SELECT COUNT(*) FROM information_schema.tables

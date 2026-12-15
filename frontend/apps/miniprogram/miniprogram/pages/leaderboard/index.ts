@@ -7,6 +7,7 @@ import {
   type LeaderboardRowView,
 } from '../../utils/leaderboard-view';
 import { createGuardedLoads, type GuardedLoads } from '../../utils/guarded-load';
+import { playerMatchesUrl } from '../../utils/player-matches';
 import { currentSeason, mergeSeasonOptions } from '../../utils/season';
 
 interface PickerEvent {
@@ -128,6 +129,15 @@ Page({
     }
     this.setData({ windowIndex, windowKey: window.key });
     void this.loadBoards();
+  },
+
+  onPlayerTap(event: WechatMiniprogram.BaseEvent) {
+    const id = Number(event.currentTarget.dataset.id);
+    if (!id) {
+      return;
+    }
+    const season = this.data.windowKey || currentSeason();
+    void wx.navigateTo({ url: playerMatchesUrl(id, season) });
   },
 
   onBoardChange(event: WechatMiniprogram.BaseEvent) {

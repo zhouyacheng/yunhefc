@@ -1,5 +1,6 @@
 import { fetchTeamStats, listTeamPlayers } from '../../utils/api-client';
 import { createGuardedLoads, type GuardedLoads } from '../../utils/guarded-load';
+import { playerMatchesUrl } from '../../utils/player-matches';
 import { currentSeason, fetchSeasonOptions } from '../../utils/season';
 import { buildTeamGroups, type TeamGroupView } from '../../utils/team-view';
 
@@ -45,9 +46,7 @@ Page({
       return;
     }
     const season = this.data.seasons[this.data.seasonIndex] || currentSeason();
-    void wx.navigateTo({
-      url: `/pages/team-player/index?playerId=${id}&season=${encodeURIComponent(season)}`,
-    });
+    void wx.navigateTo({ url: playerMatchesUrl(id, season) });
   },
 
   async load() {

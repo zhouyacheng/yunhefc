@@ -46,5 +46,10 @@ logs
 # 本地工具目录，不入库
 /tools/
 
+# 本地导出数据、迁移临时数据与运维操作文档，不入库
+/full.sql
+/scripts/migration/interface-data/
+/docs/operations/
+
 # 旧球队管理系统代码，yunhefc 项目为新球队管理系统
 /football_bak/

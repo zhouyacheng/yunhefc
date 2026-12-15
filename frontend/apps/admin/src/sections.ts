@@ -45,5 +45,5 @@ export const SECTION_LABELS: Record<AdminSection, string> = {
   sponsors: '赞助管理',
   fixedgroups: '固定小组',
   messages: '消息中心',
-  statsimports: '历史排行榜数据管理',
+  statsimports: '历史排行榜',
 };

@@ -4,20 +4,28 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.yunhefc.stats.domain.PlayerStatsImport;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
-import org.apache.ibatis.annotations.Select;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
+/**
+ * 历史排行榜导入数据 Mapper；SQL 见 mapper/PlayerStatsImportMapper.xml。
+ */
 @Mapper
 public interface PlayerStatsImportMapper extends BaseMapper<PlayerStatsImport> {
 
-    @Select("""
-            SELECT id, team_id, player_id, season, source, legacy_player_id,
-                   appearances, goals, assists, imported_at, created_at, updated_at, is_deleted
-            FROM player_stats_import
-            WHERE team_id = #{teamId} AND source = #{source} AND is_deleted = 0
-            ORDER BY season, player_id
-            """)
-    List<PlayerStatsImport> selectActive(@Param("teamId") Long teamId,
-                                         @Param("source") String source);
+    List<PlayerStatsImport> selectActiveByTeam(@Param("teamId") Long teamId);
+
+    PlayerStatsImport selectActiveByIdForUpdate(@Param("id") Long id, @Param("teamId") Long teamId);
+
+    PlayerStatsImport selectByKeyForUpdate(@Param("teamId") Long teamId,
+                                           @Param("playerId") Long playerId,
+                                           @Param("season") String season,
+                                           @Param("source") String source);
+
+    /** 唯一键不释放：重新创建同键时复活伪删除行并复用原 id。 */
+    int revive(PlayerStatsImport row);
+
+    int softDelete(@Param("id") Long id, @Param("teamId") Long teamId,
+                   @Param("updatedAt") LocalDateTime updatedAt);
 }

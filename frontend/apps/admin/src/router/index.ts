@@ -63,6 +63,9 @@ function sectionComponent(section: AdminSection) {
   if (section === 'messages') {
     return () => import('../pages/MessagesPage.vue');
   }
+  if (section === 'statsimports') {
+    return () => import('../pages/StatsImportsPage.vue');
+  }
   return () => import('../pages/SectionPage.vue');
 }
 

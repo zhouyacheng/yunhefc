@@ -7,7 +7,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
-import com.yunhefc.stats.application.StatsImportReader;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
@@ -22,6 +21,7 @@ import java.time.ZoneId;
 class LeaderboardIT extends IntegrationTestSupport {
 
     private static final String MALFORMED_SEASON = "202";
+    private static final String LEGACY_SOURCE = "legacy_leaderboard_2024_2026";
 
     @Test
     void returnsSeasonLeaderboardWithRatesAndZeroFillsMissingRows() throws Exception {
@@ -324,7 +324,7 @@ class LeaderboardIT extends IntegrationTestSupport {
                 INSERT INTO player_stats_import (team_id, player_id, season, source,
                     legacy_player_id, appearances, goals, assists)
                 VALUES (1, ?, ?, ?, ?, ?, ?, ?)
-                """, playerId, season, StatsImportReader.LEGACY_LEADERBOARD_SOURCE,
+                """, playerId, season, LEGACY_SOURCE,
                 playerId, appearances, goals, assists);
     }
 }

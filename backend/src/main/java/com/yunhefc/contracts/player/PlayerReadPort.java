@@ -23,6 +23,11 @@ public interface PlayerReadPort {
     List<Long> findUserIdsByNameContaining(Long teamId, String keyword);
 
     /**
+     * 在指定球队内按姓名模糊匹配读取球员 ID；关键词按字面量匹配。
+     */
+    List<Long> findIdsByNameContaining(Long teamId, String keyword);
+
+    /**
      * 球队页公开名单：正式球员且账号 ACTIVE。
      */
     List<PlayerPublicSnapshot> findPublicRoster(Long teamId);

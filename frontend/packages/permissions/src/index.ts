@@ -45,6 +45,7 @@ export const ROLE_VIEW_ANY = 'role:view:any' as const;
 export const SETTINGS_MANAGE_ANY = 'settings:manage:any' as const;
 export const SETTINGS_VIEW_ANY = 'settings:view:any' as const;
 export const SPONSOR_MANAGE_ANY = 'sponsor:manage:any' as const;
+export const STATS_MANAGE_ANY = 'stats:manage:any' as const;
 export const USER_APPROVE_ANY = 'user:approve:any' as const;
 export const VOTE_CREATE_ANY = 'vote:create:any' as const;
 export const VOTE_MANAGE_ANY = 'vote:manage:any' as const;
@@ -93,6 +94,7 @@ export const PERMISSIONS = {
   SETTINGS_MANAGE_ANY,
   SETTINGS_VIEW_ANY,
   SPONSOR_MANAGE_ANY,
+  STATS_MANAGE_ANY,
   USER_APPROVE_ANY,
   VOTE_CREATE_ANY,
   VOTE_MANAGE_ANY,
@@ -135,6 +137,7 @@ export const ADMIN_SECTIONS = [
   'sponsors',
   'fixedgroups',
   'messages',
+  'statsimports',
 ] as const;
 
 export type AdminSection = (typeof ADMIN_SECTIONS)[number];
@@ -162,6 +165,7 @@ export const ADMIN_SECTION_PERMISSIONS: Record<AdminSection, readonly Permission
   sponsors: [SPONSOR_MANAGE_ANY],
   fixedgroups: [FIXEDGROUP_MANAGE_ANY],
   messages: [MESSAGE_MANAGE_ANY],
+  statsimports: [STATS_MANAGE_ANY],
 };
 
 export function hasPermission(

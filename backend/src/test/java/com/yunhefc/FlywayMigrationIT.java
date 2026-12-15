@@ -48,7 +48,7 @@ class FlywayMigrationIT {
 
     @Test
     void migratesEmptyDatabaseAndSeedsReferenceData() {
-        assertThat(count("SELECT COUNT(*) FROM flyway_schema_history WHERE success = 1")).isEqualTo(39);
+        assertThat(count("SELECT COUNT(*) FROM flyway_schema_history WHERE success = 1")).isEqualTo(40);
         assertThat(count("""
                 SELECT COUNT(*) FROM team
                 WHERE id = 1 AND ABS(TIMESTAMPDIFF(MINUTE, created_at, NOW())) <= 5
@@ -140,8 +140,8 @@ class FlywayMigrationIT {
 
         assertThat(count("SELECT COUNT(*) FROM team")).isEqualTo(1);
         assertThat(count("SELECT COUNT(*) FROM app_role")).isEqualTo(3);
-        assertThat(count("SELECT COUNT(*) FROM permission")).isEqualTo(46);
-        assertThat(count("SELECT COUNT(*) FROM role_permission")).isEqualTo(71);
+        assertThat(count("SELECT COUNT(*) FROM permission")).isEqualTo(47);
+        assertThat(count("SELECT COUNT(*) FROM role_permission")).isEqualTo(72);
         assertThat(count("""
                 SELECT COUNT(*) FROM role_permission rp
                 JOIN permission p ON p.id = rp.permission_id
@@ -229,6 +229,14 @@ class FlywayMigrationIT {
                 """)).isEqualTo(2);
         assertThat(count("SELECT COUNT(*) FROM permission WHERE code = 'message:manage:any'"))
                 .isEqualTo(1);
+        assertThat(count("SELECT COUNT(*) FROM permission WHERE code = 'stats:manage:any'"))
+                .isEqualTo(1);
+        assertThat(count("""
+                SELECT COUNT(*) FROM role_permission rp
+                JOIN permission p ON p.id = rp.permission_id
+                WHERE p.code = 'stats:manage:any'
+                  AND rp.role_id = (SELECT id FROM app_role WHERE code = 'ADMIN')
+                """)).isEqualTo(1);
         assertThat(count("""
                 SELECT COUNT(*) FROM role_permission rp
                 JOIN permission p ON p.id = rp.permission_id

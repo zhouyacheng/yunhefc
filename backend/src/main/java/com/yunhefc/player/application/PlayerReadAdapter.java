@@ -1,6 +1,7 @@
 package com.yunhefc.player.application;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.toolkit.support.SFunction;
 import com.yunhefc.contracts.player.PlayerPublicSnapshot;
 import com.yunhefc.contracts.player.PlayerReadPort;
 import com.yunhefc.contracts.player.PlayerRosterSnapshot;
@@ -65,14 +66,26 @@ public class PlayerReadAdapter implements PlayerReadPort {
 
     @Override
     public List<Long> findUserIdsByNameContaining(Long teamId, String keyword) {
-        return playerMapper.selectList(new LambdaQueryWrapper<Player>()
-                        .select(Player::getUserId)
-                        .eq(Player::getTeamId, teamId)
-                        .like(Player::getName, LikePattern.escape(keyword)))
-                .stream()
+        return findPlayersByNameContaining(teamId, keyword, Player::getUserId).stream()
                 .map(Player::getUserId)
                 .distinct()
                 .toList();
+    }
+
+    @Override
+    public List<Long> findIdsByNameContaining(Long teamId, String keyword) {
+        return findPlayersByNameContaining(teamId, keyword, Player::getId).stream()
+                .map(Player::getId)
+                .distinct()
+                .toList();
+    }
+
+    private List<Player> findPlayersByNameContaining(Long teamId, String keyword,
+                                                     SFunction<Player, ?> column) {
+        return playerMapper.selectList(new LambdaQueryWrapper<Player>()
+                .select(column)
+                .eq(Player::getTeamId, teamId)
+                .like(Player::getName, LikePattern.escape(keyword)));
     }
 
     @Override

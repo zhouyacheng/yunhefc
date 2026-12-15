@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.yunhefc.stats.infrastructure.PlayerStatsImportMapper">
+
+    <sql id="columns">
+        id, team_id, player_id, season, source, legacy_player_id,
+        appearances, goals, assists, imported_at, created_at, updated_at, is_deleted
+    </sql>
+
+    <select id="selectActiveByTeam" resultType="com.yunhefc.stats.domain.PlayerStatsImport">
+        SELECT <include refid="columns"/>
+        FROM player_stats_import
+        WHERE team_id = #{teamId} AND is_deleted = 0
+        ORDER BY season, player_id
+    </select>
+
+    <select id="selectActiveByIdForUpdate" resultType="com.yunhefc.stats.domain.PlayerStatsImport">
+        SELECT <include refid="columns"/>
+        FROM player_stats_import
+        WHERE id = #{id} AND team_id = #{teamId} AND is_deleted = 0
+        FOR UPDATE
+    </select>
+
+    <select id="selectByKeyForUpdate" resultType="com.yunhefc.stats.domain.PlayerStatsImport">
+        SELECT <include refid="columns"/>
+        FROM player_stats_import
+        WHERE team_id = #{teamId} AND player_id = #{playerId}
+          AND season = #{season} AND source = #{source}
+        FOR UPDATE
+    </select>
+
+    <update id="revive">
+        UPDATE player_stats_import
+        SET legacy_player_id = #{legacyPlayerId},
+            appearances = #{appearances},
+            goals = #{goals},
+            assists = #{assists},
+            imported_at = #{importedAt},
+            is_deleted = 0,
+            updated_at = #{updatedAt}
+        WHERE id = #{id} AND team_id = #{teamId}
+    </update>
+
+    <update id="softDelete">
+        UPDATE player_stats_import
+        SET is_deleted = 1, updated_at = #{updatedAt}
+        WHERE id = #{id} AND team_id = #{teamId} AND is_deleted = 0
+    </update>
+
+</mapper>

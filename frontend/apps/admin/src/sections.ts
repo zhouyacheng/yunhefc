@@ -13,12 +13,18 @@ export const ADMIN_NAV_GROUPS = [
   },
   { label: '战术', sections: ['lineup', 'grouping', 'fixedgroups'] },
   { label: '球队', sections: ['players', 'roles', 'ledger'] },
-  { label: '系统', sections: ['invites', 'settings', 'jobs', 'audit'] },
+  { label: '系统', sections: ['invites', 'settings', 'jobs', 'statsimports', 'audit'] },
 ] as const satisfies readonly AdminNavGroup[];
 
-/** 02 §2.4 路由路径：fixedgroups 分区固定为 /fixed-groups，其余与分区同名。 */
+/** 02 §2.4 路由路径：fixedgroups/statsimports 使用连字符路径，其余与分区同名。 */
 export function adminSectionPath(section: AdminSection): string {
-  return section === 'fixedgroups' ? '/fixed-groups' : `/${section}`;
+  if (section === 'fixedgroups') {
+    return '/fixed-groups';
+  }
+  if (section === 'statsimports') {
+    return '/stats-imports';
+  }
+  return `/${section}`;
 }
 
 export const SECTION_LABELS: Record<AdminSection, string> = {
@@ -39,4 +45,5 @@ export const SECTION_LABELS: Record<AdminSection, string> = {
   sponsors: '赞助管理',
   fixedgroups: '固定小组',
   messages: '消息中心',
+  statsimports: '历史排行榜数据管理',
 };

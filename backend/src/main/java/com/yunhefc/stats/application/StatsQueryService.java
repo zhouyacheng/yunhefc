@@ -6,6 +6,7 @@ import com.yunhefc.contracts.player.PlayerPublicSnapshot;
 import com.yunhefc.contracts.player.PlayerReadPort;
 import com.yunhefc.contracts.player.Position;
 import com.yunhefc.infra.storage.ImageUrlSigner;
+import com.yunhefc.stats.domain.StatsImportRules;
 import com.yunhefc.stats.dto.LeaderboardDtos.LeaderboardEntry;
 import com.yunhefc.stats.dto.LeaderboardDtos.LeaderboardTotals;
 import com.yunhefc.stats.dto.LeaderboardDtos.LeaderboardView;
@@ -167,7 +168,7 @@ public class StatsQueryService {
     private Map<Long, Metrics> careerMetrics(Long teamId, int currentYear,
                                              ImportedBaseline imported) {
         return aggregateSeasons(teamId, season ->
-                StatsImportReader.LEGACY_HISTORY_SEASON.equals(season)
+                StatsImportRules.HISTORY_SEASON.equals(season)
                         || (StatsSeasonResolver.isSeason(season) && Integer.parseInt(season) <= currentYear),
                 imported);
     }

@@ -90,6 +90,7 @@
     let auditPage = 1;
     let auditPageSize = 10;
     let auditFilters = { actor: '', action: '', target: '' };
+    let statsImportFilters = { season: '', source: '', keyword: '' };
 
     const navItems = [
       ['matches', '⚽', '比赛管理'],
@@ -98,6 +99,7 @@
       ['votes', '🗳️', '投票管理'],
       ['sponsors', '🤝', '赞助管理'],
       ['messages', '📢', '消息中心'],
+      ['statsimports', '📊', '历史排行榜数据管理'],
       ['lineup', '🧩', '阵容'],
       ['grouping', '⚖️', '队内分组'],
       ['fixedgroups', '🗂️', '季度固定小组'],
@@ -113,7 +115,7 @@
       ['运营', ['matches', 'registrations', 'events', 'votes', 'sponsors', 'messages']],
       ['战术', ['lineup', 'grouping', 'fixedgroups']],
       ['球队', ['players', 'roles']],
-      ['系统', ['invites', 'settings', 'jobs', 'audit']]
+      ['系统', ['invites', 'settings', 'jobs', 'statsimports', 'audit']]
     ];
     const visibleNav = navItems.filter(([key]) => {
       const permission = Y.ADMIN_SECTION_PERMISSIONS[key];
@@ -179,6 +181,7 @@
         if (section === 'votes') renderVotes(host);
         if (section === 'sponsors') renderSponsors(host);
         if (section === 'messages') renderMessages(host);
+        if (section === 'statsimports') renderStatsImports(host);
         if (section === 'lineup') renderLineup(host);
         if (section === 'grouping') renderGrouping(host);
         if (section === 'fixedgroups') renderFixedGroups(host);
@@ -2416,6 +2419,139 @@
         Y.addAudit(Y.currentUser().name, '删除公共消息', message.title);
         Y.toast('消息已删除');
         renderMessages(host);
+      }));
+    }
+
+
+    function renderStatsImports(host) {
+      const canManage = Y.hasPermission('stats:manage:any');
+      const playerOf = (id) => Y.state.players.find((player) => Number(player.id) === Number(id));
+      const playerText = (row) => {
+        const player = playerOf(row.playerId);
+        if (!player) return `球员 #${row.playerId}`;
+        return player.jersey == null ? player.name : `${player.name} #${player.jersey}`;
+      };
+      const seasonText = (season) => season === 'HIST' ? 'HIST（2024–2025 合并历史）' : season;
+      const keyword = statsImportFilters.keyword.trim().toLowerCase();
+      const rows = (Y.state.statsImports || []).filter((row) => {
+        if (row.is_deleted) return false;
+        const player = playerOf(row.playerId);
+        if (statsImportFilters.season.trim() && row.season !== statsImportFilters.season.trim()) return false;
+        if (statsImportFilters.source.trim() && row.source !== statsImportFilters.source.trim()) return false;
+        if (!keyword) return true;
+        return String(row.legacyPlayerId).toLowerCase().includes(keyword)
+          || (player && player.name.toLowerCase().includes(keyword));
+      }).slice().sort((a, b) => String(b.season).localeCompare(String(a.season))
+        || Number(a.playerId) - Number(b.playerId) || Number(a.id) - Number(b.id));
+      const body = rows.map((row) => `<tr>
+        <td><strong>${Y.escapeHtml(playerText(row))}</strong><div class="muted small">ID ${row.playerId}</div></td>
+        <td>${Y.escapeHtml(seasonText(row.season))}</td>
+        <td>${Y.escapeHtml(row.source)}</td>
+        <td>${Y.escapeHtml(row.legacyPlayerId)}</td>
+        <td class="muted">${row.appearances}</td>
+        <td class="muted">${row.goals}</td>
+        <td class="muted">${row.assists}</td>
+        <td class="muted small">${Y.escapeHtml(row.importedAt || '—')}</td>
+        <td class="muted small">${Y.escapeHtml(row.updatedAt || '—')}</td>
+        <td>${canManage ? `<button class="btn btn-ghost btn-sm" data-stats-import-edit="${row.id}">编辑</button>
+          <button class="btn btn-ghost btn-sm" data-stats-import-delete="${row.id}">删除</button>` : '<span class="muted small">只读</span>'}</td>
+      </tr>`).join('');
+      host.innerHTML = `<div class="admin-section-head">
+        <div><h1>历史排行榜数据管理</h1><p class="muted">维护旧系统导入的排行榜基线（player_stats_import）；仅在排行榜读取时叠加，不影响其他统计入口。</p></div>
+        ${canManage ? '<button class="btn btn-primary btn-sm" data-stats-import-create>新增数据</button>' : ''}
+      </div>
+      <div class="filter-row">
+        <input class="input input-sm" id="stats-import-season" placeholder="赛季（2026 或 HIST）" value="${Y.escapeHtml(statsImportFilters.season)}">
+        <input class="input input-sm" id="stats-import-source" placeholder="来源" value="${Y.escapeHtml(statsImportFilters.source)}">
+        <input class="input input-sm" id="stats-import-keyword" placeholder="球员姓名或旧系统球员 ID" value="${Y.escapeHtml(statsImportFilters.keyword)}">
+        <button class="btn btn-primary btn-sm" id="stats-import-search">搜索</button>
+      </div>
+      <div class="table-wrap"><table class="data-table">
+        <thead><tr><th>球员</th><th>赛季</th><th>来源</th><th>旧系统球员 ID</th><th>出场</th><th>进球</th><th>助攻</th><th>导入时间</th><th>更新时间</th><th>操作</th></tr></thead>
+        <tbody>${body || '<tr><td colspan="10" class="muted">暂无历史排行榜数据</td></tr>'}</tbody>
+      </table></div>`;
+
+      const search = () => {
+        statsImportFilters = {
+          season: $('#stats-import-season', host).value,
+          source: $('#stats-import-source', host).value,
+          keyword: $('#stats-import-keyword', host).value
+        };
+        renderStatsImports(host);
+      };
+      $('#stats-import-search', host).addEventListener('click', search);
+      ['stats-import-season', 'stats-import-source', 'stats-import-keyword'].forEach((id) => {
+        $('#' + id, host).addEventListener('keydown', (event) => { if (event.key === 'Enter') search(); });
+      });
+      const create = $('[data-stats-import-create]', host);
+      if (create) create.addEventListener('click', () => openStatsImportForm(false, null));
+
+      function openStatsImportForm(editing, row) {
+        if (!canManage) return;
+        const candidates = (Y.state.players || []).filter((player) => player.type === 'PLAYER' && player.status === 'ACTIVE');
+        if (editing && !candidates.some((player) => Number(player.id) === Number(row.playerId))) {
+          const current = playerOf(row.playerId);
+          candidates.push(current || { id: row.playerId, name: `球员 #${row.playerId}`, jersey: null });
+        }
+        const players = candidates.map((player) => `<option value="${player.id}" ${row && Number(row.playerId) === Number(player.id) ? 'selected' : ''}>${Y.escapeHtml(player.name)}${player.jersey == null ? '' : ` #${player.jersey}`}</option>`).join('');
+        const modal = Y.openModal(editing ? '编辑历史排行榜数据' : '新增历史排行榜数据', `<form class="form-stack">
+          <label>球员<select class="input" id="stats-player">${players}</select></label>
+          <label>赛季<input class="input" id="stats-season" maxlength="4" placeholder="2026 或 HIST" value="${Y.escapeHtml(row ? row.season : '')}"></label>
+          <label>来源<input class="input" id="stats-source" maxlength="64" placeholder="legacy_leaderboard_2024_2026" value="${Y.escapeHtml(row ? row.source : '')}"></label>
+          <label>旧系统球员 ID<input class="input" id="stats-legacy" maxlength="255" value="${Y.escapeHtml(row ? row.legacyPlayerId : '')}"></label>
+          <label>出场次数<input class="input" id="stats-appearances" type="number" min="0" step="1" value="${row ? row.appearances : 0}"></label>
+          <label>进球<input class="input" id="stats-goals" type="number" min="0" step="1" value="${row ? row.goals : 0}"></label>
+          <label>助攻<input class="input" id="stats-assists" type="number" min="0" step="1" value="${row ? row.assists : 0}"></label>
+        </form>`, '<button class="btn btn-primary" id="stats-import-submit">保存</button><button class="btn btn-ghost" data-close-modal>取消</button>');
+        $('#stats-import-submit', modal).addEventListener('click', () => {
+          const playerId = Number($('#stats-player', modal).value);
+          const season = $('#stats-season', modal).value;
+          const source = $('#stats-source', modal).value;
+          const legacyPlayerId = $('#stats-legacy', modal).value;
+          const appearances = Number($('#stats-appearances', modal).value);
+          const goals = Number($('#stats-goals', modal).value);
+          const assists = Number($('#stats-assists', modal).value);
+          if (!/^(\d{4}|HIST)$/.test(season)) { Y.toast('赛季必须为四位年份或 HIST'); return; }
+          if (!/^[A-Za-z0-9_.-]{1,64}$/.test(source)) { Y.toast('来源格式不正确'); return; }
+          if (!legacyPlayerId.trim()) { Y.toast('请输入旧系统球员 ID'); return; }
+          if (legacyPlayerId !== legacyPlayerId.trim()) { Y.toast('旧系统球员 ID 不能包含首尾空白'); return; }
+          if ([appearances, goals, assists].some((value) => !Number.isInteger(value) || value < 0 || value > 1000000)) { Y.toast('出场/进球/助攻必须为非负整数'); return; }
+          const timestamp = new Date().toISOString().slice(0, 16).replace('T', ' ');
+          const existing = (Y.state.statsImports || []).find((item) => Number(item.playerId) === playerId && item.season === season && item.source === source);
+          if (editing) {
+            if (existing && existing.id !== row.id) { Y.toast('该球员在该赛季与来源下已有历史排行榜数据'); return; }
+            Object.assign(row, { playerId, season, source, legacyPlayerId, appearances, goals, assists, updatedAt: timestamp });
+          } else if (existing && !existing.is_deleted) {
+            Y.toast('该球员在该赛季与来源下已有历史排行榜数据');
+            return;
+          } else if (existing) {
+            Object.assign(existing, { playerId, season, source, legacyPlayerId, appearances, goals, assists, importedAt: timestamp, updatedAt: timestamp, is_deleted: false });
+          } else {
+            const id = Math.max(0, ...(Y.state.statsImports || []).map((item) => Number(item.id) || 0)) + 1;
+            Y.state.statsImports.push({ id, playerId, season, source, legacyPlayerId, appearances, goals, assists, importedAt: timestamp, createdAt: timestamp, updatedAt: timestamp, is_deleted: false });
+          }
+          Y.save();
+          Y.addAudit(Y.currentUser().name, editing ? '编辑历史排行榜数据' : '创建历史排行榜数据', `${playerText({ playerId })} · ${season}`);
+          Y.closeModal();
+          Y.toast('数据已保存');
+          renderStatsImports(host);
+        });
+      }
+
+      $$('[data-stats-import-edit]', host).forEach((button) => button.addEventListener('click', () => {
+        const row = (Y.state.statsImports || []).find((item) => Number(item.id) === Number(button.dataset.statsImportEdit));
+        if (row) openStatsImportForm(true, row);
+      }));
+      $$('[data-stats-import-delete]', host).forEach((button) => button.addEventListener('click', () => {
+        if (!canManage) return;
+        const row = (Y.state.statsImports || []).find((item) => Number(item.id) === Number(button.dataset.statsImportDelete) && !item.is_deleted);
+        if (!row || !window.confirm('删除该条历史排行榜数据？删除后不再叠加到排行榜。')) return;
+        row.is_deleted = true;
+        row.updatedAt = new Date().toISOString().slice(0, 16).replace('T', ' ');
+        Y.save();
+        Y.addAudit(Y.currentUser().name, '删除历史排行榜数据', `${playerText(row)} · ${row.season}`);
+        Y.toast('数据已删除');
+        renderStatsImports(host);
       }));
     }
 

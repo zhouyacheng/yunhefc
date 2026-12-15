@@ -27,6 +27,7 @@ import com.yunhefc.common.security.PhonePolicy;
 import com.yunhefc.common.security.FixedGroupPermissions;
 import com.yunhefc.common.security.MessagePermissions;
 import com.yunhefc.common.security.SponsorPermissions;
+import com.yunhefc.common.security.StatsPermissions;
 import com.yunhefc.common.security.VotePermissions;
 import com.yunhefc.common.util.LikePattern;
 import com.yunhefc.common.util.MaskUtils;
@@ -321,6 +322,7 @@ public class AuthService implements UserAccessPort {
         addSection(sections, permissions, "sponsors", SponsorPermissions.MANAGE_ANY);
         addSection(sections, permissions, "fixedgroups", FixedGroupPermissions.MANAGE_ANY);
         addSection(sections, permissions, "messages", MessagePermissions.MANAGE_ANY);
+        addSection(sections, permissions, "statsimports", StatsPermissions.MANAGE_ANY);
         return sections;
     }
 

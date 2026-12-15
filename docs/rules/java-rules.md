@@ -71,7 +71,7 @@ com.yunhefc.<domain>/
 - `contracts`：领域事件 DTO、事件类型常量、跨模块只读 port 与事件处理端口（如 `AuditEventSink`/`NotificationEventSink`）；不依赖业务实现。
 - `infra`：共享技术网关（`OutboxService`、`OutboxEventDispatcher`、`OssGateway`、`IdempotencyStore`、`CacheStore` 等），不暴露线程池/RedisTemplate。
 - `query`：跨域只读组合查询；只依赖各域 read port，不写业务表。
-- `stats`：统计汇总任务与查询；只读依赖各域 read port，仅允许 `query` 通过只读接口依赖，其他业务域不得依赖。
+- `stats`：统计汇总任务、查询与历史排行榜导入基线管理（B19）；汇总与查询只读依赖各域 contracts read port，导入管理仅写自有 `player_stats_import` 并经 `audit.application` 写审计；仅允许 `query` 通过只读接口依赖，其他业务域不得依赖。
 
 ### 3.3 依赖规则
 
@@ -218,7 +218,7 @@ com.yunhefc.<domain>/
 
 - 单元测试：JUnit 5，覆盖领域规则、状态机、名额/递推、权限窗口。
 - 集成测试：Testcontainers 启动 MySQL/Redis；禁止用 H2 替代 MySQL 验证 SQL。
-- 架构测试：ArchUnit 校验 controller 不访问 mapper、领域不跨域访问 infrastructure、infra 不依赖业务域、common/contracts 不依赖业务域、query/stats 只依赖 read port；`event` 与 `stats` 只经 `contracts.grouping` 只读 port 访问分组，不依赖 `grouping` 实现；`stats` 经 `contracts.match` 读取比赛最终比分。
+- 架构测试：ArchUnit 校验 controller 不访问 mapper、领域不跨域访问 infrastructure、infra 不依赖业务域、common/contracts 不依赖业务域、query/stats 只依赖 read port（`stats` 历史排行榜导入管理允许依赖 `audit.application` 写审计，仍禁止依赖其他业务域 application/domain）；`event` 与 `stats` 只经 `contracts.grouping` 只读 port 访问分组，不依赖 `grouping` 实现；`stats` 经 `contracts.match` 读取比赛最终比分。
 - 测试命名：`<Class>Test`（单元）、`<Class>IT`（集成）；使用相对时间与测试数据构建器。
 - 需要真实外部服务的验证（如私有 OSS 缩略图）用 `@EnabledIfEnvironmentVariable` 门控的 `*IT`，默认跳过，并在实施票面记录「未执行 + 执行命令」，不能默认走真实凭证。
 - 每个业务错误码至少有一个失败路径测试；唯一约束、版本冲突必须有测试。

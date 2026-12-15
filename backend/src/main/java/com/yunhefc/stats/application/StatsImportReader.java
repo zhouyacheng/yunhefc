@@ -14,14 +14,11 @@ import java.util.List;
 @RequiredArgsConstructor
 public class StatsImportReader {
 
-    public static final String LEGACY_LEADERBOARD_SOURCE = "legacy_leaderboard_2024_2026";
-    public static final String LEGACY_HISTORY_SEASON = "HIST";
-
     private final PlayerStatsImportMapper mapper;
 
     @Transactional(readOnly = true)
     public List<StatsImportRow> loadLeaderboardBaseline(Long teamId) {
-        return mapper.selectActive(teamId, LEGACY_LEADERBOARD_SOURCE).stream()
+        return mapper.selectActiveByTeam(teamId).stream()
                 .map(row -> new StatsImportRow(row.getPlayerId(), row.getSeason(),
                         row.getAppearances(), row.getGoals(), row.getAssists()))
                 .toList();

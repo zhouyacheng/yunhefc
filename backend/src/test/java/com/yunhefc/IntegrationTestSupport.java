@@ -78,7 +78,8 @@ abstract class IntegrationTestSupport {
             new ClassPathResource("db/migration/V32__grant_guest_view_permissions.sql"),
             new ClassPathResource("db/migration/V34__seed_job_permissions.sql"),
             new ClassPathResource("db/migration/V35__seed_dashboard_permissions.sql"),
-            new ClassPathResource("db/migration/V38__seed_message_permissions.sql"));
+            new ClassPathResource("db/migration/V38__seed_message_permissions.sql"),
+            new ClassPathResource("db/migration/V41__seed_stats_import_permissions.sql"));
 
     static {
         RESET_DB.setSqlScriptEncoding(StandardCharsets.UTF_8.name());

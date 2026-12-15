@@ -547,7 +547,6 @@
     { code: 'audit:view:any', label: '查看操作日志', group: '球员/权限' },
     { code: 'settings:view:any', label: '查看系统设置', group: '球员/权限' },
     { code: 'settings:manage:any', label: '管理系统设置', group: '球员/权限' },
-    { code: 'job:manage:any', label: '管理定时任务（cron/启停）', group: '定时任务' },
     { code: 'invite:create:match', label: '创建比赛邀请', group: '邀请' },
     { code: 'invite:manage:any', label: '管理邀请', group: '邀请' },
     { code: 'activity:signup:own', label: '报名/取消本人活动报名', group: '活动' },
@@ -566,7 +565,9 @@
     { code: 'fixedgroup:view:any', label: '浏览季度固定小组公示与组对历史', group: '固定小组' },
     { code: 'fixedgroup:manage:any', label: '管理季度固定小组（生成/调整/公示/互换）', group: '固定小组' },
     { code: 'message:manage:any', label: '管理公共消息（创建/编辑/发布/下架/删除）', group: '消息中心' },
-    { code: 'dashboard:view:any', label: '浏览球队看板', group: '球队看板' }
+    { code: 'dashboard:view:any', label: '浏览球队看板', group: '球队看板' },
+    { code: 'job:manage:any', label: '管理定时任务（cron/启停）', group: '定时任务' },
+    { code: 'stats:manage:any', label: '管理历史排行榜数据', group: '历史排行榜' }
   ];
 
   const guestPermissions = ['player:edit:own', 'registration:create:own', 'attendance:checkin:own', 'attendance:view:any', 'lineup:view:any', 'grouping:view:any'];
@@ -606,6 +607,12 @@
   ];
 
   // P-224 公共消息演示数据：2101/2102 已发布（公告条按发布时间倒序），2103 草稿、2104 已下架。
+  const statsImports = [
+    { id: 1, playerId: 1, season: 'HIST', source: 'legacy_leaderboard_2024_2026', legacyPlayerId: '15', appearances: 91, goals: 305, assists: 101, importedAt: '2026-12-15 14:30', createdAt: '2026-12-15 14:30', updatedAt: '2026-12-15 14:30' },
+    { id: 2, playerId: 3, season: '2026', source: 'legacy_leaderboard_2024_2026', legacyPlayerId: '6', appearances: 32, goals: 3, assists: 10, importedAt: '2026-12-15 14:30', createdAt: '2026-12-15 14:30', updatedAt: '2026-12-15 14:30' },
+    { id: 3, playerId: 4, season: 'HIST', source: 'legacy_leaderboard_2024_2026', legacyPlayerId: '11', appearances: 51, goals: 5, assists: 12, importedAt: '2026-12-15 14:30', createdAt: '2026-12-15 14:30', updatedAt: '2026-12-15 14:30' }
+  ];
+
   const messages = [
     { id: 2101, title: '本周六比赛改到周日 14:00', content: '因场地原因，本周六队内赛调整到周日 14:00，请留意报名截止时间。', status: 1, publishedAt: '2026-12-13 10:00', createdAt: '2026-12-12 20:00', updatedAt: '2026-12-13 10:00' },
     { id: 2102, title: '队服订购截止本周五', content: '新赛季队服订购本周五 20:00 截止，需要订购的队友请在群内接龙。', status: 1, publishedAt: '2026-12-12 18:00', createdAt: '2026-12-12 09:00', updatedAt: '2026-12-12 18:00' },
@@ -800,6 +807,7 @@
     customFormations,
     sponsors,
     messages,
+    statsImports,
     settings,
     demoUsers: [
       { id: 0, label: '未登录访客', role: 'VISITOR', name: '访客' },

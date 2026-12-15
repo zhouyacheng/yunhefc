@@ -14,7 +14,7 @@ describe('ADMIN_NAV_GROUPS', () => {
       },
       { label: '战术', sections: ['lineup', 'grouping', 'fixedgroups'] },
       { label: '球队', sections: ['players', 'roles', 'ledger'] },
-      { label: '系统', sections: ['invites', 'settings', 'jobs', 'audit'] },
+      { label: '系统', sections: ['invites', 'settings', 'jobs', 'statsimports', 'audit'] },
     ]);
   });
 
@@ -34,8 +34,9 @@ describe('ADMIN_NAV_GROUPS', () => {
     }
   });
 
-  it('固定小组分区路由为 /fixed-groups，其余与分区同名（02 §2.4）', () => {
+  it('固定小组与历史排行榜分区使用连字符路由，其余与分区同名（02 §2.4）', () => {
     expect(adminSectionPath('fixedgroups')).toBe('/fixed-groups');
+    expect(adminSectionPath('statsimports')).toBe('/stats-imports');
     expect(adminSectionPath('sponsors')).toBe('/sponsors');
     expect(adminSectionPath('grouping')).toBe('/grouping');
   });

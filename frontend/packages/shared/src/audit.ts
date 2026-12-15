@@ -85,6 +85,9 @@ export const AUDIT_ACTION_TEXT: Readonly<Record<string, string>> = {
   MESSAGE_CREATE: '创建公共消息',
   MESSAGE_UPDATE: '编辑公共消息',
   MESSAGE_DELETE: '删除公共消息',
+  STATS_IMPORT_CREATE: '创建历史排行榜数据',
+  STATS_IMPORT_UPDATE: '编辑历史排行榜数据',
+  STATS_IMPORT_DELETE: '删除历史排行榜数据',
   SETTINGS_UPDATE: '修改系统设置',
   SCHEDULED_JOB_UPDATE: '修改定时任务',
   FIXED_GROUP_GENERATE: '生成固定小组',
@@ -93,7 +96,7 @@ export const AUDIT_ACTION_TEXT: Readonly<Record<string, string>> = {
   FIXED_GROUP_SWAP: '互换固定小组',
 };
 
-/** 20 个对象类型中文标签；未知码按原值展示。 */
+/** 21 个对象类型中文标签；未知码按原值展示。 */
 export const AUDIT_TARGET_TYPE_TEXT: Readonly<Record<string, string>> = {
   USER: '用户',
   ROLE: '角色',
@@ -107,6 +110,7 @@ export const AUDIT_TARGET_TYPE_TEXT: Readonly<Record<string, string>> = {
   VOTE: '投票',
   SPONSOR: '赞助商',
   MESSAGE: '公共消息',
+  STATS_IMPORT: '历史排行榜数据',
   REGISTRATION: '报名',
   ATTENDANCE: '考勤',
   EVENT: '事件',

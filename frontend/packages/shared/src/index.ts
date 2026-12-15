@@ -22,4 +22,5 @@ export * from './role';
 export * from './scheduled-job';
 export * from './settings';
 export * from './sponsor';
+export * from './stats-import';
 export * from './vote';

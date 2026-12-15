@@ -36,6 +36,7 @@
       customFormations: clone(DATA.customFormations || []),
       sponsors: clone(DATA.sponsors || []),
       messages: clone(DATA.messages || []),
+      statsImports: clone(DATA.statsImports || []),
       fixedGroupCycles: clone(DATA.fixedGroupCycles || []),
       fixedGroupPairings: clone(DATA.fixedGroupPairings || [])
     };
@@ -96,7 +97,7 @@
     let changed = false;
     const mark = () => { changed = true; };
     const defaults = defaultState();
-    ['players', 'matches', 'roles', 'permissions', 'notifications', 'audit', 'invites', 'sponsors', 'messages', 'fixedGroupCycles', 'fixedGroupPairings'].forEach((key) => {
+    ['players', 'matches', 'roles', 'permissions', 'notifications', 'audit', 'invites', 'sponsors', 'messages', 'statsImports', 'fixedGroupCycles', 'fixedGroupPairings'].forEach((key) => {
       if (!Array.isArray(loaded[key])) {
         loaded[key] = defaults[key];
         mark();
@@ -385,14 +386,15 @@
     votes: 'vote:manage:any',
     sponsors: 'sponsor:manage:any',
     fixedgroups: 'fixedgroup:manage:any',
-    messages: 'message:manage:any'
+    messages: 'message:manage:any',
+    statsimports: 'stats:manage:any'
   };
 
   const ADMIN_ENTRY_PERMISSIONS = [
     'match:create:any', 'match:edit:any', 'match:status:any', 'registration:remove:any',
     'attendance:mark:any', 'event:edit:any', 'event:delete:any', 'lineup:edit:any',
     'grouping:generate:any', 'player:edit:any', 'role:manage:any', 'settings:manage:any',
-    'invite:manage:any', 'vote:manage:any', 'message:manage:any'
+    'invite:manage:any', 'vote:manage:any', 'message:manage:any', 'stats:manage:any'
   ];
 
   function canAccessAdmin(player) {

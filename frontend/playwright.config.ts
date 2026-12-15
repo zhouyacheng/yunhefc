@@ -34,6 +34,7 @@ export default defineConfig({
         /admin-fixedgroup\.spec\.ts/,
         /admin-jobs\.spec\.ts/,
         /admin-message\.spec\.ts/,
+        /admin-stats-import\.spec\.ts/,
       ],
       use: { ...devices['Desktop Chrome'], baseURL: 'http://localhost:5274' },
     },

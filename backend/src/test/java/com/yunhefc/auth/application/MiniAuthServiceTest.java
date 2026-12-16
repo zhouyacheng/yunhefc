@@ -14,7 +14,6 @@ import com.yunhefc.auth.dto.AuthDtos.UserView;
 import com.yunhefc.auth.dto.MiniDtos.MiniBindPhoneRequest;
 import com.yunhefc.auth.dto.MiniDtos.MiniLoginRequest;
 import com.yunhefc.auth.dto.MiniDtos.MiniLoginResponse;
-import com.yunhefc.auth.infrastructure.AppRoleMapper;
 import com.yunhefc.auth.infrastructure.AppUserMapper;
 import com.yunhefc.auth.infrastructure.MiniBindTicketStore;
 import com.yunhefc.auth.infrastructure.TeamMapper;
@@ -28,7 +27,6 @@ import com.yunhefc.common.security.AuthSessionService;
 import com.yunhefc.contracts.player.PlayerReadPort;
 import com.yunhefc.contracts.security.SessionKeys;
 import com.yunhefc.infra.storage.ImageUrlSigner;
-import com.yunhefc.player.application.PlayerProfileApplicationService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.junit.jupiter.api.BeforeEach;
@@ -42,11 +40,10 @@ class MiniAuthServiceTest {
     private final MiniProgramProperties properties = new MiniProgramProperties();
     private final MiniProgramClient client = mock(MiniProgramClient.class);
     private final AppUserMapper userMapper = mock(AppUserMapper.class);
-    private final AppRoleMapper roleMapper = mock(AppRoleMapper.class);
     private final UserRoleMapper userRoleMapper = mock(UserRoleMapper.class);
     private final TeamMapper teamMapper = mock(TeamMapper.class);
     private final PlayerReadPort playerReadPort = mock(PlayerReadPort.class);
-    private final PlayerProfileApplicationService playerProfileService = mock(PlayerProfileApplicationService.class);
+    private final AccountProvisioner accountProvisioner = mock(AccountProvisioner.class);
     private final SmsCodeService smsCodeService = mock(SmsCodeService.class);
     private final MiniBindTicketStore bindTicketStore = mock(MiniBindTicketStore.class);
     private final LoginAttemptService loginAttemptService = mock(LoginAttemptService.class);
@@ -55,8 +52,8 @@ class MiniAuthServiceTest {
     private final UserViewAssembler userViewAssembler = mock(UserViewAssembler.class);
     private final ImageUrlSigner imageUrlSigner = mock(ImageUrlSigner.class);
 
-    private final MiniAuthService service = new MiniAuthService(properties, client, userMapper, roleMapper,
-            userRoleMapper, teamMapper, playerReadPort, playerProfileService, smsCodeService,
+    private final MiniAuthService service = new MiniAuthService(properties, client, userMapper,
+            userRoleMapper, teamMapper, playerReadPort, accountProvisioner, smsCodeService,
             bindTicketStore, loginAttemptService, auditRecorder, sessionService, userViewAssembler,
             imageUrlSigner);
 

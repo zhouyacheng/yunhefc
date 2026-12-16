@@ -105,7 +105,7 @@ public class AuthService implements UserAccessPort {
         Long teamId = teamReadPort.currentTeamId();
         PlayerType type = teamInvite ? PlayerType.PLAYER : PlayerType.GUEST;
         AccountProvisioner.Provisioned provisioned = accountProvisioner.provision(
-                teamId, request.phone(), request.password(),
+                teamId, request.phone(), request.password(), null,
                 teamInvite ? UserStatus.ACTIVE : UserStatus.PENDING,
                 new PlayerProfileDraft(request.name(), type, Position.of(request.position()),
                         null, null, null, null, null, null));

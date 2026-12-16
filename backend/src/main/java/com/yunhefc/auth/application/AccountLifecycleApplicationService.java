@@ -81,7 +81,7 @@ public class AccountLifecycleApplicationService {
                 parsePosition(request.thirdPosition(), "第三位置"),
                 request.region(), request.remark(), request.skill());
         AccountProvisioner.Provisioned provisioned = accountProvisioner.provision(
-                teamId, request.phone().strip(), request.password(), UserStatus.ACTIVE, draft);
+                teamId, request.phone().strip(), request.password(), null, UserStatus.ACTIVE, draft);
         PlayerSnapshot player = provisioned.player();
 
         Map<String, Object> after = new LinkedHashMap<>();

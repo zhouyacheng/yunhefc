@@ -1,9 +1,7 @@
 package com.yunhefc.auth.application;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.yunhefc.auth.domain.AppRole;
 import com.yunhefc.auth.domain.AppUser;
-import com.yunhefc.auth.domain.RoleCodes;
 import com.yunhefc.auth.domain.Team;
 import com.yunhefc.auth.domain.UserStatus;
 import com.yunhefc.auth.dto.AuthDtos.AuthResponse;
@@ -11,7 +9,6 @@ import com.yunhefc.auth.dto.AuthDtos.PlayerView;
 import com.yunhefc.auth.dto.MiniDtos.MiniBindPhoneRequest;
 import com.yunhefc.auth.dto.MiniDtos.MiniLoginRequest;
 import com.yunhefc.auth.dto.MiniDtos.MiniLoginResponse;
-import com.yunhefc.auth.infrastructure.AppRoleMapper;
 import com.yunhefc.auth.infrastructure.AppUserMapper;
 import com.yunhefc.auth.infrastructure.MiniBindTicketStore;
 import com.yunhefc.auth.infrastructure.TeamMapper;
@@ -33,7 +30,6 @@ import com.yunhefc.contracts.player.PlayerType;
 import com.yunhefc.contracts.player.Position;
 import com.yunhefc.contracts.security.SessionKeys;
 import com.yunhefc.infra.storage.ImageUrlSigner;
-import com.yunhefc.player.application.PlayerProfileApplicationService;
 import com.yunhefc.player.application.PlayerProfileDraft;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -58,11 +54,10 @@ public class MiniAuthService {
     private final MiniProgramProperties properties;
     private final MiniProgramClient client;
     private final AppUserMapper userMapper;
-    private final AppRoleMapper roleMapper;
     private final UserRoleMapper userRoleMapper;
     private final TeamMapper teamMapper;
     private final PlayerReadPort playerReadPort;
-    private final PlayerProfileApplicationService playerProfileService;
+    private final AccountProvisioner accountProvisioner;
     private final SmsCodeService smsCodeService;
     private final MiniBindTicketStore bindTicketStore;
     private final LoginAttemptService loginAttemptService;
@@ -153,34 +148,11 @@ public class MiniAuthService {
 
     private AppUser createUser(MiniBindPhoneRequest request, String openid) {
         Long teamId = teamId();
-        AppUser user = new AppUser();
-        user.setPhone(request.phone());
-        user.setMpOpenid(openid);
-        user.setStatus(UserStatus.PENDING);
-        user.setCreatedAt(ShanghaiTime.now());
-        try {
-            userMapper.insert(user);
-        } catch (DuplicateKeyException ex) {
-            log.warn("小程序绑定记录唯一键冲突, phone={}", MaskUtils.maskPhone(request.phone()));
-            String cause = ex.getMostSpecificCause().getMessage();
-            if (cause != null && cause.contains("uk_user_phone")) {
-                throw new BusinessException(ErrorCode.PHONE_EXISTS);
-            }
-            throw new BusinessException(ErrorCode.BUSINESS_RULE_VIOLATION, "该微信已绑定其他账号");
-        }
-
-        playerProfileService.createProfile(teamId, user.getId(), new PlayerProfileDraft(
+        PlayerProfileDraft draft = new PlayerProfileDraft(
                 request.name(), PlayerType.GUEST, Position.of(request.position()),
-                null, null, null, null, null, null));
-
-        AppRole role = roleMapper.selectOne(new LambdaQueryWrapper<AppRole>()
-                .eq(AppRole::getTeamId, teamId)
-                .eq(AppRole::getCode, RoleCodes.GUEST));
-        if (role == null) {
-            throw new BusinessException(ErrorCode.INTERNAL_ERROR, "GUEST 角色未初始化");
-        }
-        userRoleMapper.upsert(user.getId(), role.getId());
-        return user;
+                null, null, null, null, null, null);
+        return accountProvisioner.provision(
+                teamId, request.phone(), null, openid, UserStatus.PENDING, draft).user();
     }
 
     private void bindMpOpenid(AppUser user, String openid) {

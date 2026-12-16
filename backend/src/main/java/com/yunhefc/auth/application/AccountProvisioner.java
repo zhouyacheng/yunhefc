@@ -57,14 +57,12 @@ public class AccountProvisioner {
     private final PlayerReadPort playerReadPort;
     private final PasswordEncoder passwordEncoder;
 
-    /**
-     * @param rawPassword 为 null 时仅用于小程序绑定新手机号（无密码，写入微信 openid）
-     * @param mpOpenid    小程序绑定当前微信时写入；其他渠道为 null
-     * @param channel     复活时写入 ACCOUNT_REACTIVATE 审计的渠道标识
-     */
     @Transactional
-    public Provisioned provision(Long teamId, String phone, String rawPassword, String mpOpenid,
-                                 UserStatus status, PlayerProfileDraft draft, String channel) {
+    public Provisioned provision(ProvisionCommand command) {
+        Long teamId = command.teamId();
+        String phone = command.phone();
+        String rawPassword = command.rawPassword();
+        String mpOpenid = command.mpOpenid();
         if (!PhonePolicy.matches(phone)) {
             throw new BusinessException(ErrorCode.VALIDATION_FAILED, "手机号格式不正确");
         }
@@ -81,18 +79,18 @@ public class AccountProvisioner {
             if (existing.getStatus() != UserStatus.DISABLED) {
                 throw new BusinessException(ErrorCode.PHONE_EXISTS);
             }
-            AppUser locked = lockUser(existing.getId());
+            AppUser locked = UserRowLock.lock(userMapper, existing.getId());
             if (locked.getStatus() != UserStatus.DISABLED) {
                 throw new BusinessException(ErrorCode.PHONE_EXISTS);
             }
-            return reactivate(teamId, locked, rawPassword, mpOpenid, status, draft, channel);
+            return reactivate(teamId, locked, command);
         }
 
         AppUser user = new AppUser();
         user.setPhone(phone);
         user.setPasswordHash(rawPassword == null ? null : passwordEncoder.encode(rawPassword));
         user.setMpOpenid(mpOpenid);
-        user.setStatus(status);
+        user.setStatus(command.status());
         // 注册响应需要 createdAt；DB 默认值不会回填实体。
         user.setCreatedAt(ShanghaiTime.now());
         try {
@@ -107,46 +105,48 @@ public class AccountProvisioner {
             throw new BusinessException(ErrorCode.PHONE_EXISTS);
         }
 
-        PlayerSnapshot player = playerProfileService.createProfile(teamId, user.getId(), draft);
-        String roleCode = grantDefaultRole(teamId, user.getId(), draft.type());
+        PlayerSnapshot player = playerProfileService.createProfile(
+                teamId, user.getId(), command.draft());
+        String roleCode = grantDefaultRole(teamId, user.getId(), command.draft().type());
         return new Provisioned(user, player, roleCode, null);
     }
 
-    private Provisioned reactivate(Long teamId, AppUser user, String rawPassword, String mpOpenid,
-                                   UserStatus status, PlayerProfileDraft draft, String channel) {
+    private Provisioned reactivate(Long teamId, AppUser user, ProvisionCommand command) {
         PlayerSnapshot previousPlayer = playerReadPort.findByUserId(user.getId())
                 .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "球员档案不存在"));
         List<String> previousRoles = userRoleMapper.findRoleCodes(user.getId());
-        String passwordHash = rawPassword == null ? null : passwordEncoder.encode(rawPassword);
+        String passwordHash = command.rawPassword() == null
+                ? null
+                : passwordEncoder.encode(command.rawPassword());
         try {
-            if (userMapper.reactivate(user.getId(), status.code(), passwordHash, mpOpenid) == 0) {
-                throw new BusinessException(ErrorCode.PHONE_EXISTS);
-            }
+            userMapper.reactivate(user.getId(), command.status().code(), passwordHash,
+                    command.mpOpenid());
         } catch (DuplicateKeyException ex) {
-            // 唯一键异常原文含 openid，不记录也不挂入 cause
-            if (mpOpenid != null && !isPhoneConflict(ex)) {
-                log.warn("小程序绑定记录唯一键冲突, phone={}", MaskUtils.maskPhone(user.getPhone()));
-                throw new BusinessException(ErrorCode.BUSINESS_RULE_VIOLATION, "该微信已绑定其他账号");
-            }
-            log.warn("账号手机号唯一键冲突, phone={}", MaskUtils.maskPhone(user.getPhone()));
-            throw new BusinessException(ErrorCode.PHONE_EXISTS);
+            // 更新仅可能触发 mp_openid 唯一键；异常原文含 openid，不记录也不挂入 cause
+            log.warn("小程序绑定记录唯一键冲突, phone={}", MaskUtils.maskPhone(user.getPhone()));
+            throw new BusinessException(ErrorCode.BUSINESS_RULE_VIOLATION, "该微信已绑定其他账号");
         }
-        user.setStatus(status);
+        user.setStatus(command.status());
         user.setPasswordHash(passwordHash);
-        user.setMpOpenid(mpOpenid);
+        user.setMpOpenid(command.mpOpenid());
         userRoleMapper.removeAll(user.getId());
-        PlayerSnapshot player = playerProfileService.reactivateProfile(teamId, user.getId(), draft);
-        String roleCode = grantDefaultRole(teamId, user.getId(), draft.type());
-        Reactivation reactivation = new Reactivation(channel, UserStatus.DISABLED, previousRoles,
-                PlayerType.of(previousPlayer.type()), status, roleCode, draft.type());
+        PlayerSnapshot player = playerProfileService.reactivateProfile(
+                teamId, user.getId(), command.draft());
+        String roleCode = grantDefaultRole(teamId, user.getId(), command.draft().type());
+        Reactivation reactivation = new Reactivation(
+                command.channel(),
+                UserStatus.DISABLED,
+                previousRoles,
+                PlayerType.of(previousPlayer.type()),
+                command.status(),
+                roleCode,
+                command.draft().type());
         return new Provisioned(user, player, roleCode, reactivation);
     }
 
     private String grantDefaultRole(Long teamId, Long userId, PlayerType type) {
         String roleCode = type == PlayerType.PLAYER ? RoleCodes.PLAYER : RoleCodes.GUEST;
-        AppRole role = roleMapper.selectOne(new LambdaQueryWrapper<AppRole>()
-                .eq(AppRole::getTeamId, teamId)
-                .eq(AppRole::getCode, roleCode));
+        AppRole role = roleMapper.findByTeamAndCode(teamId, roleCode);
         if (role == null) {
             throw new BusinessException(ErrorCode.INTERNAL_ERROR, roleCode + " 角色未初始化");
         }
@@ -154,19 +154,18 @@ public class AccountProvisioner {
         return roleCode;
     }
 
-    private AppUser lockUser(Long userId) {
-        AppUser user = userMapper.selectOne(new LambdaQueryWrapper<AppUser>()
-                .eq(AppUser::getId, userId)
-                .last("FOR UPDATE"));
-        if (user == null) {
-            throw new BusinessException(ErrorCode.NOT_FOUND, "账号不存在");
-        }
-        return user;
-    }
-
     private static boolean isPhoneConflict(DuplicateKeyException ex) {
         String cause = ex.getMostSpecificCause().getMessage();
         return cause != null && cause.contains(PHONE_UNIQUE_KEY);
+    }
+
+    /**
+     * @param rawPassword 为 null 时仅用于小程序绑定新手机号（无密码，写入微信 openid）
+     * @param mpOpenid    小程序绑定当前微信时写入；其他渠道为 null
+     * @param channel     复活时写入 ACCOUNT_REACTIVATE 审计的渠道标识
+     */
+    public record ProvisionCommand(Long teamId, String phone, String rawPassword, String mpOpenid,
+                                   UserStatus status, PlayerProfileDraft draft, String channel) {
     }
 
     public record Provisioned(AppUser user, PlayerSnapshot player, String roleCode,

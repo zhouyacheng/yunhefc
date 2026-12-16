@@ -53,28 +53,21 @@ public class PlayerProfileApplicationService {
     @Transactional
     public PlayerSnapshot reactivateProfile(Long teamId, Long userId, PlayerProfileDraft draft) {
         ResolvedProfile profile = resolveProfile(draft);
-        Player player = PlayerReadAdapter.findEntityByUserId(playerMapper, userId);
-        if (player == null || !player.getTeamId().equals(teamId)) {
+        Player player = playerMapper.selectOne(new LambdaQueryWrapper<Player>()
+                .eq(Player::getUserId, userId)
+                .eq(Player::getTeamId, teamId)
+                .last("LIMIT 1"));
+        if (player == null) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "球员档案不存在");
         }
-        LambdaUpdateWrapper<Player> update = new LambdaUpdateWrapper<Player>()
-                .eq(Player::getId, player.getId())
-                .set(Player::getName, profile.name())
-                .set(Player::getType, draft.type())
-                .set(Player::getPosition, draft.position())
-                .set(Player::getJersey, draft.jersey())
-                .set(Player::getSecondaryPosition, profile.positions().secondary())
-                .set(Player::getThirdPosition, profile.positions().third())
-                .set(Player::getRegion, profile.region())
-                .set(Player::getRemark, profile.remark())
-                .set(Player::getAvatarUrl, null)
-                .set(Player::getSkill, profile.skill());
+        applyProfile(player, draft.type(), draft.position(), draft.jersey(), profile);
+        player.setAvatarUrl(null);
         try {
-            playerMapper.update(null, update);
+            playerMapper.updateById(player);
         } catch (DuplicateKeyException ex) {
             throw PlayerWriteConflict.translate(ex, teamId, userId);
         }
-        return PlayerReadAdapter.toSnapshot(playerMapper.selectById(player.getId()));
+        return PlayerReadAdapter.toSnapshot(player);
     }
 
     private ResolvedProfile resolveProfile(PlayerProfileDraft draft) {

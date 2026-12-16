@@ -155,8 +155,8 @@ public class MiniAuthService {
                 request.name(), PlayerType.GUEST, Position.of(request.position()),
                 null, null, null, null, null, null);
         return accountProvisioner.provision(
-                teamId, request.phone(), null, openid, UserStatus.PENDING, draft,
-                AccountProvisioner.CHANNEL_MINI_BIND);
+                new AccountProvisioner.ProvisionCommand(teamId, request.phone(), null, openid,
+                        UserStatus.PENDING, draft, AccountProvisioner.CHANNEL_MINI_BIND));
     }
 
     private void bindMpOpenid(AppUser user, String openid) {

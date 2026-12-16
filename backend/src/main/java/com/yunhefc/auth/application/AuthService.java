@@ -110,11 +110,11 @@ public class AuthService implements UserAccessPort {
                         ? AccountProvisioner.CHANNEL_TEAM_INVITE
                         : AccountProvisioner.CHANNEL_MATCH_INVITE;
         AccountProvisioner.Provisioned provisioned = accountProvisioner.provision(
-                teamId, request.phone(), request.password(), null,
-                teamInvite ? UserStatus.ACTIVE : UserStatus.PENDING,
-                new PlayerProfileDraft(request.name(), type, Position.of(request.position()),
-                        null, null, null, null, null, null),
-                channel);
+                new AccountProvisioner.ProvisionCommand(teamId, request.phone(), request.password(),
+                        null, teamInvite ? UserStatus.ACTIVE : UserStatus.PENDING,
+                        new PlayerProfileDraft(request.name(), type, Position.of(request.position()),
+                                null, null, null, null, null, null),
+                        channel));
         AppUser user = provisioned.user();
         PlayerSnapshot player = provisioned.player();
         userMapper.updateLastLoginAt(user.getId(), ShanghaiTime.now());

@@ -65,9 +65,9 @@ class AccountProvisionerTest {
                 .thenThrow(new DuplicateKeyException(
                         "Duplicate entry '13900000001' for key 'app_user.uk_user_phone'"));
 
-        assertThatThrownBy(() -> accountProvisioner.provision(
-                1L, "13900000001", "Passw0rd!", null, UserStatus.PENDING, draft,
-                AccountProvisioner.CHANNEL_SELF_REGISTER))
+        assertThatThrownBy(() -> accountProvisioner.provision(command(
+                "13900000001", "Passw0rd!", null, UserStatus.PENDING, draft,
+                AccountProvisioner.CHANNEL_SELF_REGISTER)))
                 .isInstanceOf(BusinessException.class)
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.PHONE_EXISTS);
     }
@@ -78,9 +78,9 @@ class AccountProvisionerTest {
             AppUser existing = user(7L, "13900000001", status);
             when(userMapper.selectOne(any())).thenReturn(existing);
 
-            assertThatThrownBy(() -> accountProvisioner.provision(
-                    1L, "13900000001", "Passw0rd!", null, UserStatus.PENDING, guestDraft(),
-                    AccountProvisioner.CHANNEL_SELF_REGISTER))
+            assertThatThrownBy(() -> accountProvisioner.provision(command(
+                    "13900000001", "Passw0rd!", null, UserStatus.PENDING, guestDraft(),
+                    AccountProvisioner.CHANNEL_SELF_REGISTER)))
                     .isInstanceOf(BusinessException.class)
                     .hasFieldOrPropertyWithValue("errorCode", ErrorCode.PHONE_EXISTS);
 
@@ -95,11 +95,11 @@ class AccountProvisionerTest {
         AppRole guestRole = new AppRole();
         guestRole.setId(9L);
         when(userMapper.selectOne(any())).thenReturn(null);
-        when(roleMapper.selectOne(any())).thenReturn(guestRole);
+        when(roleMapper.findByTeamAndCode(1L, RoleCodes.GUEST)).thenReturn(guestRole);
 
-        AccountProvisioner.Provisioned provisioned = accountProvisioner.provision(
-                1L, "13900000001", null, "openid-1", UserStatus.PENDING, draft,
-                AccountProvisioner.CHANNEL_MINI_BIND);
+        AccountProvisioner.Provisioned provisioned = accountProvisioner.provision(command(
+                "13900000001", null, "openid-1", UserStatus.PENDING, draft,
+                AccountProvisioner.CHANNEL_MINI_BIND));
 
         ArgumentCaptor<AppUser> captor = ArgumentCaptor.forClass(AppUser.class);
         verify(userMapper).insert(captor.capture());
@@ -120,9 +120,9 @@ class AccountProvisionerTest {
                 .thenThrow(new DuplicateKeyException(
                         "Duplicate entry 'openid-1' for key 'app_user.uk_user_mp_openid'"));
 
-        assertThatThrownBy(() -> accountProvisioner.provision(
-                1L, "13900000001", null, "openid-1", UserStatus.PENDING, guestDraft(),
-                AccountProvisioner.CHANNEL_MINI_BIND))
+        assertThatThrownBy(() -> accountProvisioner.provision(command(
+                "13900000001", null, "openid-1", UserStatus.PENDING, guestDraft(),
+                AccountProvisioner.CHANNEL_MINI_BIND)))
                 .isInstanceOf(BusinessException.class)
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.BUSINESS_RULE_VIOLATION)
                 .hasMessage("该微信已绑定其他账号");
@@ -137,18 +137,19 @@ class AccountProvisionerTest {
                 11L, 1L, 5L, "旧球员", 808, PlayerType.GUEST.code(), 1, new BigDecimal("4.50"), "old-avatar");
         PlayerSnapshot resetPlayer = PlayerSnapshot.withoutPositionsAndRemark(
                 11L, 1L, 5L, "新球员", null, PlayerType.GUEST.code(), 2, new BigDecimal("3.00"), null);
-        when(userMapper.selectOne(any())).thenReturn(disabled, disabled);
+        when(userMapper.selectOne(any())).thenReturn(disabled);
+        when(userMapper.lockById(5L)).thenReturn(disabled);
         when(playerReadPort.findByUserId(5L)).thenReturn(Optional.of(previousPlayer));
         when(userRoleMapper.findRoleCodes(5L)).thenReturn(List.of("ADMIN", "PLAYER"));
         when(passwordEncoder.encode("Passw0rd!")).thenReturn("new-hash");
         when(userMapper.reactivate(5L, UserStatus.PENDING.code(), "new-hash", null)).thenReturn(1);
-        when(roleMapper.selectOne(any())).thenReturn(guestRole);
+        when(roleMapper.findByTeamAndCode(1L, RoleCodes.GUEST)).thenReturn(guestRole);
         when(playerProfileService.reactivateProfile(eq(1L), eq(5L), any(PlayerProfileDraft.class)))
                 .thenReturn(resetPlayer);
 
-        AccountProvisioner.Provisioned provisioned = accountProvisioner.provision(
-                1L, "13900000001", "Passw0rd!", null, UserStatus.PENDING, guestDraft(),
-                AccountProvisioner.CHANNEL_SELF_REGISTER);
+        AccountProvisioner.Provisioned provisioned = accountProvisioner.provision(command(
+                "13900000001", "Passw0rd!", null, UserStatus.PENDING, guestDraft(),
+                AccountProvisioner.CHANNEL_SELF_REGISTER));
 
         assertThat(provisioned.reactivated()).isTrue();
         assertThat(provisioned.roleCode()).isEqualTo(RoleCodes.GUEST);
@@ -190,17 +191,18 @@ class AccountProvisionerTest {
                 11L, 1L, 5L, "旧球员", null, PlayerType.GUEST.code(), 1, new BigDecimal("4.50"), "old-avatar");
         PlayerSnapshot resetPlayer = PlayerSnapshot.withoutPositionsAndRemark(
                 11L, 1L, 5L, "新球员", null, PlayerType.GUEST.code(), 2, new BigDecimal("3.00"), null);
-        when(userMapper.selectOne(any())).thenReturn(disabled, disabled);
+        when(userMapper.selectOne(any())).thenReturn(disabled);
+        when(userMapper.lockById(5L)).thenReturn(disabled);
         when(playerReadPort.findByUserId(5L)).thenReturn(Optional.of(previousPlayer));
         when(userRoleMapper.findRoleCodes(5L)).thenReturn(List.of("ADMIN"));
         when(userMapper.reactivate(5L, UserStatus.PENDING.code(), null, "openid-new")).thenReturn(1);
-        when(roleMapper.selectOne(any())).thenReturn(guestRole);
+        when(roleMapper.findByTeamAndCode(1L, RoleCodes.GUEST)).thenReturn(guestRole);
         when(playerProfileService.reactivateProfile(eq(1L), eq(5L), any(PlayerProfileDraft.class)))
                 .thenReturn(resetPlayer);
 
-        AccountProvisioner.Provisioned provisioned = accountProvisioner.provision(
-                1L, "13900000001", null, "openid-new", UserStatus.PENDING, guestDraft(),
-                AccountProvisioner.CHANNEL_MINI_BIND);
+        AccountProvisioner.Provisioned provisioned = accountProvisioner.provision(command(
+                "13900000001", null, "openid-new", UserStatus.PENDING, guestDraft(),
+                AccountProvisioner.CHANNEL_MINI_BIND));
 
         assertThat(provisioned.reactivated()).isTrue();
         assertThat(provisioned.user().getPasswordHash()).isNull();
@@ -216,16 +218,17 @@ class AccountProvisionerTest {
         AppUser disabled = user(5L, "13900000001", UserStatus.DISABLED);
         PlayerSnapshot previousPlayer = PlayerSnapshot.withoutPositionsAndRemark(
                 11L, 1L, 5L, "旧球员", null, PlayerType.GUEST.code(), 1, new BigDecimal("3.00"), null);
-        when(userMapper.selectOne(any())).thenReturn(disabled, disabled);
+        when(userMapper.selectOne(any())).thenReturn(disabled);
+        when(userMapper.lockById(5L)).thenReturn(disabled);
         when(playerReadPort.findByUserId(5L)).thenReturn(Optional.of(previousPlayer));
         when(userRoleMapper.findRoleCodes(5L)).thenReturn(List.of("GUEST"));
         when(userMapper.reactivate(5L, UserStatus.PENDING.code(), null, "openid-x"))
                 .thenThrow(new DuplicateKeyException(
                         "Duplicate entry 'openid-x' for key 'app_user.uk_user_mp_openid'"));
 
-        assertThatThrownBy(() -> accountProvisioner.provision(
-                1L, "13900000001", null, "openid-x", UserStatus.PENDING, guestDraft(),
-                AccountProvisioner.CHANNEL_MINI_BIND))
+        assertThatThrownBy(() -> accountProvisioner.provision(command(
+                "13900000001", null, "openid-x", UserStatus.PENDING, guestDraft(),
+                AccountProvisioner.CHANNEL_MINI_BIND)))
                 .isInstanceOf(BusinessException.class)
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.BUSINESS_RULE_VIOLATION)
                 .hasMessage("该微信已绑定其他账号");
@@ -240,6 +243,13 @@ class AccountProvisionerTest {
         user.setPhone(phone);
         user.setStatus(status);
         return user;
+    }
+
+    private static AccountProvisioner.ProvisionCommand command(
+            String phone, String rawPassword, String mpOpenid, UserStatus status,
+            PlayerProfileDraft draft, String channel) {
+        return new AccountProvisioner.ProvisionCommand(
+                1L, phone, rawPassword, mpOpenid, status, draft, channel);
     }
 
     private static PlayerProfileDraft guestDraft() {

@@ -1,6 +1,5 @@
 package com.yunhefc.auth.application;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.yunhefc.auth.domain.AppRole;
 import com.yunhefc.auth.domain.AppUser;
 import com.yunhefc.auth.domain.RoleCodes;
@@ -81,8 +80,9 @@ public class AccountLifecycleApplicationService {
                 parsePosition(request.thirdPosition(), "第三位置"),
                 request.region(), request.remark(), request.skill());
         AccountProvisioner.Provisioned provisioned = accountProvisioner.provision(
-                teamId, request.phone().strip(), request.password(), null, UserStatus.ACTIVE, draft,
-                AccountProvisioner.CHANNEL_ADMIN_CREATE);
+                new AccountProvisioner.ProvisionCommand(teamId, request.phone().strip(),
+                        request.password(), null, UserStatus.ACTIVE, draft,
+                        AccountProvisioner.CHANNEL_ADMIN_CREATE));
         PlayerSnapshot player = provisioned.player();
 
         Map<String, Object> after = new LinkedHashMap<>();
@@ -109,7 +109,7 @@ public class AccountLifecycleApplicationService {
         AuthPrincipal actor = CurrentUser.principal();
         PlayerSnapshot player = requirePlayer(actor.teamId(), playerId);
         // 行锁串行化并发审核，保证审计与通知只写一次
-        AppUser user = lockUser(player.userId());
+        AppUser user = UserRowLock.lock(userMapper, player.userId());
         if (user.getStatus() == UserStatus.DISABLED) {
             throw new BusinessException(ErrorCode.BUSINESS_RULE_VIOLATION, "已注销账号不能审核");
         }
@@ -135,7 +135,7 @@ public class AccountLifecycleApplicationService {
             return playerAdminService.adminView(actor.teamId(), playerId);
         }
         // 行锁串行化账号状态变更，避免与注销交错
-        AppUser user = lockUser(player.userId());
+        AppUser user = UserRowLock.lock(userMapper, player.userId());
         if (user.getStatus() != UserStatus.ACTIVE) {
             throw new BusinessException(ErrorCode.BUSINESS_RULE_VIOLATION, "仅正常状态的账号可转正");
         }
@@ -166,7 +166,7 @@ public class AccountLifecycleApplicationService {
             throw new BusinessException(ErrorCode.INTERNAL_ERROR, "球队未初始化");
         }
         // 行锁串行化账号状态变更，避免与审核/转正交错
-        AppUser user = lockUser(player.userId());
+        AppUser user = UserRowLock.lock(userMapper, player.userId());
         if (user.getStatus() == UserStatus.DISABLED) {
             return playerAdminService.adminView(actor.teamId(), playerId);
         }
@@ -193,16 +193,6 @@ public class AccountLifecycleApplicationService {
         return playerAdminService.adminView(actor.teamId(), playerId);
     }
 
-    private AppUser lockUser(Long userId) {
-        AppUser user = userMapper.selectOne(new LambdaQueryWrapper<AppUser>()
-                .eq(AppUser::getId, userId)
-                .last("FOR UPDATE"));
-        if (user == null) {
-            throw new BusinessException(ErrorCode.NOT_FOUND, "账号不存在");
-        }
-        return user;
-    }
-
     private PlayerSnapshot requirePlayer(Long teamId, Long playerId) {
         return playerReadPort.findById(playerId)
                 .filter(snapshot -> Objects.equals(snapshot.teamId(), teamId))
@@ -222,9 +212,7 @@ public class AccountLifecycleApplicationService {
     }
 
     private AppRole role(Long teamId, String code) {
-        return roleMapper.selectOne(new LambdaQueryWrapper<AppRole>()
-                .eq(AppRole::getTeamId, teamId)
-                .eq(AppRole::getCode, code));
+        return roleMapper.findByTeamAndCode(teamId, code);
     }
 
     private PlayerType playerType(Integer code) {

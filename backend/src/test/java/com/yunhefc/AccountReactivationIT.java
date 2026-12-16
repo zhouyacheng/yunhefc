@@ -3,6 +3,7 @@ package com.yunhefc;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -31,14 +32,26 @@ class AccountReactivationIT extends AccountITSupport {
         Object playerCreatedAt = jdbc.queryForObject(
                 "SELECT created_at FROM player WHERE id = ?", Object.class, archive.playerId());
 
+        Cookie admin = bAdminLogin("13900000699");
+        Long adminId = userId("13900000699");
         Long matchId = insertMatch();
         insertCancelledRegistration(matchId, archive.playerId());
+        insertAttendance(matchId, archive.playerId(), archive.userId());
+        insertMatchEvent(matchId, archive.playerId(), archive.userId());
+        insertStatsSummary(archive.playerId());
+        insertFixedGroupMember(archive.playerId());
         Long activityId = insertActivity();
         insertCancelledActivitySignup(activityId, archive.playerId());
+        Long voteId = insertVoteWithSelection(adminId, archive.userId());
+        insertContentPost(archive.userId());
         jdbc.update("""
                 INSERT INTO notification (user_id, type, title, body, read_at)
                 VALUES (?, 10, '审核通过', '历史通知', NOW(3))
                 """, archive.userId());
+
+        mockMvc.perform(get("/api/v1/b/votes/" + voteId + "/ballots").cookie(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items[0].userName").value("已注销"));
 
         sendSms(phone, "REGISTER");
         register(phone, "自助复位", 3, null)
@@ -89,8 +102,29 @@ class AccountReactivationIT extends AccountITSupport {
                 "SELECT status FROM activity_signup WHERE activity_id = ? AND player_id = ?",
                 Integer.class, activityId, archive.playerId())).isEqualTo(1);
         assertThat(jdbc.queryForObject(
+                "SELECT status FROM attendance WHERE match_id = ? AND player_id = ?",
+                Integer.class, matchId, archive.playerId())).isZero();
+        assertThat(jdbc.queryForObject(
+                "SELECT player_id FROM match_event WHERE match_id = ?",
+                Long.class, matchId)).isEqualTo(archive.playerId());
+        assertThat(jdbc.queryForObject(
+                "SELECT goals FROM player_stats_summary WHERE player_id = ?",
+                Integer.class, archive.playerId())).isEqualTo(2);
+        assertThat(jdbc.queryForObject(
+                "SELECT rank_no FROM fixed_group_member WHERE player_id = ?",
+                Integer.class, archive.playerId())).isEqualTo(1);
+        assertThat(jdbc.queryForObject(
+                "SELECT user_id FROM vote_selection WHERE vote_id = ?",
+                Long.class, voteId)).isEqualTo(archive.userId());
+        assertThat(jdbc.queryForObject(
+                "SELECT author_user_id FROM content_post WHERE content = '历史动态'",
+                Long.class)).isEqualTo(archive.userId());
+        assertThat(jdbc.queryForObject(
                 "SELECT read_at FROM notification WHERE user_id = ?",
                 Object.class, archive.userId())).isNotNull();
+        mockMvc.perform(get("/api/v1/b/votes/" + voteId + "/ballots").cookie(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items[0].userName").value("自助复位"));
 
         assertThat(auditCount("ACCOUNT_REGISTER", archive.userId())).isEqualTo(1);
         assertThat(auditCount("ACCOUNT_REACTIVATE", archive.userId())).isEqualTo(1);
@@ -472,10 +506,10 @@ class AccountReactivationIT extends AccountITSupport {
                 INSERT INTO team_match (team_id, title, type, start_at, end_at, signup_deadline,
                     cancel_lock, venue, season, home_team_name, away_team_name, capacity,
                     season_match_no, total_match_no, created_by)
-                VALUES (1, '复活历史比赛', 1, '2026-12-02 10:00:00', '2026-12-02 12:00:00',
-                    '2026-12-01 20:00:00', '2026-12-01 20:01:00', '测试球场', '2026',
+                VALUES (1, '复活历史比赛', 1, ?, ?, ?, ?, '测试球场', '2026',
                     '橙队', '兰队', 30, 9501, 9501, 1)
-                """);
+                """, sqlTime(futureAt(1, 10)), sqlTime(futureAt(1, 12)),
+                sqlTime(futureAt(1, 8)), sqlTime(futureAt(1, 9)));
         return jdbc.queryForObject(
                 "SELECT id FROM team_match WHERE title = '复活历史比赛'", Long.class);
     }
@@ -491,11 +525,80 @@ class AccountReactivationIT extends AccountITSupport {
         jdbc.update("""
                 INSERT INTO team_activity (team_id, title, type, start_at, signup_deadline,
                     location, created_by)
-                VALUES (1, '复活历史活动', 0, '2026-12-03 10:00:00', '2026-12-02 20:00:00',
-                    '测试地点', 1)
-                """);
+                VALUES (1, '复活历史活动', 0, ?, ?, '测试地点', 1)
+                """, sqlTime(futureAt(2, 10)), sqlTime(futureAt(1, 20)));
         return jdbc.queryForObject(
                 "SELECT id FROM team_activity WHERE title = '复活历史活动'", Long.class);
+    }
+
+    private static String sqlTime(String isoLocalDateTime) {
+        return isoLocalDateTime.replace('T', ' ');
+    }
+
+    private void insertAttendance(Long matchId, Long playerId, Long recordedBy) {
+        jdbc.update("""
+                INSERT INTO attendance (match_id, player_id, status, source, recorded_by)
+                VALUES (?, ?, 0, 1, ?)
+                """, matchId, playerId, recordedBy);
+    }
+
+    private void insertMatchEvent(Long matchId, Long playerId, Long createdBy) {
+        jdbc.update("""
+                INSERT INTO match_event (match_id, team, type, player_id, minute, half, created_by)
+                VALUES (?, 0, 0, ?, 10, 0, ?)
+                """, matchId, playerId, createdBy);
+    }
+
+    private void insertStatsSummary(Long playerId) {
+        jdbc.update("""
+                INSERT INTO player_stats_summary (team_id, player_id, season, appearances, goals,
+                    assists, internal_appearances, internal_wins, own_goals)
+                VALUES (1, ?, '2026', 5, 2, 1, 3, 2, 0)
+                """, playerId);
+    }
+
+    private void insertFixedGroupMember(Long playerId) {
+        jdbc.update("""
+                INSERT INTO fixed_group_cycle (team_id, quarter, stats_window_start,
+                    stats_window_end, status, seed, roster_fingerprint, generated_at)
+                VALUES (1, '2026Q4', '2026-10-01', '2026-12-15', 1, 42, REPEAT('a', 64), NOW(3))
+                """);
+        Long cycleId = jdbc.queryForObject(
+                "SELECT id FROM fixed_group_cycle WHERE team_id = 1 AND quarter = '2026Q4'",
+                Long.class);
+        jdbc.update("""
+                INSERT INTO fixed_group (team_id, cycle_id, group_no, name)
+                VALUES (1, ?, 1, '一组')
+                """, cycleId);
+        Long groupId = jdbc.queryForObject(
+                "SELECT id FROM fixed_group WHERE cycle_id = ? AND group_no = 1",
+                Long.class, cycleId);
+        jdbc.update("""
+                INSERT INTO fixed_group_member (team_id, cycle_id, group_id, player_id, rank_no,
+                    attendance_present, attendance_total, attendance_rate, star, position)
+                VALUES (1, ?, ?, ?, 1, 3, 5, 0.6000, 4.50, 1)
+                """, cycleId, groupId, playerId);
+    }
+
+    private Long insertVoteWithSelection(Long adminId, Long voterUserId) {
+        jdbc.update("""
+                INSERT INTO vote (team_id, title, max_choices, deadline_at, status, created_by)
+                VALUES (1, '历史投票', 1, DATE_ADD(NOW(3), INTERVAL 1 DAY), 0, ?)
+                """, adminId);
+        Long voteId = jdbc.queryForObject(
+                "SELECT id FROM vote WHERE title = '历史投票'", Long.class);
+        jdbc.update("INSERT INTO vote_option (vote_id, label, sort_no) VALUES (?, '选项A', 0)",
+                voteId);
+        Long optionId = jdbc.queryForObject(
+                "SELECT id FROM vote_option WHERE vote_id = ?", Long.class, voteId);
+        jdbc.update("INSERT INTO vote_selection (vote_id, option_id, user_id) VALUES (?, ?, ?)",
+                voteId, optionId, voterUserId);
+        return voteId;
+    }
+
+    private void insertContentPost(Long userId) {
+        jdbc.update("INSERT INTO content_post (team_id, author_user_id, content) VALUES (1, ?, '历史动态')",
+                userId);
     }
 
     private void insertCancelledActivitySignup(Long activityId, Long playerId) {

@@ -450,7 +450,7 @@
   function setUser(id, redirect) {
     const targetUser = state.players.find((player) => player.id === Number(id));
     if (targetUser && targetUser.status === 'DISABLED') {
-      toast('该账号已注销，不能登录');
+      toast('账号已注销，可通过手机号重新注册入队');
       return;
     }
     state.currentUserId = Number(id) || 0;

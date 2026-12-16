@@ -632,6 +632,16 @@
       registrations: true,
       regions: true,
       ledger: true
+    },
+    homeMenus: {
+      activities: true,
+      ledger: true,
+      posts: true,
+      sponsors: true,
+      votes: true,
+      dashboard: true,
+      leaderboards: true,
+      fixedGroups: true
     }
   };
 

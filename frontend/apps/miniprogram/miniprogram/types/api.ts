@@ -897,6 +897,22 @@ export interface DashboardChartVisibility {
   ledger: boolean;
 }
 
+/** M11 首页功能菜单显隐（05 §3.12 SET-03）。 */
+export interface HomeMenuVisibility {
+  activities: boolean;
+  ledger: boolean;
+  posts: boolean;
+  sponsors: boolean;
+  votes: boolean;
+  dashboard: boolean;
+  leaderboards: boolean;
+  fixedGroups: boolean;
+}
+
+export interface HomeMenusResponse {
+  homeMenus: HomeMenuVisibility;
+}
+
 export interface TeamDashboard {
   window: TeamDashboardWindow;
   charts: DashboardChartVisibility;

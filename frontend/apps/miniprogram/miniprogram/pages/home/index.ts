@@ -1,6 +1,7 @@
 import type { MatchDetail, MatchSummary, MessagePublic } from '../../types/api';
 import { adminEntryUrl } from '../../utils/admin-entry';
 import {
+  fetchHomeMenus,
   fetchMatchDetail,
   issueAdminTicket,
   listHomeMessages,
@@ -96,25 +97,35 @@ Page({
     // P-206/P-212：首页不提供投票入口；投票页面路由已取消注册，VOTE 通知保留文案但不再带落点。
     // 账本与 Web C01 同口径，仅具备 ledger:view:any 且非待审核的账号可见；动态仅正式球员与管理员可见。
     const user = getUser();
-    const quickEntries: QuickEntryView[] = [
-      { icon: '🎉', title: '活动', url: '/pages/activity/index' },
-    ];
-    if (!isPending(user?.status ?? 1) && hasPermission(permissions, LEDGER_VIEW_ANY)) {
+    const menus = await fetchHomeMenus();
+    const quickEntries: QuickEntryView[] = [];
+    if (menus.activities) {
+      quickEntries.push({ icon: '🎉', title: '活动', url: '/pages/activity/index' });
+    }
+    if (
+      menus.ledger &&
+      !isPending(user?.status ?? 1) &&
+      hasPermission(permissions, LEDGER_VIEW_ANY)
+    ) {
       quickEntries.push({ icon: '💰', title: '账本', url: '/pages/ledger/index' });
     }
-    if (contentVisible(user, permissions)) {
+    if (menus.posts && contentVisible(user, permissions)) {
       quickEntries.push({ icon: '📸', title: '动态', url: '/pages/posts/index' });
     }
-    quickEntries.push({ icon: '🤝', title: '赞助', url: '/pages/sponsor/index' });
-    if (dashboardVisible(user, permissions)) {
+    if (menus.sponsors) {
+      quickEntries.push({ icon: '🤝', title: '赞助', url: '/pages/sponsor/index' });
+    }
+    if (menus.dashboard && dashboardVisible(user, permissions)) {
       quickEntries.push({
         icon: '📊',
         title: '看板',
         url: '/packageDashboard/pages/dashboard/index',
       });
     }
-    quickEntries.push({ icon: '🏅', title: '排行榜', url: '/pages/leaderboard/index' });
-    if (fixedGroupVisible(user, permissions)) {
+    if (menus.leaderboards) {
+      quickEntries.push({ icon: '🏅', title: '排行榜', url: '/pages/leaderboard/index' });
+    }
+    if (menus.fixedGroups && fixedGroupVisible(user, permissions)) {
       quickEntries.push({ icon: '👥', title: '固定小组', url: '/pages/fixed-groups/index' });
     }
     this.setData({

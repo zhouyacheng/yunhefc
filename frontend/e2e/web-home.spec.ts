@@ -334,3 +334,39 @@ test('C01 首页：公共消息仅登录可见、轮播、失败静默', async (
   // 失败场景会由浏览器记录一次 500 资源错误，属预期；其余 console error 仍需为零。
   expect(errors.filter((line) => !line.includes('status of 500'))).toEqual([]);
 });
+
+test('C01 首页：B09 首页功能菜单配置隐藏对应入口（P-232）', async ({ page }) => {
+  const errors = collectConsoleErrors(page);
+  await page.route('**/api/v1/c/home/menus', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        code: 0,
+        message: 'success',
+        data: {
+          homeMenus: {
+            activities: true,
+            ledger: false,
+            posts: false,
+            sponsors: false,
+            votes: false,
+            dashboard: false,
+            leaderboards: false,
+            fixedGroups: false,
+          },
+        },
+        requestId: 'e2e-home-menus',
+      }),
+    }),
+  );
+
+  await page.goto('/');
+  await expect(page.locator('.home-hero__teams')).toContainText(/橙队.*兰队/);
+  await expect(page.locator('.home-entry[href="/activities"]')).toBeVisible();
+  for (const href of ['/sponsors', '/leaderboards']) {
+    await expect(page.locator(`.home-entry[href="${href}"]`)).toHaveCount(0);
+  }
+
+  expect(errors).toEqual([]);
+});

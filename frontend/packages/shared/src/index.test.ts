@@ -583,6 +583,16 @@ describe('system settings', () => {
       regions: true,
       ledger: true,
     },
+    homeMenus: {
+      activities: true,
+      ledger: true,
+      posts: true,
+      sponsors: true,
+      votes: true,
+      dashboard: true,
+      leaderboards: true,
+      fixedGroups: true,
+    },
   };
 
   it('exposes the 3 registration keys', () => {

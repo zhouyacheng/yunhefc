@@ -242,6 +242,87 @@ class SettingsIT extends IntegrationTestSupport {
     }
 
     @Test
+    void patchesHomeMenuVisibilityAndMergesSubset() throws Exception {
+        Cookie admin = adminLogin("13900003014");
+
+        patchSettings(admin, """
+                {"settings":{"homeMenus":{"activities":false,"posts":false}}}
+                """, UUID.randomUUID().toString())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.settings.homeMenus.activities").value(false))
+                .andExpect(jsonPath("$.data.settings.homeMenus.ledger").value(true))
+                .andExpect(jsonPath("$.data.settings.homeMenus.posts").value(false))
+                .andExpect(jsonPath("$.data.settings.homeMenus.sponsors").value(true))
+                .andExpect(jsonPath("$.data.settings.homeMenus.votes").value(true))
+                .andExpect(jsonPath("$.data.settings.homeMenus.dashboard").value(true))
+                .andExpect(jsonPath("$.data.settings.homeMenus.leaderboards").value(true))
+                .andExpect(jsonPath("$.data.settings.homeMenus.fixedGroups").value(true));
+
+        patchSettings(admin,
+                "{\"settings\":{\"homeMenus\":{\"ledger\":false,\"fixedGroups\":false}}}",
+                UUID.randomUUID().toString())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.settings.homeMenus.activities").value(false))
+                .andExpect(jsonPath("$.data.settings.homeMenus.posts").value(false))
+                .andExpect(jsonPath("$.data.settings.homeMenus.ledger").value(false))
+                .andExpect(jsonPath("$.data.settings.homeMenus.fixedGroups").value(false))
+                .andExpect(jsonPath("$.data.settings.homeMenus.sponsors").value(true));
+
+        assertThat(jdbc.queryForObject("""
+                SELECT value_type FROM system_setting
+                WHERE team_id = 1 AND setting_key = 'home.menuVisibility'
+                """, String.class)).isEqualTo("JSON");
+        assertThat(jdbc.queryForObject("""
+                SELECT JSON_TYPE(setting_value) FROM system_setting
+                WHERE team_id = 1 AND setting_key = 'home.menuVisibility'
+                """, String.class)).isEqualTo("OBJECT");
+        assertThat(jdbc.queryForObject("""
+                SELECT JSON_UNQUOTE(JSON_EXTRACT(setting_value, '$.activities'))
+                FROM system_setting
+                WHERE team_id = 1 AND setting_key = 'home.menuVisibility'
+                """, String.class)).isEqualTo("false");
+
+        for (String body : List.of(
+                "{\"settings\":{\"homeMenus\":[]}}",
+                "{\"settings\":{\"homeMenus\":null}}",
+                "{\"settings\":{\"homeMenus\":{\"activities\":1}}}",
+                "{\"settings\":{\"homeMenus\":{\"activities\":null}}}",
+                "{\"settings\":{\"homeMenus\":{\"sponsors\":\"true\"}}}")) {
+            patchSettings(admin, body, UUID.randomUUID().toString())
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value(40001));
+        }
+    }
+
+    @Test
+    void servesHomeMenuVisibilityPubliclyWithoutLogin() throws Exception {
+        mockMvc.perform(get("/api/v1/c/home/menus"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(0))
+                .andExpect(jsonPath("$.data.homeMenus.activities").value(true))
+                .andExpect(jsonPath("$.data.homeMenus.ledger").value(true))
+                .andExpect(jsonPath("$.data.homeMenus.posts").value(true))
+                .andExpect(jsonPath("$.data.homeMenus.sponsors").value(true))
+                .andExpect(jsonPath("$.data.homeMenus.votes").value(true))
+                .andExpect(jsonPath("$.data.homeMenus.dashboard").value(true))
+                .andExpect(jsonPath("$.data.homeMenus.leaderboards").value(true))
+                .andExpect(jsonPath("$.data.homeMenus.fixedGroups").value(true));
+
+        jdbc.update("""
+                INSERT INTO system_setting (team_id, setting_key, setting_value, value_type)
+                VALUES (1, 'home.menuVisibility',
+                        JSON_OBJECT('posts', FALSE, 'votes', FALSE, 'dashboard', 'bad'), 'JSON')
+                """);
+
+        mockMvc.perform(get("/api/v1/c/home/menus"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.homeMenus.posts").value(false))
+                .andExpect(jsonPath("$.data.homeMenus.votes").value(false))
+                .andExpect(jsonPath("$.data.homeMenus.dashboard").value(true))
+                .andExpect(jsonPath("$.data.homeMenus.activities").value(true));
+    }
+
+    @Test
     void writesOneAuditWithFullSnapshotsAndIsIdempotent() throws Exception {
         Cookie admin = adminLogin("13900003007");
         Long adminId = userIdOf("13900003007");
@@ -273,8 +354,8 @@ class SettingsIT extends IntegrationTestSupport {
                 WHERE event_type = 'AUDIT_RECORDED'
                   AND JSON_UNQUOTE(JSON_EXTRACT(payload_json, '$.action')) = 'SETTINGS_UPDATE'
                 """, Long.class)).isEqualTo(1L);
-        assertThat(snapshotLength("beforeJson")).isEqualTo(5);
-        assertThat(snapshotLength("afterJson")).isEqualTo(5);
+        assertThat(snapshotLength("beforeJson")).isEqualTo(6);
+        assertThat(snapshotLength("afterJson")).isEqualTo(6);
         assertThat(jdbc.queryForObject("""
                 SELECT JSON_TYPE(JSON_EXTRACT(
                     JSON_UNQUOTE(JSON_EXTRACT(payload_json, '$.afterJson')), '$.dashboardCharts'))
@@ -347,7 +428,15 @@ class SettingsIT extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.data.settings.dashboardCharts.goals").value(true))
                 .andExpect(jsonPath("$.data.settings.dashboardCharts.registrations").value(true))
                 .andExpect(jsonPath("$.data.settings.dashboardCharts.regions").value(true))
-                .andExpect(jsonPath("$.data.settings.dashboardCharts.ledger").value(true));
+                .andExpect(jsonPath("$.data.settings.dashboardCharts.ledger").value(true))
+                .andExpect(jsonPath("$.data.settings.homeMenus.activities").value(true))
+                .andExpect(jsonPath("$.data.settings.homeMenus.ledger").value(true))
+                .andExpect(jsonPath("$.data.settings.homeMenus.posts").value(true))
+                .andExpect(jsonPath("$.data.settings.homeMenus.sponsors").value(true))
+                .andExpect(jsonPath("$.data.settings.homeMenus.votes").value(true))
+                .andExpect(jsonPath("$.data.settings.homeMenus.dashboard").value(true))
+                .andExpect(jsonPath("$.data.settings.homeMenus.leaderboards").value(true))
+                .andExpect(jsonPath("$.data.settings.homeMenus.fixedGroups").value(true));
     }
 
     private ResultActions patchSettings(Cookie actor, String body, String idempotencyKey) throws Exception {

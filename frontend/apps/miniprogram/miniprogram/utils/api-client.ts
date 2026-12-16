@@ -24,6 +24,8 @@ import type {
   EventTimeline,
   EventUpdate,
   FixedGroupPublic,
+  HomeMenuVisibility,
+  HomeMenusResponse,
   GroupingView,
   InviteAcceptResult,
   InviteCreated,
@@ -786,6 +788,33 @@ export function withdrawVoteBallot(id: number): Promise<{ withdrawn: boolean }> 
 /** SPA-01：公开赞助墙，免登录；只返回非空等级分组。 */
 export function listSponsors(): Promise<SponsorPublicList> {
   return request<SponsorPublicList>('GET', '/sponsors');
+}
+
+// ---- 首页功能菜单（M11，05 §3.12 SET-03） ----
+// 键与默认值与 frontend/packages/shared/src/home-menu.ts 保持同值（小程序不依赖 workspace 包）。
+
+/** 默认全部展示；配置缺失或读取失败时兜底。 */
+export function allHomeMenusVisible(): HomeMenuVisibility {
+  return {
+    activities: true,
+    ledger: true,
+    posts: true,
+    sponsors: true,
+    votes: true,
+    dashboard: true,
+    leaderboards: true,
+    fixedGroups: true,
+  };
+}
+
+/** SET-03：公开读取首页菜单显隐，免登录；失败按全部展示兜底。 */
+export async function fetchHomeMenus(): Promise<HomeMenuVisibility> {
+  try {
+    const result = await request<HomeMenusResponse>('GET', '/home/menus');
+    return { ...allHomeMenusVisible(), ...result.homeMenus };
+  } catch {
+    return allHomeMenusVisible();
+  }
 }
 
 // ---- 公共消息（M22，05 §3.23 MSC-01） ----

@@ -2,6 +2,7 @@ package com.yunhefc.settings.dto;
 
 import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import com.yunhefc.contracts.settings.DashboardChartSettings;
+import com.yunhefc.contracts.settings.HomeMenuSettings;
 import jakarta.validation.constraints.NotNull;
 
 import java.util.LinkedHashMap;
@@ -17,7 +18,8 @@ public final class SettingsDtos {
             int maxGuests,
             int maxWaitlist,
             boolean autoCreateMatch,
-            DashboardChartSettings dashboardCharts) {
+            DashboardChartSettings dashboardCharts,
+            HomeMenuSettings homeMenus) {
     }
 
     /**
@@ -29,22 +31,23 @@ public final class SettingsDtos {
             Integer maxGuests,
             Integer maxWaitlist,
             Boolean autoCreateMatch,
-            DashboardChartsPatch dashboardCharts) {
+            KeyedBooleanPatch dashboardCharts,
+            KeyedBooleanPatch homeMenus) {
     }
 
     /**
-     * 图表显隐的子集更新；未传的键保留原值。
+     * 键值布尔显隐的子集更新；未传的键保留原值。
      */
-    public record DashboardChartsPatch(Map<String, Boolean> values) {
+    public record KeyedBooleanPatch(Map<String, Boolean> values) {
 
-        public DashboardChartsPatch {
+        public KeyedBooleanPatch {
             values = values == null ? Map.of() : Map.copyOf(values);
         }
 
-        public DashboardChartSettings merge(DashboardChartSettings before) {
-            Map<String, Boolean> merged = new LinkedHashMap<>(before.values());
+        public Map<String, Boolean> merge(Map<String, Boolean> before) {
+            Map<String, Boolean> merged = new LinkedHashMap<>(before);
             merged.putAll(values);
-            return new DashboardChartSettings(merged);
+            return merged;
         }
     }
 
@@ -52,5 +55,8 @@ public final class SettingsDtos {
     }
 
     public record SettingsResponse(SettingsView settings) {
+    }
+
+    public record HomeMenusResponse(HomeMenuSettings homeMenus) {
     }
 }

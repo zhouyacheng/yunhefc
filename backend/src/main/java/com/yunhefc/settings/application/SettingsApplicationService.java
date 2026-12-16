@@ -1,6 +1,5 @@
 package com.yunhefc.settings.application;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.yunhefc.common.time.ShanghaiTime;
 import com.yunhefc.audit.application.AuditRecorder;
@@ -9,7 +8,7 @@ import com.yunhefc.common.error.ErrorCode;
 import com.yunhefc.common.security.CurrentUser;
 import com.yunhefc.contracts.security.AuthPrincipal;
 import com.yunhefc.contracts.settings.DashboardChartSettings;
-import com.yunhefc.settings.domain.SystemSetting;
+import com.yunhefc.contracts.settings.HomeMenuSettings;
 import com.yunhefc.settings.dto.SettingsDtos.SettingsPatch;
 import com.yunhefc.settings.dto.SettingsDtos.SettingsView;
 import com.yunhefc.settings.infrastructure.SystemSettingMapper;
@@ -21,7 +20,6 @@ import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -32,10 +30,11 @@ public class SettingsApplicationService {
     private static final String MAX_WAITLIST_KEY = SettingsKeys.MAX_WAITLIST;
     private static final String AUTO_CREATE_MATCH_KEY = SettingsKeys.AUTO_CREATE_MATCH;
     private static final String DASHBOARD_CHARTS_KEY = SettingsKeys.DASHBOARD_CHARTS;
+    private static final String HOME_MENUS_KEY = SettingsKeys.HOME_MENUS;
 
     private static final List<String> KEYS = List.of(
             MAX_PLAYERS_KEY, MAX_GUESTS_KEY, MAX_WAITLIST_KEY, AUTO_CREATE_MATCH_KEY,
-            DASHBOARD_CHARTS_KEY);
+            DASHBOARD_CHARTS_KEY, HOME_MENUS_KEY);
 
     private final SystemSettingMapper systemSettingMapper;
     private final ObjectMapper objectMapper;
@@ -59,7 +58,10 @@ public class SettingsApplicationService {
                 Map.of(AUTO_CREATE_MATCH_KEY, Boolean.toString(after.autoCreateMatch())),
                 SettingsKeys.TYPE_BOOLEAN, actor.userId(), now);
         systemSettingMapper.upsertBatch(actor.teamId(),
-                Map.of(DASHBOARD_CHARTS_KEY, chartJson(after.dashboardCharts())),
+                Map.of(DASHBOARD_CHARTS_KEY, json(after.dashboardCharts())),
+                SettingsKeys.TYPE_JSON, actor.userId(), now);
+        systemSettingMapper.upsertBatch(actor.teamId(),
+                Map.of(HOME_MENUS_KEY, json(after.homeMenus())),
                 SettingsKeys.TYPE_JSON, actor.userId(), now);
         // 审计与配置写入同一事务；before/after 均为合并后的完整配置。
         auditRecorder.recordCurrent("SETTINGS_UPDATE", "SETTINGS", actor.teamId(), before, after);
@@ -67,12 +69,7 @@ public class SettingsApplicationService {
     }
 
     private SettingsView load(Long teamId) {
-        List<SystemSetting> settings = systemSettingMapper.selectList(new LambdaQueryWrapper<SystemSetting>()
-                .eq(SystemSetting::getTeamId, teamId)
-                .in(SystemSetting::getSettingKey, KEYS));
-        Map<String, String> values = settings.stream()
-                .collect(Collectors.toMap(SystemSetting::getSettingKey, SystemSetting::getSettingValue,
-                        (first, second) -> first));
+        Map<String, String> values = SettingRows.load(systemSettingMapper, teamId, KEYS);
         return new SettingsView(
                 SettingValue.integer(objectMapper, values.get(MAX_PLAYERS_KEY),
                         SettingDefaults.MAX_PLAYERS, "key=" + MAX_PLAYERS_KEY),
@@ -83,7 +80,9 @@ public class SettingsApplicationService {
                 SettingValue.bool(objectMapper, values.get(AUTO_CREATE_MATCH_KEY),
                         SettingDefaults.AUTO_CREATE_MATCH, "key=" + AUTO_CREATE_MATCH_KEY),
                 SettingValue.dashboardCharts(objectMapper, values.get(DASHBOARD_CHARTS_KEY),
-                        SettingDefaults.DASHBOARD_CHARTS, "key=" + DASHBOARD_CHARTS_KEY));
+                        SettingDefaults.DASHBOARD_CHARTS, "key=" + DASHBOARD_CHARTS_KEY),
+                SettingValue.homeMenus(objectMapper, values.get(HOME_MENUS_KEY),
+                        SettingDefaults.HOME_MENUS, "key=" + HOME_MENUS_KEY));
     }
 
     private SettingsView merge(SettingsView before, SettingsPatch patch) {
@@ -94,7 +93,12 @@ public class SettingsApplicationService {
                 patch.autoCreateMatch() == null ? before.autoCreateMatch() : patch.autoCreateMatch(),
                 patch.dashboardCharts() == null
                         ? before.dashboardCharts()
-                        : patch.dashboardCharts().merge(before.dashboardCharts()));
+                        : new DashboardChartSettings(
+                                patch.dashboardCharts().merge(before.dashboardCharts().values())),
+                patch.homeMenus() == null
+                        ? before.homeMenus()
+                        : new HomeMenuSettings(
+                                patch.homeMenus().merge(before.homeMenus().values())));
     }
 
     private void validate(SettingsView settings) {
@@ -110,8 +114,8 @@ public class SettingsApplicationService {
         }
     }
 
-    private String chartJson(DashboardChartSettings charts) {
-        return objectMapper.valueToTree(charts).toString();
+    private String json(Object value) {
+        return objectMapper.valueToTree(value).toString();
     }
 
     private Map<String, Object> toValues(SettingsView settings) {

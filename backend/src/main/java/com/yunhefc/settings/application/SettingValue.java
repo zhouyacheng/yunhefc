@@ -3,12 +3,15 @@ package com.yunhefc.settings.application;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.yunhefc.contracts.settings.DashboardChartSettings;
+import com.yunhefc.contracts.settings.HomeMenuSettings;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
+import java.util.function.Predicate;
 
 /**
  * system_setting 配置值的统一解析：缺失、类型不符或无法解析时回落默认值。
@@ -35,17 +38,32 @@ final class SettingValue {
     /** 图表显隐对象：缺失字段按默认值，非法字段按默认值，整体非法回落全部默认。 */
     static DashboardChartSettings dashboardCharts(ObjectMapper objectMapper, String raw,
                                                   DashboardChartSettings fallback, String context) {
+        Map<String, Boolean> values = keyedBooleans(objectMapper, raw, DashboardChartSettings.KEYS,
+                fallback::visible, context);
+        return values == null ? fallback : new DashboardChartSettings(values);
+    }
+
+    /** 首页菜单显隐对象：缺失字段按默认值，非法字段按默认值，整体非法回落全部默认。 */
+    static HomeMenuSettings homeMenus(ObjectMapper objectMapper, String raw,
+                                      HomeMenuSettings fallback, String context) {
+        Map<String, Boolean> values = keyedBooleans(objectMapper, raw, HomeMenuSettings.KEYS,
+                fallback::visible, context);
+        return values == null ? fallback : new HomeMenuSettings(values);
+    }
+
+    private static Map<String, Boolean> keyedBooleans(ObjectMapper objectMapper, String raw, List<String> keys,
+                                                      Predicate<String> fallbackVisible, String context) {
         JsonNode root = parse(objectMapper, raw, context, node -> node.isObject() ? node : null);
         if (root == null) {
-            return fallback;
+            return null;
         }
         Map<String, Boolean> values = new LinkedHashMap<>();
-        for (String key : DashboardChartSettings.KEYS) {
+        for (String key : keys) {
             JsonNode value = root.get(key);
             values.put(key, value != null && value.isBoolean()
-                    ? value.booleanValue() : fallback.visible(key));
+                    ? value.booleanValue() : fallbackVisible.test(key));
         }
-        return new DashboardChartSettings(values);
+        return values;
     }
 
     private static <T> T parse(ObjectMapper objectMapper, String raw, String context,

@@ -2,6 +2,7 @@
 import { isApiError, newIdempotencyKey } from '@yunhefc/api-client';
 import { LEDGER_VIEW_ANY, hasBackendPermission, hasPermission } from '@yunhefc/permissions';
 import type {
+  HomeMenuVisibility,
   MatchDetail,
   MatchSummary,
   MessagePublic,
@@ -9,6 +10,7 @@ import type {
   Registration,
 } from '@yunhefc/shared';
 import {
+  allHomeMenusVisible,
   formatDayStartTime,
   matchStatusText,
   matchTypeText,
@@ -27,6 +29,7 @@ import { contentVisible } from '../features/content/access';
 import { dashboardVisible } from '../features/dashboard/access';
 import { fixedGroupVisible } from '../features/fixedgroup/access';
 import { homeCta, type HomeCtaResult } from '../features/home/cta';
+import { loadHomeMenus } from '../features/home/menus';
 import { listHomeMessages } from '../features/message/api';
 import { queuePercent, scoreText, statusTone, winnerSide } from '../features/matches/presentation';
 import { voteVisible } from '../features/vote/access';
@@ -58,17 +61,33 @@ const canViewLedger = computed(
     !isPending(session.user?.status ?? 1) && hasPermission(session.permissions, LEDGER_VIEW_ANY),
 );
 
-/** 最近比赛之后依次为活动、账本、动态、赞助、投票、看板、排行榜、固定小组入口（赞助公开常驻）。 */
-const homeEntries = computed(() => [
-  { to: '/activities', icon: '🎉', title: '活动' },
-  ...(canViewLedger.value ? [{ to: '/ledger', icon: '💰', title: '账本' }] : []),
-  ...(canViewContent.value ? [{ to: '/posts', icon: '📸', title: '动态' }] : []),
-  { to: '/sponsors', icon: '🤝', title: '赞助' },
-  ...(canViewVotes.value ? [{ to: '/votes', icon: '🗳️', title: '投票' }] : []),
-  ...(canViewDashboard.value ? [{ to: '/dashboard', icon: '📊', title: '看板' }] : []),
-  { to: '/leaderboards', icon: '🏅', title: '排行榜' },
-  ...(canViewFixedGroups.value ? [{ to: '/fixed-groups', icon: '👥', title: '固定小组' }] : []),
-]);
+/** 首页功能菜单显隐（P-232）：初始与读取失败时按全部展示兜底。 */
+const homeMenus = ref<HomeMenuVisibility>(allHomeMenusVisible());
+
+/** 最近比赛之后依次为活动、账本、动态、赞助、投票、看板、排行榜、固定小组入口（赞助公开常驻）；受 B09 首页功能菜单配置控制。 */
+const homeEntries = computed(() => {
+  const menus = homeMenus.value;
+  return [
+    ...(menus.activities ? [{ to: '/activities', icon: '🎉', title: '活动' }] : []),
+    ...(menus.ledger && canViewLedger.value
+      ? [{ to: '/ledger', icon: '💰', title: '账本' }]
+      : []),
+    ...(menus.posts && canViewContent.value
+      ? [{ to: '/posts', icon: '📸', title: '动态' }]
+      : []),
+    ...(menus.sponsors ? [{ to: '/sponsors', icon: '🤝', title: '赞助' }] : []),
+    ...(menus.votes && canViewVotes.value
+      ? [{ to: '/votes', icon: '🗳️', title: '投票' }]
+      : []),
+    ...(menus.dashboard && canViewDashboard.value
+      ? [{ to: '/dashboard', icon: '📊', title: '看板' }]
+      : []),
+    ...(menus.leaderboards ? [{ to: '/leaderboards', icon: '🏅', title: '排行榜' }] : []),
+    ...(menus.fixedGroups && canViewFixedGroups.value
+      ? [{ to: '/fixed-groups', icon: '👥', title: '固定小组' }]
+      : []),
+  ];
+});
 
 function onAdminEntry(event: MouseEvent): void {
   event.preventDefault();
@@ -238,6 +257,9 @@ function onCtaClick(): void {
 
 onMounted(() => {
   void load();
+  void loadHomeMenus().then((menus) => {
+    homeMenus.value = menus;
+  });
   deadlineTimer = setInterval(() => {
     now.value = Date.now();
   }, 30_000);
@@ -392,7 +414,7 @@ onUnmounted(() => {
         </div>
       </section>
 
-      <div class="home-entries">
+      <div v-if="homeEntries.length > 0" class="home-entries">
         <RouterLink
           v-for="entry in homeEntries"
           :key="entry.to"

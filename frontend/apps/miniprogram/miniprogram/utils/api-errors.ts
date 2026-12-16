@@ -1,6 +1,7 @@
 import { ApiError } from './request';
 
 export const NOT_FOUND = 40401;
+export const ACCOUNT_DISABLED = 40104;
 export const INVITE_UNAVAILABLE = 40910;
 export const VERSION_CONFLICT = 40901;
 export const DUPLICATE_REGISTRATION = 40902;
@@ -39,5 +40,8 @@ export function shouldRefreshAfterVoteConflict(error: unknown): boolean {
 }
 
 export function errorMessage(error: unknown, fallback: string): string {
+  if (error instanceof ApiError && error.code === ACCOUNT_DISABLED) {
+    return '账号已注销，可通过手机号重新注册入队';
+  }
   return error instanceof Error && error.message ? error.message : fallback;
 }

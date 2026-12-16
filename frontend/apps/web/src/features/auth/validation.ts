@@ -73,8 +73,9 @@ export function authErrorMessage(code: number, message?: string): string {
     case ERROR_CODES.INVALID_CREDENTIALS:
       return '手机号或密码错误';
     case ERROR_CODES.ACCOUNT_LOCKED:
-    case ERROR_CODES.ACCOUNT_DISABLED:
       return message || '账号不可用，请联系管理员';
+    case ERROR_CODES.ACCOUNT_DISABLED:
+      return '账号已注销，可通过手机号重新注册入队';
     case ERROR_CODES.ACCOUNT_PENDING:
       return '账号待审核，审核通过后才能操作';
     case ERROR_CODES.PHONE_EXISTS:

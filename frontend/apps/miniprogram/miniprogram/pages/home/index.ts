@@ -97,7 +97,9 @@ Page({
     // P-206/P-212：首页不提供投票入口；投票页面路由已取消注册，VOTE 通知保留文案但不再带落点。
     // 账本与 Web C01 同口径，仅具备 ledger:view:any 且非待审核的账号可见；动态仅正式球员与管理员可见。
     const user = getUser();
-    const menus = await fetchHomeMenus();
+    const menusPromise = fetchHomeMenus();
+    const matchesPromise = this.load(true);
+    const menus = await menusPromise;
     const quickEntries: QuickEntryView[] = [];
     if (menus.activities) {
       quickEntries.push({ icon: '🎉', title: '活动', url: '/pages/activity/index' });
@@ -137,7 +139,7 @@ Page({
     } else {
       this.setData({ noticeMessages: [], noticeIndex: 0 });
     }
-    await this.load(true);
+    await matchesPromise;
   },
 
   async load(silent: boolean) {

@@ -10,6 +10,7 @@ import org.slf4j.LoggerFactory;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.Function;
 import java.util.function.Predicate;
 
@@ -38,24 +39,26 @@ final class SettingValue {
     /** 图表显隐对象：缺失字段按默认值，非法字段按默认值，整体非法回落全部默认。 */
     static DashboardChartSettings dashboardCharts(ObjectMapper objectMapper, String raw,
                                                   DashboardChartSettings fallback, String context) {
-        Map<String, Boolean> values = keyedBooleans(objectMapper, raw, DashboardChartSettings.KEYS,
-                fallback::visible, context);
-        return values == null ? fallback : new DashboardChartSettings(values);
+        return keyedBooleans(objectMapper, raw, DashboardChartSettings.KEYS, fallback::visible, context)
+                .map(DashboardChartSettings::new)
+                .orElse(fallback);
     }
 
     /** 首页菜单显隐对象：缺失字段按默认值，非法字段按默认值，整体非法回落全部默认。 */
     static HomeMenuSettings homeMenus(ObjectMapper objectMapper, String raw,
                                       HomeMenuSettings fallback, String context) {
-        Map<String, Boolean> values = keyedBooleans(objectMapper, raw, HomeMenuSettings.KEYS,
-                fallback::visible, context);
-        return values == null ? fallback : new HomeMenuSettings(values);
+        return keyedBooleans(objectMapper, raw, HomeMenuSettings.KEYS, fallback::visible, context)
+                .map(HomeMenuSettings::new)
+                .orElse(fallback);
     }
 
-    private static Map<String, Boolean> keyedBooleans(ObjectMapper objectMapper, String raw, List<String> keys,
-                                                      Predicate<String> fallbackVisible, String context) {
+    private static Optional<Map<String, Boolean>> keyedBooleans(ObjectMapper objectMapper, String raw,
+                                                                List<String> keys,
+                                                                Predicate<String> fallbackVisible,
+                                                                String context) {
         JsonNode root = parse(objectMapper, raw, context, node -> node.isObject() ? node : null);
         if (root == null) {
-            return null;
+            return Optional.empty();
         }
         Map<String, Boolean> values = new LinkedHashMap<>();
         for (String key : keys) {
@@ -63,7 +66,7 @@ final class SettingValue {
             values.put(key, value != null && value.isBoolean()
                     ? value.booleanValue() : fallbackVisible.test(key));
         }
-        return values;
+        return Optional.of(values);
     }
 
     private static <T> T parse(ObjectMapper objectMapper, String raw, String context,

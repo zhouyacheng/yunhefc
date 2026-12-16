@@ -2,6 +2,7 @@
 import { isApiError, newIdempotencyKey } from '@yunhefc/api-client';
 import { LEDGER_VIEW_ANY, hasBackendPermission, hasPermission } from '@yunhefc/permissions';
 import type {
+  HomeMenuKey,
   HomeMenuVisibility,
   MatchDetail,
   MatchSummary,
@@ -64,29 +65,30 @@ const canViewLedger = computed(
 /** 首页功能菜单显隐（P-232）：初始与读取失败时按全部展示兜底。 */
 const homeMenus = ref<HomeMenuVisibility>(allHomeMenusVisible());
 
-/** 最近比赛之后依次为活动、账本、动态、赞助、投票、看板、排行榜、固定小组入口（赞助公开常驻）；受 B09 首页功能菜单配置控制。 */
+interface HomeEntry {
+  key: HomeMenuKey;
+  to: string;
+  icon: string;
+  title: string;
+  allowed: boolean;
+}
+
+/** 最近比赛之后依次为活动、账本、动态、赞助、投票、看板、排行榜、固定小组入口；受 B09 首页功能菜单配置控制。 */
 const homeEntries = computed(() => {
   const menus = homeMenus.value;
-  return [
-    ...(menus.activities ? [{ to: '/activities', icon: '🎉', title: '活动' }] : []),
-    ...(menus.ledger && canViewLedger.value
-      ? [{ to: '/ledger', icon: '💰', title: '账本' }]
-      : []),
-    ...(menus.posts && canViewContent.value
-      ? [{ to: '/posts', icon: '📸', title: '动态' }]
-      : []),
-    ...(menus.sponsors ? [{ to: '/sponsors', icon: '🤝', title: '赞助' }] : []),
-    ...(menus.votes && canViewVotes.value
-      ? [{ to: '/votes', icon: '🗳️', title: '投票' }]
-      : []),
-    ...(menus.dashboard && canViewDashboard.value
-      ? [{ to: '/dashboard', icon: '📊', title: '看板' }]
-      : []),
-    ...(menus.leaderboards ? [{ to: '/leaderboards', icon: '🏅', title: '排行榜' }] : []),
-    ...(menus.fixedGroups && canViewFixedGroups.value
-      ? [{ to: '/fixed-groups', icon: '👥', title: '固定小组' }]
-      : []),
+  const entries: HomeEntry[] = [
+    { key: 'activities', to: '/activities', icon: '🎉', title: '活动', allowed: true },
+    { key: 'ledger', to: '/ledger', icon: '💰', title: '账本', allowed: canViewLedger.value },
+    { key: 'posts', to: '/posts', icon: '📸', title: '动态', allowed: canViewContent.value },
+    { key: 'sponsors', to: '/sponsors', icon: '🤝', title: '赞助', allowed: true },
+    { key: 'votes', to: '/votes', icon: '🗳️', title: '投票', allowed: canViewVotes.value },
+    { key: 'dashboard', to: '/dashboard', icon: '📊', title: '看板', allowed: canViewDashboard.value },
+    { key: 'leaderboards', to: '/leaderboards', icon: '🏅', title: '排行榜', allowed: true },
+    { key: 'fixedGroups', to: '/fixed-groups', icon: '👥', title: '固定小组', allowed: canViewFixedGroups.value },
   ];
+  return entries
+    .filter((entry) => menus[entry.key] && entry.allowed)
+    .map(({ to, icon, title }) => ({ to, icon, title }));
 });
 
 function onAdminEntry(event: MouseEvent): void {
@@ -174,12 +176,16 @@ async function load(silent = false): Promise<void> {
   now.value = Date.now();
 
   try {
-    const page = await api.get<Page<MatchSummary>>('/matches', {
-      query: { sort: 'startAt:desc', pageSize: 4 },
-    });
+    const [page, menus] = await Promise.all([
+      api.get<Page<MatchSummary>>('/matches', {
+        query: { sort: 'startAt:desc', pageSize: 4 },
+      }),
+      loadHomeMenus(),
+    ]);
     if (seq !== requestSeq) {
       return;
     }
+    homeMenus.value = menus;
     // Hero 取全部比赛里开赛时间最大的一条；最近比赛取其后 3 场，不重复展示 Hero。
     const [first] = page.items;
     matches.value = page.items.filter((match) => match.id !== first?.id).slice(0, 3);
@@ -257,9 +263,6 @@ function onCtaClick(): void {
 
 onMounted(() => {
   void load();
-  void loadHomeMenus().then((menus) => {
-    homeMenus.value = menus;
-  });
   deadlineTimer = setInterval(() => {
     now.value = Date.now();
   }, 30_000);

@@ -320,6 +320,20 @@ describe('MP06 首页入口', () => {
       { icon: '📊', title: '看板', url: '/packageDashboard/pages/dashboard/index' },
       { icon: '🏅', title: '排行榜', url: '/pages/leaderboard/index' },
     ]);
+
+    mocks.fetchHomeMenus.mockResolvedValue({
+      activities: false,
+      ledger: false,
+      posts: false,
+      sponsors: false,
+      votes: false,
+      dashboard: false,
+      leaderboards: false,
+      fixedGroups: false,
+    });
+    const hiddenAll = pageInstance();
+    await hiddenAll.bootstrap();
+    expect(hiddenAll.data.quickEntries).toEqual([]);
   });
 });
 

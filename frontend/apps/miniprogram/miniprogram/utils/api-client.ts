@@ -67,6 +67,7 @@ import type {
   VoteStatus,
   VoteSummary,
 } from '../types/api';
+import { HOME_MENU_KEYS } from '../types/api';
 import { errorMessage } from './api-errors';
 import type { ContentReportTargetType } from './content';
 import { newIdempotencyKey } from './idempotency';
@@ -795,16 +796,7 @@ export function listSponsors(): Promise<SponsorPublicList> {
 
 /** 默认全部展示；配置缺失或读取失败时兜底。 */
 export function allHomeMenusVisible(): HomeMenuVisibility {
-  return {
-    activities: true,
-    ledger: true,
-    posts: true,
-    sponsors: true,
-    votes: true,
-    dashboard: true,
-    leaderboards: true,
-    fixedGroups: true,
-  };
+  return Object.fromEntries(HOME_MENU_KEYS.map((key) => [key, true])) as HomeMenuVisibility;
 }
 
 /** SET-03：公开读取首页菜单显隐，免登录；失败按全部展示兜底。 */

@@ -368,5 +368,33 @@ test('C01 首页：B09 首页功能菜单配置隐藏对应入口（P-232）', a
     await expect(page.locator(`.home-entry[href="${href}"]`)).toHaveCount(0);
   }
 
+  await page.unroute('**/api/v1/c/home/menus');
+  await page.route('**/api/v1/c/home/menus', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        code: 0,
+        message: 'success',
+        data: {
+          homeMenus: {
+            activities: false,
+            ledger: false,
+            posts: false,
+            sponsors: false,
+            votes: false,
+            dashboard: false,
+            leaderboards: false,
+            fixedGroups: false,
+          },
+        },
+        requestId: 'e2e-home-menus-all-hidden',
+      }),
+    }),
+  );
+  await page.reload();
+  await expect(page.locator('.home-hero__teams')).toContainText(/橙队.*兰队/);
+  await expect(page.locator('.home-entries')).toHaveCount(0);
+
   expect(errors).toEqual([]);
 });

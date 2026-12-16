@@ -185,7 +185,7 @@ CI（`.github/workflows/ci.yml`）在 PR 上运行原型 JS 语法检查、后�
 
 ## 部署
 
-生产为单 ECS+ Docker Compose（MySQL 8.4 / Redis / backend / Nginx），应用镜像由 CI 构建并推送 ACR。发布由 `.github/workflows/deploy.yml` 手动触发，只接受属于 `origin/main` 的提交。完整步骤、回滚与排障见 [`deploy/RUNBOOK.md`](deploy/RUNBOOK.md)；生产密钥只放服务器 `.env`，不入库、不进 Git。
+生产为单 ECS + Docker Compose（MySQL 8.4 / Redis / backend / Nginx），应用镜像由 CI 构建并推送 ACR。发布由 `.github/workflows/deploy.yml` 手动触发，只接受属于 `origin/main` 的提交。完整步骤、回滚与排障见 [`deploy/RUNBOOK.md`](deploy/RUNBOOK.md)；生产密钥只放服务器 `.env`，不入库、不进 Git。
 
 ## 文档
 

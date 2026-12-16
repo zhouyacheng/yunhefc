@@ -40,6 +40,7 @@ import com.yunhefc.contracts.player.PlayerSnapshot;
 import com.yunhefc.contracts.player.PlayerType;
 import com.yunhefc.contracts.player.Position;
 import com.yunhefc.contracts.security.AuthPrincipal;
+import com.yunhefc.contracts.security.SessionRevocationPort;
 import com.yunhefc.contracts.security.UserAccessPort;
 import com.yunhefc.contracts.team.TeamReadPort;
 import com.yunhefc.infra.storage.ImageUrlSigner;
@@ -82,6 +83,7 @@ public class AuthService implements UserAccessPort {
     private final AuditRecorder auditRecorder;
     private final UserViewAssembler userViewAssembler;
     private final ImageUrlSigner imageUrlSigner;
+    private final SessionRevocationPort sessionRevocationPort;
 
     public int sendSms(String phone, String purpose) {
         validatePhone(phone);
@@ -130,6 +132,8 @@ public class AuthService implements UserAccessPort {
             auditRecorder.record(teamId, user.getId(), request.name(),
                     AccountProvisioner.AUDIT_ACCOUNT_REACTIVATE, "USER",
                     user.getId(), reactivation.beforeSnapshot(), reactivation.afterSnapshot());
+            // 提交后再失效注销前旧会话：回滚不误伤；afterCommit 在控制器建立新会话前执行
+            AfterCommit.run(() -> sessionRevocationPort.revokeAll(user.getId()));
         }
         loginAttemptService.clear(request.phone());
         return new RegisterResult(userView(user), playerView(player));

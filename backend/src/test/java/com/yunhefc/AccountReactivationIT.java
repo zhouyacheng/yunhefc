@@ -1,6 +1,8 @@
 package com.yunhefc;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -9,6 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import com.yunhefc.auth.domain.UserStatus;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
@@ -437,6 +440,340 @@ class AccountReactivationIT extends AccountITSupport {
         }
     }
 
+    @Test
+    void selfRegisterReactivationRevokesOldSessionsAndNewSessionWorks() throws Exception {
+        String phone = "13900000611";
+        OldSessions old = disabledArchiveWithSessions(phone);
+        Long userId = old.userId();
+
+        sendSms(phone, "REGISTER");
+        MvcResult registered = register(phone, "自助复活会话", 3, null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.user.id").value(userId))
+                .andExpect(jsonPath("$.data.user.status").value(0))
+                .andExpect(jsonPath("$.data.user.roles[0]").value("GUEST"))
+                .andReturn();
+        Cookie newC = cookie(registered, "YHFC_C");
+
+        assertOldSessionsRejected(old);
+        mockMvc.perform(get("/api/v1/c/me").cookie(newC))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.user.id").value(userId))
+                .andExpect(jsonPath("$.data.user.status").value(0))
+                .andExpect(jsonPath("$.data.user.roles.length()").value(1))
+                .andExpect(jsonPath("$.data.user.roles[0]").value("GUEST"))
+                .andExpect(jsonPath("$.data.permissions", hasItem("registration:create:own")))
+                .andExpect(jsonPath("$.data.permissions", not(hasItem("audit:view:any"))));
+
+        Cookie reloginC = cLoginWithPassword(phone, "Passw0rd!");
+        mockMvc.perform(get("/api/v1/c/me").cookie(reloginC))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.user.roles[0]").value("GUEST"));
+    }
+
+    @Test
+    void teamInviteReactivationRevokesOldSessionsAndGrantsPlayerPermissions() throws Exception {
+        String phone = "13900000612";
+        OldSessions old = disabledArchiveWithSessions(phone);
+        Long userId = old.userId();
+        Cookie admin = bAdminLogin("13900000691");
+        String token = createInvite(admin, 0, null);
+
+        sendSms(phone, "REGISTER");
+        MvcResult registered = register(phone, "入队复活会话", 2, token)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.user.id").value(userId))
+                .andExpect(jsonPath("$.data.user.status").value(1))
+                .andExpect(jsonPath("$.data.user.roles[0]").value("PLAYER"))
+                .andReturn();
+        Cookie newC = cookie(registered, "YHFC_C");
+
+        assertOldSessionsRejected(old);
+        mockMvc.perform(get("/api/v1/c/me").cookie(newC))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.user.status").value(1))
+                .andExpect(jsonPath("$.data.user.roles.length()").value(1))
+                .andExpect(jsonPath("$.data.user.roles[0]").value("PLAYER"))
+                .andExpect(jsonPath("$.data.permissions", hasItem("event:edit:any")))
+                .andExpect(jsonPath("$.data.permissions", not(hasItem("audit:view:any"))));
+
+        Cookie newB = bLoginWithPassword(phone, "Passw0rd!");
+        mockMvc.perform(get("/api/v1/b/me").cookie(newB))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.user.status").value(1))
+                .andExpect(jsonPath("$.data.user.roles[0]").value("PLAYER"))
+                .andExpect(jsonPath("$.data.permissions", hasItem("attendance:view:any")))
+                .andExpect(jsonPath("$.data.permissions", not(hasItem("audit:view:any"))))
+                .andExpect(jsonPath("$.data.sections", not(hasItem("audit"))));
+        mockMvc.perform(get("/api/v1/b/me").cookie(admin)).andExpect(status().isOk());
+    }
+
+    @Test
+    void matchInviteReactivationRevokesOldSessionsAndNewSessionWorks() throws Exception {
+        String phone = "13900000613";
+        OldSessions old = disabledArchiveWithSessions(phone);
+        Long userId = old.userId();
+        String token = "reactivate-session-match-613";
+        Long matchId = insertMatch();
+        jdbc.update("""
+                INSERT INTO invite_link (team_id, type, token_hash, match_id, inviter_user_id,
+                    expires_at, max_uses, used_count, status)
+                VALUES (1, 1, SHA2(?, 256), ?, ?, DATE_ADD(NOW(3), INTERVAL 1 DAY), 1, 0, 0)
+                """, token, matchId, userId);
+
+        sendSms(phone, "REGISTER");
+        MvcResult registered = register(phone, "比赛邀请复活会话", 1, token)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.user.id").value(userId))
+                .andExpect(jsonPath("$.data.user.status").value(0))
+                .andExpect(jsonPath("$.data.user.roles[0]").value("GUEST"))
+                .andReturn();
+        Cookie newC = cookie(registered, "YHFC_C");
+
+        assertOldSessionsRejected(old);
+        mockMvc.perform(get("/api/v1/c/me").cookie(newC))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.user.status").value(0))
+                .andExpect(jsonPath("$.data.user.roles.length()").value(1))
+                .andExpect(jsonPath("$.data.user.roles[0]").value("GUEST"))
+                .andExpect(jsonPath("$.data.permissions", hasItem("registration:create:own")))
+                .andExpect(jsonPath("$.data.permissions", not(hasItem("event:edit:any"))));
+    }
+
+    @Test
+    void miniBindReactivationRevokesOldSessionsAndNewSessionWorks() throws Exception {
+        String phone = "13900000614";
+        OldSessions old = disabledArchiveWithSessions(phone);
+        Long userId = old.userId();
+
+        MiniLoginTicket pending = miniLogin("reactivate-session-614");
+        sendSms(phone, "BIND");
+        MvcResult bound = mockMvc.perform(post("/api/v1/c/auth/mini/bind-phone")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"bindTicket":"%s","phone":"%s","code":"123456","name":"微信复活会话","position":3}
+                                """.formatted(pending.ticket(), phone)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.user.id").value(userId))
+                .andExpect(jsonPath("$.data.user.status").value(0))
+                .andExpect(jsonPath("$.data.user.wechatBound").value(true))
+                .andExpect(jsonPath("$.data.user.roles[0]").value("GUEST"))
+                .andReturn();
+        Cookie newC = cookie(bound, "YHFC_C");
+
+        assertOldSessionsRejected(old);
+        mockMvc.perform(get("/api/v1/c/me").cookie(newC))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.user.id").value(userId))
+                .andExpect(jsonPath("$.data.user.status").value(0))
+                .andExpect(jsonPath("$.data.user.wechatBound").value(true))
+                .andExpect(jsonPath("$.data.roles.length()").value(1))
+                .andExpect(jsonPath("$.data.roles[0]").value("GUEST"));
+    }
+
+    @Test
+    void adminCreateReactivationRevokesOldSessionsAndReloginWorks() throws Exception {
+        String phone = "13900000615";
+        OldSessions old = disabledArchiveWithSessions(phone);
+        Long userId = old.userId();
+        Cookie admin = bAdminLogin("13900000692");
+
+        mockMvc.perform(post("/api/v1/b/players")
+                        .cookie(admin)
+                        .with(csrf())
+                        .header("Idempotency-Key", idemKey())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"phone":"%s","password":"AdminNew1!","type":1,
+                                 "name":"管理员复活会话","jersey":715,"position":1}
+                                """.formatted(phone)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.userId").value(userId));
+
+        assertOldSessionsRejected(old);
+        mockMvc.perform(get("/api/v1/b/me").cookie(admin)).andExpect(status().isOk());
+
+        Cookie newC = cLoginWithPassword(phone, "AdminNew1!");
+        mockMvc.perform(get("/api/v1/c/me").cookie(newC))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.user.id").value(userId))
+                .andExpect(jsonPath("$.data.user.status").value(1))
+                .andExpect(jsonPath("$.data.user.roles.length()").value(1))
+                .andExpect(jsonPath("$.data.user.roles[0]").value("PLAYER"))
+                .andExpect(jsonPath("$.data.permissions", hasItem("event:edit:any")))
+                .andExpect(jsonPath("$.data.permissions", not(hasItem("audit:view:any"))));
+
+        Cookie newB = bLoginWithPassword(phone, "AdminNew1!");
+        mockMvc.perform(get("/api/v1/b/me").cookie(newB))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.user.roles[0]").value("PLAYER"))
+                .andExpect(jsonPath("$.data.sections", not(hasItem("audit"))));
+    }
+
+    @Test
+    void ordinaryRegistrationBindingAndAdminCreateDoNotRevokeExistingSessions() throws Exception {
+        String activePhone = "13900000616";
+        Archive active = insertActiveArchive(activePhone, "ADMIN", "PLAYER");
+        Cookie oldC = cLogin(activePhone, "Admin123!");
+        Cookie oldB = bLoginExisting(activePhone);
+
+        String newPhone = "13900000621";
+        sendSms(newPhone, "REGISTER");
+        register(newPhone, "正常注册", 2, null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.user.status").value(0));
+
+        String bindPhone = "13900000618";
+        Long bindUserId = insertUser(bindPhone, "GUEST");
+        insertPlayer(bindUserId, "正常绑定", 718, 0);
+        Cookie bindC = cLogin(bindPhone, "Admin123!");
+        MiniLoginTicket pending = miniLogin("normal-bind-618");
+        sendSms(bindPhone, "BIND");
+        mockMvc.perform(post("/api/v1/c/auth/mini/bind-phone")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"bindTicket":"%s","phone":"%s","code":"123456"}
+                                """.formatted(pending.ticket(), bindPhone)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.user.wechatBound").value(true));
+
+        Cookie admin = bAdminLogin("13900000693");
+        String createdPhone = "13900000622";
+        mockMvc.perform(post("/api/v1/b/players")
+                        .cookie(admin)
+                        .with(csrf())
+                        .header("Idempotency-Key", idemKey())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"phone":"%s","password":"Passw0rd!","type":1,
+                                 "name":"正常新增","jersey":722,"position":1}
+                                """.formatted(createdPhone)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value(1));
+        assertThat(redisTemplate.hasKey(
+                "yunhefc:auth:session-epoch:" + userId(createdPhone))).isFalse();
+
+        mockMvc.perform(get("/api/v1/c/me").cookie(oldC))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.user.id").value(active.userId()));
+        mockMvc.perform(get("/api/v1/b/me").cookie(oldB)).andExpect(status().isOk());
+        mockMvc.perform(get("/api/v1/c/me").cookie(bindC)).andExpect(status().isOk());
+        mockMvc.perform(get("/api/v1/b/me").cookie(admin)).andExpect(status().isOk());
+    }
+
+    @Test
+    void failedReactivationAndPhoneConflictsDoNotRevokeExistingSessions() throws Exception {
+        String activePhone = "13900000617";
+        Archive active = insertActiveArchive(activePhone, "ADMIN", "PLAYER");
+        Cookie activeC = cLogin(activePhone, "Admin123!");
+        Cookie activeB = bLoginExisting(activePhone);
+        String pendingPhone = "13900000623";
+        jdbc.update("INSERT INTO app_user (phone, password_hash, status) VALUES (?, ?, 0)",
+                pendingPhone, passwordEncoder.encode("Admin123!"));
+        Long pendingUserId = userId(pendingPhone);
+        jdbc.update("INSERT INTO user_role (user_id, role_id) VALUES (?, ?)",
+                pendingUserId, roleId("GUEST"));
+        insertPlayer(pendingUserId, "待审核会话", 717, 0);
+        Cookie pendingC = cLogin(pendingPhone, "Admin123!");
+
+        sendSms(activePhone, "REGISTER");
+        register(activePhone, "重复注册", 2, null)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value(40907));
+        sendSms(pendingPhone, "REGISTER");
+        register(pendingPhone, "待审核重复注册", 2, null)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value(40907));
+
+        Cookie admin = bAdminLogin("13900000694");
+        mockMvc.perform(post("/api/v1/b/players")
+                        .cookie(admin)
+                        .with(csrf())
+                        .header("Idempotency-Key", idemKey())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"phone":"%s","password":"Passw0rd!","type":1,
+                                 "name":"重复新增","jersey":716,"position":1}
+                                """.formatted(activePhone)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value(40907));
+
+        String failedPhone = "13900000619";
+        Archive failed = insertDisabledArchive(failedPhone, 0, "ADMIN", "PLAYER");
+        createPlayerUser("13900000672", "占号会话球员", 720, 1);
+        mockMvc.perform(post("/api/v1/b/players")
+                        .cookie(admin)
+                        .with(csrf())
+                        .header("Idempotency-Key", idemKey())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"phone":"%s","password":"AdminNew4!","type":1,
+                                 "name":"号码冲突复活","jersey":720,"position":1}
+                                """.formatted(failedPhone)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value(40904));
+        assertThat(redisTemplate.hasKey(
+                "yunhefc:auth:session-epoch:" + failed.userId())).isFalse();
+
+        String failedBindPhone = "13900000624";
+        Archive failedBind = insertDisabledArchive(failedBindPhone, 0, "ADMIN", "PLAYER");
+        MiniLoginTicket ticket = miniLogin("reactivate-fail-624");
+        sendSms(failedBindPhone, "BIND");
+        mockMvc.perform(post("/api/v1/c/auth/mini/bind-phone")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"bindTicket":"%s","phone":"%s","code":"123456"}
+                                """.formatted(ticket.ticket(), failedBindPhone)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(40001));
+        assertThat(redisTemplate.hasKey(
+                "yunhefc:auth:session-epoch:" + failedBind.userId())).isFalse();
+
+        mockMvc.perform(get("/api/v1/c/me").cookie(activeC))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.user.id").value(active.userId()));
+        mockMvc.perform(get("/api/v1/b/me").cookie(activeB)).andExpect(status().isOk());
+        mockMvc.perform(get("/api/v1/c/me").cookie(pendingC)).andExpect(status().isOk());
+        mockMvc.perform(get("/api/v1/b/me").cookie(admin)).andExpect(status().isOk());
+    }
+
+    @Test
+    void disabledPeriodKeepsRejectionSemanticsUntilReactivated() throws Exception {
+        String phone = "13900000620";
+        OldSessions old = disabledArchiveWithSessions(phone);
+
+        assertRejected(old.c(), "/api/v1/c/me");
+        assertRejected(old.b(), "/api/v1/b/me");
+
+        mockMvc.perform(post("/api/v1/c/auth/login")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"phone":"%s","password":"Admin123!"}
+                                """.formatted(phone)))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value(40104));
+        mockMvc.perform(post("/api/v1/b/auth/login")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"phone":"%s","password":"Admin123!"}
+                                """.formatted(phone)))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value(40104));
+        sendSms(phone, "RESET");
+        mockMvc.perform(post("/api/v1/c/auth/password/reset")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"phone":"%s","code":"123456","newPassword":"NewPass1!"}
+                                """.formatted(phone)))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value(40104));
+        sendSms(phone, "REGISTER");
+        sendSms(phone, "BIND");
+    }
+
     private ResultActions register(String phone, String name, int position, String inviteToken)
             throws Exception {
         String invite = inviteToken == null
@@ -476,10 +813,27 @@ class AccountReactivationIT extends AccountITSupport {
     }
 
     private Archive insertDisabledArchive(String phone, int oldPlayerType, String... roleCodes) {
+        return insertArchive(phone, UserStatus.DISABLED.code(), oldPlayerType, roleCodes);
+    }
+
+    private Archive insertActiveArchive(String phone, String... roleCodes) {
+        return insertArchive(phone, UserStatus.ACTIVE.code(), 1, roleCodes);
+    }
+
+    private OldSessions disabledArchiveWithSessions(String phone) throws Exception {
+        Archive archive = insertActiveArchive(phone, "ADMIN", "PLAYER");
+        Cookie c = cLogin(phone, "Admin123!");
+        Cookie b = bLoginExisting(phone);
+        jdbc.update("UPDATE app_user SET status = ? WHERE id = ?",
+                UserStatus.DISABLED.code(), archive.userId());
+        return new OldSessions(archive.userId(), c, b);
+    }
+
+    private Archive insertArchive(String phone, int status, int oldPlayerType, String... roleCodes) {
         jdbc.update("""
                 INSERT INTO app_user (phone, password_hash, mp_openid, status)
-                VALUES (?, ?, ?, 2)
-                """, phone, passwordEncoder.encode("OldPass1!"), "stale-" + phone);
+                VALUES (?, ?, ?, ?)
+                """, phone, passwordEncoder.encode("OldPass1!"), "stale-" + phone, status);
         Long userId = userId(phone);
         for (String roleCode : roleCodes) {
             jdbc.update("INSERT INTO user_role (user_id, role_id) VALUES (?, ?)",
@@ -493,6 +847,41 @@ class AccountReactivationIT extends AccountITSupport {
         Long playerId = jdbc.queryForObject(
                 "SELECT id FROM player WHERE user_id = ?", Long.class, userId);
         return new Archive(userId, playerId);
+    }
+
+    private void assertOldSessionsRejected(OldSessions old) throws Exception {
+        assertRejected(old.c(), "/api/v1/c/me");
+        assertRejected(old.b(), "/api/v1/b/me");
+    }
+
+    private void assertRejected(Cookie cookie, String path) throws Exception {
+        mockMvc.perform(get(path).cookie(cookie))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value(40101));
+    }
+
+    private Cookie cLoginWithPassword(String phone, String password) throws Exception {
+        MvcResult result = mockMvc.perform(post("/api/v1/c/auth/login")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"phone":"%s","password":"%s"}
+                                """.formatted(phone, password)))
+                .andExpect(status().isOk())
+                .andReturn();
+        return cookie(result, "YHFC_C");
+    }
+
+    private Cookie bLoginWithPassword(String phone, String password) throws Exception {
+        MvcResult result = mockMvc.perform(post("/api/v1/b/auth/login")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"phone":"%s","password":"%s"}
+                                """.formatted(phone, password)))
+                .andExpect(status().isOk())
+                .andReturn();
+        return cookie(result, "YHFC_B");
     }
 
     private Long insertCustomRole(String code) {
@@ -668,5 +1057,8 @@ class AccountReactivationIT extends AccountITSupport {
     }
 
     private record Archive(Long userId, Long playerId) {
+    }
+
+    private record OldSessions(Long userId, Cookie c, Cookie b) {
     }
 }

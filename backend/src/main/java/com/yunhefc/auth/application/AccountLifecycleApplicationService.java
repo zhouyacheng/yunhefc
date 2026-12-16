@@ -24,6 +24,7 @@ import com.yunhefc.contracts.player.PlayerType;
 import com.yunhefc.contracts.player.Position;
 import com.yunhefc.contracts.registration.RegistrationLifecyclePort;
 import com.yunhefc.contracts.security.AuthPrincipal;
+import com.yunhefc.contracts.security.SessionRevocationPort;
 import com.yunhefc.infra.outbox.OutboxService;
 import com.yunhefc.player.application.PlayerAdminApplicationService;
 import com.yunhefc.player.application.PlayerProfileApplicationService;
@@ -65,6 +66,7 @@ public class AccountLifecycleApplicationService {
     private final AuditRecorder auditRecorder;
     private final OutboxService outboxService;
     private final AccountProvisioner accountProvisioner;
+    private final SessionRevocationPort sessionRevocationPort;
 
     /**
      * PLR-11：管理员手动添加球员。同一事务内创建账号、球员档案与默认角色；创建即 ACTIVE、免审核。
@@ -97,6 +99,7 @@ public class AccountLifecycleApplicationService {
             auditRecorder.recordCurrent(AccountProvisioner.AUDIT_ACCOUNT_REACTIVATE, "USER",
                     provisioned.user().getId(),
                     reactivation.beforeSnapshot(), reactivation.afterSnapshot());
+            AfterCommit.run(() -> sessionRevocationPort.revokeAll(provisioned.user().getId()));
         }
         return playerAdminService.adminView(teamId, player.id());
     }

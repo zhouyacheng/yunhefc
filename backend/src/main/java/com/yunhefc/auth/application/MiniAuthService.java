@@ -29,6 +29,7 @@ import com.yunhefc.contracts.player.PlayerSnapshot;
 import com.yunhefc.contracts.player.PlayerType;
 import com.yunhefc.contracts.player.Position;
 import com.yunhefc.contracts.security.SessionKeys;
+import com.yunhefc.contracts.security.SessionRevocationPort;
 import com.yunhefc.infra.storage.ImageUrlSigner;
 import com.yunhefc.player.application.PlayerProfileDraft;
 import jakarta.servlet.http.HttpServletRequest;
@@ -38,7 +39,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.LinkedHashSet;
 import java.util.Map;
@@ -65,6 +66,8 @@ public class MiniAuthService {
     private final AuthSessionService sessionService;
     private final UserViewAssembler userViewAssembler;
     private final ImageUrlSigner imageUrlSigner;
+    private final SessionRevocationPort sessionRevocationPort;
+    private final TransactionTemplate transactionTemplate;
 
     public MiniLoginResponse login(MiniLoginRequest request, HttpServletRequest servletRequest,
                                    HttpServletResponse response) {
@@ -91,7 +94,6 @@ public class MiniAuthService {
                 session.permissions(), session.csrfToken());
     }
 
-    @Transactional
     public AuthResponse bindPhone(MiniBindPhoneRequest request, HttpServletRequest servletRequest,
                                   HttpServletResponse response) {
         requireEnabled();
@@ -120,6 +122,18 @@ public class MiniAuthService {
         }
         log.info("mini bind phone sms verified, phone={}", MaskUtils.maskPhone(request.phone()));
 
+        // 事务提交后再失效旧会话并建立新会话：回滚不误伤，新会话携带失效后的代数
+        BindOutcome outcome = transactionTemplate.execute(status -> bindOrProvision(request, openid));
+        AppUser user = outcome.user();
+        if (outcome.reactivated()) {
+            sessionRevocationPort.revokeAll(user.getId());
+        }
+        AuthResponse session = login(user, servletRequest, response);
+        log.info("mini bind phone completed, userId={}", user.getId());
+        return session;
+    }
+
+    private BindOutcome bindOrProvision(MiniBindPhoneRequest request, String openid) {
         AppUser user = userMapper.selectOne(new LambdaQueryWrapper<AppUser>()
                 .eq(AppUser::getPhone, request.phone()));
         AccountProvisioner.Reactivation reactivation = null;
@@ -144,9 +158,10 @@ public class MiniAuthService {
                     reactivation.beforeSnapshot(), reactivation.afterSnapshot());
         }
         recordWechatBind(user);
-        AuthResponse session = login(user, servletRequest, response);
-        log.info("mini bind phone completed, userId={}", user.getId());
-        return session;
+        return new BindOutcome(user, reactivation != null);
+    }
+
+    private record BindOutcome(AppUser user, boolean reactivated) {
     }
 
     private AccountProvisioner.Provisioned createAccount(MiniBindPhoneRequest request, String openid) {

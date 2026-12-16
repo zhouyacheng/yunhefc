@@ -26,11 +26,14 @@ import com.yunhefc.common.error.ErrorCode;
 import com.yunhefc.common.security.AuthSessionService;
 import com.yunhefc.contracts.player.PlayerReadPort;
 import com.yunhefc.contracts.security.SessionKeys;
+import com.yunhefc.contracts.security.SessionRevocationPort;
 import com.yunhefc.infra.storage.ImageUrlSigner;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.transaction.support.TransactionCallback;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.LocalDateTime;
 import java.util.Set;
@@ -51,11 +54,13 @@ class MiniAuthServiceTest {
     private final AuthSessionService sessionService = mock(AuthSessionService.class);
     private final UserViewAssembler userViewAssembler = mock(UserViewAssembler.class);
     private final ImageUrlSigner imageUrlSigner = mock(ImageUrlSigner.class);
+    private final SessionRevocationPort sessionRevocationPort = mock(SessionRevocationPort.class);
+    private final TransactionTemplate transactionTemplate = mock(TransactionTemplate.class);
 
     private final MiniAuthService service = new MiniAuthService(properties, client, userMapper,
             userRoleMapper, teamMapper, playerReadPort, accountProvisioner, smsCodeService,
             bindTicketStore, loginAttemptService, auditRecorder, sessionService, userViewAssembler,
-            imageUrlSigner);
+            imageUrlSigner, sessionRevocationPort, transactionTemplate);
 
     private final HttpServletRequest request = mock(HttpServletRequest.class);
     private final HttpServletResponse response = mock(HttpServletResponse.class);
@@ -63,6 +68,10 @@ class MiniAuthServiceTest {
     @BeforeEach
     void setUp() {
         properties.setEnabled(true);
+        when(transactionTemplate.execute(any())).thenAnswer(invocation -> {
+            TransactionCallback<?> callback = invocation.getArgument(0);
+            return callback.doInTransaction(null);
+        });
     }
 
     @Test

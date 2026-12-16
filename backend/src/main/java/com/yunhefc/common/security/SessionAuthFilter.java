@@ -19,9 +19,12 @@ import java.io.IOException;
 public class SessionAuthFilter extends OncePerRequestFilter {
 
     private final UserAccessPort userAccessPort;
+    private final SessionRevocationService sessionRevocationService;
 
-    public SessionAuthFilter(UserAccessPort userAccessPort) {
+    public SessionAuthFilter(UserAccessPort userAccessPort,
+                             SessionRevocationService sessionRevocationService) {
         this.userAccessPort = userAccessPort;
+        this.sessionRevocationService = sessionRevocationService;
     }
 
     @Override
@@ -35,13 +38,20 @@ public class SessionAuthFilter extends OncePerRequestFilter {
                         : SessionKeys.C_USER_ID;
                 Object value = session.getAttribute(key);
                 if (value instanceof Long userId) {
-                    userAccessPort.load(userId).ifPresentOrElse(
-                            principal -> authenticate(principal, request),
-                            () -> {
-                                // 账号已注销或不存在：清除会话中可能残留的 SecurityContext 并立即失效
-                                SecurityContextHolder.clearContext();
-                                session.invalidate();
-                            });
+                    Object epoch = session.getAttribute(SessionKeys.SESSION_EPOCH);
+                    if (!sessionRevocationService.isCurrent(userId, epoch instanceof String s ? s : null)) {
+                        // 会话已被按用户失效：清除可能残留的 SecurityContext 并立即失效
+                        SecurityContextHolder.clearContext();
+                        session.invalidate();
+                    } else {
+                        userAccessPort.load(userId).ifPresentOrElse(
+                                principal -> authenticate(principal, request),
+                                () -> {
+                                    // 账号已注销或不存在：清除会话中可能残留的 SecurityContext 并立即失效
+                                    SecurityContextHolder.clearContext();
+                                    session.invalidate();
+                                });
+                    }
                 }
             }
             chain.doFilter(request, response);

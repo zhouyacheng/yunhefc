@@ -16,11 +16,15 @@ import java.util.Map;
 public class AuthSessionService {
 
     private final CsrfTokenRepository csrfTokenRepository;
+    private final SessionRevocationService sessionRevocationService;
     private final Map<String, Duration> ttlByKey;
     private final Duration defaultTtl;
 
-    public AuthSessionService(CsrfTokenRepository csrfTokenRepository, SessionProperties properties) {
+    public AuthSessionService(CsrfTokenRepository csrfTokenRepository,
+                              SessionProperties properties,
+                              SessionRevocationService sessionRevocationService) {
         this.csrfTokenRepository = csrfTokenRepository;
+        this.sessionRevocationService = sessionRevocationService;
         this.ttlByKey = Map.of(SessionKeys.C_USER_ID, properties.cTtl(), SessionKeys.B_USER_ID, properties.bTtl());
         this.defaultTtl = properties.bTtl();
     }
@@ -29,6 +33,7 @@ public class AuthSessionService {
                             String sessionKey, Long userId) {
         HttpSession session = request.getSession(true);
         session.setAttribute(sessionKey, userId);
+        session.setAttribute(SessionKeys.SESSION_EPOCH, sessionRevocationService.currentEpoch(userId));
         session.setMaxInactiveInterval((int) ttlByKey.getOrDefault(sessionKey, defaultTtl).getSeconds());
         try {
             request.changeSessionId();

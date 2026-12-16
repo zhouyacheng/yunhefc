@@ -104,11 +104,17 @@ public class AuthService implements UserAccessPort {
 
         Long teamId = teamReadPort.currentTeamId();
         PlayerType type = teamInvite ? PlayerType.PLAYER : PlayerType.GUEST;
+        String channel = invite == null
+                ? AccountProvisioner.CHANNEL_SELF_REGISTER
+                : invite.getType() == InviteType.TEAM
+                        ? AccountProvisioner.CHANNEL_TEAM_INVITE
+                        : AccountProvisioner.CHANNEL_MATCH_INVITE;
         AccountProvisioner.Provisioned provisioned = accountProvisioner.provision(
                 teamId, request.phone(), request.password(), null,
                 teamInvite ? UserStatus.ACTIVE : UserStatus.PENDING,
                 new PlayerProfileDraft(request.name(), type, Position.of(request.position()),
-                        null, null, null, null, null, null));
+                        null, null, null, null, null, null),
+                channel);
         AppUser user = provisioned.user();
         PlayerSnapshot player = provisioned.player();
         userMapper.updateLastLoginAt(user.getId(), ShanghaiTime.now());
@@ -119,6 +125,12 @@ public class AuthService implements UserAccessPort {
         auditRecorder.record(teamId, user.getId(), request.name(), "ACCOUNT_REGISTER", "USER",
                 user.getId(), null, java.util.Map.of(
                         "status", user.getStatus().code(), "role", provisioned.roleCode()));
+        if (provisioned.reactivated()) {
+            AccountProvisioner.Reactivation reactivation = provisioned.reactivation();
+            auditRecorder.record(teamId, user.getId(), request.name(),
+                    AccountProvisioner.AUDIT_ACCOUNT_REACTIVATE, "USER",
+                    user.getId(), reactivation.beforeSnapshot(), reactivation.afterSnapshot());
+        }
         loginAttemptService.clear(request.phone());
         return new RegisterResult(userView(user), playerView(player));
     }

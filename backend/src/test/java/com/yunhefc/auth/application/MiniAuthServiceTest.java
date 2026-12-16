@@ -113,7 +113,7 @@ class MiniAuthServiceTest {
     }
 
     @Test
-    void disabledAccountCannotBind() {
+    void disabledAccountRequiresNameAndPositionToReactivate() {
         when(bindTicketStore.consume("ticket-1")).thenReturn("openid-1");
         when(userMapper.selectOne(any())).thenReturn(user(2L, "13900000003", UserStatus.DISABLED));
 
@@ -122,7 +122,7 @@ class MiniAuthServiceTest {
         assertThatThrownBy(() -> service.bindPhone(payload, request, response))
                 .isInstanceOf(BusinessException.class)
                 .extracting(ex -> ((BusinessException) ex).errorCode())
-                .isEqualTo(ErrorCode.ACCOUNT_DISABLED);
+                .isEqualTo(ErrorCode.VALIDATION_FAILED);
     }
 
     @Test

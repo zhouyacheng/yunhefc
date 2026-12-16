@@ -1,0 +1,569 @@
+package com.yunhefc;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.nullValue;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.jayway.jsonpath.JsonPath;
+import jakarta.servlet.http.Cookie;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.ResultActions;
+
+import java.util.List;
+import java.util.Map;
+
+class AccountReactivationIT extends AccountITSupport {
+
+    @Test
+    void selfRegisterReactivatesDisabledAccountAsPendingGuestAndKeepsHistory() throws Exception {
+        String phone = "13900000601";
+        Long customRole = insertCustomRole("REACT_CUSTOM_601");
+        Archive archive = insertDisabledArchive(phone, 1, "ADMIN", "PLAYER", "REACT_CUSTOM_601");
+        String oldPasswordHash = jdbc.queryForObject(
+                "SELECT password_hash FROM app_user WHERE id = ?", String.class, archive.userId());
+        Object createdAt = jdbc.queryForObject(
+                "SELECT created_at FROM app_user WHERE id = ?", Object.class, archive.userId());
+        Object playerCreatedAt = jdbc.queryForObject(
+                "SELECT created_at FROM player WHERE id = ?", Object.class, archive.playerId());
+
+        Long matchId = insertMatch();
+        insertCancelledRegistration(matchId, archive.playerId());
+        Long activityId = insertActivity();
+        insertCancelledActivitySignup(activityId, archive.playerId());
+        jdbc.update("""
+                INSERT INTO notification (user_id, type, title, body, read_at)
+                VALUES (?, 10, '审核通过', '历史通知', NOW(3))
+                """, archive.userId());
+
+        sendSms(phone, "REGISTER");
+        register(phone, "自助复位", 3, null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(0))
+                .andExpect(jsonPath("$.data.user.id").value(archive.userId()))
+                .andExpect(jsonPath("$.data.user.status").value(0))
+                .andExpect(jsonPath("$.data.user.statusLabel").value("PENDING"))
+                .andExpect(jsonPath("$.data.user.roles.length()").value(1))
+                .andExpect(jsonPath("$.data.user.roles[0]").value("GUEST"))
+                .andExpect(jsonPath("$.data.user.wechatBound").value(false))
+                .andExpect(jsonPath("$.data.player.id").value(archive.playerId()))
+                .andExpect(jsonPath("$.data.player.name").value("自助复位"))
+                .andExpect(jsonPath("$.data.player.type").value(0))
+                .andExpect(jsonPath("$.data.player.position").value(3))
+                .andExpect(jsonPath("$.data.player.jersey").value(nullValue()))
+                .andExpect(jsonPath("$.data.player.skill").value(3.00))
+                .andExpect(jsonPath("$.data.player.remark").value(nullValue()))
+                .andExpect(jsonPath("$.data.player.avatarUrl").value(nullValue()));
+
+        assertThat(jdbc.queryForObject("SELECT status FROM app_user WHERE id = ?",
+                Integer.class, archive.userId())).isZero();
+        assertThat(jdbc.queryForObject("SELECT mp_openid FROM app_user WHERE id = ?",
+                String.class, archive.userId())).isNull();
+        assertThat(jdbc.queryForObject("SELECT password_hash FROM app_user WHERE id = ?",
+                String.class, archive.userId())).isNotEqualTo(oldPasswordHash);
+        assertThat(passwordEncoder.matches("Passw0rd!", jdbc.queryForObject(
+                "SELECT password_hash FROM app_user WHERE id = ?", String.class, archive.userId())))
+                .isTrue();
+        assertThat(jdbc.queryForObject("SELECT created_at FROM app_user WHERE id = ?",
+                Object.class, archive.userId())).isEqualTo(createdAt);
+        assertThat(activeRoleCodes(archive.userId())).containsExactly("GUEST");
+        assertThat(jdbc.queryForObject(
+                "SELECT COUNT(*) FROM user_role WHERE user_id = ? AND is_deleted = 1",
+                Integer.class, archive.userId())).isGreaterThanOrEqualTo(3);
+        assertThat(customRole).isPositive();
+        assertResetProfile(archive.playerId(), "自助复位", 0, 3);
+        assertThat(jdbc.queryForObject("SELECT created_at FROM player WHERE id = ?",
+                Object.class, archive.playerId())).isEqualTo(playerCreatedAt);
+
+        assertThat(jdbc.queryForObject(
+                "SELECT status FROM registration WHERE match_id = ? AND player_id = ?",
+                Integer.class, matchId, archive.playerId())).isEqualTo(2);
+        assertThat(jdbc.queryForObject(
+                "SELECT cancelled_by FROM registration WHERE match_id = ? AND player_id = ?",
+                Long.class, matchId, archive.playerId())).isEqualTo(archive.userId());
+        assertThat(jdbc.queryForObject(
+                "SELECT status FROM activity_signup WHERE activity_id = ? AND player_id = ?",
+                Integer.class, activityId, archive.playerId())).isEqualTo(1);
+        assertThat(jdbc.queryForObject(
+                "SELECT read_at FROM notification WHERE user_id = ?",
+                Object.class, archive.userId())).isNotNull();
+
+        assertThat(auditCount("ACCOUNT_REGISTER", archive.userId())).isEqualTo(1);
+        assertThat(auditCount("ACCOUNT_REACTIVATE", archive.userId())).isEqualTo(1);
+        Map<String, Object> audit = latestAudit("ACCOUNT_REACTIVATE", archive.userId());
+        assertThat(audit.get("target_type")).isEqualTo("USER");
+        assertThat((String) audit.get("before_json"))
+                .contains("\"status\":2", "\"type\":1", "\"ADMIN\"", "\"PLAYER\"",
+                        "\"REACT_CUSTOM_601\"");
+        assertThat((String) audit.get("after_json"))
+                .contains("\"channel\":\"SELF_REGISTER\"", "\"status\":0", "\"type\":0",
+                        "\"role\":\"GUEST\"", "\"roles\":[\"GUEST\"]", "\"clearedRoles\"",
+                        "\"ADMIN\"", "\"REACT_CUSTOM_601\"");
+        assertNoNonAuditOutbox("USER", archive.userId());
+    }
+
+    @Test
+    void teamInviteReactivationBecomesActiveFormalPlayer() throws Exception {
+        String phone = "13900000602";
+        insertCustomRole("REACT_CUSTOM_602");
+        Archive archive = insertDisabledArchive(phone, 0, "ADMIN", "GUEST", "REACT_CUSTOM_602");
+        Cookie admin = bAdminLogin("13900000699");
+        String token = createInvite(admin, 0, null);
+
+        sendSms(phone, "REGISTER");
+        register(phone, "入队复位", 2, token)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.user.id").value(archive.userId()))
+                .andExpect(jsonPath("$.data.user.status").value(1))
+                .andExpect(jsonPath("$.data.user.statusLabel").value("ACTIVE"))
+                .andExpect(jsonPath("$.data.user.roles.length()").value(1))
+                .andExpect(jsonPath("$.data.user.roles[0]").value("PLAYER"))
+                .andExpect(jsonPath("$.data.player.id").value(archive.playerId()))
+                .andExpect(jsonPath("$.data.player.type").value(1))
+                .andExpect(jsonPath("$.data.player.name").value("入队复位"));
+
+        assertThat(jdbc.queryForObject("SELECT status FROM app_user WHERE id = ?",
+                Integer.class, archive.userId())).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT mp_openid FROM app_user WHERE id = ?",
+                String.class, archive.userId())).isNull();
+        assertThat(passwordEncoder.matches("Passw0rd!", jdbc.queryForObject(
+                "SELECT password_hash FROM app_user WHERE id = ?", String.class, archive.userId())))
+                .isTrue();
+        assertThat(activeRoleCodes(archive.userId())).containsExactly("PLAYER");
+        assertResetProfile(archive.playerId(), "入队复位", 1, 2);
+        assertThat(jdbc.queryForObject(
+                "SELECT used_count FROM invite_link WHERE token_hash = SHA2(?, 256)",
+                Integer.class, token)).isEqualTo(1);
+        assertThat(jdbc.queryForObject(
+                "SELECT COUNT(*) FROM invite_use iu JOIN invite_link il ON il.id = iu.invite_id "
+                        + "WHERE il.token_hash = SHA2(?, 256) AND iu.user_id = ?",
+                Integer.class, token, archive.userId())).isEqualTo(1);
+
+        assertThat(auditCount("ACCOUNT_REGISTER", archive.userId())).isEqualTo(1);
+        Map<String, Object> audit = latestAudit("ACCOUNT_REACTIVATE", archive.userId());
+        assertThat((String) audit.get("before_json"))
+                .contains("\"status\":2", "\"type\":0", "\"ADMIN\"", "\"REACT_CUSTOM_602\"");
+        assertThat((String) audit.get("after_json"))
+                .contains("\"channel\":\"TEAM_INVITE\"", "\"status\":1", "\"type\":1",
+                        "\"role\":\"PLAYER\"", "\"roles\":[\"PLAYER\"]");
+        assertNoNonAuditOutbox("USER", archive.userId());
+    }
+
+    @Test
+    void matchInviteReactivationStaysPendingGuest() throws Exception {
+        String phone = "13900000603";
+        insertCustomRole("REACT_CUSTOM_603");
+        Archive archive = insertDisabledArchive(phone, 1, "ADMIN", "PLAYER", "REACT_CUSTOM_603");
+        String token = "reactivate-match-invite-603";
+        Long matchId = insertMatch();
+        jdbc.update("""
+                INSERT INTO invite_link (team_id, type, token_hash, match_id, inviter_user_id,
+                    expires_at, max_uses, used_count, status)
+                VALUES (1, 1, SHA2(?, 256), ?, ?, DATE_ADD(NOW(3), INTERVAL 1 DAY), 1, 0, 0)
+                """, token, matchId, archive.userId());
+
+        sendSms(phone, "REGISTER");
+        register(phone, "比赛邀请复位", 1, token)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.user.status").value(0))
+                .andExpect(jsonPath("$.data.user.roles[0]").value("GUEST"))
+                .andExpect(jsonPath("$.data.player.type").value(0));
+
+        assertThat(activeRoleCodes(archive.userId())).containsExactly("GUEST");
+        assertResetProfile(archive.playerId(), "比赛邀请复位", 0, 1);
+        Map<String, Object> audit = latestAudit("ACCOUNT_REACTIVATE", archive.userId());
+        assertThat((String) audit.get("after_json"))
+                .contains("\"channel\":\"MATCH_INVITE\"", "\"status\":0", "\"type\":0",
+                        "\"role\":\"GUEST\"");
+        assertThat(jdbc.queryForObject(
+                "SELECT used_count FROM invite_link WHERE token_hash = SHA2(?, 256)",
+                Integer.class, token)).isEqualTo(1);
+    }
+
+    @Test
+    void miniBindReactivationResetsProfileClearsPasswordAndBindsCurrentWechat() throws Exception {
+        String phone = "13900000604";
+        insertCustomRole("REACT_CUSTOM_604");
+        Archive archive = insertDisabledArchive(phone, 1, "ADMIN", "PLAYER", "REACT_CUSTOM_604");
+        assertThat(jdbc.queryForObject("SELECT password_hash FROM app_user WHERE id = ?",
+                String.class, archive.userId())).isNotNull();
+
+        MiniLoginTicket pending = miniLogin("reactivate-604");
+        sendBindSmsCode(phone);
+        mockMvc.perform(post("/api/v1/c/auth/mini/bind-phone")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"bindTicket":"%s","phone":"%s","code":"123456","name":"微信复位","position":3}
+                                """.formatted(pending.ticket(), phone)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.user.id").value(archive.userId()))
+                .andExpect(jsonPath("$.data.user.status").value(0))
+                .andExpect(jsonPath("$.data.user.statusLabel").value("PENDING"))
+                .andExpect(jsonPath("$.data.user.wechatBound").value(true))
+                .andExpect(jsonPath("$.data.user.roles[0]").value("GUEST"))
+                .andExpect(jsonPath("$.data.player.id").value(archive.playerId()))
+                .andExpect(jsonPath("$.data.player.type").value(0))
+                .andExpect(jsonPath("$.data.player.name").value("微信复位"));
+
+        assertThat(jdbc.queryForObject("SELECT status FROM app_user WHERE id = ?",
+                Integer.class, archive.userId())).isZero();
+        assertThat(jdbc.queryForObject("SELECT password_hash FROM app_user WHERE id = ?",
+                String.class, archive.userId())).isNull();
+        assertThat(jdbc.queryForObject("SELECT mp_openid FROM app_user WHERE id = ?",
+                String.class, archive.userId())).isEqualTo("mock-openid-reactivate-604");
+        assertThat(activeRoleCodes(archive.userId())).containsExactly("GUEST");
+        assertResetProfile(archive.playerId(), "微信复位", 0, 3);
+
+        Map<String, Object> audit = latestAudit("ACCOUNT_REACTIVATE", archive.userId());
+        assertThat(audit.get("target_type")).isEqualTo("USER");
+        assertThat((String) audit.get("before_json"))
+                .contains("\"status\":2", "\"type\":1", "\"ADMIN\"", "\"REACT_CUSTOM_604\"");
+        assertThat((String) audit.get("after_json"))
+                .contains("\"channel\":\"MINI_BIND\"", "\"status\":0", "\"type\":0",
+                        "\"role\":\"GUEST\"");
+        assertThat(auditCount("WECHAT_BIND", archive.userId())).isEqualTo(1);
+        assertNoNonAuditOutbox("USER", archive.userId());
+    }
+
+    @Test
+    void adminCreateReactivationOverridesPasswordProfileAndRoles() throws Exception {
+        String phone = "13900000605";
+        insertCustomRole("REACT_CUSTOM_605");
+        Archive archive = insertDisabledArchive(phone, 1, "ADMIN", "PLAYER", "REACT_CUSTOM_605");
+        Cookie admin = bAdminLogin("13900000698");
+        Long adminId = userId("13900000698");
+
+        mockMvc.perform(post("/api/v1/b/players")
+                        .cookie(admin)
+                        .with(csrf())
+                        .header("Idempotency-Key", idemKey())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"phone":"%s","password":"AdminNew1!","type":1,
+                                 "name":"管理员复位","jersey":701,"region":"上海","remark":"复位备注",
+                                 "position":1,"secondaryPosition":2,"thirdPosition":3,"skill":4.25}
+                                """.formatted(phone)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.id").value(archive.playerId()))
+                .andExpect(jsonPath("$.data.userId").value(archive.userId()))
+                .andExpect(jsonPath("$.data.status").value(1))
+                .andExpect(jsonPath("$.data.type").value(1))
+                .andExpect(jsonPath("$.data.name").value("管理员复位"))
+                .andExpect(jsonPath("$.data.jersey").value(701))
+                .andExpect(jsonPath("$.data.roles.length()").value(1))
+                .andExpect(jsonPath("$.data.roles[0]").value("PLAYER"))
+                .andExpect(jsonPath("$.data.admin").value(false))
+                .andExpect(jsonPath("$.data.avatarUrl").value(nullValue()));
+
+        assertThat(jdbc.queryForObject("SELECT status FROM app_user WHERE id = ?",
+                Integer.class, archive.userId())).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT mp_openid FROM app_user WHERE id = ?",
+                String.class, archive.userId())).isNull();
+        assertThat(passwordEncoder.matches("AdminNew1!", jdbc.queryForObject(
+                "SELECT password_hash FROM app_user WHERE id = ?", String.class, archive.userId())))
+                .isTrue();
+        assertThat(activeRoleCodes(archive.userId())).containsExactly("PLAYER");
+        Map<String, Object> player = jdbc.queryForMap("""
+                SELECT name, type, position, jersey, secondary_position, third_position,
+                       region, remark, avatar_url, skill
+                FROM player WHERE id = ?
+                """, archive.playerId());
+        assertThat(player.get("name")).isEqualTo("管理员复位");
+        assertThat(((Number) player.get("type")).intValue()).isEqualTo(1);
+        assertThat(((Number) player.get("position")).intValue()).isEqualTo(1);
+        assertThat(((Number) player.get("jersey")).intValue()).isEqualTo(701);
+        assertThat(((Number) player.get("secondary_position")).intValue()).isEqualTo(2);
+        assertThat(((Number) player.get("third_position")).intValue()).isEqualTo(3);
+        assertThat(player.get("region")).isEqualTo("上海");
+        assertThat(player.get("remark")).isEqualTo("复位备注");
+        assertThat(player.get("avatar_url")).isNull();
+        assertThat(player.get("skill").toString()).isEqualTo("4.25");
+
+        assertThat(auditCount("PLAYER_CREATE", archive.playerId())).isEqualTo(1);
+        assertThat(auditCount("ACCOUNT_REACTIVATE", archive.userId())).isEqualTo(1);
+        Map<String, Object> audit = latestAudit("ACCOUNT_REACTIVATE", archive.userId());
+        assertThat(audit.get("target_type")).isEqualTo("USER");
+        assertThat(((Number) audit.get("actor_user_id")).longValue()).isEqualTo(adminId);
+        assertThat((String) audit.get("before_json"))
+                .contains("\"status\":2", "\"type\":1", "\"ADMIN\"", "\"REACT_CUSTOM_605\"");
+        assertThat((String) audit.get("after_json"))
+                .contains("\"channel\":\"ADMIN_CREATE\"", "\"status\":1", "\"type\":1",
+                        "\"role\":\"PLAYER\"");
+        assertNoNonAuditOutbox("USER", archive.userId());
+        assertNoNonAuditOutbox("PLAYER", archive.playerId());
+    }
+
+    @Test
+    void adminCreateReactivationAsGuestGrantsGuestRole() throws Exception {
+        String phone = "13900000606";
+        insertCustomRole("REACT_CUSTOM_606");
+        Archive archive = insertDisabledArchive(phone, 1, "ADMIN", "PLAYER", "REACT_CUSTOM_606");
+        Cookie admin = bAdminLogin("13900000697");
+
+        mockMvc.perform(post("/api/v1/b/players")
+                        .cookie(admin)
+                        .with(csrf())
+                        .header("Idempotency-Key", idemKey())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"phone":"%s","password":"AdminNew2!","type":0,
+                                 "name":"管理员外挂复位","position":2}
+                                """.formatted(phone)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.id").value(archive.playerId()))
+                .andExpect(jsonPath("$.data.status").value(1))
+                .andExpect(jsonPath("$.data.type").value(0))
+                .andExpect(jsonPath("$.data.roles.length()").value(1))
+                .andExpect(jsonPath("$.data.roles[0]").value("GUEST"))
+                .andExpect(jsonPath("$.data.jersey").value(nullValue()))
+                .andExpect(jsonPath("$.data.skill").value(3.00));
+
+        assertThat(activeRoleCodes(archive.userId())).containsExactly("GUEST");
+        assertResetProfile(archive.playerId(), "管理员外挂复位", 0, 2);
+        assertThat(jdbc.queryForObject("SELECT mp_openid FROM app_user WHERE id = ?",
+                String.class, archive.userId())).isNull();
+        assertThat(passwordEncoder.matches("AdminNew2!", jdbc.queryForObject(
+                "SELECT password_hash FROM app_user WHERE id = ?", String.class, archive.userId())))
+                .isTrue();
+        Map<String, Object> audit = latestAudit("ACCOUNT_REACTIVATE", archive.userId());
+        assertThat((String) audit.get("after_json"))
+                .contains("\"channel\":\"ADMIN_CREATE\"", "\"status\":1", "\"type\":0",
+                        "\"role\":\"GUEST\"");
+    }
+
+    @Test
+    void adminCreateReactivationRejectsDuplicateFormalJerseyAndRollsBack() throws Exception {
+        String phone = "13900000607";
+        insertCustomRole("REACT_CUSTOM_607");
+        Archive archive = insertDisabledArchive(phone, 1, "ADMIN", "PLAYER", "REACT_CUSTOM_607");
+        createPlayerUser("13900000671", "占号球员", 705, 1);
+        Cookie admin = bAdminLogin("13900000696");
+
+        mockMvc.perform(post("/api/v1/b/players")
+                        .cookie(admin)
+                        .with(csrf())
+                        .header("Idempotency-Key", idemKey())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"phone":"%s","password":"AdminNew3!","type":1,
+                                 "name":"号码冲突复位","jersey":705,"position":1}
+                                """.formatted(phone)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value(40904));
+
+        assertThat(jdbc.queryForObject("SELECT status FROM app_user WHERE id = ?",
+                Integer.class, archive.userId())).isEqualTo(2);
+        assertThat(activeRoleCodes(archive.userId()))
+                .containsExactlyInAnyOrder("ADMIN", "PLAYER", "REACT_CUSTOM_607");
+        assertThat(jdbc.queryForObject(
+                "SELECT name FROM player WHERE id = ?", String.class, archive.playerId()))
+                .isEqualTo("旧档案");
+        assertThat(jdbc.queryForObject(
+                "SELECT jersey FROM player WHERE id = ?", Integer.class, archive.playerId()))
+                .isEqualTo(706);
+        assertThat(auditCount("ACCOUNT_REACTIVATE", archive.userId())).isZero();
+        assertThat(auditCount("PLAYER_CREATE", archive.playerId())).isZero();
+    }
+
+    @Test
+    void pendingOrActivePhoneStillConflicts() throws Exception {
+        String activePhone = "13900000608";
+        createPlayerUser(activePhone, "正常账号", 708, 1);
+        String pendingPhone = "13900000609";
+        insertUser(pendingPhone, "GUEST");
+        insertPlayer(userId(pendingPhone), "待审核账号", 0, 0);
+
+        sendSms(activePhone, "REGISTER");
+        register(activePhone, "重复注册", 2, null)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value(40907));
+
+        sendSms(pendingPhone, "REGISTER");
+        register(pendingPhone, "重复注册", 2, null)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value(40907));
+
+        Cookie admin = bAdminLogin("13900000695");
+        for (String phone : List.of(activePhone, pendingPhone)) {
+            mockMvc.perform(post("/api/v1/b/players")
+                            .cookie(admin)
+                            .with(csrf())
+                            .header("Idempotency-Key", idemKey())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("""
+                                    {"phone":"%s","password":"Passw0rd!","type":1,
+                                     "name":"重复新增","jersey":709,"position":1}
+                                    """.formatted(phone)))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.code").value(40907));
+        }
+    }
+
+    private ResultActions register(String phone, String name, int position, String inviteToken)
+            throws Exception {
+        String invite = inviteToken == null
+                ? ""
+                : ",\"inviteToken\":\"" + inviteToken + "\"";
+        return mockMvc.perform(post("/api/v1/c/auth/register")
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"phone":"%s","code":"123456","password":"Passw0rd!","name":"%s","position":%d%s}
+                        """.formatted(phone, name, position, invite)));
+    }
+
+    private void sendSms(String phone, String purpose) throws Exception {
+        mockMvc.perform(post("/api/v1/c/auth/sms-codes")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"phone":"%s","purpose":"%s"}
+                                """.formatted(phone, purpose)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(0));
+    }
+
+    private String createInvite(Cookie admin, int type, Long matchId) throws Exception {
+        String match = matchId == null ? "" : ",\"matchId\":" + matchId;
+        MvcResult result = mockMvc.perform(post("/api/v1/b/invites")
+                        .cookie(admin)
+                        .with(csrf())
+                        .header("Idempotency-Key", idemKey())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"type\":%d,\"expiresInDays\":7%s}".formatted(type, match)))
+                .andExpect(status().isOk())
+                .andReturn();
+        String url = JsonPath.read(result.getResponse().getContentAsString(), "$.data.inviteUrl");
+        return url.substring(url.lastIndexOf('/') + 1);
+    }
+
+    private Archive insertDisabledArchive(String phone, int oldPlayerType, String... roleCodes) {
+        jdbc.update("""
+                INSERT INTO app_user (phone, password_hash, mp_openid, status)
+                VALUES (?, ?, ?, 2)
+                """, phone, passwordEncoder.encode("OldPass1!"), "stale-" + phone);
+        Long userId = userId(phone);
+        for (String roleCode : roleCodes) {
+            jdbc.update("INSERT INTO user_role (user_id, role_id) VALUES (?, ?)",
+                    userId, roleId(roleCode));
+        }
+        jdbc.update("""
+                INSERT INTO player (team_id, user_id, name, jersey, type, position,
+                    secondary_position, third_position, region, remark, avatar_url, skill)
+                VALUES (1, ?, '旧档案', 706, ?, 1, 2, 3, '旧地区', '旧备注', 'avatar/1/old.png', 4.50)
+                """, userId, oldPlayerType);
+        Long playerId = jdbc.queryForObject(
+                "SELECT id FROM player WHERE user_id = ?", Long.class, userId);
+        return new Archive(userId, playerId);
+    }
+
+    private Long insertCustomRole(String code) {
+        jdbc.update("INSERT INTO app_role (team_id, code, name, is_default) VALUES (1, ?, ?, 0)",
+                code, code);
+        return roleId(code);
+    }
+
+    private Long insertMatch() {
+        jdbc.update("""
+                INSERT INTO team_match (team_id, title, type, start_at, end_at, signup_deadline,
+                    cancel_lock, venue, season, home_team_name, away_team_name, capacity,
+                    season_match_no, total_match_no, created_by)
+                VALUES (1, '复活历史比赛', 1, '2026-12-02 10:00:00', '2026-12-02 12:00:00',
+                    '2026-12-01 20:00:00', '2026-12-01 20:01:00', '测试球场', '2026',
+                    '橙队', '兰队', 30, 9501, 9501, 1)
+                """);
+        return jdbc.queryForObject(
+                "SELECT id FROM team_match WHERE title = '复活历史比赛'", Long.class);
+    }
+
+    private void insertCancelledRegistration(Long matchId, Long playerId) {
+        jdbc.update("""
+                INSERT INTO registration (match_id, player_id, type, status, cancelled_at, cancelled_by)
+                VALUES (?, ?, 1, 2, NOW(3), ?)
+                """, matchId, playerId, userIdByPlayerId(playerId));
+    }
+
+    private Long insertActivity() {
+        jdbc.update("""
+                INSERT INTO team_activity (team_id, title, type, start_at, signup_deadline,
+                    location, created_by)
+                VALUES (1, '复活历史活动', 0, '2026-12-03 10:00:00', '2026-12-02 20:00:00',
+                    '测试地点', 1)
+                """);
+        return jdbc.queryForObject(
+                "SELECT id FROM team_activity WHERE title = '复活历史活动'", Long.class);
+    }
+
+    private void insertCancelledActivitySignup(Long activityId, Long playerId) {
+        jdbc.update("""
+                INSERT INTO activity_signup (activity_id, player_id, status, cancelled_at, cancelled_by)
+                VALUES (?, ?, 1, NOW(3), ?)
+                """, activityId, playerId, userIdByPlayerId(playerId));
+    }
+
+    private Long userIdByPlayerId(Long playerId) {
+        return jdbc.queryForObject("SELECT user_id FROM player WHERE id = ?", Long.class, playerId);
+    }
+
+    private List<String> activeRoleCodes(Long userId) {
+        return jdbc.queryForList("""
+                SELECT r.code FROM user_role ur JOIN app_role r ON r.id = ur.role_id
+                WHERE ur.user_id = ? AND ur.is_deleted = 0 AND r.is_deleted = 0
+                """, String.class, userId);
+    }
+
+    private void assertResetProfile(Long playerId, String name, int type, int position) {
+        Map<String, Object> row = jdbc.queryForMap("""
+                SELECT name, type, position, jersey, secondary_position, third_position,
+                       region, remark, avatar_url, skill
+                FROM player WHERE id = ?
+                """, playerId);
+        assertThat(row.get("name")).isEqualTo(name);
+        assertThat(((Number) row.get("type")).intValue()).isEqualTo(type);
+        assertThat(((Number) row.get("position")).intValue()).isEqualTo(position);
+        assertThat(row.get("jersey")).isNull();
+        assertThat(row.get("secondary_position")).isNull();
+        assertThat(row.get("third_position")).isNull();
+        assertThat(row.get("region")).isNull();
+        assertThat(row.get("remark")).isNull();
+        assertThat(row.get("avatar_url")).isNull();
+        assertThat(row.get("skill").toString()).isEqualTo("3.00");
+    }
+
+    private int auditCount(String action, Long targetId) {
+        return jdbc.queryForObject("""
+                SELECT COUNT(*) FROM outbox_event
+                WHERE event_type = 'AUDIT_RECORDED'
+                  AND JSON_UNQUOTE(JSON_EXTRACT(payload_json, '$.action')) = ?
+                  AND CAST(JSON_EXTRACT(payload_json, '$.targetId') AS SIGNED) = ?
+                """, Integer.class, action, targetId);
+    }
+
+    private Map<String, Object> latestAudit(String action, Long targetId) {
+        return jdbc.queryForMap("""
+                SELECT CAST(JSON_EXTRACT(payload_json, '$.actorUserId') AS SIGNED) AS actor_user_id,
+                       JSON_UNQUOTE(JSON_EXTRACT(payload_json, '$.targetType')) AS target_type,
+                       JSON_UNQUOTE(JSON_EXTRACT(payload_json, '$.beforeJson')) AS before_json,
+                       JSON_UNQUOTE(JSON_EXTRACT(payload_json, '$.afterJson')) AS after_json
+                FROM outbox_event
+                WHERE event_type = 'AUDIT_RECORDED'
+                  AND JSON_UNQUOTE(JSON_EXTRACT(payload_json, '$.action')) = ?
+                  AND CAST(JSON_EXTRACT(payload_json, '$.targetId') AS SIGNED) = ?
+                ORDER BY id DESC LIMIT 1
+                """, action, targetId);
+    }
+
+    private void assertNoNonAuditOutbox(String aggregateType, Long aggregateId) {
+        assertThat(jdbc.queryForObject("""
+                SELECT COUNT(*) FROM outbox_event
+                WHERE aggregate_type = ? AND aggregate_id = ? AND event_type <> 'AUDIT_RECORDED'
+                """, Integer.class, aggregateType, aggregateId)).isZero();
+    }
+
+    private record Archive(Long userId, Long playerId) {
+    }
+}

@@ -122,12 +122,8 @@ public class MiniAuthService {
 
         AppUser user = userMapper.selectOne(new LambdaQueryWrapper<AppUser>()
                 .eq(AppUser::getPhone, request.phone()));
-        if (user != null) {
-            if (user.getStatus() == UserStatus.DISABLED) {
-                log.warn("mini bind phone rejected, account disabled, userId={}, phone={}",
-                        user.getId(), MaskUtils.maskPhone(request.phone()));
-                throw new BusinessException(ErrorCode.ACCOUNT_DISABLED);
-            }
+        AccountProvisioner.Reactivation reactivation = null;
+        if (user != null && user.getStatus() != UserStatus.DISABLED) {
             log.info("mini bind phone attaching to existing user, userId={}", user.getId());
             bindMpOpenid(user, openid);
         } else {
@@ -136,9 +132,16 @@ public class MiniAuthService {
                 log.warn("mini bind phone rejected, new account missing name or position");
                 throw new BusinessException(ErrorCode.VALIDATION_FAILED, "新账号必须提供姓名和位置");
             }
-            user = createUser(request, openid);
-            log.info("mini bind phone created user, userId={}, phone={}",
+            AccountProvisioner.Provisioned provisioned = createAccount(request, openid);
+            user = provisioned.user();
+            reactivation = provisioned.reactivation();
+            log.info("mini bind phone {} user, userId={}, phone={}",
+                    reactivation == null ? "created" : "reactivated",
                     user.getId(), MaskUtils.maskPhone(request.phone()));
+        }
+        if (reactivation != null) {
+            recordUserAudit(user, AccountProvisioner.AUDIT_ACCOUNT_REACTIVATE,
+                    reactivation.beforeSnapshot(), reactivation.afterSnapshot());
         }
         recordWechatBind(user);
         AuthResponse session = login(user, servletRequest, response);
@@ -146,13 +149,14 @@ public class MiniAuthService {
         return session;
     }
 
-    private AppUser createUser(MiniBindPhoneRequest request, String openid) {
+    private AccountProvisioner.Provisioned createAccount(MiniBindPhoneRequest request, String openid) {
         Long teamId = teamId();
         PlayerProfileDraft draft = new PlayerProfileDraft(
                 request.name(), PlayerType.GUEST, Position.of(request.position()),
                 null, null, null, null, null, null);
         return accountProvisioner.provision(
-                teamId, request.phone(), null, openid, UserStatus.PENDING, draft).user();
+                teamId, request.phone(), null, openid, UserStatus.PENDING, draft,
+                AccountProvisioner.CHANNEL_MINI_BIND);
     }
 
     private void bindMpOpenid(AppUser user, String openid) {
@@ -178,13 +182,17 @@ public class MiniAuthService {
     }
 
     private void recordWechatBind(AppUser user) {
+        recordUserAudit(user, "WECHAT_BIND", null, Map.of("openid", "***"));
+    }
+
+    private void recordUserAudit(AppUser user, String action, Object before, Object after) {
         PlayerSnapshot player = playerReadPort.findByUserId(user.getId()).orElse(null);
         Long teamId = player == null ? teamId() : player.teamId();
         String actorName = player == null
                 ? UserViewAssembler.maskPhone(user.getPhone())
                 : player.name();
-        auditRecorder.record(teamId, user.getId(), actorName, "WECHAT_BIND", "USER", user.getId(),
-                null, Map.of("openid", "***"));
+        auditRecorder.record(teamId, user.getId(), actorName, action, "USER", user.getId(),
+                before, after);
     }
 
     private AuthResponse login(AppUser user, HttpServletRequest request, HttpServletResponse response) {

@@ -31,6 +31,19 @@ public interface AppUserMapper extends BaseMapper<AppUser> {
     int updateStatus(@Param("id") Long id, @Param("status") int status);
 
     /**
+     * 注销后重新入队：仅已注销账号可复活，同时覆盖密码、重绑或清空微信 openid（P-233）。
+     */
+    @Update("""
+            UPDATE app_user
+            SET status = #{status},
+                password_hash = #{passwordHash,jdbcType=VARCHAR},
+                mp_openid = #{mpOpenid,jdbcType=VARCHAR}
+            WHERE id = #{id} AND is_deleted = 0 AND status = 2
+            """)
+    int reactivate(@Param("id") Long id, @Param("status") int status,
+                   @Param("passwordHash") String passwordHash, @Param("mpOpenid") String mpOpenid);
+
+    /**
      * 报名事务的共享锁：注销编排持有排他锁时阻塞，解锁后读到 DISABLED，避免注销后残留报名。
      */
     @Select("SELECT status FROM app_user WHERE id = #{id} AND is_deleted = 0 FOR SHARE")

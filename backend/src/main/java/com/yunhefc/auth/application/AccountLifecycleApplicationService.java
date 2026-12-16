@@ -81,7 +81,8 @@ public class AccountLifecycleApplicationService {
                 parsePosition(request.thirdPosition(), "第三位置"),
                 request.region(), request.remark(), request.skill());
         AccountProvisioner.Provisioned provisioned = accountProvisioner.provision(
-                teamId, request.phone().strip(), request.password(), null, UserStatus.ACTIVE, draft);
+                teamId, request.phone().strip(), request.password(), null, UserStatus.ACTIVE, draft,
+                AccountProvisioner.CHANNEL_ADMIN_CREATE);
         PlayerSnapshot player = provisioned.player();
 
         Map<String, Object> after = new LinkedHashMap<>();
@@ -91,6 +92,12 @@ public class AccountLifecycleApplicationService {
         after.put("name", player.name());
         after.put("jersey", request.jersey());
         auditRecorder.recordCurrent(AUDIT_PLAYER_CREATE, TARGET_PLAYER, player.id(), null, after);
+        if (provisioned.reactivated()) {
+            AccountProvisioner.Reactivation reactivation = provisioned.reactivation();
+            auditRecorder.recordCurrent(AccountProvisioner.AUDIT_ACCOUNT_REACTIVATE, "USER",
+                    provisioned.user().getId(),
+                    reactivation.beforeSnapshot(), reactivation.afterSnapshot());
+        }
         return playerAdminService.adminView(teamId, player.id());
     }
 

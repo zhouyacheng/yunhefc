@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { ApiError } from '../miniprogram/utils/request';
+
 const mocks = vi.hoisted(() => ({
   loginWithPassword: vi.fn(),
   loginWithWechat: vi.fn(),
@@ -35,12 +37,13 @@ vi.mock('../miniprogram/utils/invite', () => ({
   navigateAfterAuth: mocks.navigateAfterAuth,
 }));
 
-vi.mock('../miniprogram/utils/api-errors', () => ({
-  errorMessage: (_error: unknown, fallback: string) => fallback,
-}));
-
 interface LoginPage {
-  data: Record<string, unknown> & { agreed: boolean; error: string; phone: string; password: string };
+  data: Record<string, unknown> & {
+    agreed: boolean;
+    error: string;
+    phone: string;
+    password: string;
+  };
   setData(patch: Record<string, unknown>): void;
   onLoad(query: Record<string, string | undefined>): void;
   submit(): Promise<void>;
@@ -116,5 +119,42 @@ describe('MP01 登录页协议同意', () => {
     const page = pageInstance();
     page.onLoad({});
     expect(page.data.agreed).toBe(true);
+  });
+
+  it('手机号密码登录命中已注销账号时提示重新注册入队', async () => {
+    mocks.loginWithPassword.mockRejectedValue(new ApiError(40104, '账号已注销', 401));
+    const page = pageInstance();
+    page.onLoad({});
+    page.data.agreed = true;
+    page.data.phone = '13800138000';
+    page.data.password = 'abc12345';
+
+    await page.submit();
+
+    expect(page.data.error).toBe('账号已注销，可通过手机号重新注册入队');
+  });
+
+  it('微信登录命中已注销账号时提示重新注册入队', async () => {
+    mocks.loginWithWechat.mockRejectedValue(new ApiError(40104, '账号已注销', 401));
+    const page = pageInstance();
+    page.onLoad({});
+    page.data.agreed = true;
+
+    await page.wechatLogin();
+
+    expect(page.data.error).toBe('账号已注销，可通过手机号重新注册入队');
+  });
+
+  it('其他登录错误仍展示服务端文案', async () => {
+    mocks.loginWithPassword.mockRejectedValue(new ApiError(40102, '手机号或密码错误', 401));
+    const page = pageInstance();
+    page.onLoad({});
+    page.data.agreed = true;
+    page.data.phone = '13800138000';
+    page.data.password = 'wrong-pass';
+
+    await page.submit();
+
+    expect(page.data.error).toBe('手机号或密码错误');
   });
 });

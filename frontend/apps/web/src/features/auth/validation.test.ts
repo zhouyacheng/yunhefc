@@ -123,6 +123,15 @@ describe('auth error messages', () => {
     expect(authErrorMessage(ERROR_CODES.ACCOUNT_PENDING)).toBe('账号待审核，审核通过后才能操作');
   });
 
+  it('always maps disabled accounts to reactivation copy', () => {
+    expect(authErrorMessage(ERROR_CODES.ACCOUNT_DISABLED)).toBe(
+      '账号已注销，可通过手机号重新注册入队',
+    );
+    expect(authErrorMessage(ERROR_CODES.ACCOUNT_DISABLED, '账号已注销')).toBe(
+      '账号已注销，可通过手机号重新注册入队',
+    );
+  });
+
   it('falls back to the server message or a generic copy', () => {
     expect(authErrorMessage(ERROR_CODES.INTERNAL_ERROR, '服务端错误')).toBe('服务端错误');
     expect(authErrorMessage(ERROR_CODES.INTERNAL_ERROR, '')).toBe('操作失败，请稍后重试');

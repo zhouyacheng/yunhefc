@@ -1653,7 +1653,7 @@
       });
       const selected = (field, value) => playerFilters[field] === value ? ' selected' : '';
       host.innerHTML = `<div class="admin-section-head">
-        <div><h1>球员</h1><p class="muted">新增、审核、外挂转正、注销；历史数据保留。</p></div>
+        <div><h1>球员</h1><p class="muted">新增、审核、外挂转正、注销与恢复；历史数据保留。</p></div>
         ${Y.hasPermission('player:edit:any') ? '<button class="btn btn-primary btn-sm" data-player-create>新增球员</button>' : ''}
       </div>
       <form class="schedule-filters" data-player-filter-form>
@@ -1722,6 +1722,7 @@
               ${canApprove && player.status === 'PENDING' ? `<button class="btn btn-primary btn-sm" data-player-action="approve" data-player-id="${player.id}">通过</button>` : ''}
               ${canEdit && player.type === 'GUEST' && player.status === 'ACTIVE' ? `<button class="btn btn-ghost btn-sm" data-player-action="convert" data-player-id="${player.id}">转正</button>` : ''}
               ${canEdit && player.status === 'ACTIVE' ? `<button class="btn btn-ghost btn-sm" data-player-action="disable" data-player-id="${player.id}">注销</button>` : ''}
+              ${canEdit && player.status === 'DISABLED' ? `<button class="btn btn-ghost btn-sm" data-player-action="restore" data-player-id="${player.id}">恢复</button>` : ''}
             </div></td>
           </tr>`).join('') || '<tr><td colspan="12" class="muted">没有符合条件的球员</td></tr>'}</tbody>
         </table>${Y.paginationHtml(paged.page, paged.totalPages, paged.total, playerPageSize)}`;
@@ -1745,6 +1746,10 @@
             if (action !== 'approve' && !Y.hasPermission('player:edit:any')) { Y.toast('没有编辑球员的权限'); return; }
             if (action === 'edit') {
               openPlayerEditor(player);
+              return;
+            }
+            if (action === 'restore') {
+              openPlayerRestore(player);
               return;
             }
             if (action === 'approve') {
@@ -1773,6 +1778,7 @@
               if (!reason.trim()) { Y.toast('注销原因不能为空'); return; }
               player.status = 'DISABLED';
               player.disableReason = reason.trim();
+              player.wechat = false;
               Y.cancelPlayerRegistrations(player.id, Y.currentUser().name);
               Y.notify(player.id, '账号已注销', '你的账号已被注销，不能继续登录或报名。');
               if (Number(Y.currentUser().id) === Number(player.id)) Y.setUser(0);
@@ -1781,7 +1787,7 @@
               if (!window.confirm('确认解绑该球员的微信？解绑后需重新授权才能绑定。')) return;
               player.wechat = false;
             }
-            const labels = { approve: '审核通过', convert: '外挂转正', disable: '注销球员', 'wechat-unbind': '解绑微信' };
+            const labels = { approve: '审核通过', convert: '外挂转正', disable: '注销球员', restore: '恢复球员', 'wechat-unbind': '解绑微信' };
             Y.save();
             Y.addAudit(Y.currentUser().name, labels[action] || action, player.name + (action === 'disable' ? ` / ${player.disableReason}` : ''));
             Y.toast('已更新');
@@ -1841,15 +1847,40 @@
         const password = String(data.get('password') || '');
         if (!/^1\d{10}$/.test(phone)) { Y.toast('手机号格式不正确'); return; }
         if (!/^(?=.*[A-Za-z])(?=.*\d).{8,64}$/.test(password)) { Y.toast('密码需为 8–64 位且同时包含字母和数字'); return; }
-        const duplicatePhone = Y.state.players.some((item) => item.phone && item.phone === phone);
-        if (duplicatePhone) { Y.toast('手机号已注册'); return; }
+        const duplicatePhone = Y.state.players.find((item) => item.phone && item.phone === phone);
+        if (duplicatePhone && duplicatePhone.status !== 'DISABLED') { Y.toast('手机号已注册'); return; }
         const type = String(data.get('type'));
         const jersey = String(data.get('jersey') || '').trim() === '' ? null : Number(data.get('jersey'));
         const name = String(data.get('name') || '').trim();
-        const duplicate = type === 'PLAYER' && jersey !== null && Y.state.players.some((item) => item.type === 'PLAYER' && Number(item.jersey) === jersey);
+        const duplicate = type === 'PLAYER' && jersey !== null && Y.state.players.some((item) => item.id !== duplicatePhone?.id && item.type === 'PLAYER' && Number(item.jersey) === jersey);
         if (duplicate) { Y.toast('球衣号已被其他正式球员占用，请修改号码'); return; }
         const skill = Number(data.get('skill'));
         if (!(skill >= 1 && skill <= 5) || Number(skill.toFixed(2)) !== skill) { Y.toast('星级必须为 1.00–5.00，最多两位小数'); return; }
+        if (duplicatePhone) {
+          Object.assign(duplicatePhone, {
+            name,
+            jersey,
+            position: String(data.get('position')),
+            secondary: String(data.get('secondary') || '') || null,
+            third: String(data.get('third') || '') || null,
+            region: String(data.get('region') || '').trim(),
+            remark: String(data.get('remark') || '').trim(),
+            type,
+            status: 'ACTIVE',
+            skill,
+            avatar: '',
+            color: type === 'PLAYER' ? '#0f766e' : '#7c2d12',
+            admin: false,
+            roles: [type === 'PLAYER' ? 'PLAYER' : 'GUEST'],
+            wechat: false
+          });
+          Y.save();
+          Y.addAudit(Y.currentUser().name, '恢复球员', `${name} / 管理员手动添加`);
+          Y.closeModal();
+          Y.toast('已恢复并更新球员');
+          render();
+          return;
+        }
         const nextId = Math.max(0, ...Y.state.players.map((player) => Number(player.id))) + 1;
         Y.state.players.push({
           id: nextId,
@@ -1875,6 +1906,75 @@
         Y.addAudit(Y.currentUser().name, '新增球员', name);
         Y.closeModal();
         Y.toast('球员已添加');
+        render();
+      });
+    }
+
+    function openPlayerRestore(player) {
+      if (!Y.hasPermission('player:edit:any')) { Y.toast('没有编辑球员的权限'); return; }
+      if (player.status !== 'DISABLED') { Y.toast('仅已注销账号可恢复'); return; }
+      const positions = Y.GROUP_POSITIONS.map((code) => [code, Y.positionLabel(code)]);
+      const secondary = player.secondary || '';
+      const third = player.third || '';
+      const body = `<form id="player-restore-form" class="form-grid">
+        <label>手机号<input class="input" name="phone" value="${esc(player.phone || '')}" readonly></label>
+        <label>类型<select class="input" name="type"><option value="PLAYER"${player.type === 'PLAYER' ? ' selected' : ''}>正式</option><option value="GUEST"${player.type === 'GUEST' ? ' selected' : ''}>外挂</option></select></label>
+        <label>初始密码<input class="input" type="password" name="password" maxlength="64" placeholder="留空沿用旧密码"></label>
+        <label>姓名<input class="input" name="name" maxlength="32" value="${esc(player.name || '')}" required></label>
+        <label>号码<input class="input" type="number" name="jersey" min="0" max="65535" value="${player.jersey ?? ''}" placeholder="选填；正式球员唯一"></label>
+        <label>地区<input class="input" name="region" maxlength="64" value="${esc(player.region || '')}"></label>
+        <label class="full">备注<textarea class="input" name="remark" maxlength="200" rows="2">${esc(player.remark || '')}</textarea></label>
+        <label>第一位置<select class="input" name="position">${positions.map(([value, label]) => `<option value="${value}"${player.position === value ? ' selected' : ''}>${label}</option>`).join('')}</select></label>
+        <label>第二位置<select class="input" name="secondary"><option value="">无</option>${positions.map(([value, label]) => `<option value="${value}"${secondary === value ? ' selected' : ''}>${label}</option>`).join('')}</select></label>
+        <label>第三位置<select class="input" name="third"><option value="">无</option>${positions.map(([value, label]) => `<option value="${value}"${third === value ? ' selected' : ''}>${label}</option>`).join('')}</select></label>
+        <label>星级<input class="input" type="number" name="skill" min="1" max="5" step="0.01" value="${Number(player.skill || 3).toFixed(2)}"></label>
+        <label class="full">恢复原因<input class="input" name="reason" maxlength="200" placeholder="写入审计" required></label>
+        <div class="full muted small">恢复后账号为正常状态；旧角色清空并按目标类型重授；档案按本次提交更新，头像清空，历史数据保留；不发通知。</div>
+      </form>`;
+      const modal = Y.openModal('恢复球员', body, '<button class="btn btn-primary" id="player-restore-submit">确认恢复</button><button class="btn btn-ghost" data-close-modal>取消</button>');
+      const form = modal.querySelector('#player-restore-form');
+      const syncPositions = () => Y.syncPositionSelects(form);
+      ['position', 'secondary', 'third'].forEach((name) => {
+        form.querySelector(`[name="${name}"]`).addEventListener('change', syncPositions);
+      });
+      syncPositions();
+      modal.querySelector('#player-restore-submit').addEventListener('click', () => {
+        if (!form.reportValidity()) return;
+        const data = new FormData(form);
+        const password = String(data.get('password') || '');
+        if (password && !/^(?=.*[A-Za-z])(?=.*\d).{8,64}$/.test(password)) { Y.toast('密码需为 8–64 位且同时包含字母和数字'); return; }
+        const reason = String(data.get('reason') || '').trim();
+        if (!reason) { Y.toast('恢复原因不能为空'); return; }
+        const type = String(data.get('type'));
+        const jersey = String(data.get('jersey') || '').trim() === '' ? null : Number(data.get('jersey'));
+        const name = String(data.get('name') || '').trim();
+        const duplicate = type === 'PLAYER' && jersey !== null && Y.state.players.some((item) => item.id !== player.id && item.type === 'PLAYER' && Number(item.jersey) === jersey);
+        if (duplicate) { Y.toast('球衣号已被其他正式球员占用，请修改号码'); return; }
+        const skill = Number(data.get('skill'));
+        if (!(skill >= 1 && skill <= 5) || Number(skill.toFixed(2)) !== skill) { Y.toast('星级必须为 1.00–5.00，最多两位小数'); return; }
+        if (!window.confirm(`确认恢复「${player.name}」？恢复后账号为正常状态，旧角色清空并按目标类型重授，头像清空；历史数据保留，该账号需重新登录。`)) return;
+        Object.assign(player, {
+          name,
+          jersey,
+          position: String(data.get('position')),
+          secondary: String(data.get('secondary') || '') || null,
+          third: String(data.get('third') || '') || null,
+          region: String(data.get('region') || '').trim(),
+          remark: String(data.get('remark') || '').trim(),
+          type,
+          status: 'ACTIVE',
+          skill,
+          avatar: '',
+          color: type === 'PLAYER' ? '#0f766e' : '#7c2d12',
+          admin: false,
+          roles: [type === 'PLAYER' ? 'PLAYER' : 'GUEST'],
+          wechat: false,
+          disableReason: ''
+        });
+        Y.save();
+        Y.addAudit(Y.currentUser().name, '恢复球员', `${name} / ${reason}`);
+        Y.closeModal();
+        Y.toast('球员已恢复');
         render();
       });
     }

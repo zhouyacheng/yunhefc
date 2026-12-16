@@ -14,7 +14,6 @@ import com.yunhefc.auth.dto.AuthDtos.UserView;
 import com.yunhefc.auth.dto.MiniDtos.MiniBindPhoneRequest;
 import com.yunhefc.auth.dto.MiniDtos.MiniLoginRequest;
 import com.yunhefc.auth.dto.MiniDtos.MiniLoginResponse;
-import com.yunhefc.auth.infrastructure.AppRoleMapper;
 import com.yunhefc.auth.infrastructure.AppUserMapper;
 import com.yunhefc.auth.infrastructure.MiniBindTicketStore;
 import com.yunhefc.auth.infrastructure.TeamMapper;
@@ -27,12 +26,14 @@ import com.yunhefc.common.error.ErrorCode;
 import com.yunhefc.common.security.AuthSessionService;
 import com.yunhefc.contracts.player.PlayerReadPort;
 import com.yunhefc.contracts.security.SessionKeys;
+import com.yunhefc.contracts.security.SessionRevocationPort;
 import com.yunhefc.infra.storage.ImageUrlSigner;
-import com.yunhefc.player.application.PlayerProfileApplicationService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.transaction.support.TransactionCallback;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.LocalDateTime;
 import java.util.Set;
@@ -42,11 +43,10 @@ class MiniAuthServiceTest {
     private final MiniProgramProperties properties = new MiniProgramProperties();
     private final MiniProgramClient client = mock(MiniProgramClient.class);
     private final AppUserMapper userMapper = mock(AppUserMapper.class);
-    private final AppRoleMapper roleMapper = mock(AppRoleMapper.class);
     private final UserRoleMapper userRoleMapper = mock(UserRoleMapper.class);
     private final TeamMapper teamMapper = mock(TeamMapper.class);
     private final PlayerReadPort playerReadPort = mock(PlayerReadPort.class);
-    private final PlayerProfileApplicationService playerProfileService = mock(PlayerProfileApplicationService.class);
+    private final AccountProvisioner accountProvisioner = mock(AccountProvisioner.class);
     private final SmsCodeService smsCodeService = mock(SmsCodeService.class);
     private final MiniBindTicketStore bindTicketStore = mock(MiniBindTicketStore.class);
     private final LoginAttemptService loginAttemptService = mock(LoginAttemptService.class);
@@ -54,11 +54,13 @@ class MiniAuthServiceTest {
     private final AuthSessionService sessionService = mock(AuthSessionService.class);
     private final UserViewAssembler userViewAssembler = mock(UserViewAssembler.class);
     private final ImageUrlSigner imageUrlSigner = mock(ImageUrlSigner.class);
+    private final SessionRevocationPort sessionRevocationPort = mock(SessionRevocationPort.class);
+    private final TransactionTemplate transactionTemplate = mock(TransactionTemplate.class);
 
-    private final MiniAuthService service = new MiniAuthService(properties, client, userMapper, roleMapper,
-            userRoleMapper, teamMapper, playerReadPort, playerProfileService, smsCodeService,
+    private final MiniAuthService service = new MiniAuthService(properties, client, userMapper,
+            userRoleMapper, teamMapper, playerReadPort, accountProvisioner, smsCodeService,
             bindTicketStore, loginAttemptService, auditRecorder, sessionService, userViewAssembler,
-            imageUrlSigner);
+            imageUrlSigner, sessionRevocationPort, transactionTemplate);
 
     private final HttpServletRequest request = mock(HttpServletRequest.class);
     private final HttpServletResponse response = mock(HttpServletResponse.class);
@@ -66,6 +68,10 @@ class MiniAuthServiceTest {
     @BeforeEach
     void setUp() {
         properties.setEnabled(true);
+        when(transactionTemplate.execute(any())).thenAnswer(invocation -> {
+            TransactionCallback<?> callback = invocation.getArgument(0);
+            return callback.doInTransaction(null);
+        });
     }
 
     @Test
@@ -116,7 +122,7 @@ class MiniAuthServiceTest {
     }
 
     @Test
-    void disabledAccountCannotBind() {
+    void disabledAccountRequiresNameAndPositionToReactivate() {
         when(bindTicketStore.consume("ticket-1")).thenReturn("openid-1");
         when(userMapper.selectOne(any())).thenReturn(user(2L, "13900000003", UserStatus.DISABLED));
 
@@ -125,7 +131,7 @@ class MiniAuthServiceTest {
         assertThatThrownBy(() -> service.bindPhone(payload, request, response))
                 .isInstanceOf(BusinessException.class)
                 .extracting(ex -> ((BusinessException) ex).errorCode())
-                .isEqualTo(ErrorCode.ACCOUNT_DISABLED);
+                .isEqualTo(ErrorCode.VALIDATION_FAILED);
     }
 
     @Test

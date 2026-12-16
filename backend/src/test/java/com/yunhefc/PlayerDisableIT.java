@@ -1,6 +1,7 @@
 package com.yunhefc;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -58,6 +59,7 @@ class PlayerDisableIT extends IntegrationTestSupport {
         Cookie admin = adminLogin("13900001001");
         Long adminId = userId("13900001001");
         Long userId = insertUser("13900001011", UserStatus.ACTIVE.code(), roleId("PLAYER"));
+        jdbc.update("UPDATE app_user SET mp_openid = ? WHERE id = ?", "openid-disable-1011", userId);
         Long playerId = insertPlayer(userId, "M02注销甲", PlayerType.PLAYER.code());
         Long earlierUserId = insertUser("13900001012", UserStatus.ACTIVE.code(), roleId("PLAYER"));
         Long earlierPlayerId = insertPlayer(earlierUserId, "M02候补甲", PlayerType.PLAYER.code());
@@ -83,6 +85,7 @@ class PlayerDisableIT extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.data.wechatBound").value(false));
 
         assertThat(userStatus(userId)).isEqualTo(UserStatus.DISABLED.code());
+        assertThat(mpOpenid(userId)).isNull();
         assertRegistration(lockedMatch, playerId, RegistrationStatus.CANCELLED.code(), adminId);
         assertRegistration(lockedMatch, earlierPlayerId, RegistrationStatus.CONFIRMED.code(), null);
         assertRegistration(lockedMatch, laterPlayerId, RegistrationStatus.WAITLISTED.code(), null);
@@ -190,6 +193,69 @@ class PlayerDisableIT extends IntegrationTestSupport {
     }
 
     @Test
+    void disableClearsWechatBindingSoOldMiniLoginNoLongerMatches() throws Exception {
+        Cookie admin = adminLogin("13900001007");
+        Long userId = insertUser("13900001020", UserStatus.ACTIVE.code(), roleId("PLAYER"));
+        jdbc.update("UPDATE app_user SET mp_openid = ?, password_hash = ? WHERE id = ?",
+                "mock-openid-disable-wechat", passwordEncoder.encode("Victim123!"), userId);
+        Long playerId = insertPlayer(userId, "M02注销微信", PlayerType.PLAYER.code());
+        Long pendingUserId = insertUser("13900001021", UserStatus.PENDING.code(), roleId("GUEST"));
+        jdbc.update("UPDATE app_user SET mp_openid = ? WHERE id = ?", "mock-openid-pending-keep", pendingUserId);
+
+        mockMvc.perform(post("/api/v1/c/auth/mini/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"code":"disable-wechat"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.needBindPhone").value(false))
+                .andExpect(jsonPath("$.data.user.id").value(userId));
+
+        disable(admin, playerId, "{\"reason\":\"解除微信绑定\"}", "disable-1021")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value(2))
+                .andExpect(jsonPath("$.data.wechatBound").value(false));
+
+        assertThat(mpOpenid(userId)).isNull();
+        assertThat(mpOpenid(pendingUserId)).isEqualTo("mock-openid-pending-keep");
+
+        mockMvc.perform(post("/api/v1/c/auth/mini/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"code":"disable-wechat"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.needBindPhone").value(true))
+                .andExpect(jsonPath("$.data.bindTicket").isNotEmpty())
+                .andExpect(jsonPath("$.data.user").value(nullValue()));
+
+        mockMvc.perform(post("/api/v1/c/auth/login")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"phone":"13900001020","password":"Victim123!"}
+                                """))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value(40104));
+
+        mockMvc.perform(post("/api/v1/c/auth/sms-codes")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"phone":"13900001020","purpose":"RESET"}
+                                """))
+                .andExpect(status().isOk());
+        mockMvc.perform(post("/api/v1/c/auth/password/reset")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"phone":"13900001020","code":"123456","newPassword":"NewPass1!"}
+                                """))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value(40104));
+    }
+
+    @Test
     void disableRequiresPermissionIdempotencyKeyAndReason() throws Exception {
         Long viewerRole = insertRole("M02_DISABLE_VIEWER", "player:view:any");
         insertUser("13900001018", UserStatus.ACTIVE.code(), viewerRole);
@@ -249,6 +315,10 @@ class PlayerDisableIT extends IntegrationTestSupport {
 
     private int userStatus(Long userId) {
         return jdbc.queryForObject("SELECT status FROM app_user WHERE id = ?", Integer.class, userId);
+    }
+
+    private String mpOpenid(Long userId) {
+        return jdbc.queryForObject("SELECT mp_openid FROM app_user WHERE id = ?", String.class, userId);
     }
 
     private int countAudit(Long userId) {

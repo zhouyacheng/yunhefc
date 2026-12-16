@@ -23,6 +23,7 @@ export interface AuditLog {
 /** 已使用的动作码中文标签；未知码按原值展示。 */
 export const AUDIT_ACTION_TEXT: Readonly<Record<string, string>> = {
   ACCOUNT_REGISTER: '账号注册',
+  ACCOUNT_REACTIVATE: '账号重新入队',
   PASSWORD_RESET: '重置密码',
   PHONE_CHANGE: '更换手机号',
   WECHAT_UNBIND: '解绑微信',
@@ -31,6 +32,7 @@ export const AUDIT_ACTION_TEXT: Readonly<Record<string, string>> = {
   PLAYER_CREATE: '新增球员',
   PLAYER_CONVERT: '外挂转正',
   USER_DISABLE: '停用用户',
+  USER_RESTORE: '恢复用户',
   ROLE_CREATE: '新建角色',
   ROLE_RENAME: '重命名角色',
   ROLE_DELETE: '删除角色',

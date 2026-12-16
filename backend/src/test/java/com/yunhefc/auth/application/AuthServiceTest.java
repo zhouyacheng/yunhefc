@@ -19,6 +19,7 @@ import com.yunhefc.common.error.BusinessException;
 import com.yunhefc.common.error.ErrorCode;
 import com.yunhefc.contracts.notification.NotificationReadPort;
 import com.yunhefc.contracts.player.PlayerReadPort;
+import com.yunhefc.contracts.security.SessionRevocationPort;
 import com.yunhefc.contracts.team.TeamReadPort;
 import com.yunhefc.infra.storage.ImageUrlSigner;
 import org.junit.jupiter.api.Test;
@@ -62,6 +63,8 @@ class AuthServiceTest {
     private UserViewAssembler userViewAssembler;
     @Mock
     private ImageUrlSigner imageUrlSigner;
+    @Mock
+    private SessionRevocationPort sessionRevocationPort;
 
     @InjectMocks
     private AuthService authService;

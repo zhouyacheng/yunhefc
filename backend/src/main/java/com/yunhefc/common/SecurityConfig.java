@@ -6,6 +6,7 @@ import com.yunhefc.common.api.RequestIdFilter;
 import com.yunhefc.common.error.ErrorCode;
 import com.yunhefc.common.security.PendingAccountFilter;
 import com.yunhefc.common.security.SessionAuthFilter;
+import com.yunhefc.common.security.SessionRevocationService;
 import com.yunhefc.common.session.SessionCookieRefreshFilter;
 import com.yunhefc.contracts.security.UserAccessPort;
 import jakarta.servlet.http.HttpServletResponse;
@@ -34,6 +35,7 @@ public class SecurityConfig {
     private final UserAccessPort userAccessPort;
     private final ObjectMapper objectMapper;
     private final HttpSessionIdResolver sessionIdResolver;
+    private final SessionRevocationService sessionRevocationService;
 
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
@@ -85,7 +87,7 @@ public class SecurityConfig {
                 .addFilterBefore(new RequestIdFilter(), CsrfFilter.class)
                 // 认证必须晚于 SessionManagementFilter：否则首个已登录请求会被判为“请求内新认证”，
                 // 触发 CsrfAuthenticationStrategy 轮换 CSRF token，使登录响应返回的 token 失效。
-                .addFilterAfter(new SessionAuthFilter(userAccessPort), SessionManagementFilter.class)
+                .addFilterAfter(new SessionAuthFilter(userAccessPort, sessionRevocationService), SessionManagementFilter.class)
                 .addFilterAfter(new SessionCookieRefreshFilter(sessionIdResolver), SessionAuthFilter.class)
                 .addFilterAfter(new PendingAccountFilter(objectMapper), SessionCookieRefreshFilter.class);
 

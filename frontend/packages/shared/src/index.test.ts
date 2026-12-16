@@ -42,6 +42,7 @@ import {
   playerApprovable,
   playerConvertible,
   playerDisableable,
+  playerRestorable,
   normalizePlayerPositions,
   playerProfileError,
   playerSort,
@@ -397,6 +398,9 @@ describe('player management rules', () => {
     expect(playerConvertible({ status: 0, type: 0 })).toBe(false);
     expect(playerDisableable({ status: 1 })).toBe(true);
     expect(playerDisableable({ status: 2 })).toBe(false);
+    expect(playerRestorable({ status: 2 })).toBe(true);
+    expect(playerRestorable({ status: 1 })).toBe(false);
+    expect(playerRestorable({ status: 0 })).toBe(false);
   });
 
   it('validates AUTH-11 phone format', () => {
@@ -638,10 +642,12 @@ describe('system settings', () => {
 });
 
 describe('audit labels', () => {
-  it('maps all 69 actions and 20 target types', () => {
-    expect(Object.keys(AUDIT_ACTION_TEXT)).toHaveLength(72);
+  it('maps all 73 actions and 21 target types', () => {
+    expect(Object.keys(AUDIT_ACTION_TEXT)).toHaveLength(74);
     expect(Object.keys(AUDIT_TARGET_TYPE_TEXT)).toHaveLength(21);
     expect(auditActionText('SETTINGS_UPDATE')).toBe('修改系统设置');
+    expect(auditActionText('USER_RESTORE')).toBe('恢复用户');
+    expect(auditActionText('ACCOUNT_REACTIVATE')).toBe('账号重新入队');
     expect(auditActionText('grouping.generate')).toBe('生成分组');
     expect(auditActionText('MATCH_DELETE')).toBe('删除比赛');
     expect(auditActionText('ACTIVITY_STATUS_CHANGE')).toBe('修改活动状态');

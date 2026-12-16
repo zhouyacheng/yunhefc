@@ -1,9 +1,7 @@
 package com.yunhefc.auth.application;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.yunhefc.auth.domain.AppRole;
 import com.yunhefc.auth.domain.AppUser;
-import com.yunhefc.auth.domain.RoleCodes;
 import com.yunhefc.auth.domain.Team;
 import com.yunhefc.auth.domain.UserStatus;
 import com.yunhefc.auth.dto.AuthDtos.AuthResponse;
@@ -11,7 +9,6 @@ import com.yunhefc.auth.dto.AuthDtos.PlayerView;
 import com.yunhefc.auth.dto.MiniDtos.MiniBindPhoneRequest;
 import com.yunhefc.auth.dto.MiniDtos.MiniLoginRequest;
 import com.yunhefc.auth.dto.MiniDtos.MiniLoginResponse;
-import com.yunhefc.auth.infrastructure.AppRoleMapper;
 import com.yunhefc.auth.infrastructure.AppUserMapper;
 import com.yunhefc.auth.infrastructure.MiniBindTicketStore;
 import com.yunhefc.auth.infrastructure.TeamMapper;
@@ -32,8 +29,8 @@ import com.yunhefc.contracts.player.PlayerSnapshot;
 import com.yunhefc.contracts.player.PlayerType;
 import com.yunhefc.contracts.player.Position;
 import com.yunhefc.contracts.security.SessionKeys;
+import com.yunhefc.contracts.security.SessionRevocationPort;
 import com.yunhefc.infra.storage.ImageUrlSigner;
-import com.yunhefc.player.application.PlayerProfileApplicationService;
 import com.yunhefc.player.application.PlayerProfileDraft;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -42,7 +39,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.LinkedHashSet;
 import java.util.Map;
@@ -58,11 +55,10 @@ public class MiniAuthService {
     private final MiniProgramProperties properties;
     private final MiniProgramClient client;
     private final AppUserMapper userMapper;
-    private final AppRoleMapper roleMapper;
     private final UserRoleMapper userRoleMapper;
     private final TeamMapper teamMapper;
     private final PlayerReadPort playerReadPort;
-    private final PlayerProfileApplicationService playerProfileService;
+    private final AccountProvisioner accountProvisioner;
     private final SmsCodeService smsCodeService;
     private final MiniBindTicketStore bindTicketStore;
     private final LoginAttemptService loginAttemptService;
@@ -70,6 +66,8 @@ public class MiniAuthService {
     private final AuthSessionService sessionService;
     private final UserViewAssembler userViewAssembler;
     private final ImageUrlSigner imageUrlSigner;
+    private final SessionRevocationPort sessionRevocationPort;
+    private final TransactionTemplate transactionTemplate;
 
     public MiniLoginResponse login(MiniLoginRequest request, HttpServletRequest servletRequest,
                                    HttpServletResponse response) {
@@ -96,7 +94,6 @@ public class MiniAuthService {
                 session.permissions(), session.csrfToken());
     }
 
-    @Transactional
     public AuthResponse bindPhone(MiniBindPhoneRequest request, HttpServletRequest servletRequest,
                                   HttpServletResponse response) {
         requireEnabled();
@@ -125,14 +122,22 @@ public class MiniAuthService {
         }
         log.info("mini bind phone sms verified, phone={}", MaskUtils.maskPhone(request.phone()));
 
+        // 事务提交后再失效旧会话并建立新会话：回滚不误伤，新会话携带失效后的代数
+        BindOutcome outcome = transactionTemplate.execute(status -> bindOrProvision(request, openid));
+        AppUser user = outcome.user();
+        if (outcome.reactivated()) {
+            sessionRevocationPort.revokeAll(user.getId());
+        }
+        AuthResponse session = login(user, servletRequest, response);
+        log.info("mini bind phone completed, userId={}", user.getId());
+        return session;
+    }
+
+    private BindOutcome bindOrProvision(MiniBindPhoneRequest request, String openid) {
         AppUser user = userMapper.selectOne(new LambdaQueryWrapper<AppUser>()
                 .eq(AppUser::getPhone, request.phone()));
-        if (user != null) {
-            if (user.getStatus() == UserStatus.DISABLED) {
-                log.warn("mini bind phone rejected, account disabled, userId={}, phone={}",
-                        user.getId(), MaskUtils.maskPhone(request.phone()));
-                throw new BusinessException(ErrorCode.ACCOUNT_DISABLED);
-            }
+        AccountProvisioner.Reactivation reactivation = null;
+        if (user != null && user.getStatus() != UserStatus.DISABLED) {
             log.info("mini bind phone attaching to existing user, userId={}", user.getId());
             bindMpOpenid(user, openid);
         } else {
@@ -141,46 +146,32 @@ public class MiniAuthService {
                 log.warn("mini bind phone rejected, new account missing name or position");
                 throw new BusinessException(ErrorCode.VALIDATION_FAILED, "新账号必须提供姓名和位置");
             }
-            user = createUser(request, openid);
-            log.info("mini bind phone created user, userId={}, phone={}",
+            AccountProvisioner.Provisioned provisioned = createAccount(request, openid);
+            user = provisioned.user();
+            reactivation = provisioned.reactivation();
+            log.info("mini bind phone {} user, userId={}, phone={}",
+                    reactivation == null ? "created" : "reactivated",
                     user.getId(), MaskUtils.maskPhone(request.phone()));
         }
+        if (reactivation != null) {
+            recordUserAudit(user, AccountProvisioner.AUDIT_ACCOUNT_REACTIVATE,
+                    reactivation.beforeSnapshot(), reactivation.afterSnapshot());
+        }
         recordWechatBind(user);
-        AuthResponse session = login(user, servletRequest, response);
-        log.info("mini bind phone completed, userId={}", user.getId());
-        return session;
+        return new BindOutcome(user, reactivation != null);
     }
 
-    private AppUser createUser(MiniBindPhoneRequest request, String openid) {
+    private record BindOutcome(AppUser user, boolean reactivated) {
+    }
+
+    private AccountProvisioner.Provisioned createAccount(MiniBindPhoneRequest request, String openid) {
         Long teamId = teamId();
-        AppUser user = new AppUser();
-        user.setPhone(request.phone());
-        user.setMpOpenid(openid);
-        user.setStatus(UserStatus.PENDING);
-        user.setCreatedAt(ShanghaiTime.now());
-        try {
-            userMapper.insert(user);
-        } catch (DuplicateKeyException ex) {
-            log.warn("小程序绑定记录唯一键冲突, phone={}", MaskUtils.maskPhone(request.phone()));
-            String cause = ex.getMostSpecificCause().getMessage();
-            if (cause != null && cause.contains("uk_user_phone")) {
-                throw new BusinessException(ErrorCode.PHONE_EXISTS);
-            }
-            throw new BusinessException(ErrorCode.BUSINESS_RULE_VIOLATION, "该微信已绑定其他账号");
-        }
-
-        playerProfileService.createProfile(teamId, user.getId(), new PlayerProfileDraft(
+        PlayerProfileDraft draft = new PlayerProfileDraft(
                 request.name(), PlayerType.GUEST, Position.of(request.position()),
-                null, null, null, null, null, null));
-
-        AppRole role = roleMapper.selectOne(new LambdaQueryWrapper<AppRole>()
-                .eq(AppRole::getTeamId, teamId)
-                .eq(AppRole::getCode, RoleCodes.GUEST));
-        if (role == null) {
-            throw new BusinessException(ErrorCode.INTERNAL_ERROR, "GUEST 角色未初始化");
-        }
-        userRoleMapper.upsert(user.getId(), role.getId());
-        return user;
+                null, null, null, null, null, null);
+        return accountProvisioner.provision(
+                new AccountProvisioner.ProvisionCommand(teamId, request.phone(), null, openid,
+                        UserStatus.PENDING, draft, AccountProvisioner.CHANNEL_MINI_BIND));
     }
 
     private void bindMpOpenid(AppUser user, String openid) {
@@ -206,13 +197,17 @@ public class MiniAuthService {
     }
 
     private void recordWechatBind(AppUser user) {
+        recordUserAudit(user, "WECHAT_BIND", null, Map.of("openid", "***"));
+    }
+
+    private void recordUserAudit(AppUser user, String action, Object before, Object after) {
         PlayerSnapshot player = playerReadPort.findByUserId(user.getId()).orElse(null);
         Long teamId = player == null ? teamId() : player.teamId();
         String actorName = player == null
                 ? UserViewAssembler.maskPhone(user.getPhone())
                 : player.name();
-        auditRecorder.record(teamId, user.getId(), actorName, "WECHAT_BIND", "USER", user.getId(),
-                null, Map.of("openid", "***"));
+        auditRecorder.record(teamId, user.getId(), actorName, action, "USER", user.getId(),
+                before, after);
     }
 
     private AuthResponse login(AppUser user, HttpServletRequest request, HttpServletResponse response) {

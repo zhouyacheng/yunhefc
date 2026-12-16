@@ -1302,10 +1302,29 @@ render();
             Y.toast('密码需为 8–64 位，且包含字母和数字');
             return;
           }
-          const duplicate = Object.values(Y.DEMO_PHONES).includes(phone) ||
-            Y.state.players.some((player) => player.phone === phone);
-          if (duplicate) {
+          const existing = Y.state.players.find((player) => player.phone === phone);
+          if (Object.values(Y.DEMO_PHONES).includes(phone) || (existing && existing.status !== 'DISABLED')) {
             Y.toast('手机号已注册');
+            return;
+          }
+          if (existing) {
+            existing.name = name || existing.name;
+            existing.position = String(data.get('position') || 'MIDFIELDER');
+            existing.secondary = null;
+            existing.third = null;
+            existing.jersey = null;
+            existing.region = '';
+            existing.remark = '';
+            existing.avatar = '';
+            existing.skill = 3;
+            existing.type = 'GUEST';
+            existing.status = 'PENDING';
+            existing.roles = ['GUEST'];
+            existing.admin = false;
+            existing.wechat = false;
+            Y.save();
+            Y.addAudit(name || existing.name, '重新入队（自助注册）', phone);
+            Y.setUser(existing.id, redirect);
             return;
           }
           const newId = Math.max(...Y.state.players.map((player) => player.id)) + 1;

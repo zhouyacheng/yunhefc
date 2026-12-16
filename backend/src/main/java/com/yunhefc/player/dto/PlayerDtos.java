@@ -95,6 +95,22 @@ public final class PlayerDtos {
             BigDecimal skill) {
     }
 
+    public record PlayerRestoreRequest(
+            @Min(0) @Max(1) Integer type,
+            String password,
+            @NotBlank @Size(max = 200) String reason,
+            @NotBlank @Size(max = 32) String name,
+            @Min(0) @Max(65535) Integer jersey,
+            @Size(max = 64) String region,
+            @Size(max = 200) String remark,
+            @NotNull @Min(0) @Max(3) Integer position,
+            @Min(0) @Max(3) Integer secondaryPosition,
+            @Min(0) @Max(3) Integer thirdPosition,
+            @DecimalMin(value = "1.00", message = SKILL_MESSAGE)
+            @DecimalMax(value = "5.00", message = SKILL_MESSAGE)
+            BigDecimal skill) {
+    }
+
     public record PlayerUpdateRequest(
             @Size(max = 32) String name,
             @Min(0) @Max(65535) Integer jersey,

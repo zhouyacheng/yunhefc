@@ -74,7 +74,7 @@ class MiniProgramAuthIT extends IntegrationTestSupport {
     }
 
     @Test
-    void disabledAccountIsRejected() throws Exception {
+    void disabledAccountRequiresNameAndPositionToReactivate() throws Exception {
         jdbc.update("INSERT INTO app_user (id, phone, status) VALUES (?, ?, ?)", 9002L, "13900000053", 2);
 
         MiniLoginTicket pending = miniLogin("disabled-1");
@@ -83,8 +83,8 @@ class MiniProgramAuthIT extends IntegrationTestSupport {
         bindPhone(pending, """
                 {"bindTicket":"%s","phone":"13900000053","code":"123456"}
                 """.formatted(pending.ticket()))
-                .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.code").value(40104));
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(40001));
     }
 
     @Test

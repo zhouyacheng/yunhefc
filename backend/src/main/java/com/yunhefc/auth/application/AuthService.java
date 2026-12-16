@@ -40,6 +40,7 @@ import com.yunhefc.contracts.player.PlayerSnapshot;
 import com.yunhefc.contracts.player.PlayerType;
 import com.yunhefc.contracts.player.Position;
 import com.yunhefc.contracts.security.AuthPrincipal;
+import com.yunhefc.contracts.security.SessionRevocationPort;
 import com.yunhefc.contracts.security.UserAccessPort;
 import com.yunhefc.contracts.team.TeamReadPort;
 import com.yunhefc.infra.storage.ImageUrlSigner;
@@ -82,6 +83,7 @@ public class AuthService implements UserAccessPort {
     private final AuditRecorder auditRecorder;
     private final UserViewAssembler userViewAssembler;
     private final ImageUrlSigner imageUrlSigner;
+    private final SessionRevocationPort sessionRevocationPort;
 
     public int sendSms(String phone, String purpose) {
         validatePhone(phone);
@@ -104,11 +106,17 @@ public class AuthService implements UserAccessPort {
 
         Long teamId = teamReadPort.currentTeamId();
         PlayerType type = teamInvite ? PlayerType.PLAYER : PlayerType.GUEST;
+        String channel = invite == null
+                ? AccountProvisioner.CHANNEL_SELF_REGISTER
+                : invite.getType() == InviteType.TEAM
+                        ? AccountProvisioner.CHANNEL_TEAM_INVITE
+                        : AccountProvisioner.CHANNEL_MATCH_INVITE;
         AccountProvisioner.Provisioned provisioned = accountProvisioner.provision(
-                teamId, request.phone(), request.password(),
-                teamInvite ? UserStatus.ACTIVE : UserStatus.PENDING,
-                new PlayerProfileDraft(request.name(), type, Position.of(request.position()),
-                        null, null, null, null, null, null));
+                new AccountProvisioner.ProvisionCommand(teamId, request.phone(), request.password(),
+                        null, teamInvite ? UserStatus.ACTIVE : UserStatus.PENDING,
+                        new PlayerProfileDraft(request.name(), type, Position.of(request.position()),
+                                null, null, null, null, null, null),
+                        channel));
         AppUser user = provisioned.user();
         PlayerSnapshot player = provisioned.player();
         userMapper.updateLastLoginAt(user.getId(), ShanghaiTime.now());
@@ -119,6 +127,14 @@ public class AuthService implements UserAccessPort {
         auditRecorder.record(teamId, user.getId(), request.name(), "ACCOUNT_REGISTER", "USER",
                 user.getId(), null, java.util.Map.of(
                         "status", user.getStatus().code(), "role", provisioned.roleCode()));
+        if (provisioned.reactivated()) {
+            AccountProvisioner.Reactivation reactivation = provisioned.reactivation();
+            auditRecorder.record(teamId, user.getId(), request.name(),
+                    AccountProvisioner.AUDIT_ACCOUNT_REACTIVATE, "USER",
+                    user.getId(), reactivation.beforeSnapshot(), reactivation.afterSnapshot());
+            // 提交后再失效注销前旧会话：回滚不误伤；afterCommit 在控制器建立新会话前执行
+            AfterCommit.run(() -> sessionRevocationPort.revokeAll(user.getId()));
+        }
         loginAttemptService.clear(request.phone());
         return new RegisterResult(userView(user), playerView(player));
     }

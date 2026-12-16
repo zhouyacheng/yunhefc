@@ -5,7 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import org.junit.jupiter.api.Test;
 
 /**
- * 每个 IT 方法前都会执行 release reset（reset.sql + V3 + V10 + V17 + V21 + V23 + V26 + V29 + V30 + V32 + V34 + V35 + V38 + V41）；
+ * 每个 IT 方法前都会执行 release reset（reset.sql + V3 + V10 + V17 + V21 + V23 + V26 + V29 + V30 + V32 + V34 + V35 + V38 + V41 + V42）；
  * 这里直接断言重置后种子数据仍然完整，防止 reset.sql 或 RESET_DB 漏项。
  */
 class ResetSeedIT extends IntegrationTestSupport {

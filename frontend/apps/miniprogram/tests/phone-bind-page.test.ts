@@ -1,5 +1,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { ApiError } from '../miniprogram/utils/request';
+
 const mocks = vi.hoisted(() => ({
   bindPhone: vi.fn(),
   clearBindTicket: vi.fn(),
@@ -48,10 +50,6 @@ vi.mock('../miniprogram/utils/request', () => ({
       this.code = code;
     }
   },
-}));
-
-vi.mock('../miniprogram/utils/api-errors', () => ({
-  errorMessage: (_error: unknown, fallback: string) => fallback,
 }));
 
 interface PhoneBindPage {
@@ -172,5 +170,35 @@ describe('MP02 绑定手机号协议同意', () => {
 
     expect(page.data.agreed).toBe(true);
     expect(page.data.error).toBe('');
+  });
+
+  it('绑定命中已注销账号时提示重新注册入队', async () => {
+    mocks.bindPhone.mockRejectedValue(new ApiError(40104, '账号已注销', 401));
+    const page = pageInstance();
+    page.onLoad({});
+    page.data.agreed = true;
+    page.data.phone = '13800138000';
+    page.data.code = '123456';
+    page.data.name = '张三';
+    page.data.positionIndex = 2;
+
+    await page.submit();
+
+    expect(page.data.error).toBe('账号已注销，可通过手机号重新注册入队');
+  });
+
+  it('其余绑定错误仍展示服务端文案', async () => {
+    mocks.bindPhone.mockRejectedValue(new ApiError(42201, '该微信已绑定其他账号', 422));
+    const page = pageInstance();
+    page.onLoad({});
+    page.data.agreed = true;
+    page.data.phone = '13800138000';
+    page.data.code = '123456';
+    page.data.name = '张三';
+    page.data.positionIndex = 2;
+
+    await page.submit();
+
+    expect(page.data.error).toBe('该微信已绑定其他账号');
   });
 });

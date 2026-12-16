@@ -7,6 +7,7 @@ import com.yunhefc.player.dto.PlayerDtos.PlayerAdminView;
 import com.yunhefc.player.dto.PlayerDtos.PlayerConvertRequest;
 import com.yunhefc.player.dto.PlayerDtos.PlayerCreateRequest;
 import com.yunhefc.player.dto.PlayerDtos.PlayerDisableRequest;
+import com.yunhefc.player.dto.PlayerDtos.PlayerRestoreRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -54,5 +55,13 @@ public class PlayerAccountAdminController {
     public ApiResponse<PlayerAdminView> disable(@PathVariable Long id,
                                                 @Valid @RequestBody PlayerDisableRequest request) {
         return ApiResponse.ok(accountLifecycleService.disable(id, request.reason()));
+    }
+
+    @PostMapping("/{id}/restore")
+    @PreAuthorize("hasAuthority('player:edit:any')")
+    @Idempotent("PLR-12")
+    public ApiResponse<PlayerAdminView> restore(@PathVariable Long id,
+                                                @Valid @RequestBody PlayerRestoreRequest request) {
+        return ApiResponse.ok(accountLifecycleService.restore(id, request));
     }
 }

@@ -16,6 +16,7 @@ import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.RequestBuilder;
 import org.springframework.test.web.servlet.ResultActions;
 
 import java.util.List;
@@ -772,6 +773,353 @@ class AccountReactivationIT extends AccountITSupport {
                 .andExpect(jsonPath("$.code").value(40104));
         sendSms(phone, "REGISTER");
         sendSms(phone, "BIND");
+    }
+
+    // ---------------------------------------------------------------- PLR-12 B07 恢复
+
+    @Test
+    void restoreDefaultsToOriginalTypeKeepsPasswordAndClearsOmittedFields() throws Exception {
+        String phone = "13900000631";
+        insertCustomRole("REACT_CUSTOM_631");
+        Archive archive = insertDisabledArchive(phone, 1, "ADMIN", "PLAYER", "REACT_CUSTOM_631");
+        String oldPasswordHash = jdbc.queryForObject(
+                "SELECT password_hash FROM app_user WHERE id = ?", String.class, archive.userId());
+        Long matchId = insertMatch();
+        insertCancelledRegistration(matchId, archive.playerId());
+        jdbc.update("""
+                INSERT INTO notification (user_id, type, title, body, read_at)
+                VALUES (?, 10, '历史通知', '保留', NOW(3))
+                """, archive.userId());
+        Cookie admin = bAdminLogin("13900000689");
+        Long adminId = userId("13900000689");
+
+        mockMvc.perform(restore(admin, archive.playerId(), idemKey(), """
+                        {"reason":" 回队恢复 ","name":"恢复默认","position":2}
+                        """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.id").value(archive.playerId()))
+                .andExpect(jsonPath("$.data.userId").value(archive.userId()))
+                .andExpect(jsonPath("$.data.status").value(1))
+                .andExpect(jsonPath("$.data.statusLabel").value("ACTIVE"))
+                .andExpect(jsonPath("$.data.type").value(1))
+                .andExpect(jsonPath("$.data.typeLabel").value("PLAYER"))
+                .andExpect(jsonPath("$.data.roles.length()").value(1))
+                .andExpect(jsonPath("$.data.roles[0]").value("PLAYER"))
+                .andExpect(jsonPath("$.data.admin").value(false))
+                .andExpect(jsonPath("$.data.name").value("恢复默认"))
+                .andExpect(jsonPath("$.data.position").value(2))
+                .andExpect(jsonPath("$.data.jersey").value(nullValue()))
+                .andExpect(jsonPath("$.data.region").value(nullValue()))
+                .andExpect(jsonPath("$.data.remark").value(nullValue()))
+                .andExpect(jsonPath("$.data.avatarUrl").value(nullValue()))
+                .andExpect(jsonPath("$.data.skill").value(3.00))
+                .andExpect(jsonPath("$.data.phoneMasked").value("139****0631"));
+
+        assertThat(jdbc.queryForObject("SELECT status FROM app_user WHERE id = ?",
+                Integer.class, archive.userId())).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT mp_openid FROM app_user WHERE id = ?",
+                String.class, archive.userId())).isNull();
+        assertThat(jdbc.queryForObject("SELECT password_hash FROM app_user WHERE id = ?",
+                String.class, archive.userId())).isEqualTo(oldPasswordHash);
+        assertThat(passwordEncoder.matches("OldPass1!", jdbc.queryForObject(
+                "SELECT password_hash FROM app_user WHERE id = ?", String.class, archive.userId())))
+                .isTrue();
+        assertThat(activeRoleCodes(archive.userId())).containsExactly("PLAYER");
+        assertThat(jdbc.queryForObject(
+                "SELECT COUNT(*) FROM user_role WHERE user_id = ? AND is_deleted = 1",
+                Integer.class, archive.userId())).isGreaterThanOrEqualTo(2);
+        assertResetProfile(archive.playerId(), "恢复默认", 1, 2);
+
+        assertThat(jdbc.queryForObject(
+                "SELECT status FROM registration WHERE match_id = ? AND player_id = ?",
+                Integer.class, matchId, archive.playerId())).isEqualTo(2);
+        assertThat(jdbc.queryForObject(
+                "SELECT read_at FROM notification WHERE user_id = ?",
+                Object.class, archive.userId())).isNotNull();
+
+        assertThat(auditCount("USER_RESTORE", archive.userId())).isEqualTo(1);
+        Map<String, Object> audit = latestAudit("USER_RESTORE", archive.userId());
+        assertThat(audit.get("target_type")).isEqualTo("USER");
+        assertThat(((Number) audit.get("actor_user_id")).longValue()).isEqualTo(adminId);
+        assertThat((String) audit.get("before_json"))
+                .contains("\"status\":2", "\"type\":1", "\"ADMIN\"", "\"PLAYER\"",
+                        "\"REACT_CUSTOM_631\"");
+        assertThat((String) audit.get("after_json"))
+                .contains("\"status\":1", "\"type\":1", "\"role\":\"PLAYER\"",
+                        "\"roles\":[\"PLAYER\"]", "\"clearedRoles\"", "\"reason\":\"回队恢复\"");
+        assertNoNonAuditOutbox("USER", archive.userId());
+        assertNoNonAuditOutbox("PLAYER", archive.playerId());
+    }
+
+    @Test
+    void restoreAllowsTypeChangeAndNewPassword() throws Exception {
+        String phone = "13900000632";
+        insertCustomRole("REACT_CUSTOM_632");
+        Archive archive = insertDisabledArchive(phone, 1, "ADMIN", "PLAYER", "REACT_CUSTOM_632");
+        Cookie admin = bAdminLogin("13900000688");
+
+        mockMvc.perform(restore(admin, archive.playerId(), idemKey(), """
+                        {"type":0,"password":"NewPass9!","reason":"改任外挂","name":"恢复外挂",
+                         "jersey":708,"region":"杭州","remark":"恢复备注",
+                         "position":1,"secondaryPosition":2,"thirdPosition":3,"skill":4.75}
+                        """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.id").value(archive.playerId()))
+                .andExpect(jsonPath("$.data.status").value(1))
+                .andExpect(jsonPath("$.data.type").value(0))
+                .andExpect(jsonPath("$.data.typeLabel").value("GUEST"))
+                .andExpect(jsonPath("$.data.roles.length()").value(1))
+                .andExpect(jsonPath("$.data.roles[0]").value("GUEST"))
+                .andExpect(jsonPath("$.data.admin").value(false))
+                .andExpect(jsonPath("$.data.name").value("恢复外挂"))
+                .andExpect(jsonPath("$.data.jersey").value(708))
+                .andExpect(jsonPath("$.data.region").value("杭州"))
+                .andExpect(jsonPath("$.data.remark").value("恢复备注"))
+                .andExpect(jsonPath("$.data.avatarUrl").value(nullValue()))
+                .andExpect(jsonPath("$.data.skill").value(4.75));
+
+        assertThat(activeRoleCodes(archive.userId())).containsExactly("GUEST");
+        assertThat(jdbc.queryForObject("SELECT mp_openid FROM app_user WHERE id = ?",
+                String.class, archive.userId())).isNull();
+        assertThat(passwordEncoder.matches("NewPass9!", jdbc.queryForObject(
+                "SELECT password_hash FROM app_user WHERE id = ?", String.class, archive.userId())))
+                .isTrue();
+        Map<String, Object> player = jdbc.queryForMap("""
+                SELECT name, type, position, jersey, secondary_position, third_position,
+                       region, remark, avatar_url, skill
+                FROM player WHERE id = ?
+                """, archive.playerId());
+        assertThat(player.get("name")).isEqualTo("恢复外挂");
+        assertThat(((Number) player.get("type")).intValue()).isZero();
+        assertThat(((Number) player.get("position")).intValue()).isEqualTo(1);
+        assertThat(((Number) player.get("jersey")).intValue()).isEqualTo(708);
+        assertThat(((Number) player.get("secondary_position")).intValue()).isEqualTo(2);
+        assertThat(((Number) player.get("third_position")).intValue()).isEqualTo(3);
+        assertThat(player.get("region")).isEqualTo("杭州");
+        assertThat(player.get("remark")).isEqualTo("恢复备注");
+        assertThat(player.get("avatar_url")).isNull();
+        assertThat(player.get("skill").toString()).isEqualTo("4.75");
+
+        Map<String, Object> audit = latestAudit("USER_RESTORE", archive.userId());
+        assertThat((String) audit.get("before_json"))
+                .contains("\"status\":2", "\"type\":1", "\"ADMIN\"", "\"REACT_CUSTOM_632\"");
+        assertThat((String) audit.get("after_json"))
+                .contains("\"status\":1", "\"type\":0", "\"role\":\"GUEST\"",
+                        "\"reason\":\"改任外挂\"");
+
+        mockMvc.perform(post("/api/v1/c/auth/login")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"phone":"%s","password":"OldPass1!"}
+                                """.formatted(phone)))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value(40102));
+        Cookie newSession = cLoginWithPassword(phone, "NewPass9!");
+        mockMvc.perform(get("/api/v1/c/me").cookie(newSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.user.status").value(1))
+                .andExpect(jsonPath("$.data.user.roles[0]").value("GUEST"));
+    }
+
+    @Test
+    void restoreRejectsNonDisabledAccountsWith42201() throws Exception {
+        String activePhone = "13900000633";
+        Archive active = insertActiveArchive(activePhone, "ADMIN", "PLAYER");
+        Cookie activeC = cLogin(activePhone, "Admin123!");
+        String pendingPhone = "13900000634";
+        jdbc.update("INSERT INTO app_user (phone, password_hash, status) VALUES (?, ?, 0)",
+                pendingPhone, passwordEncoder.encode("Admin123!"));
+        Long pendingUserId = userId(pendingPhone);
+        jdbc.update("INSERT INTO user_role (user_id, role_id) VALUES (?, ?)",
+                pendingUserId, roleId("GUEST"));
+        Long pendingPlayerId = insertPlayer(pendingUserId, "待审核恢复", 709, 0);
+        Cookie admin = bAdminLogin("13900000687");
+        String body = """
+                {"reason":"非法恢复","name":"非法恢复","position":1}
+                """;
+
+        mockMvc.perform(restore(admin, active.playerId(), idemKey(), body))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value(42201));
+        mockMvc.perform(restore(admin, pendingPlayerId, idemKey(), body))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value(42201));
+
+        assertThat(activeRoleCodes(active.userId()))
+                .containsExactlyInAnyOrder("ADMIN", "PLAYER");
+        assertThat(jdbc.queryForObject("SELECT name FROM player WHERE id = ?",
+                String.class, active.playerId())).isEqualTo("旧档案");
+        assertThat(jdbc.queryForObject("SELECT status FROM app_user WHERE id = ?",
+                Integer.class, pendingUserId)).isZero();
+        assertThat(auditCount("USER_RESTORE", active.userId())).isZero();
+        assertThat(auditCount("USER_RESTORE", pendingUserId)).isZero();
+        mockMvc.perform(get("/api/v1/c/me").cookie(activeC))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.user.id").value(active.userId()));
+    }
+
+    @Test
+    void restoreRejectsDuplicateFormalJerseyAndRollsBack() throws Exception {
+        String phone = "13900000635";
+        insertCustomRole("REACT_CUSTOM_635");
+        Archive archive = insertDisabledArchive(phone, 1, "ADMIN", "PLAYER", "REACT_CUSTOM_635");
+        createPlayerUser("13900000636", "占号球员", 705, 1);
+        Cookie admin = bAdminLogin("13900000686");
+
+        mockMvc.perform(restore(admin, archive.playerId(), idemKey(), """
+                        {"reason":"冲突恢复","name":"号码冲突恢复","jersey":705,"position":1}
+                        """))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value(40904));
+
+        assertThat(jdbc.queryForObject("SELECT status FROM app_user WHERE id = ?",
+                Integer.class, archive.userId())).isEqualTo(2);
+        assertThat(activeRoleCodes(archive.userId()))
+                .containsExactlyInAnyOrder("ADMIN", "PLAYER", "REACT_CUSTOM_635");
+        assertThat(jdbc.queryForObject(
+                "SELECT name FROM player WHERE id = ?", String.class, archive.playerId()))
+                .isEqualTo("旧档案");
+        assertThat(jdbc.queryForObject(
+                "SELECT jersey FROM player WHERE id = ?", Integer.class, archive.playerId()))
+                .isEqualTo(706);
+        assertThat(jdbc.queryForObject(
+                "SELECT avatar_url FROM player WHERE id = ?", String.class, archive.playerId()))
+                .isEqualTo("avatar/1/old.png");
+        assertThat(auditCount("USER_RESTORE", archive.userId())).isZero();
+        assertThat(redisTemplate.hasKey(
+                "yunhefc:auth:session-epoch:" + archive.userId())).isFalse();
+    }
+
+    @Test
+    void restoreValidatesPermissionIdempotencyKeyReasonAndPassword() throws Exception {
+        String phone = "13900000637";
+        insertCustomRole("REACT_CUSTOM_637");
+        Archive archive = insertDisabledArchive(phone, 1, "ADMIN", "PLAYER", "REACT_CUSTOM_637");
+        Cookie admin = bAdminLogin("13900000685");
+        String validBody = """
+                {"reason":"校验恢复","name":"校验恢复","position":1}
+                """;
+
+        Cookie playerBackend = bLogin("13900000638", "PLAYER");
+        mockMvc.perform(restore(playerBackend, archive.playerId(), idemKey(), validBody))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(40301));
+
+        mockMvc.perform(post("/api/v1/b/players/" + archive.playerId() + "/restore")
+                        .cookie(admin)
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(validBody))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(40001));
+
+        mockMvc.perform(restore(admin, archive.playerId(), idemKey(), """
+                        {"reason":"   ","name":"校验恢复","position":1}
+                        """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(40001));
+
+        mockMvc.perform(restore(admin, archive.playerId(), idemKey(), """
+                        {"reason":"校验恢复","name":"校验恢复","position":1,"password":"passwordonly"}
+                        """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(40001));
+
+        mockMvc.perform(restore(admin, archive.playerId(), idemKey(), """
+                        {"reason":"校验恢复","name":"校验恢复","position":1,"type":2}
+                        """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(40001));
+
+        mockMvc.perform(restore(admin, archive.playerId(), idemKey(), """
+                        {"reason":"校验恢复","name":"校验恢复","position":1,"thirdPosition":2}
+                        """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(40001));
+
+        assertThat(jdbc.queryForObject("SELECT status FROM app_user WHERE id = ?",
+                Integer.class, archive.userId())).isEqualTo(2);
+        assertThat(activeRoleCodes(archive.userId()))
+                .containsExactlyInAnyOrder("ADMIN", "PLAYER", "REACT_CUSTOM_637");
+        assertThat(auditCount("USER_RESTORE", archive.userId())).isZero();
+    }
+
+    @Test
+    void restoreReplaysSameResultWithSameIdempotencyKey() throws Exception {
+        String phone = "13900000639";
+        Archive archive = insertDisabledArchive(phone, 0, "GUEST");
+        Cookie admin = bAdminLogin("13900000684");
+        String key = idemKey();
+        String body = """
+                {"reason":"幂等恢复","name":"幂等恢复","jersey":710,"position":2}
+                """;
+
+        mockMvc.perform(restore(admin, archive.playerId(), key, body))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.id").value(archive.playerId()))
+                .andExpect(jsonPath("$.data.status").value(1))
+                .andExpect(jsonPath("$.data.type").value(0))
+                .andExpect(jsonPath("$.data.roles[0]").value("GUEST"));
+
+        mockMvc.perform(restore(admin, archive.playerId(), key, body))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.id").value(archive.playerId()))
+                .andExpect(jsonPath("$.data.status").value(1))
+                .andExpect(jsonPath("$.data.roles[0]").value("GUEST"));
+
+        assertThat(auditCount("USER_RESTORE", archive.userId())).isEqualTo(1);
+        assertThat(jdbc.queryForList(
+                "SELECT r.code FROM user_role ur JOIN app_role r ON r.id = ur.role_id "
+                        + "WHERE ur.user_id = ? AND ur.is_deleted = 0", String.class,
+                archive.userId())).containsExactly("GUEST");
+    }
+
+    @Test
+    void restoreRevokesOldSessionsAndReloginWorksWithoutAffectingOthers() throws Exception {
+        String phone = "13900000640";
+        OldSessions old = disabledArchiveWithSessions(phone);
+        Long otherUserId = createPlayerUser("13900000641", "其他会话球员", 711, 1);
+        Cookie otherC = cLogin("13900000641", "Admin123!");
+        Cookie admin = bAdminLogin("13900000683");
+
+        assertOldSessionsRejected(old);
+
+        mockMvc.perform(restore(admin, playerId(phone), idemKey(), """
+                        {"reason":"会话恢复","name":"会话恢复","jersey":712,"position":1}
+                        """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.userId").value(old.userId()))
+                .andExpect(jsonPath("$.data.status").value(1));
+
+        assertOldSessionsRejected(old);
+        mockMvc.perform(get("/api/v1/b/me").cookie(admin)).andExpect(status().isOk());
+        mockMvc.perform(get("/api/v1/c/me").cookie(otherC))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.user.id").value(otherUserId));
+
+        Cookie newC = cLoginWithPassword(phone, "Admin123!");
+        mockMvc.perform(get("/api/v1/c/me").cookie(newC))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.user.id").value(old.userId()))
+                .andExpect(jsonPath("$.data.user.status").value(1))
+                .andExpect(jsonPath("$.data.user.roles.length()").value(1))
+                .andExpect(jsonPath("$.data.user.roles[0]").value("PLAYER"));
+        Cookie newB = bLoginWithPassword(phone, "Admin123!");
+        mockMvc.perform(get("/api/v1/b/me").cookie(newB))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.user.id").value(old.userId()))
+                .andExpect(jsonPath("$.data.user.roles[0]").value("PLAYER"));
+    }
+
+    private RequestBuilder restore(
+            Cookie admin, Long playerId, String idemKey, String body) {
+        return post("/api/v1/b/players/" + playerId + "/restore")
+                .cookie(admin)
+                .with(csrf())
+                .header("Idempotency-Key", idemKey)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body);
     }
 
     private ResultActions register(String phone, String name, int position, String inviteToken)

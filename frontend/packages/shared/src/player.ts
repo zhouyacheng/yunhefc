@@ -149,6 +149,10 @@ export function playerDisableable(player: { status: number | null }): boolean {
   return player.status === USER_STATUS.ACTIVE;
 }
 
+export function playerRestorable(player: { status: number | null }): boolean {
+  return player.status === USER_STATUS.DISABLED;
+}
+
 export interface PlayerPositions {
   secondary: number | null;
   third: number | null;

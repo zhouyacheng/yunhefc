@@ -18,6 +18,7 @@ import {
   playerConvertible,
   playerDisableable,
   playerProfileError,
+  playerRestorable,
   playerSort,
   playerStatusText,
   playerStatusTone,
@@ -39,6 +40,7 @@ import {
   buildPlayerCreateRequest,
   playerCreateError,
 } from '../features/players/create';
+import { buildPlayerRestoreRequest, playerRestoreError } from '../features/players/restore';
 import { useSessionStore } from '../stores/session';
 
 interface PlayerFilters {
@@ -108,6 +110,7 @@ const createGuard = dialogGuard();
 const editGuard = dialogGuard();
 const phoneGuard = dialogGuard();
 const disableGuard = dialogGuard();
+const restoreGuard = dialogGuard();
 
 /** 筛选 token：key 变更触发清空重取；fetchPage 读 live 筛选。 */
 function filtersKey(): string {
@@ -228,6 +231,26 @@ const disableDialog = reactive({
   player: null as PlayerAdmin | null,
 });
 const disableForm = reactive({ reason: '' });
+
+const restoreDialog = reactive({
+  visible: false,
+  submitting: false,
+  error: '',
+  player: null as PlayerAdmin | null,
+});
+const restoreForm = reactive({
+  type: 1,
+  password: '',
+  reason: '',
+  name: '',
+  jersey: null as number | null,
+  region: '',
+  remark: '',
+  position: 1,
+  secondaryPosition: null as number | null,
+  thirdPosition: null as number | null,
+  skill: DEFAULT_PLAYER_SKILL,
+});
 
 function emptyFilters(): PlayerFilters {
   return {
@@ -705,6 +728,9 @@ function onPlayerRowCommand(row: PlayerAdmin, command: number | string): void {
     case 'disable':
       openDisable(row);
       break;
+    case 'restore':
+      openRestore(row);
+      break;
   }
 }
 
@@ -727,7 +753,7 @@ async function submitDisable(): Promise<void> {
   }
   const seq = disableGuard.current();
   const confirmed = await confirmAction(
-    `确认注销「${player.name}」？注销不可恢复，将自动取消未开赛报名并递补。`,
+    `确认注销「${player.name}」？注销后不可直接登录，将自动取消未开赛报名并递补；可通过「恢复」或重新入队复活。`,
     '确认注销',
   );
   if (!confirmed || !disableGuard.isCurrent(seq)) {
@@ -763,6 +789,84 @@ async function submitDisable(): Promise<void> {
   }
 }
 
+// ---------------------------------------------------------------- restore
+
+function openRestore(row: PlayerAdmin): void {
+  if (!canEdit.value || !playerRestorable(row)) {
+    return;
+  }
+  restoreGuard.open();
+  restoreDialog.player = row;
+  restoreDialog.error = '';
+  restoreDialog.submitting = false;
+  Object.assign(restoreForm, {
+    type: row.type,
+    password: '',
+    reason: '',
+    name: row.name,
+    jersey: row.jersey ?? null,
+    region: row.region ?? '',
+    remark: row.remark ?? '',
+    position: row.position,
+    secondaryPosition: row.secondaryPosition ?? null,
+    thirdPosition: row.thirdPosition ?? null,
+    skill: row.skill,
+  });
+  normalizeFormPositions(restoreForm);
+  restoreDialog.visible = true;
+}
+
+async function submitRestore(): Promise<void> {
+  if (restoreDialog.submitting) {
+    return;
+  }
+  const player = restoreDialog.player;
+  if (!player) {
+    return;
+  }
+  const validationError = playerRestoreError(restoreForm);
+  if (validationError) {
+    restoreDialog.error = validationError;
+    return;
+  }
+  const seq = restoreGuard.current();
+  const confirmed = await confirmAction(
+    `确认恢复「${player.name}」？恢复后账号为正常状态，旧角色清空并按目标类型重授，头像清空；历史数据保留，该账号需重新登录。`,
+    '确认恢复',
+  );
+  if (!confirmed || !restoreGuard.isCurrent(seq)) {
+    return;
+  }
+  restoreDialog.submitting = true;
+  restoreDialog.error = '';
+  try {
+    await api.post<PlayerAdmin>(
+      `/players/${player.id}/restore`,
+      buildPlayerRestoreRequest(restoreForm),
+      { idempotencyKey: newIdempotencyKey() },
+    );
+    if (!restoreGuard.isCurrent(seq)) {
+      void listFeed.reload();
+      return;
+    }
+    restoreDialog.visible = false;
+    ElMessage.success('球员已恢复');
+    await reloadAfterStatusChange();
+  } catch (caught) {
+    if (!restoreGuard.isCurrent(seq)) {
+      return;
+    }
+    restoreDialog.error =
+      isApiError(caught) && caught.code === ERROR_CODES.DUPLICATE_JERSEY
+        ? '正式球员号码冲突，请修改号码'
+        : describeError(caught, '恢复失败，请稍后重试');
+  } finally {
+    if (restoreGuard.isCurrent(seq)) {
+      restoreDialog.submitting = false;
+    }
+  }
+}
+
 onMounted(() => {
   void listFeed.reload();
 });
@@ -777,7 +881,7 @@ onUnmounted(() => {
     <div class="page-head">
       <div>
         <h2>球员</h2>
-        <p class="muted">新增、审核、外挂转正、注销；历史数据保留。头像为空时显示姓名首字。</p>
+        <p class="muted">新增、审核、外挂转正、注销与恢复；历史数据保留。头像为空时显示姓名首字。</p>
       </div>
       <el-button v-if="canEdit" type="primary" @click="openCreate">新增球员</el-button>
     </div>
@@ -975,6 +1079,13 @@ onUnmounted(() => {
                     :disabled="actionBusy !== null"
                   >
                     注销
+                  </el-dropdown-item>
+                  <el-dropdown-item
+                    v-if="canEdit && playerRestorable(row)"
+                    command="restore"
+                    :disabled="actionBusy !== null"
+                  >
+                    恢复
                   </el-dropdown-item>
                 </el-dropdown-menu>
               </template>
@@ -1308,7 +1419,7 @@ onUnmounted(() => {
         type="warning"
         :closable="false"
         show-icon
-        title="注销不可恢复；未开赛报名将自动取消并递补，最后一名管理员不可注销。"
+        title="注销后不可直接登录；未开赛报名将自动取消并递补，最后一名管理员不可注销，可通过「恢复」复活。"
       />
       <el-form label-width="88px">
         <el-form-item label="注销原因">
@@ -1329,6 +1440,148 @@ onUnmounted(() => {
         </el-button>
         <el-button type="danger" :loading="disableDialog.submitting" @click="submitDisable">
           确认注销
+        </el-button>
+      </template>
+    </el-dialog>
+
+    <el-dialog
+      v-model="restoreDialog.visible"
+      title="恢复球员"
+      width="620px"
+      :show-close="!restoreDialog.submitting"
+      :close-on-click-modal="!restoreDialog.submitting"
+      :close-on-press-escape="!restoreDialog.submitting"
+    >
+      <p class="muted small">
+        恢复后账号为正常状态；旧角色清空并按目标类型重授；档案按本次提交更新，头像清空，历史数据保留；不发通知。
+      </p>
+      <el-form label-width="88px">
+        <el-form-item label="手机号">
+          <el-input :model-value="restoreDialog.player?.phoneMasked ?? '—'" readonly />
+        </el-form-item>
+        <el-form-item label="类型">
+          <el-radio-group v-model="restoreForm.type">
+            <el-radio-button
+              v-for="option in CREATE_TYPE_OPTIONS"
+              :key="option.value"
+              :value="option.value"
+            >
+              {{ option.label }}
+            </el-radio-button>
+          </el-radio-group>
+        </el-form-item>
+        <el-form-item label="初始密码">
+          <el-input
+            v-model="restoreForm.password"
+            type="password"
+            show-password
+            maxlength="64"
+            autocomplete="new-password"
+            placeholder="留空沿用旧密码；填写须 8–64 位含字母和数字"
+          />
+        </el-form-item>
+        <el-form-item label="姓名">
+          <el-input v-model="restoreForm.name" maxlength="32" placeholder="请输入姓名" />
+        </el-form-item>
+        <el-form-item label="号码">
+          <el-input-number
+            v-model="restoreForm.jersey"
+            :min="0"
+            :max="65535"
+            :precision="0"
+            controls-position="right"
+          />
+          <span class="muted small">选填；正式球员号码不可重复</span>
+        </el-form-item>
+        <el-form-item label="地区">
+          <el-input v-model="restoreForm.region" maxlength="64" placeholder="如：上海" />
+        </el-form-item>
+        <el-form-item label="备注">
+          <el-input
+            v-model="restoreForm.remark"
+            type="textarea"
+            :rows="2"
+            maxlength="200"
+            show-word-limit
+            placeholder="选填，最多 200 字"
+          />
+        </el-form-item>
+        <el-form-item label="第一位置">
+          <el-select
+            v-model="restoreForm.position"
+            @change="normalizeFormPositions(restoreForm)"
+          >
+            <el-option
+              v-for="code in POSITION_CODES"
+              :key="code"
+              :label="POSITION_TEXT[code]"
+              :value="code"
+            />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="第二位置">
+          <el-select
+            v-model="restoreForm.secondaryPosition"
+            @change="normalizeFormPositions(restoreForm)"
+          >
+            <el-option label="无" :value="null" />
+            <el-option
+              v-for="code in POSITION_CODES"
+              :key="code"
+              :label="POSITION_TEXT[code]"
+              :value="code"
+              :disabled="code === restoreForm.position || code === restoreForm.thirdPosition"
+            />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="第三位置">
+          <el-select
+            v-model="restoreForm.thirdPosition"
+            :disabled="restoreForm.secondaryPosition === null"
+          >
+            <el-option label="无" :value="null" />
+            <el-option
+              v-for="code in POSITION_CODES"
+              :key="code"
+              :label="POSITION_TEXT[code]"
+              :value="code"
+              :disabled="
+                code === restoreForm.position || code === restoreForm.secondaryPosition
+              "
+            />
+          </el-select>
+          <span class="muted small">第三位置需先选择第二位置，三者不可重复</span>
+        </el-form-item>
+        <el-form-item label="星级">
+          <el-input-number
+            v-model="restoreForm.skill"
+            :min="1"
+            :max="5"
+            :precision="2"
+            :step="0.01"
+            :value-on-clear="3"
+            controls-position="right"
+          />
+          <span class="muted small skill-hint">1.00–5.00，最多两位小数。</span>
+        </el-form-item>
+        <el-form-item label="恢复原因">
+          <el-input
+            v-model="restoreForm.reason"
+            type="textarea"
+            :rows="2"
+            maxlength="200"
+            show-word-limit
+            placeholder="恢复原因（必填，将记入审计）"
+          />
+        </el-form-item>
+      </el-form>
+      <p v-if="restoreDialog.error" class="dialog-error">{{ restoreDialog.error }}</p>
+      <template #footer>
+        <el-button :disabled="restoreDialog.submitting" @click="restoreDialog.visible = false">
+          取消
+        </el-button>
+        <el-button type="primary" :loading="restoreDialog.submitting" @click="submitRestore">
+          确认恢复
         </el-button>
       </template>
     </el-dialog>

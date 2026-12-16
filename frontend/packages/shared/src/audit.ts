@@ -31,6 +31,7 @@ export const AUDIT_ACTION_TEXT: Readonly<Record<string, string>> = {
   PLAYER_CREATE: '新增球员',
   PLAYER_CONVERT: '外挂转正',
   USER_DISABLE: '停用用户',
+  USER_RESTORE: '恢复用户',
   ROLE_CREATE: '新建角色',
   ROLE_RENAME: '重命名角色',
   ROLE_DELETE: '删除角色',

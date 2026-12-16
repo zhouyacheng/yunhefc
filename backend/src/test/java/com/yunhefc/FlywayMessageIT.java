@@ -17,9 +17,9 @@ import java.sql.Statement;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * 必须使用全新空库：从 V36 升到最新（V41），验证 V37（message 表 + 2 索引）、
- * V38（message:manage:any 仅授 ADMIN）、V39（列注释更新）、V40（球员统计导入表）与
- * V41（stats:manage:any 仅授 ADMIN）纯增量、不动存量数据，
+ * 必须使用全新空库：从 V36 升到最新（V42），验证 V37（message 表 + 2 索引）、
+ * V38（message:manage:any 仅授 ADMIN）、V39（列注释更新）、V40（球员统计导入表）、
+ * V41（stats:manage:any 仅授 ADMIN）纯增量、不动存量数据，V42 仅清空已注销账号 mp_openid，
  * 并验证重复 migrate 幂等。
  */
 @Testcontainers
@@ -45,11 +45,11 @@ class FlywayMessageIT {
         assertThat(repeat.migrationsExecuted).as("重复 migrate 应为空转").isZero();
 
         try (Connection connection = connect()) {
-            assertThat(schemaVersion(connection)).isEqualTo("41");
+            assertThat(schemaVersion(connection)).isEqualTo("42");
             assertThat(countOf(connection, """
                     SELECT COUNT(*) FROM flyway_schema_history
-                    WHERE success = 1 AND version IN ('37', '38', '39', '40', '41')
-                    """)).isEqualTo(5);
+                    WHERE success = 1 AND version IN ('37', '38', '39', '40', '41', '42')
+                    """)).isEqualTo(6);
 
             assertThat(countOf(connection, """
                     SELECT COUNT(*) FROM information_schema.tables

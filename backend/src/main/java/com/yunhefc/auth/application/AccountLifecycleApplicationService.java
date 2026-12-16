@@ -181,6 +181,8 @@ public class AccountLifecycleApplicationService {
         }
 
         userMapper.updateStatus(user.getId(), UserStatus.DISABLED.code());
+        // 注销即解除微信绑定（P-233）：旧微信不再命中该账号，复活后需重新绑定。
+        userMapper.clearMpOpenid(user.getId());
         registrationLifecyclePort.cancelActiveForDisabledPlayer(
                 actor.teamId(), playerId, actor.userId());
         activitySignupLifecyclePort.cancelActiveForDisabledPlayer(

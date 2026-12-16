@@ -33,7 +33,7 @@ public class AuthSessionService {
                             String sessionKey, Long userId) {
         HttpSession session = request.getSession(true);
         session.setAttribute(sessionKey, userId);
-        session.setAttribute(SessionKeys.SESSION_EPOCH, sessionRevocationService.currentEpoch(userId));
+        session.setAttribute(SessionKeys.SESSION_EPOCH, sessionRevocationService.epochForNewSession(userId));
         session.setMaxInactiveInterval((int) ttlByKey.getOrDefault(sessionKey, defaultTtl).getSeconds());
         try {
             request.changeSessionId();

@@ -86,6 +86,11 @@ class SessionRevocationIT extends AccountITSupport {
 
         mockMvc.perform(get("/api/v1/c/me").cookie(legacyC)).andExpect(status().isOk());
         mockMvc.perform(get("/api/v1/b/me").cookie(legacyB)).andExpect(status().isOk());
+        // 同用户新登录初始化代数键后，未失效的存量会话仍保持可用
+        mockMvc.perform(get("/api/v1/c/me").cookie(cLogin("13900000721", "Admin123!")))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/v1/c/me").cookie(legacyC)).andExpect(status().isOk());
+        mockMvc.perform(get("/api/v1/b/me").cookie(legacyB)).andExpect(status().isOk());
 
         sessionRevocationPort.revokeAll(userId);
 
@@ -115,6 +120,21 @@ class SessionRevocationIT extends AccountITSupport {
                 .andExpect(status().isOk());
         mockMvc.perform(get("/api/v1/c/me").cookie(cCookie)).andExpect(status().isUnauthorized());
         mockMvc.perform(get("/api/v1/c/me").cookie(otherCookie)).andExpect(status().isOk());
+    }
+
+    @Test
+    void markedSessionRejectedWhenEpochKeyLost() throws Exception {
+        Long userId = createAdminUser("13900000751", "代数丢失", 16);
+        Cookie cCookie = cLogin("13900000751", "Admin123!");
+        mockMvc.perform(get("/api/v1/c/me").cookie(cCookie)).andExpect(status().isOk());
+
+        redisTemplate.delete("yunhefc:auth:session-epoch:" + userId);
+
+        mockMvc.perform(get("/api/v1/c/me").cookie(cCookie))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value(40101));
+        mockMvc.perform(get("/api/v1/c/me").cookie(cLogin("13900000751", "Admin123!")))
+                .andExpect(status().isOk());
     }
 
     private Long createAdminUser(String phone, String name, int jersey) {

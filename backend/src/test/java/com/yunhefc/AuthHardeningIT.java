@@ -209,6 +209,10 @@ class AuthHardeningIT extends IntegrationTestSupport {
         mockMvc.perform(get("/api/v1/c/me").cookie(session))
                 .andExpect(status().isOk());
 
+        mockMvc.perform(get("/api/v1/c/home/menus").cookie(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.homeMenus.activities").value(true));
+
         mockMvc.perform(get("/api/v1/c/me/registrations").cookie(session))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value(40303));

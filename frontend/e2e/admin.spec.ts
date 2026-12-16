@@ -1994,6 +1994,196 @@ test('B 端：B07 筛选 → 编辑 → 头像', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test('B 端：B07 恢复已注销球员（PLR-12）', async ({ page }) => {
+  const errors = collectConsoleErrors(page);
+  await loginAdmin(page, '13910000022');
+  await page.goto('/admin/players');
+  await expect(page).toHaveURL(/\/admin\/players$/);
+
+  const phone = '13910000090';
+  const maskedPhone = '139****0090';
+  let fixturePlayerId: number | null = null;
+  try {
+    // 复用固定手机号的专用 E2E 球员，避免触碰其他用例共享的种子账号。
+    const csrfResponse = await page.request.get('/api/v1/b/auth/csrf');
+    expect(csrfResponse.ok()).toBe(true);
+    const csrf = (await csrfResponse.json()) as {
+      data: { token: string; headerName?: string };
+    };
+    const csrfHeaders = {
+      [csrf.data.headerName ?? 'X-XSRF-TOKEN']: csrf.data.token,
+    };
+    const findFixture = async () => {
+      const response = await page.request.get('/api/v1/b/players', {
+        params: { name: 'E2E恢复', pageSize: 100 },
+      });
+      expect(response.ok()).toBe(true);
+      const body = (await response.json()) as {
+        data: { items: Array<{ id: number; status: number; phoneMasked: string | null }> };
+      };
+      return body.data.items.find((item) => item.phoneMasked === maskedPhone);
+    };
+
+    const existing = await findFixture();
+    if (existing) {
+      fixturePlayerId = existing.id;
+    } else {
+      const created = await page.request.post('/api/v1/b/players', {
+        headers: {
+          ...csrfHeaders,
+          'Idempotency-Key': `e2e-player-restore-create-${Date.now()}`,
+        },
+        data: {
+          phone,
+          password: 'RestoreE2e1!',
+          type: 1,
+          name: 'E2E恢复球员',
+          jersey: 99,
+          region: '上海',
+          remark: 'E2E 恢复用例',
+          position: 2,
+        },
+      });
+      expect(created.ok()).toBe(true);
+      const createdBody = (await created.json()) as { data: { id: number } };
+      fixturePlayerId = createdBody.data.id;
+    }
+    expect(fixturePlayerId).not.toBeNull();
+
+    // 每轮从「已注销」开始：上一轮兜底注销后已满足；若残留为正常状态则先注销。
+    const current = await findFixture();
+    expect(current).toBeTruthy();
+    if (current!.status === 1) {
+      const disabled = await page.request.post(`/api/v1/b/players/${fixturePlayerId}/disable`, {
+        headers: {
+          ...csrfHeaders,
+          'Idempotency-Key': `e2e-player-restore-disable-${Date.now()}`,
+        },
+        data: { reason: 'E2E 准备恢复' },
+      });
+      expect(disabled.ok()).toBe(true);
+    }
+
+    await page.getByPlaceholder('搜索球员姓名').fill('E2E恢复');
+    await page.getByRole('button', { name: '搜索' }).click();
+    const row = page.locator('.el-table__row').filter({ hasText: 'E2E恢复' });
+    await expect(row).toHaveCount(1);
+    await expect(row).toContainText('已注销');
+    await openRowMenu(page, row);
+    await expect(
+      page.locator('.el-dropdown-menu__item:visible').filter({ hasText: '注销' }),
+    ).toHaveCount(0);
+    await page.locator('.el-dropdown-menu__item:visible').filter({ hasText: '恢复' }).click();
+
+    const dialog = page.locator('.el-dialog').filter({ hasText: '恢复球员' });
+    await expect(dialog).toBeVisible();
+    const phoneInput = dialog.locator('.el-form-item').filter({ hasText: '手机号' }).locator('input');
+    await expect(phoneInput).toHaveValue(maskedPhone);
+    await expect(phoneInput).not.toBeEditable();
+    await expect(dialog.locator('.el-radio-button.is-active')).toContainText('正式');
+    const nameInput = dialog.getByPlaceholder('请输入姓名');
+    await expect(nameInput).not.toHaveValue('');
+    const prefilledName = await nameInput.inputValue();
+    const jerseyInput = dialog
+      .locator('.el-form-item')
+      .filter({ hasText: '号码' })
+      .locator('.el-input-number input');
+    await expect(jerseyInput).toHaveValue('99');
+    const regionInput = dialog.getByPlaceholder('如：上海');
+    await expect(regionInput).not.toHaveValue('');
+    const passwordInput = dialog.getByPlaceholder('留空沿用旧密码；填写须 8–64 位含字母和数字');
+    await expect(passwordInput).toHaveValue('');
+    const reasonInput = dialog.getByPlaceholder('恢复原因（必填，将记入审计）');
+    await expect(reasonInput).toHaveValue('');
+
+    // 恢复原因必填：前端先校验，不弹二次确认。
+    await dialog.getByRole('button', { name: '确认恢复' }).click();
+    await expect(dialog.locator('.dialog-error')).toContainText('请输入恢复原因');
+    await expect(page.locator('.el-message-box')).toHaveCount(0);
+
+    await nameInput.fill('E2E恢复后');
+    await regionInput.fill('上海E2E');
+    await reasonInput.fill(' E2E 恢复验证 ');
+
+    const restoreRequest = page.waitForRequest(
+      (request) =>
+        new URL(request.url()).pathname === `/api/v1/b/players/${fixturePlayerId}/restore` &&
+        request.method() === 'POST',
+    );
+    await dialog.getByRole('button', { name: '确认恢复' }).click();
+    const confirmBox = page.locator('.el-message-box');
+    await expect(confirmBox).toBeVisible();
+    await expect(confirmBox).toContainText('二次确认');
+    await expect(confirmBox).toContainText(`确认恢复「${prefilledName}」？`);
+    await expect(confirmBox).toContainText('旧角色清空并按目标类型重授');
+    await confirmBox.getByRole('button', { name: '确认恢复' }).click();
+
+    const sent = await restoreRequest;
+    expect(sent.headers()['idempotency-key']).toBeTruthy();
+    const body = sent.postDataJSON() as Record<string, unknown>;
+    expect(body).toMatchObject({
+      type: 1,
+      reason: 'E2E 恢复验证',
+      name: 'E2E恢复后',
+      jersey: 99,
+      region: '上海E2E',
+      position: 2,
+    });
+    expect('password' in body).toBe(false);
+
+    await expect(page.getByText('球员已恢复')).toBeVisible();
+    await expect(dialog).toBeHidden();
+    const restoredRow = page.locator('.el-table__row').filter({ hasText: 'E2E恢复后' });
+    await expect(restoredRow).toHaveCount(1);
+    await expect(restoredRow).toContainText('正常');
+    await expect(restoredRow).toContainText('正式');
+    await expect(restoredRow).toContainText('未绑定');
+    await openRowMenu(page, restoredRow);
+    await expect(
+      page.locator('.el-dropdown-menu__item:visible').filter({ hasText: '恢复' }),
+    ).toHaveCount(0);
+    await expect(
+      page.locator('.el-dropdown-menu__item:visible').filter({ hasText: '注销' }),
+    ).toBeVisible();
+    await closeRowMenu(page);
+
+    expect(errors).toEqual([]);
+  } finally {
+    // 兜底注销本用例临时球员，避免残留正常状态影响下一轮与其它列表口径。
+    if (fixturePlayerId !== null) {
+      const csrfResponse = await page.request.get('/api/v1/b/auth/csrf');
+      expect.soft(csrfResponse.ok(), 'cleanup csrf').toBe(true);
+      if (csrfResponse.ok()) {
+        const csrf = (await csrfResponse.json()) as {
+          data: { token: string; headerName?: string };
+        };
+        const list = await page.request.get('/api/v1/b/players', {
+          params: { name: 'E2E恢复', pageSize: 100 },
+        });
+        if (list.ok()) {
+          const listBody = (await list.json()) as {
+            data: { items: Array<{ id: number; status: number }> };
+          };
+          const fixture = listBody.data.items.find((item) => item.id === fixturePlayerId);
+          if (fixture?.status === 1) {
+            const disabled = await page.request.post(
+              `/api/v1/b/players/${fixturePlayerId}/disable`,
+              {
+                headers: {
+                  [csrf.data.headerName ?? 'X-XSRF-TOKEN']: csrf.data.token,
+                  'Idempotency-Key': `e2e-player-restore-cleanup-${Date.now()}`,
+                },
+                data: { reason: 'E2E 恢复用例兜底注销' },
+              },
+            );
+            expect.soft(disabled.ok(), `cleanup disable player ${fixturePlayerId}`).toBe(true);
+          }
+        }
+      }
+    }
+  }
+});
+
 test('B 端：B08 新建角色 → 勾选权限 → 保存 → 重载 → 重命名 → 删除', async ({ page }) => {
   const errors = collectConsoleErrors(page);
   // 复用 1022 管理员，避免与主套件共享 1001 的 AUTH-15 登录限流。

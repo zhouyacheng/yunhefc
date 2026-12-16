@@ -56,7 +56,7 @@ public class PlayerProfileApplicationService {
         Player player = playerMapper.selectOne(new LambdaQueryWrapper<Player>()
                 .eq(Player::getUserId, userId)
                 .eq(Player::getTeamId, teamId)
-                .last("LIMIT 1"));
+                .last("FOR UPDATE"));
         if (player == null) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "球员档案不存在");
         }

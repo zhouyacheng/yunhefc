@@ -643,10 +643,11 @@ describe('system settings', () => {
 
 describe('audit labels', () => {
   it('maps all 73 actions and 21 target types', () => {
-    expect(Object.keys(AUDIT_ACTION_TEXT)).toHaveLength(73);
+    expect(Object.keys(AUDIT_ACTION_TEXT)).toHaveLength(74);
     expect(Object.keys(AUDIT_TARGET_TYPE_TEXT)).toHaveLength(21);
     expect(auditActionText('SETTINGS_UPDATE')).toBe('修改系统设置');
     expect(auditActionText('USER_RESTORE')).toBe('恢复用户');
+    expect(auditActionText('ACCOUNT_REACTIVATE')).toBe('账号重新入队');
     expect(auditActionText('grouping.generate')).toBe('生成分组');
     expect(auditActionText('MATCH_DELETE')).toBe('删除比赛');
     expect(auditActionText('ACTIVITY_STATUS_CHANGE')).toBe('修改活动状态');

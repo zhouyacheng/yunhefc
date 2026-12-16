@@ -212,11 +212,17 @@ public class AccountLifecycleApplicationService {
     public PlayerAdminView restore(Long playerId, PlayerRestoreRequest request) {
         AuthPrincipal actor = CurrentUser.principal();
         Long teamId = actor.teamId();
-        PlayerSnapshot player = requirePlayer(teamId, playerId);
-        AppUser user = UserRowLock.lock(userMapper, player.userId());
+        PlayerSnapshot initialPlayer = requirePlayer(teamId, playerId);
+        // 与注销/角色编排同序：先锁球队行，再锁 app_user 行
+        if (teamMapper.lockTeamId() == null) {
+            throw new BusinessException(ErrorCode.INTERNAL_ERROR, "球队未初始化");
+        }
+        AppUser user = UserRowLock.lock(userMapper, initialPlayer.userId());
         if (user.getStatus() != UserStatus.DISABLED) {
             throw new BusinessException(ErrorCode.BUSINESS_RULE_VIOLATION, "仅已注销账号可恢复");
         }
+        // 锁内重读档案，默认类型与审计前值与当前档案一致
+        PlayerSnapshot player = requirePlayer(teamId, playerId);
         PlayerType previousType = PlayerType.of(player.type());
         PlayerType targetType = request.type() == null ? previousType : playerType(request.type());
         String passwordHash = restorePasswordHash(user, request.password());

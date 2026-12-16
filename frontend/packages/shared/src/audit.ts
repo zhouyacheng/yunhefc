@@ -23,6 +23,7 @@ export interface AuditLog {
 /** 已使用的动作码中文标签；未知码按原值展示。 */
 export const AUDIT_ACTION_TEXT: Readonly<Record<string, string>> = {
   ACCOUNT_REGISTER: '账号注册',
+  ACCOUNT_REACTIVATE: '账号重新入队',
   PASSWORD_RESET: '重置密码',
   PHONE_CHANGE: '更换手机号',
   WECHAT_UNBIND: '解绑微信',

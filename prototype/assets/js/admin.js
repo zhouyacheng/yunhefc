@@ -1952,6 +1952,7 @@
         if (duplicate) { Y.toast('球衣号已被其他正式球员占用，请修改号码'); return; }
         const skill = Number(data.get('skill'));
         if (!(skill >= 1 && skill <= 5) || Number(skill.toFixed(2)) !== skill) { Y.toast('星级必须为 1.00–5.00，最多两位小数'); return; }
+        if (!window.confirm(`确认恢复「${player.name}」？恢复后账号为正常状态，旧角色清空并按目标类型重授，头像清空；历史数据保留，该账号需重新登录。`)) return;
         Object.assign(player, {
           name,
           jersey,

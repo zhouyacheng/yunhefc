@@ -897,6 +897,26 @@ export interface DashboardChartVisibility {
   ledger: boolean;
 }
 
+/** M11 首页功能菜单显隐（05 §3.12 SET-03）；键与 shared/src/home-menu.ts 同值。 */
+export const HOME_MENU_KEYS = [
+  'activities',
+  'ledger',
+  'posts',
+  'sponsors',
+  'votes',
+  'dashboard',
+  'leaderboards',
+  'fixedGroups',
+] as const;
+
+export type HomeMenuKey = (typeof HOME_MENU_KEYS)[number];
+
+export type HomeMenuVisibility = Record<HomeMenuKey, boolean>;
+
+export interface HomeMenusResponse {
+  homeMenus: HomeMenuVisibility;
+}
+
 export interface TeamDashboard {
   window: TeamDashboardWindow;
   charts: DashboardChartVisibility;

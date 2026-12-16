@@ -204,8 +204,8 @@ while :; do
   fi
   warn "域名必须是小写裸域名（如 yunhefc.com），不带 www./scheme/路径/端口"
 done
-ask ECS_SSH "ECS root SSH 目标（装证书与密钥用）[root@47.116.72.163]："
-ECS_SSH="${ECS_SSH:-root@47.116.72.163}"
+ask ECS_SSH "ECS root SSH 目标（装证书与密钥用）[root@yunhefc]："
+ECS_SSH="${ECS_SSH:-root@yunhefc}"
 ECS_IP="${ECS_SSH#*@}"
 ask ECS_USER "CI 登录用户（docker 组、无 sudo）[deploy]："
 ECS_USER="${ECS_USER:-deploy}"

@@ -35,27 +35,34 @@
     // 排行榜与固定小组入口从球队页迁移到首页，位于投票下方。
     const homeUser = Y.currentUser();
     const canViewFixedGroups = !Y.isVisitor() && !Y.isPending() && Y.hasPermission('fixedgroup:view:any');
+    // P-232：首页功能菜单受系统设置 homeMenus 控制（默认全部展示）；隐藏仅影响入口，不影响页面直达与权限。
+    const homeMenus = Y.state.settings.homeMenus || {};
+    const menuVisible = (key) => homeMenus[key] !== false;
     const homeEntryLinks = [
-      { icon: '🎉', title: '活动', href: 'activity.html' },
-      ...(Boolean(homeUser.id) && Y.userRole(homeUser) !== 'GUEST'
+      ...(menuVisible('activities') ? [{ icon: '🎉', title: '活动', href: 'activity.html' }] : []),
+      ...(menuVisible('ledger') && Boolean(homeUser.id) && Y.userRole(homeUser) !== 'GUEST'
         ? [{ icon: '💰', title: '账本', href: 'ledger.html' }]
         : []),
-      ...(Y.hasPermission('content:view:any')
+      ...(menuVisible('posts') && Y.hasPermission('content:view:any')
         ? [{ icon: '📸', title: '动态与相册', href: 'content.html' }]
         : []),
-      { icon: '🤝', title: '赞助', href: 'sponsor.html' },
-      ...(Y.hasPermission('vote:view:any')
+      ...(menuVisible('sponsors') ? [{ icon: '🤝', title: '赞助', href: 'sponsor.html' }] : []),
+      ...(menuVisible('votes') && Y.hasPermission('vote:view:any')
         ? [{ icon: '🗳️', title: '投票', href: 'vote.html' }]
         : []),
-      ...(Y.hasPermission('dashboard:view:any')
+      ...(menuVisible('dashboard') && Y.hasPermission('dashboard:view:any')
         ? [{ icon: '📊', title: '看板', href: 'dashboard.html' }]
         : []),
-      { icon: '🏅', title: '排行榜', href: 'leaderboard.html' },
-      ...(canViewFixedGroups
+      ...(menuVisible('leaderboards')
+        ? [{ icon: '🏅', title: '排行榜', href: 'leaderboard.html' }]
+        : []),
+      ...(menuVisible('fixedGroups') && canViewFixedGroups
         ? [{ icon: '👥', title: '固定小组', href: 'fixed-group.html' }]
         : []),
     ];
-    const homeEntries = `<section class="container section"><div style="display:flex;flex-direction:column;gap:12px">${homeEntryLinks.map(({ icon, title, href }) => `<a class="card between" href="${href}" style="text-decoration:none;color:inherit"><span>${icon} ${title}</span><span class="link">查看 →</span></a>`).join('')}</div></section>`;
+    const homeEntries = homeEntryLinks.length
+      ? `<section class="container section"><div style="display:flex;flex-direction:column;gap:12px">${homeEntryLinks.map(({ icon, title, href }) => `<a class="card between" href="${href}" style="text-decoration:none;color:inherit"><span>${icon} ${title}</span><span class="link">查看 →</span></a>`).join('')}</div></section>`
+      : '';
     // P-224：公共消息公告条仅登录可见，多条 5 秒轮播；不弹窗、无已读。
     // 关闭仅对本次页面会话生效，不落本地，重新进入后再次展示。
     const noticeMessages = (Y.state.messages || [])

@@ -6,11 +6,13 @@ import com.fasterxml.jackson.databind.JsonDeserializer;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.exc.MismatchedInputException;
 import com.yunhefc.contracts.settings.DashboardChartSettings;
-import com.yunhefc.settings.dto.SettingsDtos.DashboardChartsPatch;
+import com.yunhefc.contracts.settings.HomeMenuSettings;
+import com.yunhefc.settings.dto.SettingsDtos.KeyedBooleanPatch;
 import com.yunhefc.settings.dto.SettingsDtos.SettingsPatch;
 
 import java.io.IOException;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -29,27 +31,29 @@ public final class SettingsPatchDeserializer extends JsonDeserializer<SettingsPa
                 integer(node, parser, "maxGuests"),
                 integer(node, parser, "maxWaitlist"),
                 bool(node, parser, "autoCreateMatch"),
-                dashboardCharts(node, parser));
+                keyedBooleans(node, parser, "dashboardCharts", DashboardChartSettings.KEYS),
+                keyedBooleans(node, parser, "homeMenus", HomeMenuSettings.KEYS));
     }
 
-    private static DashboardChartsPatch dashboardCharts(JsonNode node, JsonParser parser)
+    private static KeyedBooleanPatch keyedBooleans(JsonNode node, JsonParser parser,
+                                                   String fieldName, List<String> keys)
             throws MismatchedInputException {
-        JsonNode value = node.get("dashboardCharts");
+        JsonNode value = node.get(fieldName);
         if (value == null) {
             return null;
         }
         if (!value.isObject()) {
             throw MismatchedInputException.from(parser, SettingsPatch.class,
-                    "settings.dashboardCharts 必须为对象");
+                    "settings." + fieldName + " 必须为对象");
         }
-        Map<String, Boolean> charts = new LinkedHashMap<>();
-        for (String key : DashboardChartSettings.KEYS) {
+        Map<String, Boolean> flags = new LinkedHashMap<>();
+        for (String key : keys) {
             JsonNode field = value.get(key);
             if (field != null) {
-                charts.put(key, requireBoolean(field, parser, "dashboardCharts." + key));
+                flags.put(key, requireBoolean(field, parser, fieldName + "." + key));
             }
         }
-        return new DashboardChartsPatch(charts);
+        return new KeyedBooleanPatch(flags);
     }
 
     /** 顶层开关沿用「显式 null 视为未传」的 PATCH 口径。 */

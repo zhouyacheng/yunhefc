@@ -44,7 +44,8 @@ public class PendingAccountFilter extends OncePerRequestFilter {
             new AllowedRoute("GET", "/api/v1/c/me"),
             new AllowedRoute("GET", "/api/v1/c/notifications"),
             new AllowedRoute("GET", "/api/v1/c/notifications/unread-count"),
-            new AllowedRoute("GET", "/api/v1/c/messages"));
+            new AllowedRoute("GET", "/api/v1/c/messages"),
+            new AllowedRoute("GET", "/api/v1/c/home/menus"));
 
     private static final List<AllowedRoute> ALLOWED_WRITES = List.of(
             new AllowedRoute("POST", "/api/v1/c/auth/sms-codes"),

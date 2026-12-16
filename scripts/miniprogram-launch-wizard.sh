@@ -192,7 +192,7 @@ cd "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ENV_FILE="${ENV_FILE:-deploy/.env.mini}"
 WEB_HOST="www.yunhefc.com"
 ECS_SSH_DEFAULT=$(grep -m1 '^ECS_SSH=' deploy/.env.acceptance 2>/dev/null | cut -d= -f2- || true)
-ECS_SSH_DEFAULT="${ECS_SSH_DEFAULT:-root@47.116.72.163}"
+ECS_SSH_DEFAULT="${ECS_SSH_DEFAULT:-root@yunhefc}"
 
 banner "微信小程序上线"
 

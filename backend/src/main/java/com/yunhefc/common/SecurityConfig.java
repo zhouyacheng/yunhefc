@@ -74,6 +74,7 @@ public class SecurityConfig {
                                 "/api/v1/c/matches/*/events",
                                 "/api/v1/c/activities",
                                 "/api/v1/c/activities/*",
+                                "/api/v1/c/home/menus",
                                 "/api/v1/c/sponsors").permitAll()
                         .anyRequest().authenticated())
                 .exceptionHandling(ex -> ex

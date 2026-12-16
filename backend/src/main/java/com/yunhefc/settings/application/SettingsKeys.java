@@ -10,6 +10,7 @@ final class SettingsKeys {
     static final String MAX_WAITLIST = "registration.maxWaitlist";
     static final String AUTO_CREATE_MATCH = "match.autoCreateEnabled";
     static final String DASHBOARD_CHARTS = "dashboard.chartVisibility";
+    static final String HOME_MENUS = "home.menuVisibility";
 
     static final String TYPE_NUMBER = "NUMBER";
     static final String TYPE_BOOLEAN = "BOOLEAN";

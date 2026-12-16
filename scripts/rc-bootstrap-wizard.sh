@@ -208,9 +208,8 @@ while :; do
   fi
   warn "域名必须是小写裸域名（如 yunhefc.com），不带 www./scheme/路径/端口"
 done
-ask ECS_SSH "ECS SSH 目标 [root@47.116.72.163]："
-ECS_SSH="${ECS_SSH:-root@47.116.72.163}"
-ECS_IP="${ECS_SSH#*@}"
+ask ECS_SSH "ECS SSH 目标 [root@yunhefc]："
+ECS_SSH="${ECS_SSH:-root@yunhefc}"
 if remote 'echo ok' >/dev/null 2>&1; then
   say "  ${GREEN}✓${RESET} SSH 可用：$ECS_SSH"
 else
@@ -221,7 +220,7 @@ remote 'docker --version && docker compose version' 2>/dev/null | sed 's/^/  /' 
 # ── Stage 2 ───────────────────────────────────────────────────────────────
 stage "DNS：www"
 open_url "https://dns.console.aliyun.com/"
-step "确认 www.$RC_DOMAIN 已指向 ${ECS_IP}；如需裸域跳转，再添加一条 @ A 记录 → ${ECS_IP}。"
+step "确认 www.$RC_DOMAIN 已指向 ${ECS_SSH#*@}；如需裸域跳转，再添加一条 @ A 记录 → ${ECS_SSH#*@}。"
 pause "添加完成后回车，向导会检查解析"
 dns_ok=0
 for _ in $(seq 1 12); do

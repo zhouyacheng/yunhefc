@@ -10,9 +10,12 @@ import type {
 import {
   DASHBOARD_CHART_KEYS,
   DASHBOARD_CHART_LABELS,
+  HOME_MENU_KEYS,
+  HOME_MENU_LABELS,
   SETTINGS_FIELD_RULES,
   SETTINGS_KEYS,
   SETTINGS_REGISTRATION_KEYS,
+  allHomeMenusVisible,
   settingsErrors,
   toSettingsPayload,
 } from '@yunhefc/shared';
@@ -44,6 +47,7 @@ function emptyForm(): SettingsForm {
     maxWaitlist: null,
     autoCreateMatch: true,
     dashboardCharts: allChartsVisible(),
+    homeMenus: allHomeMenusVisible(),
   };
 }
 
@@ -60,6 +64,7 @@ function applySettings(settings: SystemSettings): void {
   }
   form.autoCreateMatch = settings.autoCreateMatch;
   form.dashboardCharts = { ...settings.dashboardCharts };
+  form.homeMenus = { ...settings.homeMenus };
   errors.value = {};
 }
 
@@ -118,7 +123,7 @@ onMounted(load);
     <div class="page-head">
       <div>
         <h2>系统设置</h2>
-        <p class="muted">报名默认参数、自动建赛与球队看板图表显隐；报名参数新建比赛时自动带入，可在比赛里覆盖。</p>
+        <p class="muted">报名默认参数、自动建赛、首页功能菜单与球队看板图表显隐；报名参数新建比赛时自动带入，可在比赛里覆盖。</p>
       </div>
     </div>
 
@@ -165,6 +170,19 @@ onMounted(load);
         </el-form-item>
         <p class="muted small auto-hint">
           每周一 09:00 创建本周六 16:00–18:00 的「橙队VS兰队」队内赛；该开赛时间已有比赛或补跑时已过开赛时间则跳过。
+        </p>
+      </el-card>
+
+      <el-card header="首页功能菜单" class="settings-card">
+        <el-form-item
+          v-for="key in HOME_MENU_KEYS"
+          :key="key"
+          :label="HOME_MENU_LABELS[key]"
+        >
+          <el-switch v-model="form.homeMenus[key]" :disabled="!canManage" />
+        </el-form-item>
+        <p class="muted small auto-hint">
+          控制 Web 用户端与小程序首页入口的展示/隐藏；小程序不提供投票入口，该开关仅影响 Web；隐藏仅影响首页入口，不改变页面直达与接口权限
         </p>
       </el-card>
 

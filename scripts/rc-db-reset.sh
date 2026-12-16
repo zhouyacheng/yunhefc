@@ -19,7 +19,7 @@ ASK_ENV="deploy/.env.acceptance"
 existing() { grep -m1 "^$1=" "$ASK_ENV" 2>/dev/null | cut -d= -f2- || true; }
 
 ECS_SSH="${ECS_SSH:-$(existing ECS_SSH)}"
-ECS_SSH="${ECS_SSH:-root@47.116.72.163}"
+ECS_SSH="${ECS_SSH:-root@yunhefc}"
 ECS_PORT="${ECS_PORT:-$(existing ECS_PORT)}"
 ECS_PORT="${ECS_PORT:-22}"
 RC_DOMAIN="${RC_DOMAIN:-$(existing RC_DOMAIN)}"

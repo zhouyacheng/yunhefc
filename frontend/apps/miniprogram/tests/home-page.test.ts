@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   listRecentMatches: vi.fn(),
   fetchMatchDetail: vi.fn(),
   listHomeMessages: vi.fn(),
+  fetchHomeMenus: vi.fn(),
   issueAdminTicket: vi.fn(),
   signupMatch: vi.fn(),
   adminEntryUrl: vi.fn(),
@@ -20,6 +21,7 @@ vi.mock('../miniprogram/utils/api-client', () => ({
   fetchMatchDetail: mocks.fetchMatchDetail,
   issueAdminTicket: mocks.issueAdminTicket,
   listHomeMessages: mocks.listHomeMessages,
+  fetchHomeMenus: mocks.fetchHomeMenus,
   listRecentMatches: mocks.listRecentMatches,
   signupMatch: mocks.signupMatch,
 }));
@@ -70,6 +72,17 @@ beforeEach(() => {
   });
   mocks.listHomeMessages.mockResolvedValue({ items: [] });
   mocks.listHomeMessages.mockClear();
+  mocks.fetchHomeMenus.mockResolvedValue({
+    activities: true,
+    ledger: true,
+    posts: true,
+    sponsors: true,
+    votes: true,
+    dashboard: true,
+    leaderboards: true,
+    fixedGroups: true,
+  });
+  mocks.fetchHomeMenus.mockClear();
 });
 
 afterEach(() => {
@@ -269,6 +282,58 @@ describe('MP06 首页入口', () => {
     expect(blocked.data.quickEntries).not.toContainEqual(
       expect.objectContaining({ title: '看板' }),
     );
+  });
+  it('首页功能菜单配置隐藏后不展示对应入口，且与权限门禁叠加（P-232）', async () => {
+    const user = {
+      id: 7,
+      name: '张三',
+      phoneMasked: '139****0000',
+      status: 1,
+      statusLabel: 'ACTIVE',
+      roles: ['PLAYER'],
+      createdAt: '2026-11-01T10:00:00+08:00',
+      wechatBound: true,
+    };
+    mocks.getUser.mockReturnValue(user);
+    mocks.getPermissions.mockReturnValue([
+      'ledger:view:any',
+      'content:view:any',
+      'dashboard:view:any',
+      'fixedgroup:view:any',
+    ]);
+    mocks.fetchHomeMenus.mockResolvedValue({
+      activities: false,
+      ledger: true,
+      posts: false,
+      sponsors: true,
+      votes: false,
+      dashboard: true,
+      leaderboards: true,
+      fixedGroups: false,
+    });
+
+    const page = pageInstance();
+    await page.bootstrap();
+    expect(page.data.quickEntries).toEqual([
+      { icon: '💰', title: '账本', url: '/pages/ledger/index' },
+      { icon: '🤝', title: '赞助', url: '/pages/sponsor/index' },
+      { icon: '📊', title: '看板', url: '/packageDashboard/pages/dashboard/index' },
+      { icon: '🏅', title: '排行榜', url: '/pages/leaderboard/index' },
+    ]);
+
+    mocks.fetchHomeMenus.mockResolvedValue({
+      activities: false,
+      ledger: false,
+      posts: false,
+      sponsors: false,
+      votes: false,
+      dashboard: false,
+      leaderboards: false,
+      fixedGroups: false,
+    });
+    const hiddenAll = pageInstance();
+    await hiddenAll.bootstrap();
+    expect(hiddenAll.data.quickEntries).toEqual([]);
   });
 });
 

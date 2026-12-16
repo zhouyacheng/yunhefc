@@ -1,4 +1,5 @@
 import type { DashboardChartVisibility } from './dashboard';
+import type { HomeMenuVisibility } from './home-menu';
 
 /** SET-01/SET-02 的系统配置（05 §3.12）。 */
 export interface SystemSettings {
@@ -8,6 +9,7 @@ export interface SystemSettings {
   /** 每周一自动创建本周六的队内赛；缺失时后端按 true 返回。 */
   autoCreateMatch: boolean;
   dashboardCharts: DashboardChartVisibility;
+  homeMenus: HomeMenuVisibility;
 }
 
 export const SETTINGS_KEYS = ['maxPlayers', 'maxGuests', 'maxWaitlist'] as const;
@@ -21,6 +23,7 @@ export interface SettingsForm {
   maxWaitlist: number | null;
   autoCreateMatch: boolean;
   dashboardCharts: DashboardChartVisibility;
+  homeMenus: HomeMenuVisibility;
 }
 
 export type SettingsErrors = Partial<Record<SettingsKey, string>>;
@@ -61,6 +64,7 @@ export function toSettingsPayload(form: SettingsForm): SystemSettings {
     maxWaitlist: integer(form.maxWaitlist),
     autoCreateMatch: form.autoCreateMatch,
     dashboardCharts: { ...form.dashboardCharts },
+    homeMenus: { ...form.homeMenus },
   };
 }
 

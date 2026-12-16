@@ -44,10 +44,10 @@ const rankedRows = computed<LeaderboardRow[]>(() =>
   data.value ? buildLeaderboardRows(data.value.items, query.value.board) : [],
 );
 const summary = computed(() => {
-  if (!data.value) {
+  if (!data.value || rankedRows.value.length === 0) {
     return '';
   }
-  return `${data.value.items.length} 名正式球员 · ${query.value.season} 赛季 · 最多延迟 1 分钟`;
+  return `${data.value.items.length} 名正式球员 · ${query.value.season} 赛季 · 最多延迟 1 分钟 · 点击球员姓名查看个人比赛数据`;
 });
 const teamLink = computed(() => ({ name: 'team', query: { season: query.value.season } }));
 

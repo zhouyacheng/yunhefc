@@ -91,6 +91,7 @@ Page({
     await this.guardedLoads().run({
       key: '',
       errorText: '加载失败，请稍后重试',
+      begin: { summary: '' },
       fetch: () =>
         fetchLeaderboards({
           season: windowKey,
@@ -98,9 +99,10 @@ Page({
         }),
       map: (data) => {
         this.entries = Array.isArray(data.items) ? data.items : [];
+        const rows = this.renderRows(this.data.boardKey);
         return {
-          rows: this.renderRows(this.data.boardKey),
-          summary: `${this.entries.length} 名正式球员 · ${windowKey} 赛季 · 最多延迟 1 分钟`,
+          rows,
+          summary: this.summaryFor(rows.length),
           mainLabel: mainLabel(windowKey),
         };
       },
@@ -109,6 +111,15 @@ Page({
         return { rows: [], summary: '' };
       },
     });
+  },
+
+  /** 摘要仅在榜单有数据时展示；空态、加载中与失败时不展示。 */
+  summaryFor(rowCount: number): string {
+    if (rowCount === 0) {
+      return '';
+    }
+    const windowKey = this.data.windowKey;
+    return `${this.entries.length} 名正式球员 · ${windowKey} 赛季 · 最多延迟 1 分钟 · 点击球员姓名查看个人比赛数据`;
   },
 
   /** 重排当前窗口缓存；头像加载失败的球员继续回落姓名首字。 */
@@ -145,7 +156,8 @@ Page({
     if (!key || key === this.data.boardKey) {
       return;
     }
-    this.setData({ boardKey: key, rows: this.renderRows(key) });
+    const rows = this.renderRows(key);
+    this.setData({ boardKey: key, rows, summary: this.summaryFor(rows.length) });
   },
 
   retry() {

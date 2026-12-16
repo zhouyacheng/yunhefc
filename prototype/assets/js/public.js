@@ -1077,7 +1077,7 @@ render();
       const mainHeader = season === currentSeason ? '当前赛季' : `${season} 赛季`;
       host.innerHTML = `<div class="container section">
         <div class="page-head">
-          <div><span class="eyebrow">LEADERBOARD</span><h1>排行榜</h1><p class="muted">${formal.length} 名正式球员 · ${season} 赛季 · 最多延迟 1 分钟</p></div>
+          <div><span class="eyebrow">LEADERBOARD</span><h1>排行榜</h1><p class="muted">${formal.length} 名正式球员 · ${season} 赛季 · 最多延迟 1 分钟 · 点击球员姓名查看个人比赛数据</p></div>
           <div class="team-season">
             <label class="muted small" for="leaderboard-season">赛季</label>
             <select id="leaderboard-season" aria-label="赛季筛选">

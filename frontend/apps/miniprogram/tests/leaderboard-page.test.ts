@@ -27,6 +27,29 @@ interface PageInstance {
   onPlayerTap: (event: { currentTarget: { dataset: { id: number } } }) => void;
 }
 
+const baseEntry = {
+  playerId: 1,
+  name: '球员',
+  jersey: 10,
+  position: 2,
+  avatarUrl: null,
+  appearances: 0,
+  goals: 0,
+  assists: 0,
+  ownGoals: 0,
+  internalAppearances: 0,
+  internalWins: 0,
+  winRate: null,
+  goalsPerMatch: 0,
+  assistsPerMatch: 0,
+  career: null,
+  history: null,
+};
+
+function entry(patch: Partial<typeof baseEntry>) {
+  return { ...baseEntry, ...patch };
+}
+
 beforeAll(async () => {
   (globalThis as unknown as { Page: (config: unknown) => void }).Page = (config) => {
     captured.page = config;
@@ -71,7 +94,11 @@ describe('MP09 排行榜页', () => {
 
   it('始终按赛季口径请求，并沿用入口赛季', async () => {
     mocks.listMatchSeasons.mockResolvedValue(['2025', '2026']);
-    mocks.fetchLeaderboards.mockResolvedValue({ season: '2025', scope: 'season', items: [] });
+    mocks.fetchLeaderboards.mockResolvedValue({
+      season: '2025',
+      scope: 'season',
+      items: [entry({ playerId: 1036, name: '排行甲' })],
+    });
     const page = pageInstance();
 
     page.onLoad({ season: '2025' });
@@ -80,7 +107,37 @@ describe('MP09 排行榜页', () => {
 
     expect(mocks.fetchLeaderboards).toHaveBeenCalledWith({ season: '2025', scope: 'season' });
     expect(page.data.mainLabel).toBe('2025 赛季');
-    expect(page.data.summary).toContain('2025 赛季');
+    expect(page.data.summary).toBe(
+      '1 名正式球员 · 2025 赛季 · 最多延迟 1 分钟 · 点击球员姓名查看个人比赛数据',
+    );
+  });
+
+  it('空列表不展示摘要，重新加载期间清空旧摘要', async () => {
+    mocks.listMatchSeasons.mockResolvedValue(['2025', '2026']);
+    mocks.fetchLeaderboards.mockResolvedValueOnce({
+      season: '2026',
+      scope: 'season',
+      items: [entry({ playerId: 1036, name: '排行甲' })],
+    });
+    const page = pageInstance();
+
+    page.onLoad({});
+    await page.loadWindows();
+    await page.loadBoards();
+    expect(page.data.summary).toContain('点击球员姓名查看个人比赛数据');
+
+    let resolveNext!: (value: unknown) => void;
+    mocks.fetchLeaderboards.mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveNext = resolve;
+      }),
+    );
+    const pending = page.loadBoards();
+    expect(page.data.summary).toBe('');
+
+    resolveNext({ season: '2026', scope: 'season', items: [] });
+    await pending;
+    expect(page.data.summary).toBe('');
   });
 
   it('无入口赛季时按当前年份请求', async () => {

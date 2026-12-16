@@ -13,7 +13,6 @@ import com.yunhefc.contracts.security.SessionRevocationPort;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.MediaType;
 
 class SessionRevocationIT extends AccountITSupport {
 
@@ -23,7 +22,7 @@ class SessionRevocationIT extends AccountITSupport {
     @Test
     void revokeAllRejectsOldCAndBSessionsAndAllowsRelogin() throws Exception {
         Long userId = createAdminUser("13900000701", "会话失效甲", 10);
-        Long otherUserId = createAdminUser("13900000702", "会话失效乙", 11);
+        createAdminUser("13900000702", "会话失效乙", 11);
         Cookie oldC = cLogin("13900000701", "Admin123!");
         Cookie oldB = bLoginExisting("13900000701");
         Cookie otherC = cLogin("13900000702", "Admin123!");
@@ -49,7 +48,6 @@ class SessionRevocationIT extends AccountITSupport {
         assertThat(newB.getValue()).isNotEqualTo(oldB.getValue());
         mockMvc.perform(get("/api/v1/c/me").cookie(newC)).andExpect(status().isOk());
         mockMvc.perform(get("/api/v1/b/me").cookie(newB)).andExpect(status().isOk());
-        assertThat(otherUserId).isPositive();
     }
 
     @Test
@@ -106,15 +104,17 @@ class SessionRevocationIT extends AccountITSupport {
     }
 
     @Test
-    void logoutStillEndsOnlyCurrentSession() throws Exception {
+    void logoutEndsOnlyCurrentSession() throws Exception {
         createAdminUser("13900000731", "登出", 15);
         Cookie cCookie = cLogin("13900000731", "Admin123!");
+        Cookie otherCookie = cLogin("13900000731", "Admin123!");
         String token = cCsrfToken(cCookie);
         mockMvc.perform(post("/api/v1/c/auth/logout")
                         .cookie(cCookie)
                         .header("X-XSRF-TOKEN", token))
                 .andExpect(status().isOk());
         mockMvc.perform(get("/api/v1/c/me").cookie(cCookie)).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/v1/c/me").cookie(otherCookie)).andExpect(status().isOk());
     }
 
     private Long createAdminUser(String phone, String name, int jersey) {

@@ -39,18 +39,12 @@ public class SessionAuthFilter extends OncePerRequestFilter {
                 Object value = session.getAttribute(key);
                 if (value instanceof Long userId) {
                     Object epoch = session.getAttribute(SessionKeys.SESSION_EPOCH);
-                    if (!sessionRevocationService.isCurrent(userId, epoch instanceof String s ? s : null)) {
-                        // 会话已被按用户失效：清除可能残留的 SecurityContext 并立即失效
-                        SecurityContextHolder.clearContext();
-                        session.invalidate();
+                    if (!sessionRevocationService.validate(userId, epoch instanceof String s ? s : null)) {
+                        reject(session);
                     } else {
                         userAccessPort.load(userId).ifPresentOrElse(
                                 principal -> authenticate(principal, request),
-                                () -> {
-                                    // 账号已注销或不存在：清除会话中可能残留的 SecurityContext 并立即失效
-                                    SecurityContextHolder.clearContext();
-                                    session.invalidate();
-                                });
+                                () -> reject(session));
                     }
                 }
             }
@@ -67,5 +61,11 @@ public class SessionAuthFilter extends OncePerRequestFilter {
                 .toList();
         var authentication = new UsernamePasswordAuthenticationToken(principal, null, authorities);
         SecurityContextHolder.getContext().setAuthentication(authentication);
+    }
+
+    /** 会话已被按用户失效或账号已注销/不存在：清除残留 SecurityContext 并立即失效。 */
+    private static void reject(HttpSession session) {
+        SecurityContextHolder.clearContext();
+        session.invalidate();
     }
 }

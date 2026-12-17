@@ -525,12 +525,31 @@ h3 {
   align-items: center;
 }
 
+.hero-copy {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.hero-copy-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.hero-crest {
+  flex-shrink: 0;
+  width: 96px;
+  height: auto;
+  display: block;
+}
+
 .hero-copy h1 {
   margin-bottom: 12px;
   font-size: clamp(44px, 7vw, 76px);
 }
 
-.hero-copy > p {
+.hero-copy-main > p {
   max-width: 500px;
   color: #cbd5e1;
   font-size: 16px;
@@ -3025,6 +3044,10 @@ h3 {
 
   .hero-copy h1 {
     font-size: 48px;
+  }
+
+  .hero-crest {
+    width: 72px;
   }
 
   .match-grid,

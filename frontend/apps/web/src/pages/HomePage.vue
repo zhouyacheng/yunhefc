@@ -294,13 +294,8 @@ onUnmounted(() => {
             <div class="home-hero__copy-main">
               <p class="eyebrow">YUNHE FC · 2026</p>
               <h1>云河FC</h1>
-              <div class="home-hero__actions">
-                <a
-                  v-if="canEnterAdmin"
-                  data-testid="hero-admin-entry"
-                  :href="adminEntryUrl"
-                  @click="onAdminEntry"
-                >
+              <div v-if="canEnterAdmin" class="home-hero__actions">
+                <a data-testid="hero-admin-entry" :href="adminEntryUrl" @click="onAdminEntry">
                   <Button type="primary">管理后台</Button>
                 </a>
               </div>

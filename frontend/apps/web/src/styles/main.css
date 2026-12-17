@@ -1860,6 +1860,7 @@ textarea {
 }
 
 .home-hero__copy-main {
+  flex: 1;
   min-width: 0;
 }
 

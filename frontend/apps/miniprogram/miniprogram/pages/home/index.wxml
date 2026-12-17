@@ -36,9 +36,8 @@
         <view class="hero__copy-main">
           <text class="hero__eyebrow">YUNHE FC · 2026</text>
           <view class="hero__title">云河FC</view>
-          <view class="hero__actions">
+          <view wx:if="{{canEnterAdmin}}" class="hero__actions">
             <view
-              wx:if="{{canEnterAdmin}}"
               class="btn btn--primary"
               bindtap="onAdminTap"
               hover-class="btn--pressed"

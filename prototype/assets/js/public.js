@@ -95,18 +95,20 @@
       : (formalFull ? (waitlistFull ? '名额与候补已满' : '名额已满，加入候补') : '立即报名');
     const cta = Y.isVisitor() ? '登录后报名' : Y.isPending() ? '账号待审核' : registration ? '已报名 / 查看' : signupGate.ok ? capacityCta : signupGate.message;
     const ctaDisabled = Boolean(user.id && !registration && (!signupGate.ok || (myType === 'GUEST' ? guestFull : (formalFull && waitlistFull))));
+    const adminAction = Y.canAccessAdmin(user)
+      ? '<div class="hero-actions"><a class="btn btn-primary" href="admin.html">管理后台</a></div>'
+      : '';
 
     host.innerHTML = `${noticeBar}<section class="hero">
       <div class="container hero-grid">
         <div class="hero-copy">
-          <span class="eyebrow">YUNHE FC · 2026</span>
-          <h1>云河FC</h1>
-          <div class="hero-actions">
-            <a class="btn btn-primary" href="matches.html">查看比赛</a>
-            <button class="btn btn-ghost" data-signup-next${ctaDisabled ? ' disabled' : ''}>${cta}</button>
-            ${Y.canAccessAdmin(user) ? '<a class="btn btn-primary" href="admin.html">管理后台</a>' : ''}
+          <div class="hero-copy-main">
+            <span class="eyebrow">YUNHE FC · 2026</span>
+            <h1>云河FC</h1>
+            ${adminAction}
+            <p class="hero-note">当前身份：${Y.roleLabel(Y.userRole())} · 数据保存在本地浏览器</p>
           </div>
-          <p class="hero-note">当前身份：${Y.roleLabel(Y.userRole())} · 数据保存在本地浏览器</p>
+          <img class="hero-crest" src="assets/crest.png" alt="云河FC队徽">
         </div>
         <div class="hero-match card">
           <div class="hero-match-head">
@@ -135,6 +137,7 @@
             <div class="between"><span>候补队列</span><b>${nextWaitlist}/${nextWaitlistCapacity}</b></div>
             <div class="progress"><i style="width:${Math.min(100, (nextWaitlist / Math.max(1, nextWaitlistCapacity)) * 100)}%"></i></div>
           </div>
+          <button class="btn btn-primary btn-block" data-signup-next${ctaDisabled ? ' disabled' : ''}>${cta}</button>
           <a class="btn btn-ghost btn-block" href="match.html?id=${next.id}">查看比赛详情</a>
         </div>
       </div>

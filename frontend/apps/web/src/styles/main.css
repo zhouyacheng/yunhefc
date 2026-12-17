@@ -1852,6 +1852,24 @@ textarea {
   margin: 0 auto;
 }
 
+.home-hero__copy {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.home-hero__copy-main {
+  min-width: 0;
+}
+
+.home-hero__crest {
+  flex-shrink: 0;
+  width: 96px;
+  height: auto;
+  display: block;
+}
+
 .home-hero__copy h1 {
   margin: 0 0 14px;
   font-size: clamp(30px, 5vw, 60px);
@@ -2159,6 +2177,10 @@ textarea {
 
   .home-hero__copy h1 {
     font-size: clamp(28px, 8vw, 36px);
+  }
+
+  .home-hero__crest {
+    width: 72px;
   }
 
   .feature-grid {

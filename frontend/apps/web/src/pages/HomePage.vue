@@ -21,6 +21,7 @@ import { Button, Empty, Loading, Tag } from 'vant';
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 
+import crestUrl from '../assets/crest.png';
 import { api } from '../api/client';
 import HomeNoticeBar from '../components/HomeNoticeBar.vue';
 import MatchCard from '../components/MatchCard.vue';
@@ -290,24 +291,21 @@ onUnmounted(() => {
       <section v-if="hero && cta" class="home-hero">
         <div class="home-hero__inner">
           <div class="home-hero__copy">
-            <p class="eyebrow">YUNHE FC · 2026</p>
-            <h1>云河FC</h1>
-            <div class="home-hero__actions">
-              <RouterLink to="/matches">
-                <Button type="primary">查看比赛</Button>
-              </RouterLink>
-              <RouterLink to="/team">
-                <Button plain>球队名单</Button>
-              </RouterLink>
-              <a
-                v-if="canEnterAdmin"
-                data-testid="hero-admin-entry"
-                :href="adminEntryUrl"
-                @click="onAdminEntry"
-              >
-                <Button type="primary">管理后台</Button>
-              </a>
+            <div class="home-hero__copy-main">
+              <p class="eyebrow">YUNHE FC · 2026</p>
+              <h1>云河FC</h1>
+              <div class="home-hero__actions">
+                <a
+                  v-if="canEnterAdmin"
+                  data-testid="hero-admin-entry"
+                  :href="adminEntryUrl"
+                  @click="onAdminEntry"
+                >
+                  <Button type="primary">管理后台</Button>
+                </a>
+              </div>
             </div>
+            <img class="home-hero__crest" :src="crestUrl" alt="云河FC队徽" />
           </div>
 
           <article class="home-hero__card">

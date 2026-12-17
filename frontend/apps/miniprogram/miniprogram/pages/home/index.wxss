@@ -94,7 +94,22 @@
 }
 
 .hero__copy {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24rpx;
   margin-bottom: 48rpx;
+}
+
+.hero__copy-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.hero__crest {
+  flex-shrink: 0;
+  width: 128rpx;
+  height: 156rpx;
 }
 
 .hero__eyebrow {

@@ -1,3 +1,6 @@
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { MessagePublic } from '../miniprogram/types/api';
@@ -423,5 +426,36 @@ describe('MP06 公共消息公告条', () => {
 
     expect(visibleNotice(page)).toBeNull();
     expect(page.data.quickEntries.length).toBeGreaterThan(0);
+  });
+});
+
+describe('MP06 首页 Hero 结构', () => {
+  const wxml = readFileSync(
+    fileURLToPath(new URL('../miniprogram/pages/home/index.wxml', import.meta.url)),
+    'utf8',
+  );
+
+  const CREST_MAX_BYTES = 100 * 1024;
+
+  it('队徽为 Hero 文案区最右侧子节点，动作区仅在有后台权限时渲染且仅保留管理后台', () => {
+    expect(wxml).toMatch(
+      /<image\s+class="hero__crest"[^>]*src="\/assets\/crest\.png"[^>]*\/>\s*<\/view>\s*(?=<view\s+class="hero-card")/,
+    );
+    expect(wxml).not.toMatch(/>\s*查看比赛\s*</);
+    expect(wxml).not.toMatch(/>\s*球队名单\s*</);
+    const actionsTag = wxml.match(/<view\b[^>]*class="hero__actions"[^>]*>/)?.[0] ?? '';
+    expect(actionsTag).toContain('wx:if="{{canEnterAdmin}}"');
+    const copyMain = wxml.slice(
+      wxml.indexOf('class="hero__copy-main"'),
+      wxml.indexOf('class="hero__crest"'),
+    );
+    expect(copyMain.match(/\sclass="btn\b/g)).toHaveLength(1);
+    expect(copyMain).toContain('管理后台');
+  });
+
+  it('队徽资源存在且不超过 100KB 预算', () => {
+    const asset = fileURLToPath(new URL('../miniprogram/assets/crest.png', import.meta.url));
+    expect(existsSync(asset)).toBe(true);
+    expect(statSync(asset).size).toBeLessThanOrEqual(CREST_MAX_BYTES);
   });
 });

@@ -293,10 +293,6 @@ Page({
     void wx.switchTab({ url: '/pages/schedule/index' });
   },
 
-  goTeam() {
-    void wx.switchTab({ url: '/pages/team/index' });
-  },
-
   goQuickEntry(event: WechatMiniprogram.BaseEvent) {
     const url = event.currentTarget.dataset.url as string;
     void wx.navigateTo({ url });

@@ -33,18 +33,18 @@
   <block wx:else>
     <view wx:if="{{hero}}" class="hero">
       <view class="hero__copy">
-        <text class="hero__eyebrow">YUNHE FC · 2026</text>
-        <view class="hero__title">云河FC</view>
-        <view class="hero__actions">
-          <view class="btn btn--primary" bindtap="goSchedule" hover-class="btn--pressed">查看比赛</view>
-          <view class="btn btn--ghost" bindtap="goTeam" hover-class="btn--pressed">球队名单</view>
-          <view
-            wx:if="{{canEnterAdmin}}"
-            class="btn btn--primary"
-            bindtap="onAdminTap"
-            hover-class="btn--pressed"
-          >{{adminBusy ? '复制中…' : '管理后台'}}</view>
+        <view class="hero__copy-main">
+          <text class="hero__eyebrow">YUNHE FC · 2026</text>
+          <view class="hero__title">云河FC</view>
+          <view wx:if="{{canEnterAdmin}}" class="hero__actions">
+            <view
+              class="btn btn--primary"
+              bindtap="onAdminTap"
+              hover-class="btn--pressed"
+            >{{adminBusy ? '复制中…' : '管理后台'}}</view>
+          </view>
         </view>
+        <image class="hero__crest" src="/assets/crest.png" mode="aspectFit" />
       </view>
 
       <view class="hero-card">

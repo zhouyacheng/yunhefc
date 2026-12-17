@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { collectConsoleErrors, loginAs } from './support';
+import { collectConsoleErrors, expectHomeHeroCrestAndAdminAction, loginAs } from './support';
 
 test('C01 首页：访客看到 Hero 并引导登录', async ({ page }) => {
   const errors = collectConsoleErrors(page);
@@ -22,9 +22,10 @@ test('C01 首页：访客看到 Hero 并引导登录', async ({ page }) => {
     /赛季第\d+场（累计\d+场）/,
   );
   await expect(page.getByRole('button', { name: '登录后报名' })).toBeVisible();
+  await expectHomeHeroCrestAndAdminAction(page, { adminAction: false });
   // P-134：Hero 不再提供「活动」按钮；活动入口位于「最近比赛」区块之后。
   await expect(
-    page.locator('.home-hero__actions').getByRole('button', { name: '活动' }),
+    page.locator('.home-hero').getByRole('button', { name: '活动', exact: true }),
   ).toHaveCount(0);
   expect(
     await page

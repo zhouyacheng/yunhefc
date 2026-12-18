@@ -30,6 +30,9 @@ function invite(patch: Partial<InviteLanding> = {}): InviteLanding {
     match: {
       id: 9,
       title: '报名满员联调赛',
+      season: '2026',
+      seasonMatchNo: 5,
+      totalMatchNo: 5,
       startAt: '2026-11-28T00:08:00+08:00',
       endAt: '2026-11-28T02:08:00+08:00',
       venue: '聚龙足球场',

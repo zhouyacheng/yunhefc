@@ -1,6 +1,7 @@
 import type { InviteLanding, MatchDetail } from '../../types/api';
 import { INVITE_UNAVAILABLE, NOT_FOUND, errorMessage } from '../../utils/api-errors';
 import { acceptInvite, fetchInvite, fetchMatchDetail } from '../../utils/api-client';
+import { formatDateTimeWithYear } from '../../utils/datetime';
 import {
   INVITE_TYPE,
   buildInviteMatchView,
@@ -15,6 +16,55 @@ import {
 import { ApiError } from '../../utils/request';
 import { getUser, sessionReady } from '../../utils/session';
 import { isPending } from '../../utils/permissions';
+import { seasonMatchText } from '../../utils/presentation';
+
+interface InvalidTicketFields {
+  invalidText: string;
+  invalidTitle: string;
+  invalidWhen: string;
+  invalidSeason: string;
+  invalidWhere: string;
+  invalidMeta: string;
+}
+
+function notFoundPayload(): InvalidTicketFields & { notFound: true; invite: null; matchView: null } {
+  return {
+    notFound: true,
+    invite: null,
+    matchView: null,
+    invalidText: inviteInvalidText(null),
+    invalidTitle: '云河FC',
+    invalidWhen: '这条邀请不存在或已被删除',
+    invalidSeason: '',
+    invalidWhere: '',
+    invalidMeta: '',
+  };
+}
+
+/** 失效票根字段：Web C07 与小程序 MP13 同口径。 */
+function invalidTicketFields(
+  invite: InviteLanding,
+  detail: MatchDetail | null,
+): InvalidTicketFields & { matchView: InviteMatchView | null } {
+  const isMatchInvite = invite.type === INVITE_TYPE.MATCH;
+  const matchView = isMatchInvite ? buildInviteMatchView(invite, detail) : null;
+  const startAt = invite.match?.startAt ?? detail?.startAt;
+  return {
+    matchView,
+    invalidText: inviteInvalidText(invite),
+    invalidTitle: isMatchInvite
+      ? (matchView?.title ?? invite.match?.title ?? '比赛')
+      : (invite.team?.name ?? '云河FC'),
+    invalidWhen: isMatchInvite && startAt && matchView
+      ? `${matchView.dateText} ${matchView.timeRangeText}`
+      : '',
+    invalidSeason: isMatchInvite
+      ? (seasonMatchText(invite.match) || seasonMatchText(detail))
+      : '',
+    invalidWhere: isMatchInvite ? (invite.match?.venue ?? detail?.venue ?? '待定') : '',
+    invalidMeta: `邀请人 ${invite.inviter?.name ?? '未知'} · 有效期至 ${formatDateTimeWithYear(invite.expiresAt)}`,
+  };
+}
 
 Page({
   data: {
@@ -27,6 +77,11 @@ Page({
     isMatchInvite: false,
     usable: false,
     invalidText: '',
+    invalidTitle: '云河FC',
+    invalidWhen: '',
+    invalidSeason: '',
+    invalidWhere: '',
+    invalidMeta: '',
     authenticated: false,
     pending: false,
     accepting: false,
@@ -37,7 +92,7 @@ Page({
   onLoad(query: Record<string, string | undefined>) {
     const token = inviteLandingTokenFromQuery(query);
     if (!token) {
-      this.setData({ loading: false, notFound: true });
+      this.setData({ loading: false, ...notFoundPayload() });
       return;
     }
     this.setData({ token });
@@ -58,20 +113,18 @@ Page({
         // 报名截止/锁定、赛季场次与名额只是补充信息；失败时保留 INV-01 摘要。
         detail = await fetchMatchDetail(matchId).catch(() => null);
       }
-      const isMatchInvite = invite.type === INVITE_TYPE.MATCH;
       this.setData({
         loading: false,
         invite,
-        isMatchInvite,
-        matchView: isMatchInvite ? buildInviteMatchView(invite, detail) : null,
+        isMatchInvite: invite.type === INVITE_TYPE.MATCH,
         usable: isInviteUsable(invite),
-        invalidText: inviteInvalidText(invite),
+        ...invalidTicketFields(invite, detail),
         authenticated,
         pending,
       });
     } catch (error) {
       if (error instanceof ApiError && error.code === NOT_FOUND) {
-        this.setData({ loading: false, notFound: true });
+        this.setData({ loading: false, ...notFoundPayload() });
         return;
       }
       this.setData({ loading: false, error: errorMessage(error, '加载失败，请稍后重试') });
@@ -85,10 +138,21 @@ Page({
   /** 接受失败后重新读取 INV-01，按最新状态给出过期/撤销/用尽原因。 */
   async refreshInvalidReason(): Promise<void> {
     const latest = await fetchInvite(this.data.token).catch(() => null);
+    const invite = latest ?? this.data.invite;
+    if (!invite) {
+      this.setData({ usable: false, ...notFoundPayload() });
+      return;
+    }
+    const matchId = matchIdOf(invite);
+    const detail =
+      invite.type === INVITE_TYPE.MATCH && matchId !== null
+        ? await fetchMatchDetail(matchId).catch(() => null)
+        : null;
     this.setData({
       usable: false,
-      invite: latest ?? this.data.invite,
-      invalidText: inviteInvalidText(latest ?? this.data.invite),
+      invite,
+      isMatchInvite: invite.type === INVITE_TYPE.MATCH,
+      ...invalidTicketFields(invite, detail),
     });
   },
 
@@ -127,7 +191,7 @@ Page({
         return;
       }
       if (error instanceof ApiError && error.code === NOT_FOUND) {
-        this.setData({ notFound: true });
+        this.setData(notFoundPayload());
         return;
       }
       this.setData({ actionError: errorMessage(error, '接受邀请失败，请稍后重试') });

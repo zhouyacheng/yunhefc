@@ -1139,12 +1139,55 @@ render();
     if (!host) return;
     const token = new URLSearchParams(location.search).get('token') || '';
     const invite = (Y.state.invites || []).find((item) => item.token === token);
-    const invalid = !invite
-      || invite.status !== 'ACTIVE'
-      || new Date(invite.expiresAt).getTime() < Date.now()
-      || (invite.maxUses != null && Number(invite.usedCount) >= Number(invite.maxUses));
+    const revoked = Boolean(invite && invite.status === 'REVOKED');
+    const expired = Boolean(
+      invite
+      && !revoked
+      && (invite.status === 'EXPIRED' || new Date(invite.expiresAt).getTime() < Date.now()),
+    );
+    const exhausted = Boolean(
+      invite && invite.maxUses != null && Number(invite.usedCount) >= Number(invite.maxUses),
+    );
+    const invalid = !invite || invite.status !== 'ACTIVE' || expired || exhausted;
     if (invalid) {
-      host.innerHTML = `<section class="container section"><div class="card"><h1>邀请不可用</h1><p class="muted">链接不存在、已过期、已撤销或使用次数已用尽。</p><a class="btn btn-primary" href="index.html">返回首页</a></div></section>`;
+      const isMatch = Boolean(invite && invite.type === 'MATCH');
+      const match = isMatch && invite.matchId ? Y.matchById(invite.matchId) : null;
+      const reason = expired
+        ? '该邀请已过期'
+        : revoked
+          ? '该邀请已被撤销'
+          : exhausted
+            ? '该邀请的使用次数已用完'
+            : '该邀请已失效';
+      const title = isMatch && match ? match.title : '云河FC';
+      const kind = isMatch ? '比赛邀请' : (invite && invite.type === 'TEAM' ? '入队邀请' : '邀请');
+      const kindTone = isMatch ? 'external' : (invite && invite.type === 'TEAM' ? 'internal' : 'muted');
+      const when = isMatch && match
+        ? `${Y.formatMatchDay(match.start)} ${Y.formatTime(match.start)}–${Y.formatTime(match.end)}`
+        : '';
+      const season = isMatch && match ? (Y.matchOrdinalLabel(match) || '') : '';
+      const where = isMatch && match ? esc(match.venue) : '';
+      const meta = invite
+        ? `邀请人 ${esc(invite.inviter || '未知')} · 有效期至 ${Y.formatDateTime(invite.expiresAt)}`
+        : '';
+      host.innerHTML = `<section class="container section invite-landing">
+        <article class="invalid-ticket">
+          <header class="invalid-ticket__hero">
+            <div class="invalid-ticket__top">
+              <span class="invalid-ticket__kind invalid-ticket__kind--${kindTone}">${kind}</span>
+            </div>
+            <h2 class="invalid-ticket__title">${esc(title)}</h2>
+            ${when ? `<p class="invalid-ticket__when">${when}</p>` : ''}
+            ${season ? `<p class="invalid-ticket__season">${season}</p>` : ''}
+            ${where ? `<p class="invalid-ticket__venue">${where}</p>` : ''}
+          </header>
+          <div class="invalid-ticket__stub">
+            <p class="invalid-ticket__reason">${reason}</p>
+            ${meta ? `<p class="invalid-ticket__meta">${meta}</p>` : ''}
+            <div class="invalid-ticket__actions"><a class="btn btn-primary" href="index.html">返回首页</a></div>
+          </div>
+        </article>
+      </section>`;
       return;
     }
     const user = Y.currentUser();

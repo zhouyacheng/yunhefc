@@ -3,32 +3,32 @@
     <van-loading size="20px">加载中…</van-loading>
   </view>
 
-  <view wx:elif="{{notFound}}" class="state">
-    <text class="invite-state__title">邀请已失效</text>
-    <text class="muted">该邀请不存在或已被删除。</text>
-    <view class="btn btn--primary" bindtap="goHome" hover-class="btn--pressed">返回首页</view>
-  </view>
-
   <view wx:elif="{{error}}" class="state">
     <text class="muted">{{error}}</text>
     <view class="btn btn--primary btn--small" bindtap="retry" hover-class="btn--pressed">重试</view>
   </view>
 
-  <block wx:elif="{{invite}}">
-    <view wx:if="{{!usable}}" class="card invite-card">
-      <view class="invite-card__head">
-        <text class="invite-card__title">{{matchView ? matchView.title : (invite.team ? invite.team.name : '邀请')}}</text>
-        <text class="invite-tag">{{isMatchInvite ? '比赛邀请' : '入队邀请'}}</text>
+  <view wx:elif="{{notFound || (invite && !usable)}}" class="invite-ticket">
+    <view class="invite-ticket__hero">
+      <view class="invite-ticket__top">
+        <text class="invite-ticket__kind invite-ticket__kind--{{notFound ? 'muted' : (isMatchInvite ? 'external' : 'internal')}}">{{notFound ? '邀请' : (isMatchInvite ? '比赛邀请' : '入队邀请')}}</text>
       </view>
-      <text class="invite-state__title">邀请已失效</text>
-      <text class="muted">{{invalidText}}</text>
-      <text class="muted">请联系邀请人重新获取邀请。</text>
+      <text class="invite-ticket__title">{{invalidTitle}}</text>
+      <text wx:if="{{invalidWhen}}" class="invite-ticket__when">{{invalidWhen}}</text>
+      <text wx:if="{{invalidSeason}}" class="invite-ticket__season">{{invalidSeason}}</text>
+      <text wx:if="{{invalidWhere}}" class="invite-ticket__venue">{{invalidWhere}}</text>
+    </view>
+    <view class="invite-ticket__stub">
+      <text class="invite-ticket__reason">{{invalidText}}</text>
+      <text wx:if="{{invalidMeta}}" class="invite-ticket__meta">{{invalidMeta}}</text>
       <view class="invite-actions">
         <view class="btn btn--primary" bindtap="goHome" hover-class="btn--pressed">返回首页</view>
       </view>
     </view>
+  </view>
 
-    <view wx:elif="{{!isMatchInvite}}" class="card invite-card">
+  <block wx:elif="{{invite}}">
+    <view wx:if="{{!isMatchInvite}}" class="card invite-card">
       <view class="invite-card__head">
         <text class="invite-card__title">{{invite.team ? invite.team.name : '云河FC'}}</text>
         <text class="invite-tag">入队邀请</text>

@@ -3534,3 +3534,154 @@ a.player-match-row:focus-visible {
 .notice-band__close:hover {
   color: #ffffff;
 }
+
+/* 失效邀请：作废的比赛球票（与 Web C07 / 小程序 MP13 同视觉结构）。 */
+.invalid-ticket {
+  overflow: hidden;
+  background: var(--surface);
+  border-radius: 20px;
+  box-shadow: 0 18px 40px rgba(15, 23, 42, 0.14);
+}
+
+.invalid-ticket__hero {
+  position: relative;
+  padding: 22px 22px 32px;
+  overflow: hidden;
+  color: #fff;
+  background:
+    radial-gradient(circle at 112% -30%, rgba(22, 163, 74, 0.55), transparent 52%),
+    linear-gradient(135deg, var(--navy) 0%, #102a24 100%);
+}
+
+.invalid-ticket__hero::before,
+.invalid-ticket__hero::after {
+  position: absolute;
+  content: '';
+  pointer-events: none;
+}
+
+.invalid-ticket__hero::before {
+  top: 0;
+  right: 92px;
+  bottom: 0;
+  width: 1px;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.invalid-ticket__hero::after {
+  right: 18px;
+  bottom: -62px;
+  width: 150px;
+  height: 150px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 50%;
+}
+
+.invalid-ticket__hero > * {
+  position: relative;
+  z-index: 1;
+}
+
+.invalid-ticket__top {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.invalid-ticket__kind {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 8px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  border-radius: 999px;
+}
+
+.invalid-ticket__kind--internal {
+  color: #166534;
+  background: #dcfce7;
+}
+
+.invalid-ticket__kind--external {
+  color: #3730a3;
+  background: #e0e7ff;
+}
+
+.invalid-ticket__kind--muted {
+  color: #64748b;
+  background: #f1f5f9;
+}
+
+.invalid-ticket__title {
+  margin: 18px 0 0;
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+
+.invalid-ticket__when {
+  margin: 10px 0 0;
+  color: rgba(255, 255, 255, 0.88);
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.invalid-ticket__season {
+  margin: 6px 0 0;
+  color: rgba(255, 255, 255, 0.76);
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.invalid-ticket__venue {
+  margin: 4px 0 0;
+  color: rgba(255, 255, 255, 0.64);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.invalid-ticket__stub {
+  position: relative;
+  padding: 28px 22px 22px;
+  background: var(--surface);
+}
+
+.invalid-ticket__stub::before {
+  position: absolute;
+  top: 0;
+  right: 22px;
+  left: 22px;
+  content: '';
+  border-top: 2px dashed var(--line);
+}
+
+.invalid-ticket__reason {
+  margin: 0;
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.invalid-ticket__meta {
+  padding-top: 10px;
+  margin: 12px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+  border-top: 1px solid var(--line);
+}
+
+.invalid-ticket__actions {
+  margin-top: 18px;
+}
+
+.invalid-ticket__actions .btn {
+  width: 100%;
+}

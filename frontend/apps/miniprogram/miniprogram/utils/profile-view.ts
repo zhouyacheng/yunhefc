@@ -9,6 +9,7 @@ import {
   seasonMatchText,
   statusTone,
 } from './presentation';
+import { matchDetailUrl } from './routes';
 import { starParts, type SkillStarMark } from './skill';
 
 const ROLE_TEXT: Readonly<Record<string, string>> = {
@@ -95,7 +96,7 @@ function notificationLink(
   if (refType === 'MATCH') {
     return {
       linkLabel: '查看比赛',
-      linkUrl: `/pages/match-detail/index?id=${refId}`,
+      linkUrl: matchDetailUrl(refId),
       invalidate: 'my-registrations',
     };
   }

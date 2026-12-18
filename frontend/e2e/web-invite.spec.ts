@@ -81,7 +81,15 @@ test('C07：过期、撤销与用尽的邀请显示失效说明', async ({ page 
     ['B3-INVITE-EXHAUSTED', '该邀请的使用次数已用完'],
   ] as const) {
     await page.goto(`/invite/${token}`);
-    await expect(page.getByTestId('invite-invalid')).toContainText(reason);
+    const card = page.getByTestId('invite-invalid');
+    await expect(card).toContainText(reason);
+    await expect(card.locator('.match-type-tag--internal')).toHaveText('入队邀请');
+    await expect(card.locator('.invalid-ticket__meta')).toContainText('邀请人 测试后卫01');
+    await expect(card.locator('.invalid-ticket__meta')).toContainText('有效期至');
+    await expect(card.locator('.invalid-ticket__stamp')).toHaveCount(0);
+    await expect(card.locator('.invalid-ticket__dot')).toHaveCount(0);
+    await expect(card.locator('.invalid-ticket__notch')).toHaveCount(0);
+    await expect(card.locator('.invalid-ticket__help')).toHaveCount(0);
     await expect(page.getByRole('button', { name: '加入球队' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: '登录', exact: true })).toHaveCount(0);
   }
@@ -89,5 +97,67 @@ test('C07：过期、撤销与用尽的邀请显示失效说明', async ({ page 
   await page.getByRole('button', { name: '返回首页' }).click();
   await expect(page).toHaveURL(/\/$/);
 
+  expect(errors).toEqual([]);
+});
+
+test('C07：比赛邀请失效展示类型、赛季场次与邀请人信息', async ({ page }) => {
+  const errors = collectConsoleErrors(page);
+  await page.route('**/api/v1/c/invites/EXPIRED-MATCH', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        code: 0,
+        message: 'ok',
+        data: {
+          id: 6001,
+          type: 1,
+          typeLabel: 'MATCH',
+          team: { id: 1, name: '云河FC', shortName: '云河FC' },
+          matchId: 1005,
+          match: {
+            id: 1005,
+            title: '周六队内赛',
+            season: '2026',
+            seasonMatchNo: 52,
+            totalMatchNo: 209,
+            startAt: '2026-12-19T16:00:00+08:00',
+            endAt: '2026-12-19T18:00:00+08:00',
+            venue: '聚龙足球场',
+            status: 0,
+            homeTeamName: '橙队',
+            awayTeamName: '兰队',
+          },
+          inviter: { id: 1002, name: '测试后卫01' },
+          expiresAt: '2026-12-15T21:37:00+08:00',
+          maxUses: 5,
+          usedCount: 1,
+          remainingUses: 4,
+          status: 2,
+          statusLabel: 'EXPIRED',
+          exhausted: false,
+          createdAt: '2026-12-08T21:37:00+08:00',
+        },
+      }),
+    }),
+  );
+  await page.route('**/api/v1/c/matches/1005', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ code: 0, message: 'ok', data: { venue: '聚龙足球场' } }),
+    }),
+  );
+
+  await page.goto('/invite/EXPIRED-MATCH');
+  const card = page.getByTestId('invite-invalid');
+  await expect(card).toContainText('该邀请已过期');
+  await expect(card.locator('.match-type-tag--external')).toHaveText('比赛邀请');
+  await expect(card).toContainText('周六队内赛');
+  await expect(card).toContainText('2026/12/19 周六 16:00–18:00');
+  await expect(card).toContainText('2026赛季第52场（累计209场）');
+  await expect(card).toContainText('聚龙足球场');
+  await expect(card.locator('.invalid-ticket__meta')).toContainText('邀请人 测试后卫01');
+  await expect(card.locator('.invalid-ticket__meta')).toContainText('有效期至 2026/12/15 21:37');
   expect(errors).toEqual([]);
 });

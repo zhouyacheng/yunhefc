@@ -51,6 +51,75 @@ async function stubPlayerMatches(page: Page): Promise<void> {
   );
 }
 
+
+/** C18 点击跳转 C03 的夹具：桩化比赛详情、事件与赛季接口，隔离本地后端数据。 */
+async function stubMatchDetail(page: Page): Promise<void> {
+  await page.route(
+    (url) => url.pathname === '/api/v1/c/matches/1002',
+    (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          code: 0,
+          message: 'ok',
+          data: {
+            id: 1002,
+            title: '队内赛',
+            type: 0,
+            typeLabel: 'INTERNAL',
+            startAt: '2026-11-02T16:00:00+08:00',
+            endAt: '2026-11-02T18:00:00+08:00',
+            venue: '聚龙足球场',
+            season: '2026',
+            homeTeamName: '橙队',
+            awayTeamName: '兰队',
+            scoreHome: 2,
+            scoreAway: 2,
+            status: 4,
+            statusLabel: 'FINISHED',
+            totalMatchNo: 2,
+            seasonMatchNo: 2,
+            capacity: 16,
+            guestCapacity: 4,
+            waitlistCapacity: 4,
+            confirmedCount: 16,
+            guestCount: 0,
+            waitlistCount: 0,
+            format: '8人制',
+            signupDeadline: '2026-11-01T20:00:00+08:00',
+            cancelLock: '2026-11-01T20:01:00+08:00',
+            version: 1,
+            derivedScore: null,
+            myRegistration: null,
+          },
+        }),
+      }),
+  );
+  await page.route(
+    (url) => url.pathname === '/api/v1/c/matches/seasons',
+    (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ code: 0, message: 'ok', data: { items: ['2026'] } }),
+      }),
+  );
+  await page.route(
+    (url) => url.pathname === '/api/v1/c/matches/1002/events',
+    (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          code: 0,
+          message: 'ok',
+          data: { items: [], derivedScore: null },
+        }),
+      }),
+  );
+}
+
 test('C04 球队：四组名单、全量展示与公开字段', async ({ page }) => {
   const season = currentShanghaiSeason();
   const errors = collectConsoleErrors(page);
@@ -275,6 +344,7 @@ test('C18 球员个人比赛数据：从球队页下钻并展示逐场数据', a
   await expect(row).toContainText('橙队 2 : 2 兰队');
   await expect(row.locator('.stat b').nth(0)).toHaveText('2');
   await expect(row.locator('.stat b').nth(1)).toHaveText('0');
+  await expect(row).toHaveAttribute('href', '/matches/1002');
   const stats = page.locator('.player-detail-card .player-card__stats');
   await expect(stats).toContainText('出场 1');
   await expect(stats).toContainText('进球 2');
@@ -285,6 +355,18 @@ test('C18 球员个人比赛数据：从球队页下钻并展示逐场数据', a
 
   await page.getByRole('link', { name: '返回球队' }).click();
   await expect(page).toHaveURL(/\/team(\?season=2026)?$/);
+  expect(errors).toEqual([]);
+});
+
+test('C18 球员个人比赛数据：点击逐场行进入对应比赛详情', async ({ page }) => {
+  const errors = collectConsoleErrors(page);
+  await stubPlayerMatches(page);
+  await stubMatchDetail(page);
+
+  await page.goto('/team/1002?season=2026');
+  const row = page.locator('.player-match-row').filter({ hasText: '2026赛季第2场（累计2场）' });
+  await expect(row).toHaveAttribute('href', '/matches/1002');
+  await Promise.all([page.waitForURL(/\/matches\/1002$/), row.click()]);
   expect(errors).toEqual([]);
 });
 

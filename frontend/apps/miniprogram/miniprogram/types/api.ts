@@ -66,6 +66,9 @@ export interface MiniLoginResult {
 export interface InviteMatchSummary {
   id: number;
   title: string;
+  season: string;
+  seasonMatchNo: number;
+  totalMatchNo: number;
   startAt: string;
   endAt: string;
   venue: string;

@@ -15,6 +15,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { api } from '../api/client';
 import logoUrl from '../assets/logo.png';
 import {
+  INVITE_TYPE,
   type InviteLandingState,
   inviteInvalidText,
   inviteLandingState,
@@ -50,6 +51,7 @@ const state = computed<InviteLandingState>(() =>
       }),
 );
 const invalidText = computed(() => inviteInvalidText(invite.value));
+const isMatchInvite = computed(() => invite.value?.type === INVITE_TYPE.MATCH);
 const matchTitle = computed(() => invite.value?.match?.title ?? matchDetail.value?.title ?? '比赛');
 const matchStartAt = computed(
   () => invite.value?.match?.startAt ?? matchDetail.value?.startAt ?? undefined,
@@ -58,6 +60,23 @@ const matchEndAt = computed(
   () => invite.value?.match?.endAt ?? matchDetail.value?.endAt ?? undefined,
 );
 const matchVenue = computed(() => invite.value?.match?.venue ?? matchDetail.value?.venue ?? '待定');
+const invalidTicket = computed(() => {
+  const view = invite.value;
+  if (!view) {
+    return { title: '', when: '', season: '', where: '', meta: '' };
+  }
+  const match = isMatchInvite.value;
+  return {
+    title: match ? matchTitle.value : (view.team?.name ?? '云河FC'),
+    when:
+      match && matchStartAt.value
+        ? `${formatDateWithYear(matchStartAt.value)} ${formatTimeRange(matchStartAt.value, matchEndAt.value)}`
+        : '',
+    season: match ? seasonMatchText(view.match) || seasonMatchText(matchDetail.value) : '',
+    where: match ? matchVenue.value : '',
+    meta: `邀请人 ${view.inviter?.name ?? '未知'} · 有效期至 ${formatDateTime(view.expiresAt)}`,
+  };
+});
 const matchHintText = computed(() => {
   const hint = matchInviteHint(matchDetail.value, Date.now());
   if (hint === 'closed') {
@@ -201,16 +220,38 @@ watch(token, () => void load(), { immediate: true });
 
     <template v-else-if="invite">
       <div class="invite-landing">
-        <div v-if="state === 'invalid'" class="card" data-testid="invite-invalid">
-          <div class="card-head">
-            <h2>邀请已失效</h2>
+        <article
+          v-if="state === 'invalid'"
+          class="invalid-ticket"
+          data-testid="invite-invalid"
+          aria-labelledby="invite-invalid-title"
+        >
+          <header class="invalid-ticket__hero">
+            <div class="invalid-ticket__top">
+              <Tag
+                class="match-type-tag"
+                :class="isMatchInvite ? 'match-type-tag--external' : 'match-type-tag--internal'"
+              >
+                {{ inviteTypeText(invite.type) }}
+              </Tag>
+            </div>
+            <h2 id="invite-invalid-title" class="invalid-ticket__title">
+              {{ invalidTicket.title }}
+            </h2>
+            <p v-if="invalidTicket.when" class="invalid-ticket__when">{{ invalidTicket.when }}</p>
+            <p v-if="invalidTicket.season" class="invalid-ticket__season">
+              {{ invalidTicket.season }}
+            </p>
+            <p v-if="invalidTicket.where" class="invalid-ticket__venue">{{ invalidTicket.where }}</p>
+          </header>
+          <div class="invalid-ticket__stub">
+            <p class="invalid-ticket__reason">{{ invalidText }}</p>
+            <p v-if="invalidTicket.meta" class="invalid-ticket__meta">{{ invalidTicket.meta }}</p>
+            <div class="invalid-ticket__actions">
+              <Button type="primary" block @click="goHome">返回首页</Button>
+            </div>
           </div>
-          <p class="muted">{{ invalidText }}</p>
-          <p class="muted">请联系邀请人重新获取邀请链接。</p>
-          <div class="invite-actions">
-            <Button type="primary" block @click="goHome">返回首页</Button>
-          </div>
-        </div>
+        </article>
 
         <div v-else-if="state === 'member'" class="card" data-testid="invite-member">
           <div class="card-head">
@@ -422,5 +463,145 @@ watch(token, () => void load(), { immediate: true });
 
 .invite-actions p {
   margin: 0;
+}
+
+/* 失效邀请：作废的比赛球票。深色球场票头保留比赛身份，白色票根给出原因与下一步。 */
+.invalid-ticket {
+  overflow: hidden;
+  background: var(--yh-surface);
+  border-radius: 20px;
+  box-shadow: 0 18px 40px rgba(15, 23, 42, 0.14);
+}
+
+.invalid-ticket__hero {
+  position: relative;
+  padding: 22px 22px 32px;
+  overflow: hidden;
+  color: #fff;
+  background:
+    radial-gradient(circle at 112% -30%, rgba(22, 163, 74, 0.55), transparent 52%),
+    linear-gradient(135deg, var(--yh-navy) 0%, #102a24 100%);
+}
+
+.invalid-ticket__hero::before,
+.invalid-ticket__hero::after {
+  position: absolute;
+  content: '';
+  pointer-events: none;
+}
+
+.invalid-ticket__hero::before {
+  top: 0;
+  right: 92px;
+  bottom: 0;
+  width: 1px;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.invalid-ticket__hero::after {
+  right: 18px;
+  bottom: -62px;
+  width: 150px;
+  height: 150px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 50%;
+}
+
+.invalid-ticket__hero > * {
+  position: relative;
+  z-index: 1;
+}
+
+.invalid-ticket__top {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.invalid-ticket__title {
+  margin: 18px 0 0;
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+
+.invalid-ticket__when {
+  margin: 10px 0 0;
+  color: rgba(255, 255, 255, 0.88);
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.invalid-ticket__season {
+  margin: 6px 0 0;
+  color: rgba(255, 255, 255, 0.76);
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.invalid-ticket__venue {
+  margin: 4px 0 0;
+  color: rgba(255, 255, 255, 0.64);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.invalid-ticket__stub {
+  position: relative;
+  padding: 28px 22px 22px;
+  background: var(--yh-surface);
+}
+
+.invalid-ticket__stub::before {
+  position: absolute;
+  top: 0;
+  right: 22px;
+  left: 22px;
+  content: '';
+  border-top: 2px dashed var(--yh-line);
+}
+
+.invalid-ticket__reason {
+  margin: 0;
+  color: var(--yh-ink);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.invalid-ticket__meta {
+  padding-top: 10px;
+  margin: 12px 0 0;
+  color: var(--yh-muted);
+  font-size: 12px;
+  line-height: 1.5;
+  border-top: 1px solid var(--yh-line);
+}
+
+.invalid-ticket__actions {
+  margin-top: 18px;
+}
+
+@media (max-width: 420px) {
+  .invalid-ticket__hero {
+    padding: 20px 18px 28px;
+  }
+
+  .invalid-ticket__title {
+    font-size: 21px;
+  }
+
+  .invalid-ticket__stub {
+    padding: 26px 18px 20px;
+  }
+
+  .invalid-ticket__stub::before {
+    right: 18px;
+    left: 18px;
+  }
 }
 </style>

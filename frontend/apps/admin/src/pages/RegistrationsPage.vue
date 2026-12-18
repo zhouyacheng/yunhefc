@@ -9,7 +9,6 @@ import type {
   Page,
   PlayerAdmin,
   RegistrationRow,
-  RemovalResult,
 } from '@yunhefc/shared';
 import {
   ATTENDANCE_SOURCE_TEXT,
@@ -26,6 +25,10 @@ import { computed, ref } from 'vue';
 
 import { api, publicApi } from '../api/client';
 import MatchPicker from '../components/MatchPicker.vue';
+import {
+  removeRegistration as removeRegistrationApi,
+  removeTempAttendance as removeTempAttendanceApi,
+} from '../features/registrations/api';
 import { pickBulkCheckInTargets } from '../features/registrations/targets';
 import { useSessionStore } from '../stores/session';
 
@@ -264,40 +267,79 @@ async function bulkCheckIn(): Promise<void> {
   }
 }
 
+interface RemoveWithConfirmOptions {
+  key: string;
+  title: string;
+  message: string;
+  request: () => Promise<string>;
+  refreshOnError?: boolean;
+}
+
+function tempRemoveKey(playerId: number): string {
+  return `temp-remove:${playerId}`;
+}
+
+async function removeWithConfirm(options: RemoveWithConfirmOptions): Promise<void> {
+  try {
+    await ElMessageBox.confirm(options.message, options.title, {
+      type: 'warning',
+      confirmButtonText: '移除',
+      cancelButtonText: '取消',
+    });
+  } catch {
+    return;
+  }
+  actionBusy.value = options.key;
+  try {
+    ElMessage.success(await options.request());
+    await loadRoster();
+  } catch (caught) {
+    ElMessage.error(isApiError(caught) ? caught.message : '移除失败');
+    if (options.refreshOnError) {
+      await loadRoster();
+    }
+  } finally {
+    if (actionBusy.value === options.key) {
+      actionBusy.value = null;
+    }
+  }
+}
+
 async function removeRegistration(row: RegistrationRow): Promise<void> {
   if (!canRemove.value || actionBusy.value) {
     return;
   }
-  try {
-    await ElMessageBox.confirm(
-      `确认移除 ${row.player.name} 的报名？若为已确认报名，候补会自动递补。`,
-      '移除报名',
-      { type: 'warning', confirmButtonText: '移除', cancelButtonText: '取消' },
-    );
-  } catch {
+  await removeWithConfirm({
+    key: `remove:${row.id}`,
+    title: '移除报名',
+    message: `确认移除 ${row.player.name} 的报名？若为已确认报名，候补会自动递补。`,
+    request: async () => {
+      const result = await removeRegistrationApi(row.id);
+      const promotedName = result.promotedPlayerId
+        ? registrations.value.find((item) => item.player.id === result.promotedPlayerId)?.player
+            .name
+        : undefined;
+      return result.promoted ? `已移除，${promotedName ?? '候补球员'} 已递补` : '已移除，未触发递补';
+    },
+  });
+}
+
+async function removeTemp(row: AttendanceRow): Promise<void> {
+  const matchId = selectedMatchId.value;
+  if (matchId === null || !canMark.value || actionBusy.value) {
     return;
   }
-
-  const key = `remove:${row.id}`;
-  actionBusy.value = key;
-  try {
-    const result = await api.delete<RemovalResult>(`/registrations/${row.id}`, undefined, {
-      idempotencyKey: newIdempotencyKey(),
-    });
-    const promotedName = result.promotedPlayerId
-      ? registrations.value.find((item) => item.player.id === result.promotedPlayerId)?.player.name
-      : undefined;
-    ElMessage.success(
-      result.promoted ? `已移除，${promotedName ?? '候补球员'} 已递补` : '已移除，未触发递补',
-    );
-    await loadRoster();
-  } catch (caught) {
-    ElMessage.error(isApiError(caught) ? caught.message : '移除失败');
-  } finally {
-    if (actionBusy.value === key) {
-      actionBusy.value = null;
-    }
-  }
+  const activeMatchId: number = matchId;
+  await removeWithConfirm({
+    key: tempRemoveKey(row.player.id),
+    title: '移除临时到场',
+    message: `确认移除 ${row.player.name} 的临时到场记录？移除后不再计入考勤到场。`,
+    request: async () => {
+      const result = await removeTempAttendanceApi(activeMatchId, row.player.id);
+      return result.removed ? '已移除临时到场' : '该临时到场记录已不存在';
+    },
+    refreshOnError: true,
+  });
 }
 
 async function openTempDialog(): Promise<void> {
@@ -522,6 +564,17 @@ async function submitTemp(): Promise<void> {
               临时到场 · {{ ATTENDANCE_SOURCE_TEXT[row.source] }}
             </el-tag>
             <span class="muted small">{{ formatDateTime(row.recordedAt) }}</span>
+            <el-button
+              v-if="canMark"
+              class="temp-remove"
+              size="small"
+              type="danger"
+              plain
+              :loading="actionBusy === tempRemoveKey(row.player.id)"
+              @click="removeTemp(row)"
+            >
+              移除
+            </el-button>
           </div>
         </section>
       </template>
@@ -685,6 +738,10 @@ async function submitTemp(): Promise<void> {
 
 .temp-row:last-child {
   border-bottom: none;
+}
+
+.temp-remove {
+  margin-left: auto;
 }
 
 @media (max-width: 1000px) {

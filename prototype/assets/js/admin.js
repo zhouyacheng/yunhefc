@@ -1021,6 +1021,7 @@
       const waitlistCapacity = match.waitlistCapacity ?? Y.state.settings.maxWaitlist;
       const bulkTargets = [...formal, ...guest].filter((reg) => !Y.attendanceOf(match, reg.playerId));
       const voided = ['CANCELLED', 'POSTPONED'].includes(match.status);
+      const cancelled = match.status === 'CANCELLED';
       const canMarkAttendance = Y.hasPermission('attendance:mark:any');
       host.innerHTML = `<div class="admin-section-head">
         <div><h1>报名 / 考勤</h1><p class="muted">移除已确认报名会自动递补；临时到场不占名额。</p></div>
@@ -1048,11 +1049,11 @@
           ${voided || !canMarkAttendance ? '' : '<button class="btn btn-ghost btn-sm" data-action="temp-add" style="margin-top:10px">+ 补录临时到场</button>'}
         </section>
       </div>
-      <section class="admin-form-card" style="margin-top:14px"${voided ? ' hidden' : ''}>
+      <section class="admin-form-card" style="margin-top:14px"${cancelled ? ' hidden' : ''}>
         <h3>临时到场</h3>
         ${(match.attendance || []).filter((item) => item.status === 'TEMP_PRESENT').map((item) => {
           const player = Y.playerById(item.playerId);
-          return `<div class="reg-admin-row">${Y.avatar(player, 'sm')}<div class="grow"><strong>${esc(player?.name || '未知')}</strong><small>未报名 · 临时到场</small></div><span class="badge badge-postponed">临时到场</span></div>`;
+          return `<div class="reg-admin-row">${Y.avatar(player, 'sm')}<div class="grow"><strong>${esc(player?.name || '未知')}</strong><small>未报名 · 临时到场</small></div><span class="badge badge-postponed">临时到场</span>${voided || !canMarkAttendance ? '' : `<button class="btn btn-ghost btn-sm" data-temp-remove="${item.playerId}">移除</button>`}</div>`;
         }).join('') || '<div class="empty-inline">暂无临时到场</div>'}
       </section>`;
       $('[data-match-picker]', host).addEventListener('change', (event) => {
@@ -1073,6 +1074,16 @@
       });
       const tempButton = $('[data-action="temp-add"]', host);
       if (tempButton) tempButton.addEventListener('click', () => openTempAttendance(match));
+      $$('[data-temp-remove]', host).forEach((button) => {
+        button.addEventListener('click', () => {
+          const playerId = Number(button.dataset.tempRemove);
+          const player = Y.playerById(playerId);
+          if (!window.confirm(`确认移除 ${player?.name || '该球员'} 的临时到场记录？移除后不再计入考勤到场。`)) return;
+          const result = Y.removeTempAttendance(match, playerId, Y.currentUser().name);
+          Y.toast(result.ok ? (result.removed ? '已移除临时到场' : '该临时到场记录已不存在') : result.message);
+          if (result.ok) render();
+        });
+      });
     }
 
     function regAdminRow(match, reg, waitlist) {

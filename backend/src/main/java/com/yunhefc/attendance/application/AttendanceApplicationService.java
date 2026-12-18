@@ -10,6 +10,7 @@ import com.yunhefc.attendance.domain.CheckInWindow;
 import com.yunhefc.attendance.dto.AttendanceDtos.AttendanceRow;
 import com.yunhefc.attendance.dto.AttendanceDtos.AttendanceView;
 import com.yunhefc.attendance.dto.AttendanceDtos.PlayerRef;
+import com.yunhefc.attendance.dto.AttendanceDtos.TempRemovalResult;
 import com.yunhefc.attendance.infrastructure.AttendanceMapper;
 import com.yunhefc.audit.application.AuditRecorder;
 import com.yunhefc.common.api.PageQuery;
@@ -48,6 +49,10 @@ public class AttendanceApplicationService {
 
     private static final Logger log = LoggerFactory.getLogger(AttendanceApplicationService.class);
     private static final int DISABLED_ACCOUNT = 2;
+    private static final String AUDIT_TARGET_ATTENDANCE = "ATTENDANCE";
+    private static final String AUDIT_ACTION_MARK = "ATTENDANCE_MARK";
+    private static final String AUDIT_ACTION_TEMP = "ATTENDANCE_TEMP";
+    private static final String AUDIT_ACTION_TEMP_REMOVE = "ATTENDANCE_TEMP_REMOVE";
 
     private final AttendanceMapper attendanceMapper;
     private final MatchReadPort matchReadPort;
@@ -170,7 +175,7 @@ public class AttendanceApplicationService {
                 .orElse(null);
         Attendance attendance = write(matchId, player.id(), target, AttendanceSource.ADMIN,
                 principal.userId(), now, existing.orElse(null));
-        auditRecorder.recordCurrent("ATTENDANCE_MARK", "ATTENDANCE", attendance.getId(),
+        auditRecorder.recordCurrent(AUDIT_ACTION_MARK, AUDIT_TARGET_ATTENDANCE, attendance.getId(),
                 before, auditSnapshot(attendance));
         log.info("attendance marked, attendanceId={}, matchId={}, playerId={}, status={}",
                 attendance.getId(), matchId, player.id(), target.code());
@@ -211,11 +216,44 @@ public class AttendanceApplicationService {
                 .orElse(null);
         Attendance attendance = write(matchId, player.id(), AttendanceStatus.TEMP_PRESENT,
                 AttendanceSource.ADMIN, principal.userId(), now, existing.orElse(null));
-        auditRecorder.recordCurrent("ATTENDANCE_TEMP", "ATTENDANCE", attendance.getId(),
+        auditRecorder.recordCurrent(AUDIT_ACTION_TEMP, AUDIT_TARGET_ATTENDANCE, attendance.getId(),
                 before, auditSnapshot(attendance));
         log.info("temporary attendance added, attendanceId={}, matchId={}, playerId={}",
                 attendance.getId(), matchId, player.id());
         return toView(attendance);
+    }
+
+    /**
+     * ATT-07：移除管理员补录的临时到场记录；仅软删除临时到场行，不释放唯一键。
+     */
+    @Transactional
+    public TempRemovalResult removeTemp(Long matchId, Long playerId) {
+        AuthPrincipal principal = CurrentUser.principal();
+        MatchSnapshot match = requireMatch(matchId, principal.teamId());
+        requireAttendanceOpen(match, "移除临时到场记录");
+        PlayerSnapshot player = requireTeamPlayer(playerId, principal.teamId());
+        Optional<Attendance> existing = findByMatchAndPlayer(matchId, player.id());
+        if (existing.isEmpty()) {
+            return new TempRemovalResult(false);
+        }
+        Attendance attendance = existing.get();
+        if (attendance.getStatus() != AttendanceStatus.TEMP_PRESENT) {
+            throw violation("仅可移除临时到场记录");
+        }
+        int updated = attendanceMapper.delete(new LambdaQueryWrapper<Attendance>()
+                .eq(Attendance::getId, attendance.getId())
+                .eq(Attendance::getStatus, AttendanceStatus.TEMP_PRESENT));
+        if (updated == 0) {
+            return new TempRemovalResult(false);
+        }
+        Map<String, Object> before = auditSnapshot(attendance);
+        Map<String, Object> after = new LinkedHashMap<>(before);
+        after.put("deleted", true);
+        auditRecorder.recordCurrent(AUDIT_ACTION_TEMP_REMOVE, AUDIT_TARGET_ATTENDANCE, attendance.getId(),
+                before, after);
+        log.info("temporary attendance removed, attendanceId={}, matchId={}, playerId={}",
+                attendance.getId(), matchId, player.id());
+        return new TempRemovalResult(true);
     }
 
     /**
@@ -278,8 +316,13 @@ public class AttendanceApplicationService {
     }
 
     private void requireAttendanceOpen(MatchSnapshot match) {
+        requireAttendanceOpen(match, "记录考勤");
+    }
+
+    private void requireAttendanceOpen(MatchSnapshot match, String action) {
         if (match.cancelledOrPostponed()) {
-            throw new BusinessException(ErrorCode.MATCH_STATE_CONFLICT, "比赛已取消或已延期，不能记录考勤");
+            throw new BusinessException(ErrorCode.MATCH_STATE_CONFLICT,
+                    "比赛已取消或已延期，不能" + action);
         }
     }
 

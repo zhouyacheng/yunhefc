@@ -63,7 +63,7 @@ description: HTTP API 路径、版本、统一响应、错误码、权限、幂�
 3. 同类型接口字段命名、类型、可空性保持一致；响应只返回调用方需要的数据。
 4. 不直接序列化实体或 Mapper 结果；统一转 DTO，避免泄露数据库内部字段。
 5. 枚举字段同时返回数字 `field` 与 `fieldLabel` 字符串；请求只接受数字 code。
-6. 时间统一输出 ISO-8601 `+08:00` 偏移（如 `2026-11-12T20:00:00+08:00`）；请求接受 `Z` 或 `+08:00`；业务边界直接在 Asia/Shanghai 推导。
+6. 时间统一输出 ISO-8601 `+08:00` 偏移（如 `2026-11-12T20:00:00+08:00`）；请求接受 `Z` 或 `+08:00`；业务边界直接在 Asia/Shanghai 推导。仅时段/时刻配置类字段可使用墙钟 `HH:mm`（24 小时制两位，如 SET-01/02 的 `signupDeadlineTime`/`cancelLockTime`，P-237），且在 05 中显式登记。
 7. 错误响应包含 `code`、`message`、`requestId`；不返回 SQL、堆栈、内部路径、密钥。
 
 ---
@@ -117,7 +117,7 @@ description: HTTP API 路径、版本、统一响应、错误码、权限、幂�
 
 1. 数据库枚举存 TINYINT；API 返回 code + `*Label`，请求只接受 code；映射见 `04.数据库设计.md` §2.4。
 2. 布尔字段使用 `true/false`；数据库 0/1；不生成 Label。
-3. 时间使用 ISO-8601（输出 `+08:00` 偏移）；日期筛选参数使用 `YYYY-MM-DD` 或 `YYYY-MM`，在 05 中明确。
+3. 时间使用 ISO-8601（输出 `+08:00` 偏移）；日期筛选参数使用 `YYYY-MM-DD` 或 `YYYY-MM`，在 05 中明确；时刻配置字段使用 `HH:mm` 的例外仅限 05 显式登记的配置项（如 SET-01/02 `signupDeadlineTime`/`cancelLockTime`，P-237）。
 4. ID 使用 JSON number 还是 string 由 05 统一；不得在不同接口间混用。
 5. 金额/比例使用明确单位与精度；账本金额为 JSON number、`DECIMAL(10,2)`、正数，方向由枚举表达。
 

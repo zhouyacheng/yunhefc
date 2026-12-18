@@ -8,13 +8,29 @@ export interface SystemSettings {
   maxWaitlist: number;
   /** 每周一自动创建本周六的队内赛；缺失时后端按 true 返回。 */
   autoCreateMatch: boolean;
+  /** 比赛报名截止时刻（开赛前一天 HH:mm）；缺失或非法时后端按 20:00 返回。 */
+  signupDeadlineTime: string;
+  /** 比赛报名锁定时刻（开赛前一天 HH:mm）；缺失或非法时后端按 20:01 返回。 */
+  cancelLockTime: string;
   dashboardCharts: DashboardChartVisibility;
   homeMenus: HomeMenuVisibility;
 }
 
+export const DEFAULT_SIGNUP_DEADLINE_TIME = '20:00';
+export const DEFAULT_CANCEL_LOCK_TIME = '20:01';
+
 export const SETTINGS_KEYS = ['maxPlayers', 'maxGuests', 'maxWaitlist'] as const;
 
 export type SettingsKey = (typeof SETTINGS_KEYS)[number];
+
+export const SETTINGS_TIME_KEYS = ['signupDeadlineTime', 'cancelLockTime'] as const;
+
+export type SettingsTimeKey = (typeof SETTINGS_TIME_KEYS)[number];
+
+export const SETTINGS_TIME_LABELS: Record<SettingsTimeKey, string> = {
+  signupDeadlineTime: '报名截止时刻',
+  cancelLockTime: '报名锁定时刻',
+};
 
 /** 报名数值可能因清空输入而为 null，提交前必须为整数；其余为布尔开关。 */
 export interface SettingsForm {
@@ -22,11 +38,13 @@ export interface SettingsForm {
   maxGuests: number | null;
   maxWaitlist: number | null;
   autoCreateMatch: boolean;
+  signupDeadlineTime: string;
+  cancelLockTime: string;
   dashboardCharts: DashboardChartVisibility;
   homeMenus: HomeMenuVisibility;
 }
 
-export type SettingsErrors = Partial<Record<SettingsKey, string>>;
+export type SettingsErrors = Partial<Record<SettingsKey | SettingsTimeKey, string>>;
 
 export interface SettingsFieldRule {
   /** 页面展示用标签（与原型一致）。 */
@@ -63,6 +81,8 @@ export function toSettingsPayload(form: SettingsForm): SystemSettings {
     maxGuests: integer(form.maxGuests),
     maxWaitlist: integer(form.maxWaitlist),
     autoCreateMatch: form.autoCreateMatch,
+    signupDeadlineTime: form.signupDeadlineTime,
+    cancelLockTime: form.cancelLockTime,
     dashboardCharts: { ...form.dashboardCharts },
     homeMenus: { ...form.homeMenus },
   };
@@ -72,8 +92,22 @@ function isPresent(value: number | null | undefined): value is number {
   return value !== null && value !== undefined;
 }
 
-/** 与 SET-02 的 40001 校验同口径：字段范围逐项校验。 */
-export function settingsErrors(input: Partial<Record<SettingsKey, number | null>>): SettingsErrors {
+const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+export function isValidSettingsTime(value: string | null | undefined): value is string {
+  return typeof value === 'string' && TIME_PATTERN.test(value);
+}
+
+export interface SettingsValidationInput {
+  maxPlayers?: number | null;
+  maxGuests?: number | null;
+  maxWaitlist?: number | null;
+  signupDeadlineTime?: string | null;
+  cancelLockTime?: string | null;
+}
+
+/** 与 SET-02 的 40001 校验同口径：字段范围逐项校验，并校验时刻格式与先后顺序。 */
+export function settingsErrors(input: SettingsValidationInput): SettingsErrors {
   const errors: SettingsErrors = {};
   for (const key of SETTINGS_KEYS) {
     const value = input[key];
@@ -84,6 +118,20 @@ export function settingsErrors(input: Partial<Record<SettingsKey, number | null>
       errors[key] = '必须为整数';
     } else if (value < rule.min || value > rule.max) {
       errors[key] = `${rule.messageLabel}必须在 ${rule.min}-${rule.max} 之间`;
+    }
+  }
+  for (const key of SETTINGS_TIME_KEYS) {
+    const value = input[key];
+    const label = SETTINGS_TIME_LABELS[key];
+    if (!isValidSettingsTime(value)) {
+      errors[key] = `${label}必须为 HH:mm 格式`;
+    }
+  }
+  if (!errors.signupDeadlineTime && !errors.cancelLockTime) {
+    const signup = input.signupDeadlineTime ?? '';
+    const lock = input.cancelLockTime ?? '';
+    if (signup > lock) {
+      errors.signupDeadlineTime = '报名截止时刻不能晚于报名锁定时刻';
     }
   }
   return errors;

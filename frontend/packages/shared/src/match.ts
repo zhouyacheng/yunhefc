@@ -1,4 +1,5 @@
 import type { FixedGroupFill, GroupingFixedGroups } from './fixedgroup';
+import { isValidSettingsTime } from './settings';
 
 export type MatchType = 0 | 1 | 2 | 3;
 export type MatchStatus = 0 | 1 | 2 | 3 | 4 | 5 | 6;
@@ -121,6 +122,8 @@ export interface MatchUpdate {
   title?: string;
   startAt?: string;
   endAt?: string;
+  signupDeadline?: string;
+  cancelLock?: string;
   venue?: string;
   competition?: string | null;
   season?: string;
@@ -494,6 +497,66 @@ export function matchScheduleError(
   const local = new Date(start + SHANGHAI_OFFSET_MS);
   const seconds = local.getUTCHours() * 3600 + local.getUTCMinutes() * 60 + local.getUTCSeconds();
   return seconds <= CANCEL_LOCK_SECONDS ? '开赛时间必须晚于当天 01:00' : null;
+}
+
+export interface MatchDerivedDeadlines {
+  signupDeadline: string;
+  cancelLock: string;
+}
+
+/** 按系统设置推导「开赛前一天 HH:mm」（Asia/Shanghai）的报名截止/锁定 ISO 时刻；入参非法返回 null。 */
+export function deriveMatchDeadlines(
+  startAt: string | null | undefined,
+  signupDeadlineTime: string,
+  cancelLockTime: string,
+): MatchDerivedDeadlines | null {
+  if (!startAt) {
+    return null;
+  }
+  const start = Date.parse(startAt);
+  if (Number.isNaN(start)) {
+    return null;
+  }
+  if (!isValidSettingsTime(signupDeadlineTime) || !isValidSettingsTime(cancelLockTime)) {
+    return null;
+  }
+  const shanghai = new Date(start + SHANGHAI_OFFSET_MS);
+  const year = shanghai.getUTCFullYear();
+  const month = shanghai.getUTCMonth();
+  const day = shanghai.getUTCDate() - 1;
+  const toInstant = (time: string): string => {
+    const hour = Number(time.slice(0, 2));
+    const minute = Number(time.slice(3, 5));
+    return new Date(Date.UTC(year, month, day, hour, minute) - SHANGHAI_OFFSET_MS).toISOString();
+  };
+  return {
+    signupDeadline: toInstant(signupDeadlineTime),
+    cancelLock: toInstant(cancelLockTime),
+  };
+}
+
+/** 单场报名截止/锁定校验：截止不得晚于锁定，锁定必须早于开赛。 */
+export function matchDeadlineError(
+  startAt: string | null | undefined,
+  signupDeadline: string | null | undefined,
+  cancelLock: string | null | undefined,
+): string | null {
+  if (!startAt || !signupDeadline || !cancelLock) {
+    return '请选择报名截止时间与报名锁定时间';
+  }
+  const start = Date.parse(startAt);
+  const deadline = Date.parse(signupDeadline);
+  const lock = Date.parse(cancelLock);
+  if ([start, deadline, lock].some((value) => Number.isNaN(value))) {
+    return '时间格式不正确';
+  }
+  if (deadline > lock) {
+    return '报名截止时间不能晚于报名锁定时间';
+  }
+  if (lock >= start) {
+    return '报名锁定时间必须早于开赛时间';
+  }
+  return null;
 }
 
 export interface MatchCapacitySnapshot {

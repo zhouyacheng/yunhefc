@@ -25,6 +25,7 @@ import com.yunhefc.contracts.messaging.MatchPostponedEvent;
 import com.yunhefc.contracts.registration.RegistrationQueueCounts;
 import com.yunhefc.contracts.registration.RegistrationReadPort;
 import com.yunhefc.contracts.security.AuthPrincipal;
+import com.yunhefc.contracts.settings.MatchDeadlineSettingsPort;
 import com.yunhefc.contracts.settings.RegistrationDefaults;
 import com.yunhefc.contracts.settings.RegistrationDefaultsPort;
 import com.yunhefc.infra.outbox.OutboxService;
@@ -78,6 +79,7 @@ public class MatchAdminApplicationService {
     private final TeamMatchMapper teamMatchMapper;
     private final EventScoreReadPort eventScoreReadPort;
     private final RegistrationDefaultsPort registrationDefaultsPort;
+    private final MatchDeadlineSettingsPort matchDeadlineSettingsPort;
     private final RegistrationReadPort registrationReadPort;
     private final AuditRecorder auditRecorder;
     private final OutboxService outboxService;
@@ -320,7 +322,7 @@ public class MatchAdminApplicationService {
         TeamMatch match = lockForTransition(matchId, teamId, request.version(),
                 MatchStatusMachine::requirePostponable);
         MatchTimeRules.Schedule schedule = MatchTimeRules.validateAndDerive(
-                request.startAt(), request.endAt());
+                request.startAt(), request.endAt(), matchDeadlineSettingsPort.load(teamId));
 
         Map<String, Object> before = MatchAuditSnapshot.of(match);
         int updated = teamMatchMapper.update(null,
@@ -354,7 +356,7 @@ public class MatchAdminApplicationService {
         TeamMatch match = lockForTransition(matchId, teamId, request.version(),
                 MatchStatusMachine::requireReschedulable);
         MatchTimeRules.Schedule schedule = MatchTimeRules.validateAndDerive(
-                request.startAt(), request.endAt());
+                request.startAt(), request.endAt(), matchDeadlineSettingsPort.load(teamId));
 
         Map<String, Object> before = MatchAuditSnapshot.of(match);
         int updated = teamMatchMapper.update(null,
@@ -506,14 +508,30 @@ public class MatchAdminApplicationService {
         if (request.getWaitlistCapacity() != null) {
             match.setWaitlistCapacity(request.getWaitlistCapacity());
         }
-        if (request.getStartAt() != null || request.getEndAt() != null) {
+        LocalDateTime nextStart = request.getStartAt() == null ? match.getStartAt() : request.getStartAt();
+        LocalDateTime nextEnd = request.getEndAt() == null ? match.getEndAt() : request.getEndAt();
+        boolean scheduleChanged = !nextStart.equals(match.getStartAt())
+                || !nextEnd.equals(match.getEndAt());
+        LocalDateTime signupDeadline = match.getSignupDeadline();
+        LocalDateTime cancelLock = match.getCancelLock();
+        if (scheduleChanged) {
             MatchTimeRules.Schedule schedule = MatchTimeRules.validateAndDerive(
-                    request.getStartAt() == null ? match.getStartAt() : request.getStartAt(),
-                    request.getEndAt() == null ? match.getEndAt() : request.getEndAt());
+                    nextStart, nextEnd, matchDeadlineSettingsPort.load(teamId));
             match.setStartAt(schedule.startAt());
             match.setEndAt(schedule.endAt());
-            match.setSignupDeadline(schedule.signupDeadline());
-            match.setCancelLock(schedule.cancelLock());
+            signupDeadline = schedule.signupDeadline();
+            cancelLock = schedule.cancelLock();
+        }
+        if (request.getSignupDeadline() != null) {
+            signupDeadline = request.getSignupDeadline();
+        }
+        if (request.getCancelLock() != null) {
+            cancelLock = request.getCancelLock();
+        }
+        if (scheduleChanged || request.getSignupDeadline() != null || request.getCancelLock() != null) {
+            MatchTimeRules.validateDeadlines(match.getStartAt(), signupDeadline, cancelLock);
+            match.setSignupDeadline(signupDeadline);
+            match.setCancelLock(cancelLock);
         }
         if (request.getCapacity() != null || request.getGuestCapacity() != null) {
             RegistrationQueueCounts counts = counts(match.getId());
@@ -584,7 +602,7 @@ public class MatchAdminApplicationService {
         String competition = MatchQueryParsing.normalize(request.competition());
         String season = season(request.season());
         MatchTimeRules.Schedule schedule = MatchTimeRules.validateAndDerive(
-                request.startAt(), request.endAt());
+                request.startAt(), request.endAt(), matchDeadlineSettingsPort.load(teamId));
 
         OurSide ourSide = ourSide(type, request.ourSide(), homeTeamName, awayTeamName);
 

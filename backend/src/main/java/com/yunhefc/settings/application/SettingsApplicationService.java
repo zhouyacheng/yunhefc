@@ -9,6 +9,7 @@ import com.yunhefc.common.security.CurrentUser;
 import com.yunhefc.contracts.security.AuthPrincipal;
 import com.yunhefc.contracts.settings.DashboardChartSettings;
 import com.yunhefc.contracts.settings.HomeMenuSettings;
+import com.yunhefc.contracts.settings.MatchDeadlineSettings;
 import com.yunhefc.settings.dto.SettingsDtos.SettingsPatch;
 import com.yunhefc.settings.dto.SettingsDtos.SettingsView;
 import com.yunhefc.settings.infrastructure.SystemSettingMapper;
@@ -29,12 +30,13 @@ public class SettingsApplicationService {
     private static final String MAX_GUESTS_KEY = SettingsKeys.MAX_GUESTS;
     private static final String MAX_WAITLIST_KEY = SettingsKeys.MAX_WAITLIST;
     private static final String AUTO_CREATE_MATCH_KEY = SettingsKeys.AUTO_CREATE_MATCH;
+    private static final String MATCH_DEADLINE_TIMES_KEY = SettingsKeys.MATCH_DEADLINE_TIMES;
     private static final String DASHBOARD_CHARTS_KEY = SettingsKeys.DASHBOARD_CHARTS;
     private static final String HOME_MENUS_KEY = SettingsKeys.HOME_MENUS;
 
     private static final List<String> KEYS = List.of(
             MAX_PLAYERS_KEY, MAX_GUESTS_KEY, MAX_WAITLIST_KEY, AUTO_CREATE_MATCH_KEY,
-            DASHBOARD_CHARTS_KEY, HOME_MENUS_KEY);
+            MATCH_DEADLINE_TIMES_KEY, DASHBOARD_CHARTS_KEY, HOME_MENUS_KEY);
 
     private final SystemSettingMapper systemSettingMapper;
     private final ObjectMapper objectMapper;
@@ -57,6 +59,12 @@ public class SettingsApplicationService {
         systemSettingMapper.upsertBatch(actor.teamId(),
                 Map.of(AUTO_CREATE_MATCH_KEY, Boolean.toString(after.autoCreateMatch())),
                 SettingsKeys.TYPE_BOOLEAN, actor.userId(), now);
+        if (patch.signupDeadlineTime() != null || patch.cancelLockTime() != null) {
+            systemSettingMapper.upsertBatch(actor.teamId(),
+                    Map.of(MATCH_DEADLINE_TIMES_KEY, json(new MatchDeadlineSettings(
+                            after.signupDeadlineTime(), after.cancelLockTime()))),
+                    SettingsKeys.TYPE_JSON, actor.userId(), now);
+        }
         systemSettingMapper.upsertBatch(actor.teamId(),
                 Map.of(DASHBOARD_CHARTS_KEY, json(after.dashboardCharts())),
                 SettingsKeys.TYPE_JSON, actor.userId(), now);
@@ -70,6 +78,9 @@ public class SettingsApplicationService {
 
     private SettingsView load(Long teamId) {
         Map<String, String> values = SettingRows.load(systemSettingMapper, teamId, KEYS);
+        MatchDeadlineSettings deadlineTimes = SettingValue.matchDeadlineTimes(objectMapper,
+                values.get(MATCH_DEADLINE_TIMES_KEY), MatchDeadlineSettings.DEFAULT,
+                "key=" + MATCH_DEADLINE_TIMES_KEY);
         return new SettingsView(
                 SettingValue.integer(objectMapper, values.get(MAX_PLAYERS_KEY),
                         SettingDefaults.MAX_PLAYERS, "key=" + MAX_PLAYERS_KEY),
@@ -79,6 +90,8 @@ public class SettingsApplicationService {
                         SettingDefaults.MAX_WAITLIST, "key=" + MAX_WAITLIST_KEY),
                 SettingValue.bool(objectMapper, values.get(AUTO_CREATE_MATCH_KEY),
                         SettingDefaults.AUTO_CREATE_MATCH, "key=" + AUTO_CREATE_MATCH_KEY),
+                deadlineTimes.signupDeadlineTime(),
+                deadlineTimes.cancelLockTime(),
                 SettingValue.dashboardCharts(objectMapper, values.get(DASHBOARD_CHARTS_KEY),
                         SettingDefaults.DASHBOARD_CHARTS, "key=" + DASHBOARD_CHARTS_KEY),
                 SettingValue.homeMenus(objectMapper, values.get(HOME_MENUS_KEY),
@@ -91,6 +104,10 @@ public class SettingsApplicationService {
                 patch.maxGuests() == null ? before.maxGuests() : patch.maxGuests(),
                 patch.maxWaitlist() == null ? before.maxWaitlist() : patch.maxWaitlist(),
                 patch.autoCreateMatch() == null ? before.autoCreateMatch() : patch.autoCreateMatch(),
+                patch.signupDeadlineTime() == null
+                        ? before.signupDeadlineTime() : patch.signupDeadlineTime(),
+                patch.cancelLockTime() == null
+                        ? before.cancelLockTime() : patch.cancelLockTime(),
                 patch.dashboardCharts() == null
                         ? before.dashboardCharts()
                         : new DashboardChartSettings(
@@ -105,6 +122,7 @@ public class SettingsApplicationService {
         requireRange(settings.maxPlayers(), 1, 99, "报名默认人数");
         requireRange(settings.maxGuests(), 0, 99, "外挂默认上限");
         requireRange(settings.maxWaitlist(), 0, 99, "候补默认上限");
+        new MatchDeadlineSettings(settings.signupDeadlineTime(), settings.cancelLockTime());
     }
 
     private void requireRange(int value, int min, int max, String label) {

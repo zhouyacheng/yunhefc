@@ -112,6 +112,10 @@ public final class MatchDtos {
 
         private LocalDateTime endAt;
 
+        private LocalDateTime signupDeadline;
+
+        private LocalDateTime cancelLock;
+
         @Size(max = 128)
         private String venue;
 

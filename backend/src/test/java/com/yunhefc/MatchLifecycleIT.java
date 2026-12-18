@@ -172,6 +172,37 @@ class MatchLifecycleIT extends IntegrationTestSupport {
     }
 
     @Test
+    void postponeAndRescheduleUseCurrentDeadlineSettings() throws Exception {
+        Cookie admin = bAdminLogin("13900000841");
+        Long matchId = createMatch(admin, "M03配置时刻延期", "2026-12-10T20:00:00");
+        jdbc.update("""
+                INSERT INTO system_setting (team_id, setting_key, setting_value, value_type)
+                VALUES (1, 'match.deadlineTimes',
+                        JSON_OBJECT('signupDeadlineTime', '19:15', 'cancelLockTime', '19:45'), 'JSON')
+                ON DUPLICATE KEY UPDATE
+                    setting_value = VALUES(setting_value),
+                    value_type = VALUES(value_type),
+                    is_deleted = 0
+                """);
+
+        MvcResult postponed = postpone(admin, matchId, "2026-12-20T19:00:00", "2026-12-20T22:00:00", 0)
+                .andExpect(status().isOk())
+                .andReturn();
+        assertThat(ShanghaiTime.parseLenient(json(postponed, "$.data.signupDeadline")))
+                .isEqualTo(local("2026-12-19T19:15:00"));
+        assertThat(ShanghaiTime.parseLenient(json(postponed, "$.data.cancelLock")))
+                .isEqualTo(local("2026-12-19T19:45:00"));
+
+        MvcResult rescheduled = reschedule(admin, matchId, "2026-12-25T18:00:00", "2026-12-25T21:00:00", 1)
+                .andExpect(status().isOk())
+                .andReturn();
+        assertThat(ShanghaiTime.parseLenient(json(rescheduled, "$.data.signupDeadline")))
+                .isEqualTo(local("2026-12-24T19:15:00"));
+        assertThat(ShanghaiTime.parseLenient(json(rescheduled, "$.data.cancelLock")))
+                .isEqualTo(local("2026-12-24T19:45:00"));
+    }
+
+    @Test
     void cancelKeepsSeasonMatchNo() throws Exception {
         Cookie admin = bAdminLogin("13900000830");
         Long matchId = createMatch(admin, "M03取消场次号", "2026-12-10T20:00:00");

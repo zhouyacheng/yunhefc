@@ -165,7 +165,8 @@ watch(
         </div>
 
         <ol v-if="rows.length > 0" class="player-match-list">
-          <li v-for="row in rows" :key="row.matchId" class="player-match-row">
+          <li v-for="row in rows" :key="row.matchId">
+            <RouterLink class="player-match-row" :to="`/matches/${row.matchId}`">
             <div class="player-match-row__when">
               <time :datetime="row.startAt">{{ row.dateText }}</time>
               <span class="muted small">{{ row.seasonText }}</span>
@@ -188,6 +189,7 @@ watch(
                 <small>助攻</small>
               </span>
             </div>
+            </RouterLink>
           </li>
         </ol>
       </section>
@@ -378,10 +380,23 @@ watch(
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 10px 16px;
   padding: 14px 16px;
+  color: inherit;
+  text-decoration: none;
   background: var(--yh-surface);
   border: 1px solid var(--yh-line);
   border-radius: var(--yh-radius);
   box-shadow: var(--yh-shadow-sm);
+  transition: border-color 0.15s ease;
+}
+
+.player-match-row:hover,
+.player-match-row:focus-visible {
+  border-color: var(--yh-green);
+}
+
+.player-match-row:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.14);
 }
 
 .player-match-row__when {

@@ -7,6 +7,7 @@ import {
   buildPlayerMatchRows,
   type PlayerMatchRowView,
 } from '../../utils/player-matches';
+import { matchDetailUrl } from '../../utils/routes';
 import { positionText } from '../../utils/presentation';
 import { positiveId, seasonYear } from '../../utils/query';
 import { currentSeason, fetchSeasonOptions, mergeSeasonOptions } from '../../utils/season';
@@ -145,6 +146,14 @@ Page({
 
   onAvatarError() {
     this.setData({ avatarUrl: '' });
+  },
+
+  onMatchTap(event: WechatMiniprogram.BaseEvent) {
+    const id = positiveId(event.currentTarget.dataset.id);
+    if (id === null) {
+      return;
+    }
+    void wx.navigateTo({ url: matchDetailUrl(id) });
   },
 
   retry() {

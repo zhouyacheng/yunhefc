@@ -3414,10 +3414,17 @@ a.player-card:focus-visible {
 
 .player-match-row {
   padding: 14px;
+  color: inherit;
+  text-decoration: none;
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius);
   box-shadow: var(--shadow-sm);
+}
+
+a.player-match-row:hover,
+a.player-match-row:focus-visible {
+  border-color: var(--green);
 }
 
 .player-match-row__info {

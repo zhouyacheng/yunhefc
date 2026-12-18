@@ -7,6 +7,7 @@ import {
   playerMatchScoreText,
   playerMatchesUrl,
 } from '../miniprogram/utils/player-matches';
+import { matchDetailUrl } from '../miniprogram/utils/routes';
 
 describe('playerMatchDateText', () => {
   it('取 ISO 日期部分', () => {
@@ -93,9 +94,18 @@ describe('buildPlayerMatchRows', () => {
     expect(buildPlayerMatchRows(null)).toEqual([]);
   });
 
-  it('playerMatchesUrl 保留球员与所选赛季', () => {
+});
+
+describe('playerMatchesUrl', () => {
+  it('保留球员与所选赛季', () => {
     expect(playerMatchesUrl(1036, '2025')).toBe(
       '/pages/team-player/index?playerId=1036&season=2025',
     );
+  });
+});
+
+describe('matchDetailUrl', () => {
+  it('指向对应比赛详情', () => {
+    expect(matchDetailUrl(1002)).toBe('/pages/match-detail/index?id=1002');
   });
 });

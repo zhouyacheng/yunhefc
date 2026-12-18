@@ -180,6 +180,10 @@
   box-shadow: var(--yh-shadow-sm);
 }
 
+.player-match-row--pressed {
+  opacity: 0.75;
+}
+
 .player-match-row__when {
   display: flex;
   flex-direction: column;

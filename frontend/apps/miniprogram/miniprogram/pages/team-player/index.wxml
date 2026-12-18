@@ -75,16 +75,22 @@
       </view>
 
       <view wx:if="{{rows.length > 0}}" class="player-match-list">
-        <view class="player-match-row" wx:for="{{rows}}" wx:key="matchId">
+        <view
+          class="player-match-row"
+          wx:for="{{rows}}"
+          wx:key="matchId"
+          data-id="{{item.matchId}}"
+          bindtap="onMatchTap"
+          hover-class="player-match-row--pressed"
+          aria-role="button"
+          aria-label="{{item.dateText}} {{item.seasonText}}，{{item.scoreText}}，进球 {{item.goalsText}}，助攻 {{item.assistsText}}，点击查看比赛详情"
+        >
           <view class="player-match-row__when">
             <text class="player-match-row__date">{{item.dateText}}</text>
             <text class="muted small">{{item.seasonText}}</text>
           </view>
 
-          <view
-            class="match-card__teams player-match-row__fixture"
-            aria-label="{{item.scoreText}}"
-          >
+          <view class="match-card__teams player-match-row__fixture">
             <text class="team-name">{{item.homeTeamName}}</text>
             <text class="match-card__score">{{item.scoreValue}}</text>
             <text class="team-name">{{item.awayTeamName}}</text>

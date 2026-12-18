@@ -114,7 +114,7 @@
         </div>
         ${items.length ? `<div class="player-match-table">
           <div class="player-match-table__head muted small" aria-hidden="true"><span>比赛信息</span><span>对阵</span><span>进球</span><span>助攻</span></div>
-          ${items.map((row) => `<article class="player-match-row">
+          ${items.map((row) => `<a class="player-match-row" href="match.html?id=${row.match.id}">
             <div class="player-match-row__info"><strong>${row.dateText}</strong><span class="muted small">${esc(row.infoText)}</span></div>
             <div class="match-card-teams player-match-row__fixture">
               <span class="team-name">${esc(row.homeName)}</span>
@@ -123,7 +123,7 @@
             </div>
             <div class="player-match-row__stat">${row.goals}</div>
             <div class="player-match-row__stat">${row.assists}</div>
-          </article>`).join('')}
+          </a>`).join('')}
         </div>` : ''}
       </div>`;
       const select = $('#player-season', host);

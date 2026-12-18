@@ -48,19 +48,27 @@
     "list": [
       {
         "pagePath": "pages/home/index",
-        "text": "首页"
+        "text": "首页",
+        "iconPath": "assets/tabbar/home-normal.png",
+        "selectedIconPath": "assets/tabbar/home-selected.png"
       },
       {
         "pagePath": "pages/schedule/index",
-        "text": "比赛"
+        "text": "比赛",
+        "iconPath": "assets/tabbar/schedule-normal.png",
+        "selectedIconPath": "assets/tabbar/schedule-selected.png"
       },
       {
         "pagePath": "pages/team/index",
-        "text": "球队"
+        "text": "球队",
+        "iconPath": "assets/tabbar/team-normal.png",
+        "selectedIconPath": "assets/tabbar/team-selected.png"
       },
       {
         "pagePath": "pages/profile/index",
-        "text": "我的"
+        "text": "我的",
+        "iconPath": "assets/tabbar/user-normal.png",
+        "selectedIconPath": "assets/tabbar/user-selected.png"
       }
     ]
   },

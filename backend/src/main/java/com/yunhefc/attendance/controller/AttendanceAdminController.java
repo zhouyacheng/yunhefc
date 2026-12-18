@@ -5,12 +5,14 @@ import com.yunhefc.attendance.dto.AttendanceDtos.AttendanceMarkRequest;
 import com.yunhefc.attendance.dto.AttendanceDtos.AttendanceResponse;
 import com.yunhefc.attendance.dto.AttendanceDtos.AttendanceRow;
 import com.yunhefc.attendance.dto.AttendanceDtos.AttendanceTempRequest;
+import com.yunhefc.attendance.dto.AttendanceDtos.TempRemovalResult;
 import com.yunhefc.common.api.ApiResponse;
 import com.yunhefc.common.api.PageResponse;
 import com.yunhefc.common.idempotency.Idempotent;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -56,5 +58,14 @@ public class AttendanceAdminController {
             @Valid @RequestBody AttendanceTempRequest request) {
         return ApiResponse.ok(new AttendanceResponse(
                 attendanceApplicationService.tempPresent(matchId, request.playerId())));
+    }
+
+    @DeleteMapping("/{playerId}/temp")
+    @PreAuthorize("hasAuthority('attendance:mark:any')")
+    @Idempotent("ATT-07")
+    public ApiResponse<TempRemovalResult> removeTemp(
+            @PathVariable Long matchId,
+            @PathVariable Long playerId) {
+        return ApiResponse.ok(attendanceApplicationService.removeTemp(matchId, playerId));
     }
 }

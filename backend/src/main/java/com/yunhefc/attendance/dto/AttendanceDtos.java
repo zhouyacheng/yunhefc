@@ -55,4 +55,10 @@ public final class AttendanceDtos {
 
     public record AttendanceTempRequest(@NotNull @Min(1) Long playerId) {
     }
+
+    /**
+     * ATT-07 移除临时到场结果；无有效记录或重复移除返回 removed=false。
+     */
+    public record TempRemovalResult(boolean removed) {
+    }
 }

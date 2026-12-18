@@ -2,6 +2,7 @@ package com.yunhefc;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -15,6 +16,7 @@ import org.springframework.test.web.servlet.MvcResult;
 
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.Map;
 import java.util.UUID;
 import com.yunhefc.common.time.ShanghaiTime;
 
@@ -437,6 +439,198 @@ class AttendanceAdminIT extends IntegrationTestSupport {
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM attendance", Integer.class)).isZero();
     }
 
+    @Test
+    void removeTempSoftDeletesRecordAndWritesAudit() throws Exception {
+        Cookie admin = bAdminLogin("13900003701");
+        Long player = playerLoginOnly("13900003702", "临场移除球员", 1);
+        Long matchId = insertMatch("M05移除临时到场", 2);
+        Long attendanceId = insertAttendance(matchId, player, 2, 1, "2099-09-01 10:00:00");
+
+        mockMvc.perform(delete("/api/v1/b/matches/" + matchId + "/attendance/" + player + "/temp")
+                        .cookie(admin)
+                        .with(csrf())
+                        .header("Idempotency-Key", UUID.randomUUID().toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(0))
+                .andExpect(jsonPath("$.data.removed").value(true));
+
+        assertThat(jdbc.queryForObject(
+                "SELECT is_deleted FROM attendance WHERE id = ?", Integer.class, attendanceId))
+                .isEqualTo(1);
+        assertThat(jdbc.queryForObject(
+                "SELECT COUNT(*) FROM attendance WHERE match_id = ?", Integer.class, matchId))
+                .isEqualTo(1);
+        mockMvc.perform(get("/api/v1/b/matches/" + matchId + "/attendance").cookie(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.total").value(0));
+        assertThat(auditCount("ATTENDANCE_TEMP_REMOVE", attendanceId)).isEqualTo(1);
+        assertThat(auditBeforeField(attendanceId, 1, "$.status")).isEqualTo(2);
+        assertThat(auditBeforeField(attendanceId, 1, "$.source")).isEqualTo(1);
+        assertThat(auditDeletedFlag(attendanceId)).isEqualTo("true");
+        assertThat(auditAfterField(attendanceId, 1, "$.status")).isEqualTo(2);
+
+        // 重复移除：已无有效记录，返回 removed=false 且不追加审计。
+        mockMvc.perform(delete("/api/v1/b/matches/" + matchId + "/attendance/" + player + "/temp")
+                        .cookie(admin)
+                        .with(csrf())
+                        .header("Idempotency-Key", UUID.randomUUID().toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.removed").value(false));
+        assertThat(auditCount("ATTENDANCE_TEMP_REMOVE", attendanceId)).isEqualTo(1);
+    }
+
+    @Test
+    void removeTempReturnsFalseWhenNoRecordAndRejectsNonTempAttendance() throws Exception {
+        Cookie admin = bAdminLogin("13900003711");
+        Long noRecord = playerLoginOnly("13900003712", "临场无记录", 1);
+        Long presentPlayer = playerLoginOnly("13900003713", "临场正常", 1);
+        Long absentPlayer = playerLoginOnly("13900003714", "临场缺勤", 1);
+        Long matchId = insertMatch("M05移除非临场", 2);
+        Long presentId = insertAttendance(matchId, presentPlayer, 0, 0, "2099-09-01 10:00:00");
+        Long absentId = insertAttendance(matchId, absentPlayer, 1, 2, "2099-09-01 10:00:01");
+
+        mockMvc.perform(delete("/api/v1/b/matches/" + matchId + "/attendance/" + noRecord + "/temp")
+                        .cookie(admin)
+                        .with(csrf())
+                        .header("Idempotency-Key", UUID.randomUUID().toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.removed").value(false));
+
+        for (Long player : new Long[]{presentPlayer, absentPlayer}) {
+            mockMvc.perform(delete("/api/v1/b/matches/" + matchId + "/attendance/" + player + "/temp")
+                            .cookie(admin)
+                            .with(csrf())
+                            .header("Idempotency-Key", UUID.randomUUID().toString()))
+                    .andExpect(status().isUnprocessableEntity())
+                    .andExpect(jsonPath("$.code").value(42201));
+        }
+
+        assertThat(jdbc.queryForObject(
+                "SELECT is_deleted FROM attendance WHERE id = ?", Integer.class, presentId))
+                .isZero();
+        assertThat(jdbc.queryForObject(
+                "SELECT is_deleted FROM attendance WHERE id = ?", Integer.class, absentId))
+                .isZero();
+        assertThat(auditCount("ATTENDANCE_TEMP_REMOVE", presentId)).isZero();
+        assertThat(auditCount("ATTENDANCE_TEMP_REMOVE", absentId)).isZero();
+    }
+
+    @Test
+    void removeTempRejectsCancelledAndPostponedButAllowsFinished() throws Exception {
+        Cookie admin = bAdminLogin("13900003721");
+        Long player = playerLoginOnly("13900003722", "临场状态球员", 1);
+        Long cancelled = insertMatch("M05移除已取消", 6);
+        Long postponed = insertMatch("M05移除已延期", 5);
+        Long finished = insertMatch("M05移除已结束", 4);
+        insertAttendance(cancelled, player, 2, 1, "2099-09-01 10:00:00");
+        insertAttendance(postponed, player, 2, 1, "2099-09-01 10:00:00");
+        Long finishedAttendance = insertAttendance(finished, player, 2, 1, "2099-09-01 10:00:00");
+
+        for (Long matchId : new Long[]{cancelled, postponed}) {
+            mockMvc.perform(delete("/api/v1/b/matches/" + matchId + "/attendance/" + player + "/temp")
+                            .cookie(admin)
+                            .with(csrf())
+                            .header("Idempotency-Key", UUID.randomUUID().toString()))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.code").value(40905))
+                    .andExpect(jsonPath("$.message").value("比赛已取消或已延期，不能移除临时到场记录"));
+        }
+        assertThat(jdbc.queryForObject("""
+                SELECT COUNT(*) FROM attendance WHERE match_id IN (?, ?) AND is_deleted = 0
+                """, Integer.class, cancelled, postponed)).isEqualTo(2);
+
+        mockMvc.perform(delete("/api/v1/b/matches/" + finished + "/attendance/" + player + "/temp")
+                        .cookie(admin)
+                        .with(csrf())
+                        .header("Idempotency-Key", UUID.randomUUID().toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.removed").value(true));
+        assertThat(jdbc.queryForObject(
+                "SELECT is_deleted FROM attendance WHERE id = ?", Integer.class, finishedAttendance))
+                .isEqualTo(1);
+    }
+
+    @Test
+    void removeTempValidatesTeamPermissionAndIdempotencyKey() throws Exception {
+        Cookie admin = bAdminLogin("13900003731");
+        Long player = playerLoginOnly("13900003732", "临场校验球员", 1);
+        Long crossTeamPlayer = insertPlayerForTeam(2, "13900003733", "临场跨队", 1);
+        Long matchId = insertMatch("M05移除校验", 2);
+        Long crossTeamMatch = insertCrossTeamMatch();
+        insertAttendance(matchId, player, 2, 1, "2099-09-01 10:00:00");
+
+        mockMvc.perform(delete("/api/v1/b/matches/" + crossTeamMatch + "/attendance/" + player + "/temp")
+                        .cookie(admin)
+                        .with(csrf())
+                        .header("Idempotency-Key", UUID.randomUUID().toString()))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value(40401));
+        mockMvc.perform(delete("/api/v1/b/matches/" + matchId + "/attendance/" + crossTeamPlayer + "/temp")
+                        .cookie(admin)
+                        .with(csrf())
+                        .header("Idempotency-Key", UUID.randomUUID().toString()))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value(40401));
+        mockMvc.perform(delete("/api/v1/b/matches/" + matchId + "/attendance/999999/temp")
+                        .cookie(admin)
+                        .with(csrf())
+                        .header("Idempotency-Key", UUID.randomUUID().toString()))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value(40401));
+
+        Cookie formal = bLogin("13900003732", "Player123!");
+        mockMvc.perform(delete("/api/v1/b/matches/" + matchId + "/attendance/" + player + "/temp")
+                        .cookie(formal)
+                        .with(csrf())
+                        .header("Idempotency-Key", UUID.randomUUID().toString()))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(40301));
+
+        mockMvc.perform(delete("/api/v1/b/matches/" + matchId + "/attendance/" + player + "/temp")
+                        .cookie(admin)
+                        .with(csrf()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(40001));
+
+        assertThat(jdbc.queryForObject(
+                "SELECT COUNT(*) FROM attendance WHERE match_id = ? AND is_deleted = 0",
+                Integer.class, matchId)).isEqualTo(1);
+    }
+
+    @Test
+    void removeTempThenTempPresentRevivesOriginalRow() throws Exception {
+        Cookie admin = bAdminLogin("13900003741");
+        Long player = playerLoginOnly("13900003742", "临场复活移除", 1);
+        Long matchId = insertMatch("M05移除后复活", 2);
+        Long attendanceId = insertAttendance(matchId, player, 2, 1, "2099-09-01 10:00:00");
+        jdbc.update("UPDATE attendance SET recorded_by = 1 WHERE id = ?", attendanceId);
+
+        mockMvc.perform(delete("/api/v1/b/matches/" + matchId + "/attendance/" + player + "/temp")
+                        .cookie(admin)
+                        .with(csrf())
+                        .header("Idempotency-Key", UUID.randomUUID().toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.removed").value(true));
+
+        mockMvc.perform(post("/api/v1/b/matches/" + matchId + "/attendance/temp")
+                        .cookie(admin)
+                        .with(csrf())
+                        .header("Idempotency-Key", UUID.randomUUID().toString())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"playerId\":" + player + "}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.attendance.id").value(attendanceId))
+                .andExpect(jsonPath("$.data.attendance.status").value(2))
+                .andExpect(jsonPath("$.data.attendance.source").value(1));
+
+        assertThat(jdbc.queryForObject(
+                "SELECT is_deleted FROM attendance WHERE id = ?", Integer.class, attendanceId))
+                .isZero();
+        assertThat(jdbc.queryForObject(
+                "SELECT COUNT(*) FROM attendance WHERE match_id = ?", Integer.class, matchId))
+                .isEqualTo(1);
+    }
+
     private Long insertMatch(String title, int status) {
         LocalDateTime startAt = ShanghaiTime.now().plus(2, ChronoUnit.HOURS);
         long seasonNo = nextMatchNo();
@@ -499,29 +693,41 @@ class AttendanceAdminIT extends IntegrationTestSupport {
                 """, Integer.class, targetId, action);
     }
 
-    private Integer auditBeforeField(Long targetId, int occurrence, String snapshotPath) {
-        // 首次标记时 before 为 NULL，快照路径必然取不到值。
-        return jdbc.queryForObject("""
-                SELECT JSON_EXTRACT(
-                    JSON_UNQUOTE(JSON_EXTRACT(payload_json, '$.beforeJson')), ?)
+    private String auditSnapshotValue(boolean before, Long targetId, int occurrence,
+                                      String snapshotPath) {
+        Map<String, Object> row = jdbc.queryForMap("""
+                SELECT
+                    JSON_UNQUOTE(JSON_EXTRACT(
+                        JSON_UNQUOTE(JSON_EXTRACT(payload_json, '$.beforeJson')), ?))
+                        AS before_value,
+                    JSON_UNQUOTE(JSON_EXTRACT(
+                        JSON_UNQUOTE(JSON_EXTRACT(payload_json, '$.afterJson')), ?))
+                        AS after_value
                 FROM outbox_event
                 WHERE event_type = 'AUDIT_RECORDED' AND aggregate_id = ?
                   AND JSON_UNQUOTE(JSON_EXTRACT(payload_json, '$.action')) IN
-                      ('ATTENDANCE_MARK', 'ATTENDANCE_TEMP')
+                      ('ATTENDANCE_MARK', 'ATTENDANCE_TEMP', 'ATTENDANCE_TEMP_REMOVE')
                 ORDER BY id ASC LIMIT 1 OFFSET ?
-                """, Integer.class, snapshotPath, targetId, occurrence - 1);
+                """, snapshotPath, snapshotPath, targetId, occurrence - 1);
+        Object value = row.get(before ? "before_value" : "after_value");
+        return value == null ? null : value.toString();
+    }
+
+    private Integer auditBeforeField(Long targetId, int occurrence, String snapshotPath) {
+        // 首次标记时 before 为 NULL，快照路径必然取不到值。
+        return parseAuditInt(auditSnapshotValue(true, targetId, occurrence, snapshotPath));
     }
 
     private Integer auditAfterField(Long targetId, int occurrence, String snapshotPath) {
-        return jdbc.queryForObject("""
-                SELECT JSON_EXTRACT(
-                    JSON_UNQUOTE(JSON_EXTRACT(payload_json, '$.afterJson')), ?)
-                FROM outbox_event
-                WHERE event_type = 'AUDIT_RECORDED' AND aggregate_id = ?
-                  AND JSON_UNQUOTE(JSON_EXTRACT(payload_json, '$.action')) IN
-                      ('ATTENDANCE_MARK', 'ATTENDANCE_TEMP')
-                ORDER BY id ASC LIMIT 1 OFFSET ?
-                """, Integer.class, snapshotPath, targetId, occurrence - 1);
+        return parseAuditInt(auditSnapshotValue(false, targetId, occurrence, snapshotPath));
+    }
+
+    private String auditDeletedFlag(Long targetId) {
+        return auditSnapshotValue(false, targetId, 1, "$.deleted");
+    }
+
+    private static Integer parseAuditInt(String value) {
+        return value == null ? null : Integer.valueOf(value);
     }
 
     private Long guestPlayer(String phone, String name) {

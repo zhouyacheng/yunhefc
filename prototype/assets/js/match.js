@@ -305,9 +305,17 @@
     return (match.attendance || []).find((item) => item.playerId === Number(playerId));
   }
 
+  function attendanceClosed(match) {
+    return ['CANCELLED', 'POSTPONED'].includes(match.status);
+  }
+
+  function attendanceActor(actorName) {
+    return actorName || currentUser().name || '管理员';
+  }
+
   function markAttendance(match, playerId, status, source, actorName) {
     if (source !== 'SELF' && !Y.hasPermission('attendance:mark:any')) return { ok: false, message: '没有标记考勤的权限' };
-    if (['CANCELLED', 'POSTPONED'].includes(match.status)) return { ok: false, message: '已取消或已延期的比赛不记考勤' };
+    if (attendanceClosed(match)) return { ok: false, message: '已取消或已延期的比赛不记考勤' };
     if (!Y.ATTENDANCE_STATUSES.includes(status)) return { ok: false, message: '考勤状态无效' };
     if (status === 'TEMP_PRESENT') {
       const target = playerById(playerId);
@@ -326,9 +334,22 @@
       match.attendance.push({ playerId: Number(playerId), status, source: source || 'ADMIN' });
     }
     save();
-    addAudit(actorName || currentUser().name || '管理员', '标记考勤',
+    addAudit(attendanceActor(actorName), '标记考勤',
       `${match.title} / ${playerById(playerId)?.name || playerId} / ${status}`);
     return { ok: true };
+  }
+
+  function removeTempAttendance(match, playerId, actorName) {
+    if (!Y.hasPermission('attendance:mark:any')) return { ok: false, message: '没有标记考勤的权限' };
+    if (attendanceClosed(match)) return { ok: false, message: '比赛已取消或已延期，不能移除临时到场记录' };
+    const existing = attendanceOf(match, playerId);
+    if (!existing) return { ok: true, removed: false };
+    if (existing.status !== 'TEMP_PRESENT') return { ok: false, message: '仅可移除临时到场记录' };
+    match.attendance = (match.attendance || []).filter((item) => item.playerId !== Number(playerId));
+    save();
+    addAudit(attendanceActor(actorName), '移除临时到场',
+      `${match.title} / ${playerById(playerId)?.name || playerId}`);
+    return { ok: true, removed: true };
   }
 
   function checkInWindow(match) {
@@ -385,6 +406,6 @@
     matchSnapshot, notifyRegistrants, deriveAutoStatus, autoTransitionMatches, setMatchStatus, STATUS_TRANSITIONS, statusOptions, isManualToggleStatus,
     cancelMatch, postponeMatch, rescheduleMatch, nextOrdinals, matchesByStartDesc, nextMatch, registrationOf, confirmed, waitlisted, identityType,
     signupGate, cancelGate, signup, promote, cancelSignup, removeRegistration, cancelPlayerRegistrations, attendanceOf,
-    markAttendance, checkInWindow, checkIn, autoMarkAbsences
+    markAttendance, removeTempAttendance, checkInWindow, checkIn, autoMarkAbsences
   });
 })();

@@ -314,6 +314,46 @@ test.describe('B03 一键签到', () => {
   });
 });
 
+test.describe('B03 临时到场移除', () => {
+  test.describe.configure({ retries: 0 });
+
+  test('B 端：B03 补录后可移除临时到场', async ({ page }) => {
+    const errors = collectConsoleErrors(page);
+    await loginAdmin(page);
+    await page.goto('/admin/registrations?match=1001');
+    await expect(page.locator('.temp-card')).toBeVisible();
+    const beforeCount = await page.locator('.temp-row').count();
+    const tempStat = page.locator('.stat-card').filter({ hasText: '临时到场' }).locator('b');
+    await expect(tempStat).toHaveText(String(beforeCount));
+
+    await page.getByRole('button', { name: '+ 补录临时到场' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.locator('.el-select').click();
+    const option = page.locator('.el-select__popper:visible .el-select-dropdown__item').first();
+    const optionText = (await option.innerText()).trim();
+    const playerName = optionText.split(' ')[0];
+    await option.click();
+    await dialog.getByRole('button', { name: '补录', exact: true }).click();
+    await expect(page.getByText('已补录临时到场')).toBeVisible();
+
+    const row = page.locator('.temp-row').filter({ hasText: playerName });
+    await expect(row).toBeVisible();
+    await expect(page.locator('.temp-row')).toHaveCount(beforeCount + 1);
+    await expect(tempStat).toHaveText(String(beforeCount + 1));
+
+    await row.getByRole('button', { name: '移除' }).click();
+    const box = page.locator('.el-message-box');
+    await expect(box).toContainText(`确认移除 ${playerName} 的临时到场记录`);
+    await box.getByRole('button', { name: '移除' }).click();
+    await expect(page.getByText('已移除临时到场')).toBeVisible();
+    await expect(row).toHaveCount(0);
+    await expect(page.locator('.temp-row')).toHaveCount(beforeCount);
+    await expect(tempStat).toHaveText(String(beforeCount));
+
+    expect(errors).toEqual([]);
+  });
+});
+
 test('B 端：比赛选择器默认当前赛季、下拉分页与深链刷新', async ({ page }) => {
   const errors = collectConsoleErrors(page);
   await loginAdmin(page);

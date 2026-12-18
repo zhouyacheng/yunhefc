@@ -60,6 +60,7 @@ export const AUDIT_ACTION_TEXT: Readonly<Record<string, string>> = {
   REGISTRATION_REMOVE: '移除报名',
   ATTENDANCE_MARK: '标记考勤',
   ATTENDANCE_TEMP: '补录临时到场',
+  ATTENDANCE_TEMP_REMOVE: '移除临时到场',
   EVENT_CREATE: '录入事件',
   EVENT_UPDATE: '编辑事件',
   EVENT_DELETE: '删除事件',

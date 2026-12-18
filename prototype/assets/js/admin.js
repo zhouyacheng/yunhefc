@@ -656,9 +656,9 @@
         start.setHours(20, 0, 0, 0);
       }
       const end = existing ? new Date(existing.end) : new Date(start.getTime() + 2 * 60 * 60 * 1000);
-      const { signupDeadline, cancelLock } = Y.defaultDeadlines(start);
-      const deadline = new Date(signupDeadline);
-      const lock = new Date(cancelLock);
+      const derived = Y.defaultDeadlines(start, settings);
+      const deadline = new Date(existing && existing.signupDeadline ? existing.signupDeadline : derived.signupDeadline);
+      const lock = new Date(existing && existing.cancelLock ? existing.cancelLock : derived.cancelLock);
       const type = existing ? existing.type : 'INTERNAL';
       const internal = Y.INTERNAL_TYPES.includes(type);
       const scoreHome = existing && existing.score ? (existing.score.home ?? '') : 0;
@@ -676,8 +676,9 @@
         <label>赛制<select class="input" name="format"><option value="8人制">8 人制</option></select></label>
         ${dateTimeField('开始时间', 'start', localInput(start))}
         ${dateTimeField('结束时间', 'end', localInput(end))}
-        ${dateTimeField('报名截止', 'signupDeadline', localInput(deadline), true)}
-        ${dateTimeField('锁定', 'cancelLock', localInput(lock), true)}
+        ${editing ? `${dateTimeField('报名截止', 'signupDeadline', localInput(deadline), false)}
+        ${dateTimeField('锁定', 'cancelLock', localInput(lock), false)}
+        <p class="muted small full">默认按系统设置的开赛前一天时刻推导；调整开始时间时未手动修改的字段会自动重算，手动修改后以填写为准。</p>` : ''}
         <label>场地<input class="input" name="venue" value="${esc(existing ? existing.venue : '聚龙足球场')}"></label>
         <label>赛事<input class="input" name="competition" value="${esc(existing ? existing.competition || '' : '')}"></label>
         <label>主队<input class="input" name="homeTeamName" value="${esc(homeNameValue)}"></label>
@@ -705,15 +706,37 @@
         hidden.value = localInput(date);
         if (display) display.value = hidden.value.replace('T', ' ');
       }
+      let deadlineTouched = false;
+      let lockTouched = false;
+      const deadlineHidden = modal.querySelector('[data-dt-field] input[name="signupDeadline"]');
+      const lockHidden = modal.querySelector('[data-dt-field] input[name="cancelLock"]');
+      if (editing && deadlineHidden && lockHidden) {
+        deadlineHidden.addEventListener('change', () => { deadlineTouched = true; });
+        lockHidden.addEventListener('change', () => { lockTouched = true; });
+      }
       const startField = modal.querySelector('[data-dt-field] input[name="start"]');
+      const endField = modal.querySelector('[data-dt-field] input[name="end"]');
+      function syncUntouchedDeadlines() {
+        const source = startField && startField.value ? startField.value : (editing ? existing.start : '');
+        if (!source) return;
+        const startValue = new Date(source);
+        if (Number.isNaN(startValue.getTime())) return;
+        const { signupDeadline, cancelLock } = Y.defaultDeadlines(startValue, settings);
+        if (!deadlineTouched) setDateTime('signupDeadline', new Date(signupDeadline));
+        if (!lockTouched) setDateTime('cancelLock', new Date(cancelLock));
+      }
       startField.addEventListener('change', () => {
         if (!startField.value) return;
         const startValue = new Date(startField.value);
-        const { signupDeadline, cancelLock } = Y.defaultDeadlines(startValue);
         setDateTime('end', new Date(startValue.getTime() + 2 * 60 * 60 * 1000));
-        setDateTime('signupDeadline', new Date(signupDeadline));
-        setDateTime('cancelLock', new Date(cancelLock));
+        syncUntouchedDeadlines();
       });
+      if (endField) {
+        endField.addEventListener('change', () => {
+          if (!endField.value) return;
+          syncUntouchedDeadlines();
+        });
+      }
       const typeField = modal.querySelector('[name="type"]');
       typeField.addEventListener('change', () => {
         const internalType = Y.INTERNAL_TYPES.includes(typeField.value);
@@ -750,12 +773,23 @@
           Y.toast('开始时间与结束时间相差必须为 2–4 小时');
           return;
         }
-        const deadline = new Date(data.get('signupDeadline'));
-        const lock = new Date(data.get('cancelLock'));
-        const expected = Y.defaultDeadlines(startDate);
-        if (deadline.getTime() !== new Date(expected.signupDeadline).getTime() || lock.getTime() !== new Date(expected.cancelLock).getTime()) {
-          Y.toast('报名截止必须为开赛当天 0 点，锁定必须为当天 01 点');
-          return;
+        let deadline = null;
+        let lock = null;
+        if (editing) {
+          deadline = new Date(data.get('signupDeadline'));
+          lock = new Date(data.get('cancelLock'));
+          if (Number.isNaN(deadline.getTime()) || Number.isNaN(lock.getTime())) {
+            Y.toast('请选择报名截止与锁定时间');
+            return;
+          }
+          if (deadline.getTime() > lock.getTime()) {
+            Y.toast('报名截止时间不能晚于报名锁定时间');
+            return;
+          }
+          if (!(lock < startDate)) {
+            Y.toast('报名锁定时间必须早于开赛时间');
+            return;
+          }
         }
         const nextType = editing ? existing.type : String(data.get('type'));
         const nextInternal = Y.INTERNAL_TYPES.includes(nextType);
@@ -796,13 +830,19 @@
         const ourSide = nextInternal ? null : (editing ? existing.ourSide : (selectedSide || inferredSide || 'HOME'));
         const derivedOpponent = ourSide === 'AWAY' ? homeTeamName : awayTeamName;
         const opponent = nextInternal ? '' : (derivedOpponent || (editing ? existing.opponent || '' : ''));
+        const scheduleChanged = editing && (
+          startDate.getTime() !== new Date(existing.start).getTime()
+          || endDate.getTime() !== new Date(existing.end).getTime()
+        );
+        const sendDeadline = editing && deadlineTouched;
+        const sendLock = editing && lockTouched;
         const payload = {
           title,
           type: nextType,
           start: startDate.toISOString(),
           end: endDate.toISOString(),
-          signupDeadline: deadline.toISOString(),
-          cancelLock: lock.toISOString(),
+          ...(sendDeadline ? { signupDeadline: deadline.toISOString() } : {}),
+          ...(sendLock ? { cancelLock: lock.toISOString() } : {}),
           venue: String(data.get('venue') || ''),
           competition: nextInternal ? '' : String(data.get('competition') || ''),
           season: seasonValue,
@@ -824,6 +864,11 @@
             existing.seasonMatchNo = Y.nextOrdinals(others, payload.season, payload.start).seasonMatchNo;
           }
           Object.assign(existing, payload);
+          if (scheduleChanged) {
+            const derivedNow = Y.defaultDeadlines(startDate, settings);
+            if (!sendDeadline) existing.signupDeadline = derivedNow.signupDeadline;
+            if (!sendLock) existing.cancelLock = derivedNow.cancelLock;
+          }
           Y.save();
           Y.addAudit(Y.currentUser().name, '编辑比赛', payload.title, { before, after: Y.matchSnapshot(existing) });
           const terminalOrPostponed = Y.isTerminalMatch(existing) || existing.status === 'POSTPONED';
@@ -836,6 +881,7 @@
           const match = {
             id: 'm' + Date.now(),
             ...payload,
+            ...Y.defaultDeadlines(startDate, settings),
             ...ordinals,
             format: '8人制',
             status: 'SIGNUP_OPEN',
@@ -861,13 +907,13 @@
     function openPostponeModal(match, rescheduling) {
       const start = new Date(match.start);
       const end = new Date(match.end);
-      const defaults = Y.defaultDeadlines(start);
+      const defaults = Y.defaultDeadlines(start, Y.state.settings);
       const body = `<form id="postpone-form" class="form-grid">
         ${dateTimeField('新开始时间', 'start', localInput(start))}
         ${dateTimeField('新结束时间', 'end', localInput(end))}
         ${dateTimeField('报名截止', 'signupDeadline', localInput(new Date(defaults.signupDeadline)), true)}
         ${dateTimeField('锁定', 'cancelLock', localInput(new Date(defaults.cancelLock)), true)}
-        <p class="muted small full">报名记录保留；报名截止重算为开赛当天 0 点，锁定重算为当天 01 点；${rescheduling ? '重新排期后回报名中并恢复自动流转。' : '延期后状态为已延期，等待重新排期。'}</p>
+        <p class="muted small full">报名记录保留；报名截止与锁定按系统设置重算（开赛前一天）；${rescheduling ? '重新排期后回报名中并恢复自动流转。' : '延期后状态为已延期，等待重新排期。'}</p>
       </form>`;
       const modal = Y.openModal(rescheduling ? '重新排期' : '延期比赛', body, `<button class="btn btn-primary" id="postpone-submit">${rescheduling ? '确认重新排期' : '确认延期'}</button><button class="btn btn-ghost" data-close-modal>取消</button>`);
       modal.querySelectorAll('[data-dt-open]').forEach((trigger) => {
@@ -884,7 +930,7 @@
       startField.addEventListener('change', () => {
         if (!startField.value) return;
         const startValue = new Date(startField.value);
-        const { signupDeadline, cancelLock } = Y.defaultDeadlines(startValue);
+        const { signupDeadline, cancelLock } = Y.defaultDeadlines(startValue, Y.state.settings);
         setDateTime('end', new Date(startValue.getTime() + 2 * 60 * 60 * 1000));
         setDateTime('signupDeadline', new Date(signupDeadline));
         setDateTime('cancelLock', new Date(cancelLock));
@@ -2350,7 +2396,7 @@
       const menuLabels = { activities: '活动', ledger: '账本', posts: '动态', sponsors: '赞助', votes: '投票', dashboard: '看板', leaderboards: '排行榜', fixedGroups: '固定小组' };
       const menuRow = (key) => `<label style="display:flex;align-items:center;gap:8px"><input type="checkbox" data-menu="${key}" ${menus[key] !== false ? 'checked' : ''}> ${menuLabels[key]}</label>`;
       host.innerHTML = `<div class="admin-section-head">
-        <div><h1>系统设置</h1><p class="muted">报名默认参数、自动建赛、首页功能菜单与球队看板图表显隐；报名参数新建比赛时自动带入，可在比赛里覆盖。</p></div>
+        <div><h1>系统设置</h1><p class="muted">报名默认参数、比赛报名截止/锁定时刻、自动建赛、首页功能菜单与球队看板图表显隐；新建比赛时自动带入，可在比赛里覆盖。</p></div>
       </div>
       <section class="admin-form-card" style="max-width:760px">
         <div class="admin-form-row">
@@ -2358,7 +2404,12 @@
           <label>外挂球员报名上限<input class="input" type="number" min="0" data-setting="maxGuests" value="${settings.maxGuests}"></label>
           <label>候补上限<input class="input" type="number" min="0" data-setting="maxWaitlist" value="${settings.maxWaitlist}"></label>
         </div>
-        <p class="muted small" style="margin-top:10px">候补上限按全场合计；修改只影响新建比赛，已创建比赛保持原参数。分组直接使用球员星级，不再配置权重。</p>
+        <p class="muted small" style="margin-top:10px">候补上限按全场合计；报名参数与比赛截止/锁定修改只影响之后新建比赛与调整开赛时间后的重算，已创建比赛保持原参数。分组直接使用球员星级，不再配置权重。</p>
+        <div class="admin-form-row" style="margin-top:14px">
+          <label>报名截止时刻（开赛前一天）<input class="input" type="time" data-setting-clock="signupDeadlineTime" value="${settings.signupDeadlineTime || '20:00'}"></label>
+          <label>报名锁定时刻（开赛前一天）<input class="input" type="time" data-setting-clock="cancelLockTime" value="${settings.cancelLockTime || '20:01'}"></label>
+        </div>
+        <p class="muted small" style="margin-top:6px">默认 20:00 / 20:01，报名截止不得晚于锁定；单场比赛可在编辑中单独覆盖。</p>
         <label style="display:flex;align-items:center;gap:8px;margin-top:14px"><input type="checkbox" data-switch="autoCreateMatch" ${settings.autoCreateMatch !== false ? 'checked' : ''}> 每周一 09:00 自动创建本周六 16:00–18:00 的橙队VS兰队队内赛</label>
         <p class="muted small" style="margin-top:6px">该开赛时间已有比赛或补跑时已过开赛时间则跳过。</p>
         <p class="muted small" style="margin-top:14px">首页功能菜单（控制 Web 用户端与小程序首页入口的展示/隐藏；小程序不提供投票入口，该开关仅影响 Web；隐藏仅影响首页入口，不改变页面直达与接口权限）</p>
@@ -2401,6 +2452,17 @@
           return;
         }
         const autoCreateMatch = !!$('[data-switch="autoCreateMatch"]', host).checked;
+        const signupDeadlineTime = $('[data-setting-clock="signupDeadlineTime"]', host).value;
+        const cancelLockTime = $('[data-setting-clock="cancelLockTime"]', host).value;
+        const timePattern = /^([01]\d|2[0-3]):[0-5]\d$/;
+        if (!timePattern.test(signupDeadlineTime) || !timePattern.test(cancelLockTime)) {
+          Y.toast('报名截止/锁定时刻格式须为 HH:mm');
+          return;
+        }
+        if (signupDeadlineTime > cancelLockTime) {
+          Y.toast('报名截止时刻不能晚于报名锁定时刻');
+          return;
+        }
         const dashboardCharts = {};
         $$('[data-chart]', host).forEach((input) => {
           dashboardCharts[input.dataset.chart] = input.checked;
@@ -2411,10 +2473,10 @@
         });
         const hidden = Object.keys(dashboardCharts).filter((key) => !dashboardCharts[key]);
         const hiddenMenus = Object.keys(homeMenus).filter((key) => !homeMenus[key]);
-        Y.state.settings = { ...Y.state.settings, ...next, autoCreateMatch, dashboardCharts, homeMenus };
+        Y.state.settings = { ...Y.state.settings, ...next, autoCreateMatch, signupDeadlineTime, cancelLockTime, dashboardCharts, homeMenus };
         Y.save();
         Y.addAudit(Y.currentUser().name, '修改系统设置',
-          `报名 ${next.maxPlayers}/${next.maxGuests}/候补 ${next.maxWaitlist}；自动建赛${autoCreateMatch ? '开启' : '关闭'}；首页菜单${hiddenMenus.length ? '隐藏 ' + hiddenMenus.map((key) => menuLabels[key]).join('、') : '全部展示'}；看板图表${hidden.length ? '隐藏 ' + hidden.map((key) => chartLabels[key]).join('、') : '全部展示'}`);
+          `报名 ${next.maxPlayers}/${next.maxGuests}/候补 ${next.maxWaitlist}；报名截止/锁定 ${signupDeadlineTime}/${cancelLockTime}；自动建赛${autoCreateMatch ? '开启' : '关闭'}；首页菜单${hiddenMenus.length ? '隐藏 ' + hiddenMenus.map((key) => menuLabels[key]).join('、') : '全部展示'}；看板图表${hidden.length ? '隐藏 ' + hidden.map((key) => chartLabels[key]).join('、') : '全部展示'}`);
         Y.toast('设置已保存');
       });
     }

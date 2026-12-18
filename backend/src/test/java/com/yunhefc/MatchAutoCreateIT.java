@@ -94,6 +94,31 @@ class MatchAutoCreateIT extends IntegrationTestSupport {
     }
 
     @Test
+    void usesCurrentSystemSettingDeadlineTimes() {
+        jdbc.update("""
+                INSERT INTO system_setting (team_id, setting_key, setting_value, value_type)
+                VALUES (1, 'match.deadlineTimes',
+                        JSON_OBJECT('signupDeadlineTime', '19:15', 'cancelLockTime', '19:45'), 'JSON')
+                ON DUPLICATE KEY UPDATE
+                    setting_value = VALUES(setting_value),
+                    value_type = VALUES(value_type),
+                    is_deleted = 0
+                """);
+        LocalDate saturday = futureSaturday();
+
+        assertThat(autoCreationService.createForWeek(mondayOf(saturday))).isTrue();
+
+        Map<String, Object> row = jdbc.queryForMap("""
+                SELECT DATE_FORMAT(signup_deadline, '%Y-%m-%d %H:%i:%s') AS deadline_text,
+                       DATE_FORMAT(cancel_lock, '%Y-%m-%d %H:%i:%s') AS lock_text
+                FROM team_match
+                WHERE team_id = 1 AND start_at = ? AND is_deleted = 0
+                """, saturday.atTime(16, 0));
+        assertThat(row.get("deadline_text")).isEqualTo(text(saturday.minusDays(1).atTime(19, 15)));
+        assertThat(row.get("lock_text")).isEqualTo(text(saturday.minusDays(1).atTime(19, 45)));
+    }
+
+    @Test
     void skipsWhenSwitchIsOff() {
         jdbc.update("""
                 INSERT INTO system_setting (team_id, setting_key, setting_value, value_type)

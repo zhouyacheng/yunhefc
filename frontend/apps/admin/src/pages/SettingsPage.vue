@@ -10,11 +10,14 @@ import type {
 import {
   DASHBOARD_CHART_KEYS,
   DASHBOARD_CHART_LABELS,
+  DEFAULT_CANCEL_LOCK_TIME,
+  DEFAULT_SIGNUP_DEADLINE_TIME,
   HOME_MENU_KEYS,
   HOME_MENU_LABELS,
   SETTINGS_FIELD_RULES,
   SETTINGS_KEYS,
   SETTINGS_REGISTRATION_KEYS,
+  SETTINGS_TIME_LABELS,
   allHomeMenusVisible,
   settingsErrors,
   toSettingsPayload,
@@ -46,6 +49,8 @@ function emptyForm(): SettingsForm {
     maxGuests: null,
     maxWaitlist: null,
     autoCreateMatch: true,
+    signupDeadlineTime: DEFAULT_SIGNUP_DEADLINE_TIME,
+    cancelLockTime: DEFAULT_CANCEL_LOCK_TIME,
     dashboardCharts: allChartsVisible(),
     homeMenus: allHomeMenusVisible(),
   };
@@ -63,6 +68,8 @@ function applySettings(settings: SystemSettings): void {
     form[key] = settings[key];
   }
   form.autoCreateMatch = settings.autoCreateMatch;
+  form.signupDeadlineTime = settings.signupDeadlineTime ?? DEFAULT_SIGNUP_DEADLINE_TIME;
+  form.cancelLockTime = settings.cancelLockTime ?? DEFAULT_CANCEL_LOCK_TIME;
   form.dashboardCharts = { ...settings.dashboardCharts };
   form.homeMenus = { ...settings.homeMenus };
   errors.value = {};
@@ -123,7 +130,7 @@ onMounted(load);
     <div class="page-head">
       <div>
         <h2>系统设置</h2>
-        <p class="muted">报名默认参数、自动建赛、首页功能菜单与球队看板图表显隐；报名参数新建比赛时自动带入，可在比赛里覆盖。</p>
+        <p class="muted">报名默认参数、比赛报名截止/锁定时刻、自动建赛、首页功能菜单与球队看板图表显隐；新建比赛时自动带入，可在比赛里覆盖。</p>
       </div>
     </div>
 
@@ -164,6 +171,36 @@ onMounted(load);
         </el-form-item>
       </el-card>
 
+      <el-card header="比赛报名截止与锁定" class="settings-card">
+        <el-form-item :label="SETTINGS_TIME_LABELS.signupDeadlineTime" :error="errors.signupDeadlineTime">
+          <el-time-picker
+            v-model="form.signupDeadlineTime"
+            format="HH:mm"
+            value-format="HH:mm"
+            step="00:01"
+            :clearable="false"
+            :disabled="!canManage"
+            placeholder="HH:mm"
+          />
+          <span class="muted small time-hint">开赛前一天</span>
+        </el-form-item>
+        <el-form-item :label="SETTINGS_TIME_LABELS.cancelLockTime" :error="errors.cancelLockTime">
+          <el-time-picker
+            v-model="form.cancelLockTime"
+            format="HH:mm"
+            value-format="HH:mm"
+            step="00:01"
+            :clearable="false"
+            :disabled="!canManage"
+            placeholder="HH:mm"
+          />
+          <span class="muted small time-hint">开赛前一天</span>
+        </el-form-item>
+        <p class="muted small auto-hint">
+          报名截止与锁定均取开赛前一天这两个时刻（默认 20:00 / 20:01，截止不得晚于锁定）；修改只影响之后新建比赛与调整开赛时间后的重算，不回算已创建比赛；单场比赛可在编辑中单独覆盖。
+        </p>
+      </el-card>
+
       <el-card header="自动建赛" class="settings-card">
         <el-form-item label="每周一自动创建周六比赛">
           <el-switch v-model="form.autoCreateMatch" :disabled="!canManage" />
@@ -200,7 +237,7 @@ onMounted(load);
       </el-card>
 
       <p class="muted small boundary">
-        修改只影响新建比赛；已创建比赛的报名参数不回算。分组直接使用球员星级，不再配置权重。
+        修改只影响新建比赛及调整开赛时间后的比赛重算；已创建比赛的报名参数与截止/锁定不回算。分组直接使用球员星级，不再配置权重。
       </p>
 
       <div class="settings-actions">
@@ -224,6 +261,10 @@ onMounted(load);
 
 .settings-card + .settings-card {
   margin-top: 16px;
+}
+
+.time-hint {
+  margin-left: 12px;
 }
 
 .boundary {

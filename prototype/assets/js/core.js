@@ -66,12 +66,20 @@
     return shanghaiYear(new Date());
   }
 
-  function defaultDeadlines(start) {
+  function defaultDeadlines(start, settings) {
+    const configured = settings || {};
+    const parseTime = (value, fallbackHour, fallbackMinute) => {
+      const match = String(value || '').match(/^([01]\d|2[0-3]):([0-5]\d)$/);
+      return match ? [Number(match[1]), Number(match[2])] : [fallbackHour, fallbackMinute];
+    };
+    const [deadlineHour, deadlineMinute] = parseTime(configured.signupDeadlineTime, 20, 0);
+    const [lockHour, lockMinute] = parseTime(configured.cancelLockTime, 20, 1);
     const day = new Date(start);
     day.setDate(day.getDate() - 1);
-    day.setHours(20, 0, 0, 0);
-    const lock = new Date(day);
-    lock.setMinutes(1);
+    day.setHours(deadlineHour, deadlineMinute, 0, 0);
+    const lock = new Date(start);
+    lock.setDate(lock.getDate() - 1);
+    lock.setHours(lockHour, lockMinute, 0, 0);
     return { signupDeadline: day.toISOString(), cancelLock: lock.toISOString() };
   }
 
@@ -139,10 +147,10 @@
       }
       if (match.waitlistCapacity == null) { match.waitlistCapacity = loaded.settings.maxWaitlist; mark(); }
       const startDay = new Date(match.start);
-      if (!Number.isNaN(startDay.getTime())) {
-        const { signupDeadline, cancelLock } = defaultDeadlines(startDay);
-        if (match.signupDeadline !== signupDeadline) { match.signupDeadline = signupDeadline; mark(); }
-        if (match.cancelLock !== cancelLock) { match.cancelLock = cancelLock; mark(); }
+      if (!Number.isNaN(startDay.getTime()) && (!match.signupDeadline || !match.cancelLock)) {
+        const { signupDeadline, cancelLock } = defaultDeadlines(startDay, loaded.settings);
+        if (!match.signupDeadline) { match.signupDeadline = signupDeadline; mark(); }
+        if (!match.cancelLock) { match.cancelLock = cancelLock; mark(); }
       }
       if (typeof match.includeGuests !== 'boolean') { match.includeGuests = true; mark(); }
       if (typeof match.manualStatus !== 'boolean') { match.manualStatus = false; mark(); }

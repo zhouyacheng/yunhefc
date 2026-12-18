@@ -23,6 +23,8 @@ import {
   isPage,
   matchCancellable,
   matchCapacityError,
+  matchDeadlineError,
+  deriveMatchDeadlines,
   matchManualToggleable,
   matchPostponable,
   matchRegistrationAddable,
@@ -57,6 +59,7 @@ import {
   SETTINGS_FIELD_RULES,
   SETTINGS_KEYS,
   SETTINGS_REGISTRATION_KEYS,
+  SETTINGS_TIME_KEYS,
   SKILL_LEVELS,
   formatSkill,
   settingsErrors,
@@ -579,6 +582,8 @@ describe('system settings', () => {
     maxGuests: 4,
     maxWaitlist: 2,
     autoCreateMatch: true,
+    signupDeadlineTime: '20:00',
+    cancelLockTime: '20:01',
     dashboardCharts: {
       positions: true,
       goals: true,
@@ -638,6 +643,54 @@ describe('system settings', () => {
       ...valid,
       autoCreateMatch: false,
     });
+  });
+
+  it('validates deadline time format and ordering', () => {
+    expect(SETTINGS_TIME_KEYS).toEqual(['signupDeadlineTime', 'cancelLockTime']);
+    expect(settingsErrors({ ...valid, signupDeadlineTime: '19:00', cancelLockTime: '20:01' })).toEqual({});
+    expect(settingsErrors({ ...valid, signupDeadlineTime: '20:01', cancelLockTime: '20:01' })).toEqual({});
+    expect(settingsErrors({ ...valid, signupDeadlineTime: '7:00' })).toEqual({
+      signupDeadlineTime: '报名截止时刻必须为 HH:mm 格式',
+    });
+    expect(settingsErrors({ ...valid, cancelLockTime: '24:00' })).toEqual({
+      cancelLockTime: '报名锁定时刻必须为 HH:mm 格式',
+    });
+    expect(settingsErrors({ ...valid, signupDeadlineTime: '' })).toEqual({
+      signupDeadlineTime: '报名截止时刻必须为 HH:mm 格式',
+    });
+    expect(settingsErrors({ ...valid, signupDeadlineTime: '21:00', cancelLockTime: '20:00' })).toEqual({
+      signupDeadlineTime: '报名截止时刻不能晚于报名锁定时刻',
+    });
+  });
+});
+
+describe('match deadline validation', () => {
+  it('derives previous-day Shanghai deadlines from configured times', () => {
+    expect(deriveMatchDeadlines('2026-12-01T12:00:00Z', '19:15', '19:45')).toEqual({
+      signupDeadline: '2026-11-30T11:15:00.000Z',
+      cancelLock: '2026-11-30T11:45:00.000Z',
+    });
+    expect(deriveMatchDeadlines('2026-12-01T18:00:00Z', '20:00', '20:01')).toEqual({
+      signupDeadline: '2026-12-01T12:00:00.000Z',
+      cancelLock: '2026-12-01T12:01:00.000Z',
+    });
+    expect(deriveMatchDeadlines('2026-12-01T12:00:00Z', '7:00', '20:01')).toBeNull();
+    expect(deriveMatchDeadlines('bad', '20:00', '20:01')).toBeNull();
+  });
+
+  it('enforces deadline <= lock < start', () => {
+    expect(
+      matchDeadlineError('2026-12-01T12:00:00Z', '2026-11-30T10:00:00Z', '2026-11-30T10:01:00Z'),
+    ).toBeNull();
+    expect(
+      matchDeadlineError('2026-12-01T12:00:00Z', '2026-11-30T11:00:00Z', '2026-11-30T10:00:00Z'),
+    ).toBe('报名截止时间不能晚于报名锁定时间');
+    expect(
+      matchDeadlineError('2026-12-01T12:00:00Z', '2026-11-30T10:00:00Z', '2026-12-01T12:00:00Z'),
+    ).toBe('报名锁定时间必须早于开赛时间');
+    expect(matchDeadlineError('2026-12-01T12:00:00Z', null, '2026-11-30T10:01:00Z')).toBe(
+      '请选择报名截止时间与报名锁定时间',
+    );
   });
 });
 

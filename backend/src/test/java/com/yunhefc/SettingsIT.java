@@ -242,6 +242,107 @@ class SettingsIT extends IntegrationTestSupport {
     }
 
     @Test
+    void patchesMatchDeadlineTimesAndRejectsInvalidValues() throws Exception {
+        Cookie admin = adminLogin("13900003015");
+
+        patchSettings(admin, """
+                {"settings":{"signupDeadlineTime":"19:30","cancelLockTime":"19:31"}}
+                """, UUID.randomUUID().toString())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.settings.signupDeadlineTime").value("19:30"))
+                .andExpect(jsonPath("$.data.settings.cancelLockTime").value("19:31"));
+
+        patchSettings(admin, "{\"settings\":{\"signupDeadlineTime\":\"18:00\"}}",
+                UUID.randomUUID().toString())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.settings.signupDeadlineTime").value("18:00"))
+                .andExpect(jsonPath("$.data.settings.cancelLockTime").value("19:31"));
+
+        assertThat(jdbc.queryForObject("""
+                SELECT value_type FROM system_setting
+                WHERE team_id = 1 AND setting_key = 'match.deadlineTimes'
+                """, String.class)).isEqualTo("JSON");
+        assertThat(jdbc.queryForObject("""
+                SELECT JSON_UNQUOTE(JSON_EXTRACT(setting_value, '$.signupDeadlineTime'))
+                FROM system_setting
+                WHERE team_id = 1 AND setting_key = 'match.deadlineTimes'
+                """, String.class)).isEqualTo("18:00");
+        assertThat(jdbc.queryForObject("""
+                SELECT JSON_UNQUOTE(JSON_EXTRACT(setting_value, '$.cancelLockTime'))
+                FROM system_setting
+                WHERE team_id = 1 AND setting_key = 'match.deadlineTimes'
+                """, String.class)).isEqualTo("19:31");
+
+        for (String body : List.of(
+                "{\"settings\":{\"signupDeadlineTime\":\"7:00\"}}",
+                "{\"settings\":{\"signupDeadlineTime\":\"24:00\"}}",
+                "{\"settings\":{\"cancelLockTime\":\"20:60\"}}",
+                "{\"settings\":{\"cancelLockTime\":\"20:00:00\"}}",
+                "{\"settings\":{\"signupDeadlineTime\":20}}",
+                "{\"settings\":{\"cancelLockTime\":true}}",
+                "{\"settings\":{\"signupDeadlineTime\":\"21:00\",\"cancelLockTime\":\"20:00\"}}")) {
+            patchSettings(admin, body, UUID.randomUUID().toString())
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value(40001));
+        }
+
+        patchSettings(admin, "{\"settings\":{\"signupDeadlineTime\":null}}",
+                UUID.randomUUID().toString())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.settings.signupDeadlineTime").value("18:00"));
+    }
+
+    @Test
+    void fallsBackToDefaultDeadlineTimesWhenStoredValueIsInvalid() throws Exception {
+        Cookie admin = adminLogin("13900003016");
+        jdbc.update("""
+                INSERT INTO system_setting (team_id, setting_key, setting_value, value_type)
+                VALUES (1, 'match.deadlineTimes',
+                        JSON_OBJECT('signupDeadlineTime', '21:00', 'cancelLockTime', '19:00'), 'JSON')
+                """);
+        mockMvc.perform(get("/api/v1/b/settings").cookie(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.settings.signupDeadlineTime").value("20:00"))
+                .andExpect(jsonPath("$.data.settings.cancelLockTime").value("20:01"));
+
+        jdbc.update("""
+                UPDATE system_setting
+                SET setting_value = JSON_OBJECT('signupDeadlineTime', 'bad', 'cancelLockTime', '21:00')
+                WHERE team_id = 1 AND setting_key = 'match.deadlineTimes'
+                """);
+        mockMvc.perform(get("/api/v1/b/settings").cookie(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.settings.signupDeadlineTime").value("20:00"))
+                .andExpect(jsonPath("$.data.settings.cancelLockTime").value("21:00"));
+    }
+
+    @Test
+    void unrelatedPatchDoesNotRewriteCorruptStoredDeadlineTimes() throws Exception {
+        Cookie admin = adminLogin("13900003017");
+        jdbc.update("""
+                INSERT INTO system_setting (team_id, setting_key, setting_value, value_type)
+                VALUES (1, 'match.deadlineTimes',
+                        JSON_OBJECT('signupDeadlineTime', '21:00', 'cancelLockTime', '19:00'), 'JSON')
+                """);
+
+        patchSettings(admin, "{\"settings\":{\"maxGuests\":6}}", UUID.randomUUID().toString())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.settings.signupDeadlineTime").value("20:00"))
+                .andExpect(jsonPath("$.data.settings.cancelLockTime").value("20:01"));
+
+        assertThat(jdbc.queryForObject("""
+                SELECT JSON_UNQUOTE(JSON_EXTRACT(setting_value, '$.signupDeadlineTime'))
+                FROM system_setting
+                WHERE team_id = 1 AND setting_key = 'match.deadlineTimes'
+                """, String.class)).isEqualTo("21:00");
+        assertThat(jdbc.queryForObject("""
+                SELECT JSON_UNQUOTE(JSON_EXTRACT(setting_value, '$.cancelLockTime'))
+                FROM system_setting
+                WHERE team_id = 1 AND setting_key = 'match.deadlineTimes'
+                """, String.class)).isEqualTo("19:00");
+    }
+
+    @Test
     void patchesHomeMenuVisibilityAndMergesSubset() throws Exception {
         Cookie admin = adminLogin("13900003014");
 
@@ -354,8 +455,8 @@ class SettingsIT extends IntegrationTestSupport {
                 WHERE event_type = 'AUDIT_RECORDED'
                   AND JSON_UNQUOTE(JSON_EXTRACT(payload_json, '$.action')) = 'SETTINGS_UPDATE'
                 """, Long.class)).isEqualTo(1L);
-        assertThat(snapshotLength("beforeJson")).isEqualTo(6);
-        assertThat(snapshotLength("afterJson")).isEqualTo(6);
+        assertThat(snapshotLength("beforeJson")).isEqualTo(8);
+        assertThat(snapshotLength("afterJson")).isEqualTo(8);
         assertThat(jdbc.queryForObject("""
                 SELECT JSON_TYPE(JSON_EXTRACT(
                     JSON_UNQUOTE(JSON_EXTRACT(payload_json, '$.afterJson')), '$.dashboardCharts'))
@@ -396,11 +497,12 @@ class SettingsIT extends IntegrationTestSupport {
     void newMatchesUseUpdatedRegistrationDefaults() throws Exception {
         Cookie admin = adminLogin("13900003010");
         patchSettings(admin, """
-                {"settings":{"maxPlayers":12,"maxGuests":5,"maxWaitlist":3}}
+                {"settings":{"maxPlayers":12,"maxGuests":5,"maxWaitlist":3,
+                 "signupDeadlineTime":"19:00","cancelLockTime":"19:30"}}
                 """, UUID.randomUUID().toString())
                 .andExpect(status().isOk());
 
-        mockMvc.perform(post("/api/v1/b/matches")
+        MvcResult created = mockMvc.perform(post("/api/v1/b/matches")
                         .cookie(admin)
                         .with(csrf())
                         .header("Idempotency-Key", UUID.randomUUID().toString())
@@ -412,7 +514,13 @@ class SettingsIT extends IntegrationTestSupport {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.capacity").value(12))
                 .andExpect(jsonPath("$.data.guestCapacity").value(5))
-                .andExpect(jsonPath("$.data.waitlistCapacity").value(3));
+                .andExpect(jsonPath("$.data.waitlistCapacity").value(3))
+                .andReturn();
+        String body = created.getResponse().getContentAsString();
+        assertThat(ShanghaiTime.parseLenient(com.jayway.jsonpath.JsonPath.read(body, "$.data.signupDeadline")))
+                .isEqualTo(local("2026-11-30T19:00:00"));
+        assertThat(ShanghaiTime.parseLenient(com.jayway.jsonpath.JsonPath.read(body, "$.data.cancelLock")))
+                .isEqualTo(local("2026-11-30T19:30:00"));
     }
 
     private void expectDefaults(org.springframework.test.web.servlet.RequestBuilder request)
@@ -424,6 +532,8 @@ class SettingsIT extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.data.settings.maxGuests").value(4))
                 .andExpect(jsonPath("$.data.settings.maxWaitlist").value(2))
                 .andExpect(jsonPath("$.data.settings.autoCreateMatch").value(true))
+                .andExpect(jsonPath("$.data.settings.signupDeadlineTime").value("20:00"))
+                .andExpect(jsonPath("$.data.settings.cancelLockTime").value("20:01"))
                 .andExpect(jsonPath("$.data.settings.dashboardCharts.positions").value(true))
                 .andExpect(jsonPath("$.data.settings.dashboardCharts.goals").value(true))
                 .andExpect(jsonPath("$.data.settings.dashboardCharts.registrations").value(true))

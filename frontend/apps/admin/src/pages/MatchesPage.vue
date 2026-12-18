@@ -25,7 +25,9 @@ import type {
   SystemSettings,
 } from '@yunhefc/shared';
 import {
+  DEFAULT_CANCEL_LOCK_TIME,
   DEFAULT_CAPACITY_DEFAULTS,
+  DEFAULT_SIGNUP_DEADLINE_TIME,
   MATCH_STATUS_CANCELLED,
   MATCH_STATUS_POSTPONED,
   MATCH_STATUS_TEXT,
@@ -33,10 +35,12 @@ import {
   REGISTRATION_STATUS,
   REGISTRATION_STATUS_TEXT,
   capacityDefaults,
+  deriveMatchDeadlines,
   formatDateTime,
   matchCancellable,
   matchCapacityError,
   matchCreationMethodText,
+  matchDeadlineError,
   matchManualToggleable,
   matchPostponable,
   matchRegistrationAddable,
@@ -86,6 +90,8 @@ interface MatchFormState {
   type: MatchType;
   startAt: Date | null;
   endAt: Date | null;
+  signupDeadline: Date | null;
+  cancelLock: Date | null;
   venue: string;
   competition: string;
   season: string;
@@ -195,6 +201,12 @@ const matchDialog = reactive({
   match: null as MatchAdmin | null,
 });
 const matchForm = reactive<MatchFormState>(defaultMatchForm());
+const deadlineTouched = reactive({ signupDeadline: false, cancelLock: false });
+const deadlineTimeDefaults = reactive({
+  signupDeadlineTime: DEFAULT_SIGNUP_DEADLINE_TIME,
+  cancelLockTime: DEFAULT_CANCEL_LOCK_TIME,
+});
+const deadlineSettingsLoaded = ref(false);
 
 const scheduleDialog = reactive({
   visible: false,
@@ -265,6 +277,8 @@ function defaultMatchForm(): MatchFormState {
     type: 1,
     startAt,
     endAt: new Date(startAt.getTime() + TWO_HOURS_MS),
+    signupDeadline: null,
+    cancelLock: null,
     venue: '聚龙足球场',
     competition: '',
     season: currentShanghaiSeason(),
@@ -359,16 +373,96 @@ function onSizeChange(next: number): void {
 
 // ---------------------------------------------------------------- dialogs
 
-async function loadCapacityDefaults(): Promise<CapacityDefaults> {
+async function loadMatchSettings(): Promise<SystemSettings | null> {
   if (!canViewSettings.value) {
-    return capacityDefaults();
+    return null;
   }
   try {
     const result = await api.get<{ settings: SystemSettings }>('/settings');
-    return capacityDefaults(result.settings);
+    return result.settings;
   } catch {
-    return capacityDefaults();
+    return null;
   }
+}
+
+async function loadCapacityDefaults(): Promise<CapacityDefaults> {
+  const settings = await loadMatchSettings();
+  return settings ? capacityDefaults(settings) : capacityDefaults();
+}
+
+async function loadDeadlineTimeDefaults(): Promise<boolean> {
+  const settings = await loadMatchSettings();
+  if (!settings) {
+    return false;
+  }
+  deadlineTimeDefaults.signupDeadlineTime =
+    settings.signupDeadlineTime ?? DEFAULT_SIGNUP_DEADLINE_TIME;
+  deadlineTimeDefaults.cancelLockTime =
+    settings.cancelLockTime ?? DEFAULT_CANCEL_LOCK_TIME;
+  return true;
+}
+
+/** 按系统设置推导开赛前一天的报名截止/锁定（picker 墙钟 Date）。 */
+function derivedDeadlines(startAt: Date | null): {
+  signupDeadline: Date | null;
+  cancelLock: Date | null;
+} {
+  const apiStart = fromPickerDate(startAt);
+  if (!apiStart) {
+    return { signupDeadline: null, cancelLock: null };
+  }
+  const derived = deriveMatchDeadlines(
+    apiStart.toISOString(),
+    deadlineTimeDefaults.signupDeadlineTime,
+    deadlineTimeDefaults.cancelLockTime,
+  );
+  if (!derived) {
+    return { signupDeadline: null, cancelLock: null };
+  }
+  return {
+    signupDeadline: toPickerDate(derived.signupDeadline),
+    cancelLock: toPickerDate(derived.cancelLock),
+  };
+}
+
+function onMatchScheduleChange(): void {
+  if (matchDialog.mode !== 'edit' || !deadlineSettingsLoaded.value) {
+    return;
+  }
+  const derived = derivedDeadlines(matchForm.startAt);
+  if (!deadlineTouched.signupDeadline) {
+    matchForm.signupDeadline = derived.signupDeadline;
+  }
+  if (!deadlineTouched.cancelLock) {
+    matchForm.cancelLock = derived.cancelLock;
+  }
+}
+
+function scheduleChangedFromOriginal(): boolean {
+  const original = matchDialog.match;
+  if (!original) {
+    return true;
+  }
+  const start = fromPickerDate(matchForm.startAt);
+  const end = fromPickerDate(matchForm.endAt);
+  return (
+    start?.getTime() !== Date.parse(original.startAt) ||
+    end?.getTime() !== Date.parse(original.endAt)
+  );
+}
+
+/**
+ * 截止/锁定前端校验时机：已读取系统设置则校验实际值；起止未变校验现有值；
+ * 无设置查看权限且起止变化时，未手改字段由后端按系统设置重算，仅在两个字段都手改后校验。
+ */
+function shouldValidateEditDeadlines(): boolean {
+  if (deadlineSettingsLoaded.value) {
+    return true;
+  }
+  if (!scheduleChangedFromOriginal()) {
+    return true;
+  }
+  return deadlineTouched.signupDeadline && deadlineTouched.cancelLock;
 }
 
 async function openCreate(): Promise<void> {
@@ -380,6 +474,8 @@ async function openCreate(): Promise<void> {
   matchDialog.mode = 'create';
   matchDialog.match = null;
   matchDialog.error = '';
+  deadlineTouched.signupDeadline = false;
+  deadlineTouched.cancelLock = false;
   matchSubmitKey = newIdempotencyKey();
   matchDialog.visible = true;
 }
@@ -390,12 +486,18 @@ async function openEdit(row: MatchAdmin): Promise<void> {
   }
   actionBusy.value = `edit:${row.id}`;
   try {
-    const detail = await fetchAuthoritative(row.id);
+    const [detail, timesLoaded] = await Promise.all([
+      fetchAuthoritative(row.id),
+      loadDeadlineTimeDefaults(),
+    ]);
+    deadlineSettingsLoaded.value = timesLoaded;
     resetMatchForm({
       title: detail.title,
       type: detail.type,
       startAt: toPickerDate(detail.startAt),
       endAt: toPickerDate(detail.endAt),
+      signupDeadline: toPickerDate(detail.signupDeadline),
+      cancelLock: toPickerDate(detail.cancelLock),
       venue: detail.venue,
       competition: detail.competition ?? '',
       season: detail.season,
@@ -409,6 +511,8 @@ async function openEdit(row: MatchAdmin): Promise<void> {
       scoreHome: detail.scoreHome ?? null,
       scoreAway: detail.scoreAway ?? null,
     });
+    deadlineTouched.signupDeadline = false;
+    deadlineTouched.cancelLock = false;
     matchDialog.mode = 'edit';
     matchDialog.match = detail;
     matchDialog.error = '';
@@ -628,6 +732,24 @@ function validateMatchForm(mode: MatchDialogMode): string | null {
   if (scheduleError) {
     return scheduleError;
   }
+  if (mode === 'edit') {
+    if (
+      (deadlineTouched.signupDeadline && !matchForm.signupDeadline) ||
+      (deadlineTouched.cancelLock && !matchForm.cancelLock)
+    ) {
+      return '请选择报名截止时间与报名锁定时间';
+    }
+    if (shouldValidateEditDeadlines()) {
+      const deadlineError = matchDeadlineError(
+        startAt.toISOString(),
+        fromPickerDate(matchForm.signupDeadline)?.toISOString(),
+        fromPickerDate(matchForm.cancelLock)?.toISOString(),
+      );
+      if (deadlineError) {
+        return deadlineError;
+      }
+    }
+  }
   const seasonError =
     mode === 'create'
       ? matchSeasonError(matchForm.season.trim())
@@ -704,6 +826,12 @@ function buildUpdatePayload(version: number, currentSeason: string): MatchUpdate
   const season = matchForm.season.trim();
   if (season !== currentSeason) {
     payload.season = season;
+  }
+  if (deadlineTouched.signupDeadline && matchForm.signupDeadline) {
+    payload.signupDeadline = fromPickerDate(matchForm.signupDeadline)!.toISOString();
+  }
+  if (deadlineTouched.cancelLock && matchForm.cancelLock) {
+    payload.cancelLock = fromPickerDate(matchForm.cancelLock)!.toISOString();
   }
   return payload;
 }
@@ -1305,6 +1433,7 @@ onMounted(loadSeasons);
             format="YYYY-MM-DD HH:mm"
             placeholder="开始时间"
             class="full"
+            @change="onMatchScheduleChange"
           />
         </el-form-item>
         <el-form-item label="结束时间">
@@ -1314,8 +1443,41 @@ onMounted(loadSeasons);
             format="YYYY-MM-DD HH:mm"
             placeholder="结束时间"
             class="full"
+            @change="onMatchScheduleChange"
           />
         </el-form-item>
+        <template v-if="matchDialog.mode === 'edit'">
+          <el-form-item label="报名截止">
+            <el-date-picker
+              v-model="matchForm.signupDeadline"
+              type="datetime"
+              format="YYYY-MM-DD HH:mm"
+              placeholder="报名截止时间"
+              class="full"
+              :clearable="false"
+              @change="deadlineTouched.signupDeadline = true"
+            />
+          </el-form-item>
+          <el-form-item label="锁定时间">
+            <el-date-picker
+              v-model="matchForm.cancelLock"
+              type="datetime"
+              format="YYYY-MM-DD HH:mm"
+              placeholder="报名锁定时间"
+              class="full"
+              :clearable="false"
+              @change="deadlineTouched.cancelLock = true"
+            />
+          </el-form-item>
+          <el-form-item>
+            <span v-if="deadlineSettingsLoaded" class="muted small">
+              默认按系统设置的开赛前一天时刻推导；调整开始时间时未手动修改的字段会自动重算，手动修改后以填写为准。
+            </span>
+            <span v-else class="muted small">
+              调整开始/结束时间后，未手动修改的报名截止与锁定将在保存时按系统设置自动重算；手动修改后以填写为准。
+            </span>
+          </el-form-item>
+        </template>
         <el-form-item label="场地">
           <el-input v-model="matchForm.venue" maxlength="128" placeholder="比赛场地" />
         </el-form-item>

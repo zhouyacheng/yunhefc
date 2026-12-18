@@ -249,6 +249,76 @@ class MatchEditIT extends IntegrationTestSupport {
     }
 
     @Test
+    void editsSingleMatchDeadlinesAndDerivesWithSystemSettings() throws Exception {
+        Cookie admin = adminLogin("13900000621");
+        Long matchId = createMatch(admin, "M03单场截止锁定", "2026-12-10T20:00:00");
+
+        MvcResult overridden = edit(admin, matchId, """
+                {"signupDeadline":"%s","cancelLock":"%s","version":0}
+                """.formatted(local("2026-12-09T18:00:00"), local("2026-12-09T18:30:00")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value(0))
+                .andExpect(jsonPath("$.data.version").value(1))
+                .andReturn();
+        assertThat(ShanghaiTime.parseLenient(json(overridden, "$.data.signupDeadline")))
+                .isEqualTo(local("2026-12-09T18:00:00"));
+        assertThat(ShanghaiTime.parseLenient(json(overridden, "$.data.cancelLock")))
+                .isEqualTo(local("2026-12-09T18:30:00"));
+
+        editExpecting(admin, matchId, """
+                {"signupDeadline":"%s","version":1}
+                """.formatted(local("2026-12-09T19:00:00")),
+                status().isUnprocessableEntity(), 42201);
+        editExpecting(admin, matchId, """
+                {"cancelLock":"%s","version":1}
+                """.formatted(local("2026-12-10T20:00:00")),
+                status().isUnprocessableEntity(), 42201);
+
+        mockMvc.perform(patch("/api/v1/b/settings")
+                        .cookie(admin)
+                        .with(csrf())
+                        .header("Idempotency-Key", UUID.randomUUID().toString())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"settings":{"signupDeadlineTime":"19:15","cancelLockTime":"19:45"}}
+                                """))
+                .andExpect(status().isOk());
+
+        // 起止时间未实际变化时（编辑仅改场地仍回传原起止时间）不重算、保留单场覆盖值。
+        MvcResult untouchedSchedule = edit(admin, matchId, """
+                {"startAt":"%s","endAt":"%s","venue":"新场地","version":1}
+                """.formatted(local("2026-12-10T20:00:00"), local("2026-12-10T22:00:00")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.venue").value("新场地"))
+                .andReturn();
+        assertThat(ShanghaiTime.parseLenient(json(untouchedSchedule, "$.data.signupDeadline")))
+                .isEqualTo(local("2026-12-09T18:00:00"));
+        assertThat(ShanghaiTime.parseLenient(json(untouchedSchedule, "$.data.cancelLock")))
+                .isEqualTo(local("2026-12-09T18:30:00"));
+
+        MvcResult derived = edit(admin, matchId, """
+                {"startAt":"%s","endAt":"%s","version":2}
+                """.formatted(local("2026-12-12T20:00:00"), local("2026-12-12T22:00:00")))
+                .andExpect(status().isOk())
+                .andReturn();
+        assertThat(ShanghaiTime.parseLenient(json(derived, "$.data.signupDeadline")))
+                .isEqualTo(local("2026-12-11T19:15:00"));
+        assertThat(ShanghaiTime.parseLenient(json(derived, "$.data.cancelLock")))
+                .isEqualTo(local("2026-12-11T19:45:00"));
+
+        MvcResult partialOverride = edit(admin, matchId, """
+                {"startAt":"%s","endAt":"%s","signupDeadline":"%s","version":3}
+                """.formatted(local("2026-12-13T20:00:00"), local("2026-12-13T22:00:00"),
+                local("2026-12-12T18:00:00")))
+                .andExpect(status().isOk())
+                .andReturn();
+        assertThat(ShanghaiTime.parseLenient(json(partialOverride, "$.data.signupDeadline")))
+                .isEqualTo(local("2026-12-12T18:00:00"));
+        assertThat(ShanghaiTime.parseLenient(json(partialOverride, "$.data.cancelLock")))
+                .isEqualTo(local("2026-12-12T19:45:00"));
+    }
+
+    @Test
     void editingCancelledMatchSeasonAssignsNextNumberFromDatabase() throws Exception {
         Cookie admin = adminLogin("13900000617");
         Long matchId = createMatch(admin, "M03取消改赛季", "2026-12-10T20:00:00");

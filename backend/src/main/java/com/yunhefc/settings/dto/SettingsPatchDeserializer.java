@@ -31,6 +31,8 @@ public final class SettingsPatchDeserializer extends JsonDeserializer<SettingsPa
                 integer(node, parser, "maxGuests"),
                 integer(node, parser, "maxWaitlist"),
                 bool(node, parser, "autoCreateMatch"),
+                string(node, parser, "signupDeadlineTime"),
+                string(node, parser, "cancelLockTime"),
                 keyedBooleans(node, parser, "dashboardCharts", DashboardChartSettings.KEYS),
                 keyedBooleans(node, parser, "homeMenus", HomeMenuSettings.KEYS));
     }
@@ -54,6 +56,20 @@ public final class SettingsPatchDeserializer extends JsonDeserializer<SettingsPa
             }
         }
         return new KeyedBooleanPatch(flags);
+    }
+
+    /** 顶层字符串沿用「显式 null 视为未传」的 PATCH 口径；格式与顺序由服务端合并后校验。 */
+    private static String string(JsonNode node, JsonParser parser, String field)
+            throws MismatchedInputException {
+        JsonNode value = node.get(field);
+        if (value == null || value.isNull()) {
+            return null;
+        }
+        if (!value.isTextual()) {
+            throw MismatchedInputException.from(parser, SettingsPatch.class,
+                    "settings." + field + " 必须为字符串");
+        }
+        return value.textValue();
     }
 
     /** 顶层开关沿用「显式 null 视为未传」的 PATCH 口径。 */

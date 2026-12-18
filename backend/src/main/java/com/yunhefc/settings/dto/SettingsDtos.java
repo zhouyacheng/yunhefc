@@ -18,6 +18,8 @@ public final class SettingsDtos {
             int maxGuests,
             int maxWaitlist,
             boolean autoCreateMatch,
+            String signupDeadlineTime,
+            String cancelLockTime,
             DashboardChartSettings dashboardCharts,
             HomeMenuSettings homeMenus) {
     }
@@ -31,6 +33,8 @@ public final class SettingsDtos {
             Integer maxGuests,
             Integer maxWaitlist,
             Boolean autoCreateMatch,
+            String signupDeadlineTime,
+            String cancelLockTime,
             KeyedBooleanPatch dashboardCharts,
             KeyedBooleanPatch homeMenus) {
     }

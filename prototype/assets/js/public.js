@@ -748,7 +748,7 @@
         if (!(start < end)) { Y.toast('结束时间必须晚于开始时间'); return; }
         const hours = (end - start) / (60 * 60 * 1000);
         if (hours < 2 || hours > 4) { Y.toast('开始时间与结束时间相差必须为 2–4 小时'); return; }
-        const deadlines = Y.defaultDeadlines(start);
+        const deadlines = Y.defaultDeadlines(start, Y.state.settings);
         const result = Y.postponeMatch(match, {
           start: start.toISOString(), end: end.toISOString(),
           signupDeadline: deadlines.signupDeadline, cancelLock: deadlines.cancelLock

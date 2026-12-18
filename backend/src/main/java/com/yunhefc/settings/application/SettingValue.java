@@ -2,8 +2,11 @@ package com.yunhefc.settings.application;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.yunhefc.common.error.BusinessException;
+import com.yunhefc.common.time.ClockTime;
 import com.yunhefc.contracts.settings.DashboardChartSettings;
 import com.yunhefc.contracts.settings.HomeMenuSettings;
+import com.yunhefc.contracts.settings.MatchDeadlineSettings;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -50,6 +53,32 @@ final class SettingValue {
         return keyedBooleans(objectMapper, raw, HomeMenuSettings.KEYS, fallback::visible, context)
                 .map(HomeMenuSettings::new)
                 .orElse(fallback);
+    }
+
+    /** 报名截止/锁定时刻：字段缺失或非法按默认，整体顺序（截止 <= 锁定）非法回落默认。 */
+    static MatchDeadlineSettings matchDeadlineTimes(ObjectMapper objectMapper, String raw,
+                                                    MatchDeadlineSettings fallback, String context) {
+        JsonNode root = parse(objectMapper, raw, context, node -> node.isObject() ? node : null);
+        if (root == null) {
+            return fallback;
+        }
+        String signup = deadlineTime(root.get("signupDeadlineTime"),
+                fallback.signupDeadlineTime());
+        String lock = deadlineTime(root.get("cancelLockTime"),
+                fallback.cancelLockTime());
+        try {
+            return new MatchDeadlineSettings(signup, lock);
+        } catch (BusinessException ex) {
+            return fallback;
+        }
+    }
+
+    private static String deadlineTime(JsonNode node, String fallback) {
+        if (node == null || !node.isTextual()) {
+            return fallback;
+        }
+        String value = node.textValue();
+        return ClockTime.parse(value).isPresent() ? value : fallback;
     }
 
     private static Optional<Map<String, Boolean>> keyedBooleans(ObjectMapper objectMapper, String raw,

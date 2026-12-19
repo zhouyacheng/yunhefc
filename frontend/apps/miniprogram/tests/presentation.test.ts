@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  attendanceSourceText,
+  attendanceText,
   eventHalfText,
   eventTypeText,
   isCancelledStatus,
@@ -109,6 +111,23 @@ describe('match presentation', () => {
     expect(isPostponedStatus(6)).toBe(false);
     expect(isSubstitutionType(2)).toBe(true);
     expect(isSubstitutionType(0)).toBe(false);
+  });
+
+  it('labels admin-marked normal attendance as 管理员后台辅助签到', () => {
+    expect(attendanceSourceText(0, 1)).toBe('管理员后台辅助签到');
+    expect(attendanceSourceText(1, 1)).toBe('管理员');
+    expect(attendanceSourceText(2, 1)).toBe('管理员');
+    expect(attendanceSourceText(0, 0)).toBe('自助签到');
+    expect(attendanceSourceText(0, 9)).toBe('');
+    expect(
+      attendanceText({
+        id: 1,
+        status: 0,
+        source: 1,
+        recordedAt: '2026-12-06T19:00:00+08:00',
+        player: { id: 11, name: '张三', jersey: 7, position: 2 },
+      }),
+    ).toBe('正常 · 管理员后台辅助签到 · 2026/12/06 19:00');
   });
 
   it('prefers the event-derived score over the stored score', () => {

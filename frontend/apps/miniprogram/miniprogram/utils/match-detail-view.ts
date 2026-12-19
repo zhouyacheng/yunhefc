@@ -4,7 +4,7 @@ import type { DerivedScore, MatchDetail, MatchEvent } from '../types/api';
 import { formatDateWithYear, formatDateTimeWithYear, formatTimeRange } from './datetime';
 import { buildMatchCore, type MatchCoreView } from './match-view';
 import {
-  ATTENDANCE_SOURCE_TEXT,
+  attendanceSourceText,
   ATTENDANCE_STATUS_TEXT,
   eventHalfText,
   eventTypeText,
@@ -131,7 +131,7 @@ function attendanceText(entry: RosterEntry): string {
     return '未记录';
   }
   const status = ATTENDANCE_STATUS_TEXT[record.status] ?? '未记录';
-  const source = ATTENDANCE_SOURCE_TEXT[record.source];
+  const source = attendanceSourceText(record.status, record.source);
   return source ? `${status} · ${source}` : status;
 }
 

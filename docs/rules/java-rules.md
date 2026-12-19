@@ -79,7 +79,7 @@ com.yunhefc.<domain>/
 - controller 不得直接调用 Mapper/Repository，不得包含业务规则。
 - domain 优先使用 MyBatis-Plus 注解声明表映射；不得依赖 Spring Web、Redis、OSS SDK，也不得直接调用 Mapper/Repository 或存储客户端。
 - 跨领域只调用对方 application 服务、contracts 只读 port 或消费事件，不直接访问对方 Mapper/表。
-- 一个本地事务默认只修改一个聚合；四个显式例外：报名生命周期（Match + Registration）、注册建档（User + PlayerProfile + UserRole，含自助/邀请注册、管理员手动新建与注销后重新入队复活，P-233）、账号生命周期编排（审核/转正/注销/恢复：User + Player + UserRole + Registration，恢复不涉及 Registration）与比赛/活动删除编排（P-182：父记录与报名/考勤/事件/阵容/分组/邀请/相册/账本关联清理同事务，仅限 MAT-15/ACT-14）。例外集中在应用服务层，不得扩散。
+- 一个本地事务默认只修改一个聚合；四个显式例外：报名生命周期（Match + Registration，含新建/取消/递补；管理员移除报名 REG-07 同事务软删除本场考勤，额外涉及 Attendance，P-240）、注册建档（User + PlayerProfile + UserRole，含自助/邀请注册、管理员手动新建与注销后重新入队复活，P-233）、账号生命周期编排（审核/转正/注销/恢复：User + Player + UserRole + Registration，恢复不涉及 Registration）与比赛/活动删除编排（P-182：父记录与报名/考勤/事件/阵容/分组/邀请/相册/账本关联清理同事务，仅限 MAT-15/ACT-14）。例外集中在应用服务层，不得扩散。
 - 跨域与对 `com.yunhefc.infra` 的依赖由 ArchUnit 在 CI 固化；同域分层与其余依赖约定由评审保证。
 
 ## 4. 命名与代码风格
@@ -135,7 +135,7 @@ com.yunhefc.<domain>/
 
 - `@Transactional` 只放在 application 服务的方法上；Controller、Mapper、domain 不放。
 - 查询方法使用 `@Transactional(readOnly = true)`；写方法明确回滚异常类型。
-- 默认一个事务只修改一个聚合；跨聚合一致性通过领域事件与 Outbox。四个显式事务例外见 §3，比赛/活动删除编排仅限 MAT-15/ACT-14。
+- 默认一个事务只修改一个聚合；跨聚合一致性通过领域事件与 Outbox。四个显式事务例外见 §3；报名生命周期中的考勤清理仅限管理员移除报名（REG-07，P-240），比赛/活动删除编排仅限 MAT-15/ACT-14。
 - Outbox 写入必须与业务写入同一事务；事件发布由 `OutboxRelay` 在事务提交后的独立投递中完成。
 - 不在事务内做远程调用、文件上传、同步事件处理、长时间计算。
 - 捕获异常后要么处理并记录，要么原样抛出；禁止静默吞异常或只打印消息。

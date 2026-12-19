@@ -278,7 +278,7 @@ async function removeRegistration(row: RegistrationRow): Promise<void> {
   }
   try {
     await ElMessageBox.confirm(
-      `确认移除 ${row.player.name} 的报名？若为已确认报名，候补会自动递补。`,
+      `确认移除 ${row.player.name} 的报名？若为已确认报名，候补会自动递补；若已记录本场考勤，考勤记录将一并删除。`,
       '移除报名',
       { type: 'warning', confirmButtonText: '移除', cancelButtonText: '取消' },
     );
@@ -386,14 +386,14 @@ const {
             <small>{{ cancelled ? '已作废' : `名额 ${selectedMatch.capacity}` }}</small>
           </div>
           <div class="stat-card">
-            <span>外挂报名</span>
-            <b>{{ guestRows.length }}</b>
-            <small>{{ cancelled ? '已作废' : `名额 ${selectedMatch.guestCapacity}` }}</small>
-          </div>
-          <div class="stat-card">
             <span>候补（正式）</span>
             <b>{{ waitlistRows.length }}</b>
             <small>{{ cancelled ? '已作废' : `上限 ${selectedMatch.waitlistCapacity}` }}</small>
+          </div>
+          <div class="stat-card">
+            <span>外挂报名</span>
+            <b>{{ guestRows.length }}</b>
+            <small>{{ cancelled ? '已作废' : `名额 ${selectedMatch.guestCapacity}` }}</small>
           </div>
         </div>
 

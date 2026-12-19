@@ -1,5 +1,6 @@
 package com.yunhefc.registration.application;
 
+import com.yunhefc.attendance.application.AttendanceApplicationService;
 import com.yunhefc.common.time.ShanghaiTime;
 import com.yunhefc.audit.application.AuditRecorder;
 import com.yunhefc.common.error.BusinessException;
@@ -39,10 +40,12 @@ public class RegistrationAdminApplicationService {
     private final RegistrationCancellationService registrationCancellationService;
     private final RegistrationWriter registrationWriter;
     private final PlayerAccountEligibility playerEligibility;
+    private final AttendanceApplicationService attendanceApplicationService;
     private final AuditRecorder auditRecorder;
 
     /**
-     * REG-07：移除有效报名并留痕；移除 CONFIRMED 时同池最早候补递补，结果如实返回。
+     * REG-07：移除有效报名并留痕；移除 CONFIRMED 时同池最早候补递补，结果如实返回；
+     * 同事务软删除该球员本场考勤（无记录忽略，结果记入审计 attendanceRemoved）。
      * 先读报名取得比赛，再锁 team_match 行后复核，锁序与报名/取消一致。
      */
     @Transactional
@@ -66,12 +69,17 @@ public class RegistrationAdminApplicationService {
         LocalDateTime now = ShanghaiTime.now();
         Optional<Long> promotedPlayerId = registrationCancellationService
                 .removeAndPromote(registration, principal.userId(), now, match);
+        boolean attendanceRemoved = attendanceApplicationService
+                .softDeleteByMatchAndPlayer(registration.getMatchId(), registration.getPlayerId());
+        RemovalOutcome outcome = new RemovalOutcome(promotedPlayerId.orElse(null), attendanceRemoved);
         auditRecorder.recordCurrent("REGISTRATION_REMOVE", "REGISTRATION", registrationId,
-                registrationSnapshot(registration),
-                auditAfter(registration, principal.userId(), now, promotedPlayerId.orElse(null)));
-        log.info("registration removed, registrationId={}, matchId={}, playerId={}, promotedPlayerId={}",
+                RegistrationAuditSnapshot.of(registration).toMap(),
+                RegistrationAuditSnapshot.removed(registration, principal.userId(), now, outcome)
+                        .toMap());
+        log.info("registration removed, registrationId={}, matchId={}, playerId={}, "
+                        + "promotedPlayerId={}, attendanceRemoved={}",
                 registrationId, registration.getMatchId(), registration.getPlayerId(),
-                promotedPlayerId.orElse(null));
+                promotedPlayerId.orElse(null), attendanceRemoved);
         return new RemovalResult(true, promotedPlayerId.orElse(null), promotedPlayerId.isPresent());
     }
 
@@ -97,7 +105,7 @@ public class RegistrationAdminApplicationService {
                 RegistrationType.PLAYER, ShanghaiTime.now());
         RegistrationStatus status = registration.getStatus();
         auditRecorder.recordCurrent("REGISTRATION_ADD", "REGISTRATION", registration.getId(),
-                null, registrationSnapshot(registration));
+                null, RegistrationAuditSnapshot.of(registration).toMap());
         log.info("registration added by admin, registrationId={}, matchId={}, playerId={}, status={}",
                 registration.getId(), matchId, player.id(), status.code());
         return RegistrationView.of(registration);
@@ -119,23 +127,42 @@ public class RegistrationAdminApplicationService {
         }
     }
 
-    private static Map<String, Object> registrationSnapshot(Registration registration) {
-        Map<String, Object> values = new LinkedHashMap<>();
-        values.put("playerId", registration.getPlayerId());
-        values.put("type", registration.getType().code());
-        values.put("status", registration.getStatus().code());
-        values.put("registeredAt", registration.getRegisteredAt());
-        return values;
+    private record RegistrationAuditSnapshot(
+            Registration registration,
+            int statusCode,
+            LocalDateTime cancelledAt,
+            Long cancelledBy,
+            Long promotedPlayerId,
+            boolean attendanceRemoved) {
+
+        static RegistrationAuditSnapshot of(Registration registration) {
+            return new RegistrationAuditSnapshot(registration, registration.getStatus().code(),
+                    null, null, null, false);
+        }
+
+        static RegistrationAuditSnapshot removed(Registration registration, Long removedBy,
+                                                 LocalDateTime now, RemovalOutcome outcome) {
+            return new RegistrationAuditSnapshot(registration, RegistrationStatus.REMOVED.code(),
+                    now, removedBy, outcome.promotedPlayerId(), outcome.attendanceRemoved());
+        }
+
+        Map<String, Object> toMap() {
+            Map<String, Object> values = new LinkedHashMap<>();
+            values.put("playerId", registration.getPlayerId());
+            values.put("type", registration.getType().code());
+            values.put("status", statusCode);
+            values.put("registeredAt", registration.getRegisteredAt());
+            if (cancelledAt != null) {
+                values.put("cancelledAt", cancelledAt);
+                values.put("cancelledBy", cancelledBy);
+                values.put("promotedPlayerId", promotedPlayerId);
+                values.put("promoted", promotedPlayerId != null);
+                values.put("attendanceRemoved", attendanceRemoved);
+            }
+            return values;
+        }
     }
 
-    private static Map<String, Object> auditAfter(Registration registration, Long removedBy,
-                                                  LocalDateTime now, Long promotedPlayerId) {
-        Map<String, Object> values = registrationSnapshot(registration);
-        values.put("status", RegistrationStatus.REMOVED.code());
-        values.put("cancelledAt", now);
-        values.put("cancelledBy", removedBy);
-        values.put("promotedPlayerId", promotedPlayerId);
-        values.put("promoted", promotedPlayerId != null);
-        return values;
+    private record RemovalOutcome(Long promotedPlayerId, boolean attendanceRemoved) {
     }
 }

@@ -240,9 +240,7 @@ public class AttendanceApplicationService {
         if (attendance.getStatus() != AttendanceStatus.TEMP_PRESENT) {
             throw violation("仅可移除临时到场记录");
         }
-        int updated = attendanceMapper.delete(new LambdaQueryWrapper<Attendance>()
-                .eq(Attendance::getId, attendance.getId())
-                .eq(Attendance::getStatus, AttendanceStatus.TEMP_PRESENT));
+        int updated = softDelete(attendance, AttendanceStatus.TEMP_PRESENT);
         if (updated == 0) {
             return new TempRemovalResult(false);
         }
@@ -394,6 +392,36 @@ public class AttendanceApplicationService {
         values.put("recordedBy", attendance.getRecordedBy());
         values.put("recordedAt", attendance.getRecordedAt());
         return values;
+    }
+
+    /**
+     * 管理员移除报名时同事务清理该球员本场考勤：校验比赛与球员归属本队后软删除
+     * 有效行、不释放唯一键；无有效记录时返回 false。
+     */
+    @Transactional
+    public boolean softDeleteByMatchAndPlayer(Long matchId, Long playerId) {
+        MatchSnapshot match = requireMatch(matchId, CurrentUser.principal().teamId());
+        requireTeamPlayer(playerId, match.teamId());
+        Optional<Attendance> existing = findByMatchAndPlayer(match.id(), playerId);
+        if (existing.isEmpty()) {
+            return false;
+        }
+        Attendance attendance = existing.get();
+        if (softDelete(attendance, null) == 0) {
+            return false;
+        }
+        log.info("attendance removed with registration, attendanceId={}, matchId={}, playerId={}",
+                attendance.getId(), matchId, playerId);
+        return true;
+    }
+
+    private int softDelete(Attendance attendance, AttendanceStatus expectedStatus) {
+        LambdaQueryWrapper<Attendance> query = new LambdaQueryWrapper<Attendance>()
+                .eq(Attendance::getId, attendance.getId());
+        if (expectedStatus != null) {
+            query.eq(Attendance::getStatus, expectedStatus);
+        }
+        return attendanceMapper.delete(query);
     }
 
     /**

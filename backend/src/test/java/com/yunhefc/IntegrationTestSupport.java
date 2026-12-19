@@ -5,6 +5,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
@@ -32,6 +33,7 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.ResultActions;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.MySQLContainer;
 import org.testcontainers.utility.DockerImageName;
@@ -230,6 +232,22 @@ abstract class IntegrationTestSupport {
                         .content("{\"version\":0}"))
                 .andExpect(status().isOk());
         jdbc.update("UPDATE team_match SET is_deleted = 0 WHERE id = ?", matchId);
+    }
+
+    /** 测试清理：删除某场比赛的考勤夹具。 */
+    protected void deleteAttendanceByMatch(Long matchId) {
+        jdbc.update("DELETE FROM attendance WHERE match_id = ?", matchId);
+    }
+
+    /** ATT-05 管理员标记/修正考勤。 */
+    protected ResultActions markAttendance(Cookie admin, Long matchId, Long playerId, int status)
+            throws Exception {
+        return mockMvc.perform(put("/api/v1/b/matches/" + matchId + "/attendance/" + playerId)
+                .cookie(admin)
+                .with(csrf())
+                .header("Idempotency-Key", UUID.randomUUID().toString())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"status\":%d}".formatted(status)));
     }
 
     /** AUTH-02 仍需 CSRF；小程序端会先取 /auth/csrf，这里等价模拟。 */

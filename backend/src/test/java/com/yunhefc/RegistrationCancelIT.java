@@ -36,6 +36,7 @@ class RegistrationCancelIT extends IntegrationTestSupport {
     @AfterEach
     void cleanup() {
         for (Long matchId : createdMatchIds) {
+            deleteAttendanceByMatch(matchId);
             jdbc.update("DELETE FROM registration WHERE match_id = ?", matchId);
             jdbc.update("DELETE FROM team_match WHERE id = ?", matchId);
         }
@@ -356,6 +357,34 @@ class RegistrationCancelIT extends IntegrationTestSupport {
                 SELECT COUNT(*) FROM registration
                 WHERE player_id = ? AND status IN (0, 1) AND is_deleted = 0
                 """, Integer.class, playerId)).isZero();
+    }
+
+    @Test
+    void selfCancelAndDisableKeepAttendanceRecords() throws Exception {
+        Cookie admin = bAdminLogin("13900001133");
+        Cookie selfCancel = playerLogin("13900001134", "自助取消保留考勤");
+        Cookie disabled = playerLogin("13900001135", "注销保留考勤");
+        Long matchId = createMatch(admin, "M04保留考勤", "2099-07-14T20:00:00");
+        setCapacities(matchId, 2, 1, 2);
+        signup(selfCancel, matchId).andExpect(status().isOk());
+        signup(disabled, matchId).andExpect(status().isOk());
+        Long selfPlayerId = playerId("13900001134");
+        Long disabledPlayerId = playerId("13900001135");
+        markAttendance(admin, matchId, selfPlayerId, 0).andExpect(status().isOk());
+        markAttendance(admin, matchId, disabledPlayerId, 0).andExpect(status().isOk());
+
+        cancel(selfCancel, matchId, UUID.randomUUID().toString())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.cancelled").value(true));
+        disable(admin, disabledPlayerId, UUID.randomUUID().toString())
+                .andExpect(status().isOk());
+
+        assertThat(jdbc.queryForList("""
+                SELECT is_deleted FROM attendance
+                WHERE match_id = ? AND player_id IN (?, ?)
+                ORDER BY player_id
+                """, Integer.class, matchId, selfPlayerId, disabledPlayerId))
+                .containsExactly(0, 0);
     }
 
     @Test

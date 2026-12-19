@@ -1237,7 +1237,7 @@ function retryGrouping(): void {
                     />
                     <span class="skill-value">{{ formatSkill(row.player.skill) }}</span>
                     <el-tag size="small" :type="row.type === 1 ? 'success' : 'info'" effect="light">
-                      {{ row.type === 1 ? '球队球员' : '外挂' }}
+                      {{ row.type === 1 ? '正式球员' : '外挂' }}
                     </el-tag>
                   </span>
                 </div>

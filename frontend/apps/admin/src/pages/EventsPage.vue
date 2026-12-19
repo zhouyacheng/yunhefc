@@ -49,6 +49,7 @@ import { computed, reactive, ref, watch } from 'vue';
 
 import { api, publicApi } from '../api/client';
 import MatchPicker from '../components/MatchPicker.vue';
+import EventCard from '../features/events/EventCard.vue';
 import { useSessionStore } from '../stores/session';
 
 const session = useSessionStore();
@@ -203,6 +204,10 @@ function teamName(team: EventTeam): string {
     return team === 0 ? '主队' : '客队';
   }
   return team === 0 ? match.homeTeamName : match.awayTeamName;
+}
+
+function eventSide(team: EventTeam): 'home' | 'away' {
+  return team === 0 ? 'home' : 'away';
 }
 
 /** 事件页冲突刷新原语：重载比赛选择器（各消费点保持 picker reload 现行为）。 */
@@ -688,33 +693,33 @@ async function deleteEvent(event: MatchEvent): Promise<void> {
                 v-else-if="!loadingTimeline && !events.length"
                 description="还没有事件记录"
               />
-              <div v-for="event in events" :key="event.id" class="event-row">
-                <div class="event-time">
-                  {{ eventHalfText(event.half) }}<br />{{ event.minute }}'
+              <div v-else class="team-timeline">
+                <div class="timeline-head">
+                  <span>{{ selectedMatch.homeTeamName }}</span>
+                  <span class="muted small">时间</span>
+                  <span>{{ selectedMatch.awayTeamName }}</span>
                 </div>
-                <div class="event-main">
-                  <div class="event-title">
-                    <el-tag size="small" effect="light">{{ eventTypeText(event.type) }}</el-tag>
-                    <strong>{{ teamName(event.team) }}</strong>
-                    <span>{{ eventPlayerLabel(event) }}</span>
+                <div v-for="event in events" :key="event.id" class="event-row">
+                  <div class="timeline-side" :class="`timeline-side--${eventSide(event.team)}`">
+                    <EventCard
+                      :side="eventSide(event.team)"
+                      :type-text="eventTypeText(event.type)"
+                      :detail-text="eventPlayerLabel(event)"
+                      :team-text="teamName(event.team)"
+                      :can-edit="canEdit"
+                      :can-delete="canDelete"
+                      :read-only="readOnly"
+                      :deleting="actionBusy === `delete:${event.id}`"
+                      @edit="openEdit(event)"
+                      @delete="deleteEvent(event)"
+                    />
                   </div>
-                  <small class="muted">版本 {{ event.version }}</small>
-                </div>
-                <div class="event-actions">
-                  <el-button size="small" :disabled="readOnly || !canEdit" @click="openEdit(event)">
-                    编辑
-                  </el-button>
-                  <el-button
-                    v-if="canDelete"
-                    size="small"
-                    type="danger"
-                    plain
-                    :disabled="readOnly"
-                    :loading="actionBusy === `delete:${event.id}`"
-                    @click="deleteEvent(event)"
-                  >
-                    删除
-                  </el-button>
+                  <div class="timeline-axis">
+                    <span class="timeline-time">
+                      {{ eventHalfText(event.half) }} {{ event.minute }}'
+                    </span>
+                    <span class="timeline-dot" />
+                  </div>
                 </div>
               </div>
             </div>
@@ -912,36 +917,82 @@ async function deleteEvent(event: MatchEvent): Promise<void> {
   min-height: 100px;
 }
 
-.event-row {
+.team-timeline {
+  display: flex;
+  flex-direction: column;
+}
+
+.timeline-head {
   display: grid;
-  grid-template-columns: 70px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 0;
-  border-bottom: 1px solid var(--yh-line);
-}
-
-.event-row:last-child {
-  border-bottom: none;
-}
-
-.event-time {
+  grid-template-columns: 1fr 72px 1fr;
+  gap: 8px;
+  padding-bottom: 8px;
   color: var(--yh-muted);
   font-size: 12px;
-  line-height: 1.4;
   text-align: center;
+  border-bottom: 1px dashed var(--yh-line);
 }
 
-.event-title {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+.event-row {
+  display: grid;
+  grid-template-columns: 1fr 72px 1fr;
   gap: 8px;
+  padding: 10px 0;
 }
 
-.event-actions {
+.timeline-side {
   display: flex;
-  gap: 6px;
+  grid-row: 1;
+}
+
+.timeline-side--home {
+  grid-column: 1;
+}
+
+.timeline-side--away {
+  grid-column: 3;
+  justify-content: flex-end;
+}
+
+.timeline-axis {
+  position: relative;
+  grid-row: 1;
+  grid-column: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.timeline-axis::before {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 2px;
+  content: '';
+  background: var(--yh-line);
+  transform: translateX(-50%);
+}
+
+.timeline-time {
+  position: relative;
+  z-index: 1;
+  padding: 1px 6px;
+  color: var(--yh-muted);
+  font-size: 11px;
+  background: var(--yh-surface);
+  border: 1px solid var(--yh-line);
+  border-radius: 999px;
+}
+
+.timeline-dot {
+  position: relative;
+  z-index: 1;
+  width: 8px;
+  height: 8px;
+  background: var(--yh-green);
+  border-radius: 50%;
 }
 
 .form-error {

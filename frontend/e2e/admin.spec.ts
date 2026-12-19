@@ -54,6 +54,62 @@ function futureInstant(daysAhead: number): Date {
   return date;
 }
 
+function toLocalDateTimeInput(date: Date): string {
+  return `${shanghaiDateTimeInput(date).replace(' ', 'T')}:00`;
+}
+
+async function csrfWriteHeaders(page: Page): Promise<Record<string, string>> {
+  const csrfResponse = await page.request.get('/api/v1/b/auth/csrf');
+  expect(csrfResponse.ok(), 'csrf').toBe(true);
+  const csrf = (await csrfResponse.json()) as {
+    data: { token: string; headerName?: string };
+  };
+  return { [csrf.data.headerName ?? 'X-XSRF-TOKEN']: csrf.data.token };
+}
+
+async function createFutureMatchForE2E(
+  page: Page,
+  title: string,
+  keyPrefix: string,
+): Promise<{ id: number; version: number }> {
+  const headers = await csrfWriteHeaders(page);
+  const startAt = futureInstant(3);
+  const endAt = new Date(startAt.getTime() + 2 * 60 * 60 * 1000);
+  const created = await page.request.post('/api/v1/b/matches', {
+    headers: { ...headers, 'Idempotency-Key': `${keyPrefix}-${Date.now()}` },
+    data: {
+      title,
+      type: 1,
+      season: String(new Date().getFullYear()),
+      startAt: toLocalDateTimeInput(startAt),
+      endAt: toLocalDateTimeInput(endAt),
+      venue: '聚龙足球场',
+      homeTeamName: '橙队',
+      awayTeamName: '兰队',
+      capacity: 30,
+      guestCapacity: 4,
+      waitlistCapacity: 2,
+    },
+  });
+  expect(created.ok()).toBe(true);
+  const body = (await created.json()) as { data: { id: number; version: number } };
+  return body.data;
+}
+
+async function deleteMatchForE2E(
+  page: Page,
+  matchId: number,
+  version: number,
+  keyPrefix: string,
+): Promise<void> {
+  const headers = await csrfWriteHeaders(page);
+  const deleted = await page.request.delete(`/api/v1/b/matches/${matchId}`, {
+    headers: { ...headers, 'Idempotency-Key': `${keyPrefix}-${Date.now()}` },
+    data: { version },
+  });
+  expect.soft(deleted.ok(), `cleanup match ${matchId}`).toBe(true);
+}
+
 async function fillDialogDateTime(dialog: Locator, label: string, date: Date): Promise<void> {
   const input = dialog.locator('.el-form-item').filter({ hasText: label }).locator('input').first();
   await input.click();
@@ -349,6 +405,233 @@ test.describe('B03 临时到场移除', () => {
     await expect(row).toHaveCount(0);
     await expect(page.locator('.temp-row')).toHaveCount(beforeCount);
     await expect(tempStat).toHaveText(String(beforeCount));
+
+    expect(errors).toEqual([]);
+  });
+});
+
+test.describe('B03 补录球员', () => {
+  test.describe.configure({ retries: 0 });
+
+  test('B 端：B03 补录正式球员并刷新名单', async ({ page }) => {
+    const errors = collectConsoleErrors(page);
+    await loginAdmin(page);
+
+    let createdMatch: { id: number; version: number } | null = null;
+    try {
+      const title = `E2E考勤补录比赛${Date.now()}`;
+      createdMatch = await createFutureMatchForE2E(page, title, 'e2e-b03-add');
+
+      await page.goto(`/admin/registrations?match=${createdMatch.id}`);
+      await expect(page.locator('.match-picker')).toContainText(title);
+
+      await page.getByRole('button', { name: '补录球员' }).click();
+      const dialog = page.locator('.el-dialog').filter({ hasText: '补录球员报名' });
+      await expect(dialog).toBeVisible();
+      await dialog.locator('.el-select').click();
+      const option = page.locator('.el-select-dropdown:visible .el-select-dropdown__item').first();
+      await expect(option).toBeVisible();
+      const selectedLabel = (await option.textContent())?.trim() ?? '';
+      const playerName = selectedLabel.replace(/\s*(?:#|·).*$/, '').trim();
+      await option.click();
+      await dialog.getByRole('button', { name: '补录' }).click();
+      await expect(page.getByText('已补录报名')).toBeVisible();
+      await expect(dialog).toBeHidden();
+
+      const formalColumn = page
+        .locator('.roster-column')
+        .filter({ has: page.getByRole('heading', { name: '正式球员' }) });
+      await expect(
+        formalColumn.locator('.roster-row').filter({ hasText: playerName }),
+      ).toBeVisible();
+      await expect(
+        page.locator('.stat-card').filter({ hasText: '正式报名' }).locator('b'),
+      ).toHaveText('1');
+
+      // 已报名球员不再出现在候选中。
+      await page.getByRole('button', { name: '补录球员' }).click();
+      const reopenDialog = page.locator('.el-dialog').filter({ hasText: '补录球员报名' });
+      await expect(reopenDialog).toBeVisible();
+      await reopenDialog.locator('.el-select').click();
+      await expect(
+        page.locator('.el-select-dropdown:visible .el-select-dropdown__item', {
+          hasText: selectedLabel,
+        }),
+      ).toHaveCount(0);
+      await reopenDialog.locator('.el-dialog__header').click();
+      await reopenDialog.getByRole('button', { name: '取消' }).click();
+      await expect(reopenDialog).toBeHidden();
+
+      // 移除后可重新补录（已移除报名不占用候选）。
+      const addedRow = formalColumn.locator('.roster-row').filter({ hasText: playerName });
+      await addedRow.getByRole('button', { name: '移除' }).click();
+      const removeBox = page.locator('.el-message-box');
+      await expect(removeBox).toContainText(`确认移除 ${playerName} 的报名`);
+      await removeBox.getByRole('button', { name: '移除' }).click();
+      await expect(page.getByText('已移除，未触发递补')).toBeVisible();
+      await expect(addedRow).toHaveCount(0);
+      await expect(
+        page.locator('.stat-card').filter({ hasText: '正式报名' }).locator('b'),
+      ).toHaveText('0');
+
+      await page.getByRole('button', { name: '补录球员' }).click();
+      const readdDialog = page.locator('.el-dialog').filter({ hasText: '补录球员报名' });
+      await expect(readdDialog).toBeVisible();
+      await readdDialog.locator('.el-select').click();
+      await expect(
+        page.locator('.el-select-dropdown:visible .el-select-dropdown__item', {
+          hasText: selectedLabel,
+        }),
+      ).toBeVisible();
+      await readdDialog.locator('.el-dialog__header').click();
+      await readdDialog.getByRole('button', { name: '取消' }).click();
+      await expect(readdDialog).toBeHidden();
+
+      expect(errors).toEqual([]);
+    } finally {
+      if (createdMatch) {
+        await deleteMatchForE2E(page, createdMatch.id, createdMatch.version, 'e2e-b03-delete');
+      }
+    }
+  });
+
+  test('B 端：B03 补录 40905 冲突后刷新比赛状态并隐藏按钮', async ({ page }) => {
+    const errors = collectConsoleErrors(page);
+    let cancelled = false;
+    const matchItem = () => ({
+      id: 9310,
+      title: 'E2E冲突取消赛9310',
+      type: 1,
+      typeLabel: '队内赛',
+      startAt: '2026-12-12T10:00:00+08:00',
+      endAt: '2026-12-12T12:00:00+08:00',
+      venue: 'E2E球场',
+      season: '2026',
+      homeTeamName: '橙队',
+      awayTeamName: '兰队',
+      status: cancelled ? 6 : 0,
+      statusLabel: cancelled ? '已取消' : '报名中',
+      totalMatchNo: 9310,
+      seasonMatchNo: 9310,
+      capacity: 30,
+      guestCapacity: 4,
+      waitlistCapacity: 2,
+      confirmedCount: 0,
+      guestCount: 0,
+      waitlistCount: 0,
+    });
+    await page.route('**/api/v1/c/matches?**', async (route) => {
+      await route.fulfill({
+        json: {
+          code: 0,
+          message: 'ok',
+          requestId: 'e2e-b03-conflict-list',
+          data: {
+            items: [matchItem()],
+            total: 1,
+            page: 1,
+            pageSize: 10,
+            totalPages: 1,
+          },
+        },
+      });
+    });
+    await page.route('**/api/v1/c/matches/9310', async (route) => {
+      await route.fulfill({
+        json: {
+          code: 0,
+          message: 'ok',
+          requestId: 'e2e-b03-conflict-detail',
+          data: {
+            ...matchItem(),
+            format: '8人制',
+            signupDeadline: '2026-12-11T20:00:00+08:00',
+            cancelLock: '2026-12-11T20:01:00+08:00',
+            version: 0,
+          },
+        },
+      });
+    });
+    const rosterPage = (items: unknown[]) => ({
+      code: 0,
+      message: 'ok',
+      requestId: 'e2e-b03-conflict-roster',
+      data: {
+        items,
+        total: items.length,
+        page: 1,
+        pageSize: 100,
+        totalPages: items.length > 0 ? 1 : 0,
+      },
+    });
+    await page.route('**/api/v1/b/matches/9310/registrations**', async (route) => {
+      if (route.request().method() === 'POST') {
+        cancelled = true;
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            code: 40905,
+            message: '比赛当前不可补录报名',
+            data: null,
+            requestId: 'e2e-b03-conflict-post',
+          }),
+        });
+        return;
+      }
+      await route.fulfill({ json: rosterPage([]) });
+    });
+    await page.route('**/api/v1/b/matches/9310/attendance**', async (route) => {
+      await route.fulfill({ json: rosterPage([]) });
+    });
+    await page.route('**/api/v1/b/players?**', async (route) => {
+      await route.fulfill({
+        json: rosterPage([
+          { id: 1001, name: '测试门将01', jersey: 21, position: 0, skill: 4, type: 1, status: 1 },
+        ]),
+      });
+    });
+    await loginAdmin(page);
+    await page.goto('/admin/registrations?match=9310');
+    await expect(page.locator('.match-picker')).toContainText('E2E冲突取消赛9310');
+    const addButton = page.getByRole('button', { name: '补录球员' });
+    await expect(addButton).toBeVisible();
+
+    await addButton.click();
+    const dialog = page.locator('.el-dialog').filter({ hasText: '补录球员报名' });
+    await expect(dialog).toBeVisible();
+    await dialog.locator('.el-select').click();
+    await page.locator('.el-select-dropdown:visible .el-select-dropdown__item').first().click();
+    await dialog.getByRole('button', { name: '补录' }).click();
+    await expect(dialog.locator('.dialog-error')).toContainText('比赛当前不可补录报名');
+    // 40905 属 state 冲突：刷新选中比赛状态，页头补录按钮随已取消比赛隐藏。
+    await expect(addButton).toHaveCount(0);
+    await expect(page.getByText('比赛已取消，报名记录保留但已作废，不计考勤。')).toBeVisible();
+    await dialog.getByRole('button', { name: '取消' }).click();
+    await expect(dialog).toBeHidden();
+    await page.unroute('**/api/v1/b/matches/9310/registrations**');
+    await page.unroute('**/api/v1/b/players?**');
+    expect(errors).toEqual([]);
+  });
+
+  test('B 端：B03 无 registration:remove:any 不显示补录球员', async ({ page }) => {
+    const errors = collectConsoleErrors(page);
+    await page.route('**/api/v1/b/me', async (route) => {
+      const response = await route.fetch();
+      const body = await response.json();
+      body.data.permissions = ['attendance:view:any', 'attendance:mark:any'];
+      body.data.sections = ['registrations'];
+      await route.fulfill({
+        status: response.status(),
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+    });
+    await loginAdmin(page, '13910000001', /\/admin\/registrations/);
+    await page.goto('/admin/registrations?match=1001');
+    await expect(page.locator('.roster-row').first()).toBeVisible();
+    await expect(page.getByRole('button', { name: '一键签到' })).toBeVisible();
+    await expect(page.getByRole('button', { name: '补录球员' })).toHaveCount(0);
 
     expect(errors).toEqual([]);
   });
@@ -1650,44 +1933,10 @@ test('B 端：B02 名单抽屉补录正式球员', async ({ page }) => {
   const errors = collectConsoleErrors(page);
   await loginAdmin(page);
 
-  let createdMatchId: number | null = null;
-  let createdVersion: number | null = null;
+  let createdMatch: { id: number; version: number } | null = null;
   try {
-    const csrfResponse = await page.request.get('/api/v1/b/auth/csrf');
-    expect(csrfResponse.ok()).toBe(true);
-    const csrf = (await csrfResponse.json()) as {
-      data: { token: string; headerName?: string };
-    };
     const title = `E2E补录比赛${Date.now()}`;
-    const startAt = futureInstant(3);
-    const endAt = new Date(startAt.getTime() + 2 * 60 * 60 * 1000);
-    const localDateTime = (date: Date) =>
-      `${shanghaiDateTimeInput(date).replace(' ', 'T')}:00`;
-    const created = await page.request.post('/api/v1/b/matches', {
-      headers: {
-        [csrf.data.headerName ?? 'X-XSRF-TOKEN']: csrf.data.token,
-        'Idempotency-Key': `e2e-match-add-${Date.now()}`,
-      },
-      data: {
-        title,
-        type: 1,
-        season: String(new Date().getFullYear()),
-        startAt: localDateTime(startAt),
-        endAt: localDateTime(endAt),
-        venue: '聚龙足球场',
-        homeTeamName: '橙队',
-        awayTeamName: '兰队',
-        capacity: 30,
-        guestCapacity: 4,
-        waitlistCapacity: 2,
-      },
-    });
-    expect(created.ok()).toBe(true);
-    const createdBody = (await created.json()) as {
-      data: { id: number; version: number };
-    };
-    createdMatchId = createdBody.data.id;
-    createdVersion = createdBody.data.version;
+    createdMatch = await createFutureMatchForE2E(page, title, 'e2e-match-add');
 
     await page.reload();
     await page.locator('.season-filter').click();
@@ -1722,7 +1971,9 @@ test('B 端：B02 名单抽屉补录正式球员', async ({ page }) => {
     await expect(reopenDialog).toBeVisible();
     await reopenDialog.locator('.el-select').click();
     await expect(
-      page.locator('.el-select-dropdown:visible .el-select-dropdown__item', { hasText: selectedLabel }),
+      page.locator('.el-select-dropdown:visible .el-select-dropdown__item', {
+        hasText: selectedLabel,
+      }),
     ).toHaveCount(0);
     await reopenDialog.locator('.el-dialog__header').click();
     await reopenDialog.getByRole('button', { name: '取消' }).click();
@@ -1733,23 +1984,8 @@ test('B 端：B02 名单抽屉补录正式球员', async ({ page }) => {
     await expect(row).toContainText('1 / 0 / 0');
     expect(errors).toEqual([]);
   } finally {
-    // 清理本用例新建的比赛，避免本地 dev 库随 E2E 重复运行累积。
-    if (createdMatchId !== null && createdVersion !== null) {
-      const csrfResponse = await page.request.get('/api/v1/b/auth/csrf');
-      expect.soft(csrfResponse.ok(), 'cleanup csrf').toBe(true);
-      if (csrfResponse.ok()) {
-        const csrf = (await csrfResponse.json()) as {
-          data: { token: string; headerName?: string };
-        };
-        const deleted = await page.request.delete(`/api/v1/b/matches/${createdMatchId}`, {
-          headers: {
-            [csrf.data.headerName ?? 'X-XSRF-TOKEN']: csrf.data.token,
-            'Idempotency-Key': `e2e-match-delete-${Date.now()}`,
-          },
-          data: { version: createdVersion },
-        });
-        expect.soft(deleted.ok(), `cleanup match ${createdMatchId}`).toBe(true);
-      }
+    if (createdMatch) {
+      await deleteMatchForE2E(page, createdMatch.id, createdMatch.version, 'e2e-match-delete');
     }
   }
 });

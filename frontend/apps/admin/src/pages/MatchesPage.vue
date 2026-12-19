@@ -19,8 +19,6 @@ import type {
   MatchType,
   MatchUpdate,
   Page,
-  PlayerAdmin,
-  Registration,
   RegistrationRow,
   SystemSettings,
 } from '@yunhefc/shared';
@@ -65,7 +63,8 @@ import { computed, onMounted, reactive, ref } from 'vue';
 import { api } from '../api/client';
 import { orderRosterRows, rosterSummary } from '../features/match-roster/roster';
 import { collectAllPages } from '../features/paging/collect-pages';
-import { pickSignupCandidates } from '../features/players/candidates';
+import { useAddRegistrationDialog } from '../features/registrations/add-registration';
+import { activeRegistrationPlayerIds } from '../features/registrations/candidates';
 import {
   SHANGHAI_OFFSET_MS,
   fromPickerDate,
@@ -80,10 +79,6 @@ type ScheduleDialogMode = 'postpone' | 'reschedule';
 interface ItemsResponse<T> {
   items: T[];
 }
-
-type RegistrationResponse = {
-  registration: Pick<Registration, 'id' | 'status'>;
-};
 
 interface MatchFormState {
   title: string;
@@ -231,6 +226,10 @@ const rosterDrawer = reactive({
   loading: false,
   error: '',
 });
+const canAddRegistrationForMatch = computed(() => {
+  const match = rosterDrawer.match;
+  return match !== null && canAddRegistration.value && matchRegistrationAddable(match.status);
+});
 const rosterRows = ref<RegistrationRow[]>([]);
 const rosterPage = ref(1);
 const rosterPageSize = ref(10);
@@ -240,15 +239,6 @@ const pagedRosterRows = computed(() => {
   return rosterRows.value.slice(start, start + rosterPageSize.value);
 });
 let rosterSeq = 0;
-
-const addRegistrationDialog = reactive({
-  visible: false,
-  playerId: null as number | null,
-  players: [] as PlayerAdmin[],
-  loading: false,
-  submitting: false,
-  error: '',
-});
 
 const actionBusy = ref<string | null>(null);
 let matchSubmitKey: string | null = null;
@@ -627,86 +617,38 @@ function registrationStatusTag(status: number): 'success' | 'warning' {
   return status === REGISTRATION_STATUS.CONFIRMED ? 'success' : 'warning';
 }
 
-async function loadAddRegistrationCandidates(): Promise<void> {
-  const players = await collectAllPages((page, pageSize) =>
-    api.get<Page<PlayerAdmin>>('/players', {
-      query: { type: 1, status: 1, page, pageSize },
-    }),
-  );
-  const registered = new Set(rosterRows.value.map((row) => row.player.id));
-  addRegistrationDialog.players = pickSignupCandidates(players, registered);
-  if (
-    addRegistrationDialog.playerId !== null &&
-    !addRegistrationDialog.players.some((player) => player.id === addRegistrationDialog.playerId)
-  ) {
-    addRegistrationDialog.playerId = null;
-  }
-}
-
-async function openAddRegistration(): Promise<void> {
-  const match = rosterDrawer.match;
-  if (!match || !canAddRegistration.value || !matchRegistrationAddable(match.status)) {
-    return;
-  }
-  addRegistrationDialog.visible = true;
-  addRegistrationDialog.playerId = null;
-  addRegistrationDialog.players = [];
-  addRegistrationDialog.error = '';
-  addRegistrationDialog.loading = true;
-  try {
-    await loadAddRegistrationCandidates();
-  } catch (caught) {
-    addRegistrationDialog.error = describeError(caught, '球员列表加载失败');
-  } finally {
-    addRegistrationDialog.loading = false;
-  }
-}
-
-async function reportAddRegistrationError(match: MatchAdmin, caught: unknown): Promise<void> {
-  const conflict = await resolveWriteConflict(caught, 'match', async () => {
-    await listFeed.reload();
-    await loadRoster(match.id);
-  });
-  if (conflict) {
-    try {
-      await loadAddRegistrationCandidates();
-    } catch {
-      // 候选刷新失败不覆盖冲突提示。
+const {
+  dialog: addRegistrationDialog,
+  open: openAddRegistration,
+  submit: submitAddRegistration,
+} = useAddRegistrationDialog({
+  canOpen: () => canAddRegistrationForMatch.value,
+  matchId: () => rosterDrawer.match?.id ?? null,
+  registeredPlayerIds: () => activeRegistrationPlayerIds(rosterRows.value),
+  onAdded: async (registration) => {
+    const match = rosterDrawer.match;
+    if (!match) {
+      return;
     }
-  }
-  addRegistrationDialog.error = describeError(caught, '补录失败，请稍后重试');
-}
-
-async function submitAddRegistration(): Promise<void> {
-  const match = rosterDrawer.match;
-  if (!match || addRegistrationDialog.playerId === null || addRegistrationDialog.submitting) {
-    return;
-  }
-  addRegistrationDialog.submitting = true;
-  addRegistrationDialog.error = '';
-  try {
-    const result = await api.post<RegistrationResponse>(
-      `/matches/${match.id}/registrations`,
-      { playerId: addRegistrationDialog.playerId },
-      { idempotencyKey: newIdempotencyKey() },
-    );
     ElMessage.success('已补录报名');
-    addRegistrationDialog.visible = false;
     await loadRoster(match.id);
     // 按返回的报名 id 定位新行，避免并发补录时提交前计数导致页码偏移。
-    const index = rosterRows.value.findIndex((row) => row.id === result.registration.id);
+    const index = rosterRows.value.findIndex((row) => row.id === registration.id);
     rosterPage.value = index >= 0 ? Math.floor(index / rosterPageSize.value) + 1 : 1;
     try {
       await listFeed.reload();
     } catch {
       ElMessage.warning('报名已补录，但比赛列表刷新失败，请手动刷新');
     }
-  } catch (caught) {
-    await reportAddRegistrationError(match, caught);
-  } finally {
-    addRegistrationDialog.submitting = false;
-  }
-}
+  },
+  onConflictRefresh: async () => {
+    const match = rosterDrawer.match;
+    await listFeed.reload();
+    if (match) {
+      await loadRoster(match.id);
+    }
+  },
+});
 
 // ---------------------------------------------------------------- validation
 
@@ -1663,7 +1605,7 @@ onMounted(loadSeasons);
           {{ rosterDrawer.match.waitlistCapacity }}
         </span>
         <el-button
-          v-if="canAddRegistration && matchRegistrationAddable(rosterDrawer.match.status)"
+          v-if="canAddRegistrationForMatch"
           type="primary"
           size="small"
           :disabled="rosterDrawer.loading"

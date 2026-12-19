@@ -18,6 +18,8 @@ import {
   REGISTRATION_STATUS_TEXT,
   adminAttendanceSourceText,
   formatDateTime,
+  matchRegistrationAddable,
+  playerLabel,
   positionText,
 } from '@yunhefc/shared';
 import { ElMessage, ElMessageBox } from 'element-plus';
@@ -29,6 +31,9 @@ import {
   removeRegistration as removeRegistrationApi,
   removeTempAttendance as removeTempAttendanceApi,
 } from '../features/registrations/api';
+import { collectAllPages } from '../features/paging/collect-pages';
+import { useAddRegistrationDialog } from '../features/registrations/add-registration';
+import { activeRegistrationPlayerIds } from '../features/registrations/candidates';
 import { pickBulkCheckInTargets } from '../features/registrations/targets';
 import { useSessionStore } from '../stores/session';
 
@@ -74,6 +79,11 @@ const canRemove = computed(
     matchStatus.value !== null &&
     matchStatus.value !== MATCH_STATUS_FINISHED &&
     matchStatus.value !== MATCH_STATUS_CANCELLED,
+);
+const canAddRegistration = computed(
+  () =>
+    hasPermission(session.permissions, REGISTRATION_REMOVE_ANY) &&
+    matchRegistrationAddable(matchStatus.value),
 );
 
 const attendanceByPlayer = computed(
@@ -136,7 +146,7 @@ function registrationTagType(status: number): 'success' | 'warning' | 'info' {
   return status === 1 ? 'warning' : 'info';
 }
 
-async function loadMatchCapacity(matchId: number | null): Promise<void> {
+async function refreshSelectedMatchSummary(matchId: number | null): Promise<void> {
   if (matchId === null) {
     return;
   }
@@ -147,9 +157,14 @@ async function loadMatchCapacity(matchId: number | null): Promise<void> {
       target.capacity = detail.capacity;
       target.guestCapacity = detail.guestCapacity;
       target.waitlistCapacity = detail.waitlistCapacity;
+      target.status = detail.status;
+      target.statusLabel = detail.statusLabel;
+      target.confirmedCount = detail.confirmedCount;
+      target.guestCount = detail.guestCount;
+      target.waitlistCount = detail.waitlistCount;
     }
   } catch {
-    // 容量只是统计辅助信息；失败时按未知展示。
+    // 容量与状态只是统计辅助信息；失败时按未知展示。
   }
 }
 
@@ -163,10 +178,12 @@ async function loadRoster(): Promise<void> {
   loadingRoster.value = true;
   error.value = '';
   try {
-    const [roster, attendancePage] = await Promise.all([
-      api.get<Page<RegistrationRow>>(`/matches/${matchId}/registrations`, {
-        query: { page: 1, pageSize: 100 },
-      }),
+    const [rosterRows, attendancePage] = await Promise.all([
+      collectAllPages((page, pageSize) =>
+        api.get<Page<RegistrationRow>>(`/matches/${matchId}/registrations`, {
+          query: { page, pageSize },
+        }),
+      ),
       api.get<Page<AttendanceRow>>(`/matches/${matchId}/attendance`, {
         query: { page: 1, pageSize: 100 },
       }),
@@ -174,7 +191,7 @@ async function loadRoster(): Promise<void> {
     if (matchId !== selectedMatchId.value) {
       return;
     }
-    registrations.value = roster.items;
+    registrations.value = rosterRows;
     attendance.value = attendancePage.items;
   } catch (caught) {
     if (matchId === selectedMatchId.value) {
@@ -197,7 +214,7 @@ function onMatchChange(match: MatchSummary | null): void {
     attendance.value = [];
     return;
   }
-  void Promise.all([loadMatchCapacity(match.id), loadRoster()]);
+  void Promise.all([refreshSelectedMatchSummary(match.id), loadRoster()]);
 }
 
 function putAttendance(
@@ -342,6 +359,27 @@ async function removeTemp(row: AttendanceRow): Promise<void> {
   });
 }
 
+const {
+  dialog: addRegistrationDialog,
+  open: openAddRegistration,
+  submit: submitAddRegistration,
+} = useAddRegistrationDialog({
+  canOpen: () => selectedMatch.value !== null && canAddRegistration.value,
+  matchId: () => selectedMatchId.value,
+  registeredPlayerIds: () => activeRegistrationPlayerIds(registrations.value),
+  onAdded: async () => {
+    ElMessage.success('已补录报名');
+    await loadRoster();
+  },
+  onConflictRefresh: async (conflict) => {
+    if (conflict.kind === 'state') {
+      await pickerRef.value?.reload();
+      await refreshSelectedMatchSummary(selectedMatchId.value);
+    }
+    await loadRoster();
+  },
+});
+
 async function openTempDialog(): Promise<void> {
   tempDialogVisible.value = true;
   tempPlayerId.value = null;
@@ -394,17 +432,26 @@ async function submitTemp(): Promise<void> {
         <h2>报名 / 考勤</h2>
         <p class="muted">移除已确认报名会自动递补；临时到场不占名额。</p>
       </div>
-      <el-button
-        v-if="selectedMatch && hasAttendanceMarkPermission"
-        type="primary"
-        :loading="actionBusy === 'bulk'"
-        :disabled="
-          !canMark || loadingRoster || bulkCheckInTargets.length === 0 || actionBusy !== null
-        "
-        @click="bulkCheckIn"
-      >
-        一键签到
-      </el-button>
+      <div class="page-actions">
+        <el-button
+          v-if="selectedMatch && canAddRegistration"
+          :disabled="loadingRoster || actionBusy !== null"
+          @click="openAddRegistration"
+        >
+          补录球员
+        </el-button>
+        <el-button
+          v-if="selectedMatch && hasAttendanceMarkPermission"
+          type="primary"
+          :loading="actionBusy === 'bulk'"
+          :disabled="
+            !canMark || loadingRoster || bulkCheckInTargets.length === 0 || actionBusy !== null
+          "
+          @click="bulkCheckIn"
+        >
+          一键签到
+        </el-button>
+      </div>
     </div>
 
     <MatchPicker
@@ -610,6 +657,46 @@ async function submitTemp(): Promise<void> {
         </el-button>
       </template>
     </el-dialog>
+
+    <el-dialog v-model="addRegistrationDialog.visible" title="补录球员报名" width="480px">
+      <div v-loading="addRegistrationDialog.loading">
+        <el-form label-width="80px">
+          <el-form-item label="球员">
+            <el-select
+              v-model="addRegistrationDialog.playerId"
+              filterable
+              placeholder="选择本队正式球员"
+              style="width: 100%"
+              :no-data-text="'没有可补录的球员'"
+            >
+              <el-option
+                v-for="player in addRegistrationDialog.players"
+                :key="player.id"
+                :value="player.id"
+                :label="playerLabel(player)"
+              />
+            </el-select>
+          </el-form-item>
+        </el-form>
+        <p class="muted small">
+          仅可选择本队正式且账号正常的球员；已确认与候补球员不会列出。补录不受报名截止时间限制，名额满时自动进入候补。
+        </p>
+        <p v-if="addRegistrationDialog.error" class="dialog-error">
+          {{ addRegistrationDialog.error }}
+        </p>
+      </div>
+      <template #footer>
+        <el-button @click="addRegistrationDialog.visible = false">取消</el-button>
+        <el-button
+          type="primary"
+          :disabled="addRegistrationDialog.playerId === null"
+          :loading="addRegistrationDialog.submitting"
+          @click="submitAddRegistration"
+        >
+          补录
+        </el-button>
+      </template>
+    </el-dialog>
   </section>
 </template>
 
@@ -618,6 +705,11 @@ async function submitTemp(): Promise<void> {
   display: flex;
   flex-direction: column;
   gap: 16px;
+}
+
+.page-actions {
+  display: flex;
+  gap: 8px;
 }
 
 .page-body {

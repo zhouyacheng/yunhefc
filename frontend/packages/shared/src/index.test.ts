@@ -4,6 +4,7 @@ import type { PermissionView, SystemSettings } from './index';
 import {
   ATTENDANCE_SOURCE_TEXT,
   ATTENDANCE_STATUS_TEXT,
+  adminAttendanceSourceText,
   AUDIT_ACTION_TEXT,
   AUDIT_TARGET_TYPE_TEXT,
   auditActionText,
@@ -136,6 +137,9 @@ describe('enum helpers', () => {
     expect(ATTENDANCE_STATUS_TEXT[2]).toBe('临时到场');
     expect(ATTENDANCE_SOURCE_TEXT[0]).toBe('自助签到');
     expect(ATTENDANCE_SOURCE_TEXT[2]).toBe('系统');
+    expect(adminAttendanceSourceText(0, 1)).toBe('管理员后台辅助签到');
+    expect(adminAttendanceSourceText(1, 1)).toBe('管理员');
+    expect(adminAttendanceSourceText(2, 1)).toBe('管理员');
   });
 });
 

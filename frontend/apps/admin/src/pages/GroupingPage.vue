@@ -287,15 +287,29 @@ const positionRows = computed(() =>
   })),
 );
 
+const playerNameMap = computed(() => {
+  const names = new Map<number, string>();
+  if (grouping.value) {
+    for (const team of groupingTeams) {
+      grouping.value.teams[team].forEach((player) => names.set(player.playerId, player.name));
+    }
+  }
+  confirmedRoster.value.forEach((row) => names.set(row.player.id, row.player.name));
+  return names;
+});
+
+function playerNameOf(id: number): string {
+  return playerNameMap.value.get(id) ?? `球员#${id}`;
+}
+
 const rosterDiffNames = computed(() => {
-  const byId = new Map(confirmedRoster.value.map((row) => [row.player.id, row.player.name]));
   const diff = grouping.value?.rosterDiff;
   if (!diff) {
     return { added: [], removed: [] };
   }
   return {
-    added: diff.addedPlayerIds.map((id) => byId.get(id) ?? `球员#${id}`),
-    removed: diff.removedPlayerIds.map((id) => byId.get(id) ?? `球员#${id}`),
+    added: diff.addedPlayerIds.map(playerNameOf),
+    removed: diff.removedPlayerIds.map(playerNameOf),
   };
 });
 
@@ -676,9 +690,8 @@ function onDrop(event: DragEvent, team: GroupingTeam): void {
   }
 }
 
-function playerNames(ids: number[]): string {
-  const byId = new Map(confirmedRoster.value.map((row) => [row.player.id, row.player.name]));
-  return ids.map((id) => byId.get(id) ?? `球员#${id}`).join('、');
+function resolvePlayerNames(ids: number[]): string {
+  return ids.map(playerNameOf).join('、');
 }
 
 async function confirmSaveWarnings(view: GroupingAdmin): Promise<boolean> {
@@ -687,10 +700,10 @@ async function confirmSaveWarnings(view: GroupingAdmin): Promise<boolean> {
   if (diff.changed) {
     const parts: string[] = [];
     if (diff.addedPlayerIds.length) {
-      parts.push(`新增：${playerNames(diff.addedPlayerIds)}`);
+      parts.push(`新增：${resolvePlayerNames(diff.addedPlayerIds)}`);
     }
     if (diff.removedPlayerIds.length) {
-      parts.push(`移除：${playerNames(diff.removedPlayerIds)}`);
+      parts.push(`移除：${resolvePlayerNames(diff.removedPlayerIds)}`);
     }
     lines.push(`本场确认名单已变化${parts.length ? `（${parts.join('；')}）` : ''}。`);
   }

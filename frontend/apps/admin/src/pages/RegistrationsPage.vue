@@ -11,12 +11,12 @@ import type {
   RegistrationRow,
 } from '@yunhefc/shared';
 import {
-  ATTENDANCE_SOURCE_TEXT,
   ATTENDANCE_STATUS_TEXT,
   MATCH_STATUS_CANCELLED,
   MATCH_STATUS_FINISHED,
   MATCH_STATUS_POSTPONED,
   REGISTRATION_STATUS_TEXT,
+  adminAttendanceSourceText,
   formatDateTime,
   positionText,
 } from '@yunhefc/shared';
@@ -506,7 +506,7 @@ async function submitTemp(): Promise<void> {
                   effect="light"
                 >
                   {{ ATTENDANCE_STATUS_TEXT[attendanceOf(row)!.status] }} ·
-                  {{ ATTENDANCE_SOURCE_TEXT[attendanceOf(row)!.source] }}
+                  {{ adminAttendanceSourceText(attendanceOf(row)!.status, attendanceOf(row)!.source) }}
                 </el-tag>
                 <span v-else class="muted small">未记录</span>
               </div>
@@ -561,7 +561,7 @@ async function submitTemp(): Promise<void> {
               #{{ row.player.jersey ?? '—' }} · {{ positionText(row.player.position) }}
             </span>
             <el-tag size="small" type="warning" effect="light">
-              临时到场 · {{ ATTENDANCE_SOURCE_TEXT[row.source] }}
+              临时到场 · {{ adminAttendanceSourceText(row.status, row.source) }}
             </el-tag>
             <span class="muted small">{{ formatDateTime(row.recordedAt) }}</span>
             <el-button

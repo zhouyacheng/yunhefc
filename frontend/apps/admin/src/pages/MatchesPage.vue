@@ -1469,14 +1469,6 @@ onMounted(loadSeasons);
               @change="deadlineTouched.cancelLock = true"
             />
           </el-form-item>
-          <el-form-item>
-            <span v-if="deadlineSettingsLoaded" class="muted small">
-              默认按系统设置的开赛前一天时刻推导；调整开始时间时未手动修改的字段会自动重算，手动修改后以填写为准。
-            </span>
-            <span v-else class="muted small">
-              调整开始/结束时间后，未手动修改的报名截止与锁定将在保存时按系统设置自动重算；手动修改后以填写为准。
-            </span>
-          </el-form-item>
         </template>
         <el-form-item label="场地">
           <el-input v-model="matchForm.venue" maxlength="128" placeholder="比赛场地" />
@@ -1545,7 +1537,7 @@ onMounted(loadSeasons);
         <el-form-item v-if="matchDialog.mode === 'edit' && matchDialog.match" label="已确认">
           <span class="muted small">
             正式 {{ matchDialog.match.confirmedCount }} 人 / 外挂
-            {{ matchDialog.match.guestCount }} 人；名额不得低于已确认人数。
+            {{ matchDialog.match.guestCount }} 人
           </span>
         </el-form-item>
         <el-form-item

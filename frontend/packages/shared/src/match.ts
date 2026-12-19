@@ -763,6 +763,20 @@ export const ATTENDANCE_SOURCE_TEXT: Readonly<Record<number, string>> = {
   2: '系统',
 };
 
+/** 考勤来源「管理员后台标记」编码，对应 ATTENDANCE_SOURCE_TEXT 键 1。 */
+export const ATTENDANCE_SOURCE_ADMIN = 1;
+
+/** 管理端 B03 正常考勤由管理员标记时的来源文案。 */
+export const ATTENDANCE_ADMIN_SOURCE_TEXT = '管理员后台辅助签到';
+
+/** 管理端 B03 考勤来源文案：仅正常且由管理员标记时使用专属文案，其余沿用 ATTENDANCE_SOURCE_TEXT。 */
+export function adminAttendanceSourceText(status: number, source: number): string {
+  if (status === 0 && source === ATTENDANCE_SOURCE_ADMIN) {
+    return ATTENDANCE_ADMIN_SOURCE_TEXT;
+  }
+  return ATTENDANCE_SOURCE_TEXT[source] ?? '';
+}
+
 /** MAT-12 请求体：延期需 startAt/endAt，取消需 reason。 */
 export interface MatchStatusUpdate {
   status: MatchStatus;

@@ -677,8 +677,7 @@
         ${dateTimeField('开始时间', 'start', localInput(start))}
         ${dateTimeField('结束时间', 'end', localInput(end))}
         ${editing ? `${dateTimeField('报名截止', 'signupDeadline', localInput(deadline), false)}
-        ${dateTimeField('锁定', 'cancelLock', localInput(lock), false)}
-        <p class="muted small full">默认按系统设置的开赛前一天时刻推导；调整开始时间时未手动修改的字段会自动重算，手动修改后以填写为准。</p>` : ''}
+        ${dateTimeField('锁定', 'cancelLock', localInput(lock), false)}` : ''}
         <label>场地<input class="input" name="venue" value="${esc(existing ? existing.venue : '聚龙足球场')}"></label>
         <label>赛事<input class="input" name="competition" value="${esc(existing ? existing.competition || '' : '')}"></label>
         <label>主队<input class="input" name="homeTeamName" value="${esc(homeNameValue)}"></label>

@@ -1034,14 +1034,12 @@
       const waitlistCapacity = match.waitlistCapacity ?? Y.state.settings.maxWaitlist;
       const bulkTargets = [...formal, ...guest].filter((reg) => !Y.attendanceOf(match, reg.playerId));
       const voided = ['CANCELLED', 'POSTPONED'].includes(match.status);
-      const cancelled = match.status === 'CANCELLED';
       const canMarkAttendance = Y.hasPermission('attendance:mark:any');
       const canAddRegistration = registrationAddable(match);
       host.innerHTML = `<div class="admin-section-head">
-        <div><h1>报名 / 考勤</h1><p class="muted">移除已确认报名会自动递补；临时到场不占名额。</p></div>
+        <div><h1>报名 / 考勤</h1><p class="muted">移除已确认报名会自动递补。</p></div>
         <div class="table-actions">
           ${matchPicker(match.id, 'data-match-picker')}
-          ${canAddRegistration ? '<button class="btn btn-ghost" data-action="add-registration">补录球员</button>' : ''}
           ${canMarkAttendance ? `<button class="btn btn-primary" data-action="bulk-att"${voided || !bulkTargets.length ? ' disabled' : ''}>一键签到</button>` : ''}
         </div>
       </div>
@@ -1049,7 +1047,6 @@
         <div class="stat-card"><span>正式报名</span><b>${formal.length}</b><small>${match.status === 'CANCELLED' ? '已作废' : `名额 ${match.capacity}`}</small></div>
         <div class="stat-card"><span>外挂报名</span><b>${guest.length}</b><small>${match.status === 'CANCELLED' ? '已作废' : `名额 ${match.guestCapacity}`}</small></div>
         <div class="stat-card"><span>候补（正式）</span><b>${match.status === 'CANCELLED' ? `${formalWait.length} 条` : `${formalWait.length}/${waitlistCapacity}`}</b><small>${match.status === 'CANCELLED' ? '已作废' : '全场合计'}</small></div>
-        ${match.status === 'CANCELLED' ? '' : `<div class="stat-card"><span>临时到场</span><b>${(match.attendance || []).filter((item) => item.status === 'TEMP_PRESENT').length}</b><small>管理员补录</small></div>`}
       </div>
       ${match.status === 'CANCELLED' ? `<div class="banner banner-warn">${Y.CANCELLED_REGISTRATION_NOTICE}</div>` : ''}
       <div class="registration-admin-grid">
@@ -1061,16 +1058,14 @@
         <section class="registration-admin-column">
           <h3>外挂球员 · 不设候补</h3>
           ${guest.map((reg) => regAdminRow(match, reg, false)).join('') || '<div class="empty-inline">暂无外挂球员报名</div>'}
-          ${voided || !canMarkAttendance ? '' : '<button class="btn btn-ghost btn-sm" data-action="temp-add" style="margin-top:10px">+ 补录临时到场</button>'}
         </section>
       </div>
-      <section class="admin-form-card" style="margin-top:14px"${cancelled ? ' hidden' : ''}>
-        <h3>临时到场</h3>
-        ${(match.attendance || []).filter((item) => item.status === 'TEMP_PRESENT').map((item) => {
-          const player = Y.playerById(item.playerId);
-          return `<div class="reg-admin-row">${Y.avatar(player, 'sm')}<div class="grow"><strong>${esc(player?.name || '未知')}</strong><small>未报名 · 临时到场</small></div><span class="badge badge-postponed">临时到场</span>${voided || !canMarkAttendance ? '' : `<button class="btn btn-ghost btn-sm" data-temp-remove="${item.playerId}">移除</button>`}</div>`;
-        }).join('') || '<div class="empty-inline">暂无临时到场</div>'}
-      </section>`;
+      ${canAddRegistration ? `<section class="admin-form-card" style="margin-top:14px">
+        <div class="admin-section-head" style="margin-bottom:0">
+          <h3>补录球员</h3>
+          <button class="btn btn-ghost btn-sm" data-action="add-registration">补录球员</button>
+        </div>
+      </section>` : ''}`;
       $('[data-match-picker]', host).addEventListener('change', (event) => {
         selectedMatchId = event.target.value;
         render();
@@ -1089,18 +1084,6 @@
       });
       const addRegistrationButton = $('[data-action="add-registration"]', host);
       if (addRegistrationButton) addRegistrationButton.addEventListener('click', () => openAddRegistrationFromAttendance(match));
-      const tempButton = $('[data-action="temp-add"]', host);
-      if (tempButton) tempButton.addEventListener('click', () => openTempAttendance(match));
-      $$('[data-temp-remove]', host).forEach((button) => {
-        button.addEventListener('click', () => {
-          const playerId = Number(button.dataset.tempRemove);
-          const player = Y.playerById(playerId);
-          if (!window.confirm(`确认移除 ${player?.name || '该球员'} 的临时到场记录？移除后不再计入考勤到场。`)) return;
-          const result = Y.removeTempAttendance(match, playerId, Y.currentUser().name);
-          Y.toast(result.ok ? (result.removed ? '已移除临时到场' : '该临时到场记录已不存在') : result.message);
-          if (result.ok) render();
-        });
-      });
     }
 
     function regAdminRow(match, reg, waitlist) {
@@ -1142,32 +1125,6 @@
 
     function openAddRegistrationFromAttendance(match) {
       openAddRegistrationDialog(match, addRegistrationCandidates(match), () => render());
-    }
-
-    function openTempAttendance(match) {
-      const eligible = Y.state.players.filter((player) =>
-        player.status === 'ACTIVE' && !Y.confirmed(match).some((reg) => Number(reg.playerId) === player.id)
-      );
-      if (!eligible.length) {
-        Y.toast('没有可补录的球员');
-        return;
-      }
-      const options = eligible.map((player) => `<option value="${player.id}">${esc(player.name)} #${player.jersey} · ${Y.positionLabel(player.position)}</option>`).join('');
-      const modal = Y.openModal('补录临时到场', `<form id="temp-form" class="form-stack">
-        <label>球员<select class="input" name="playerId">${options}</select></label>
-        <p class="muted small">仅补录未确认报名的球员（含候补/已取消/未报名）；临时到场不占名额、不计缺勤。</p>
-      </form>`, '<button class="btn btn-primary" id="temp-submit">补录</button><button class="btn btn-ghost" data-close-modal>取消</button>');
-      modal.querySelector('#temp-submit').addEventListener('click', () => {
-        const playerId = Number(new FormData(modal.querySelector('#temp-form')).get('playerId'));
-        const result = Y.markAttendance(match, playerId, 'TEMP_PRESENT', 'ADMIN', Y.currentUser().name);
-        if (!result.ok) {
-          Y.toast(result.message);
-          return;
-        }
-        Y.closeModal();
-        Y.toast('已补录临时到场');
-        render();
-      });
     }
 
     /* ---------------- Events / score ---------------- */

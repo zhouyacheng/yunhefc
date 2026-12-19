@@ -370,46 +370,6 @@ test.describe('B03 一键签到', () => {
   });
 });
 
-test.describe('B03 临时到场移除', () => {
-  test.describe.configure({ retries: 0 });
-
-  test('B 端：B03 补录后可移除临时到场', async ({ page }) => {
-    const errors = collectConsoleErrors(page);
-    await loginAdmin(page);
-    await page.goto('/admin/registrations?match=1001');
-    await expect(page.locator('.temp-card')).toBeVisible();
-    const beforeCount = await page.locator('.temp-row').count();
-    const tempStat = page.locator('.stat-card').filter({ hasText: '临时到场' }).locator('b');
-    await expect(tempStat).toHaveText(String(beforeCount));
-
-    await page.getByRole('button', { name: '+ 补录临时到场' }).click();
-    const dialog = page.getByRole('dialog');
-    await dialog.locator('.el-select').click();
-    const option = page.locator('.el-select__popper:visible .el-select-dropdown__item').first();
-    const optionText = (await option.innerText()).trim();
-    const playerName = optionText.split(' ')[0];
-    await option.click();
-    await dialog.getByRole('button', { name: '补录', exact: true }).click();
-    await expect(page.getByText('已补录临时到场')).toBeVisible();
-
-    const row = page.locator('.temp-row').filter({ hasText: playerName });
-    await expect(row).toBeVisible();
-    await expect(page.locator('.temp-row')).toHaveCount(beforeCount + 1);
-    await expect(tempStat).toHaveText(String(beforeCount + 1));
-
-    await row.getByRole('button', { name: '移除' }).click();
-    const box = page.locator('.el-message-box');
-    await expect(box).toContainText(`确认移除 ${playerName} 的临时到场记录`);
-    await box.getByRole('button', { name: '移除' }).click();
-    await expect(page.getByText('已移除临时到场')).toBeVisible();
-    await expect(row).toHaveCount(0);
-    await expect(page.locator('.temp-row')).toHaveCount(beforeCount);
-    await expect(tempStat).toHaveText(String(beforeCount));
-
-    expect(errors).toEqual([]);
-  });
-});
-
 test.describe('B03 补录球员', () => {
   test.describe.configure({ retries: 0 });
 
@@ -424,6 +384,12 @@ test.describe('B03 补录球员', () => {
 
       await page.goto(`/admin/registrations?match=${createdMatch.id}`);
       await expect(page.locator('.match-picker')).toContainText(title);
+
+      // 补录球员入口位于页面底部卡片，页头不再提供；临时到场统计卡与列表已移除。
+      const addCard = page.locator('.add-registration-card');
+      await expect(addCard.getByRole('button', { name: '补录球员' })).toBeVisible();
+      await expect(page.locator('.page-actions').getByRole('button', { name: '补录球员' })).toHaveCount(0);
+      await expect(page.locator('.stat-card').filter({ hasText: '临时到场' })).toHaveCount(0);
 
       await page.getByRole('button', { name: '补录球员' }).click();
       const dialog = page.locator('.el-dialog').filter({ hasText: '补录球员报名' });
@@ -604,7 +570,7 @@ test.describe('B03 补录球员', () => {
     await page.locator('.el-select-dropdown:visible .el-select-dropdown__item').first().click();
     await dialog.getByRole('button', { name: '补录' }).click();
     await expect(dialog.locator('.dialog-error')).toContainText('比赛当前不可补录报名');
-    // 40905 属 state 冲突：刷新选中比赛状态，页头补录按钮随已取消比赛隐藏。
+    // 40905 属 state 冲突：刷新选中比赛状态，补录球员入口随已取消比赛隐藏。
     await expect(addButton).toHaveCount(0);
     await expect(page.getByText('比赛已取消，报名记录保留但已作废，不计考勤。')).toBeVisible();
     await dialog.getByRole('button', { name: '取消' }).click();
@@ -632,6 +598,7 @@ test.describe('B03 补录球员', () => {
     await expect(page.locator('.roster-row').first()).toBeVisible();
     await expect(page.getByRole('button', { name: '一键签到' })).toBeVisible();
     await expect(page.getByRole('button', { name: '补录球员' })).toHaveCount(0);
+    await expect(page.locator('.add-registration-card')).toHaveCount(0);
 
     expect(errors).toEqual([]);
   });

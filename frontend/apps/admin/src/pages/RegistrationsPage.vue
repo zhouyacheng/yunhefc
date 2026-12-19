@@ -7,7 +7,6 @@ import type {
   MatchDetail,
   MatchSummary,
   Page,
-  PlayerAdmin,
   RegistrationRow,
 } from '@yunhefc/shared';
 import {
@@ -17,7 +16,6 @@ import {
   MATCH_STATUS_POSTPONED,
   REGISTRATION_STATUS_TEXT,
   attendanceSourceText,
-  formatDateTime,
   matchRegistrationAddable,
   playerLabel,
   positionText,
@@ -27,10 +25,7 @@ import { computed, ref } from 'vue';
 
 import { api, publicApi } from '../api/client';
 import MatchPicker from '../components/MatchPicker.vue';
-import {
-  removeRegistration as removeRegistrationApi,
-  removeTempAttendance as removeTempAttendanceApi,
-} from '../features/registrations/api';
+import { removeRegistration as removeRegistrationApi } from '../features/registrations/api';
 import { collectAllPages } from '../features/paging/collect-pages';
 import { useAddRegistrationDialog } from '../features/registrations/add-registration';
 import { activeRegistrationPlayerIds } from '../features/registrations/candidates';
@@ -56,12 +51,6 @@ const loadingMatches = ref(true);
 const loadingRoster = ref(false);
 const error = ref('');
 const actionBusy = ref<string | null>(null);
-
-const tempDialogVisible = ref(false);
-const tempPlayers = ref<PlayerAdmin[]>([]);
-const tempPlayerId = ref<number | null>(null);
-const tempLoading = ref(false);
-const tempSubmitting = ref(false);
 
 const matchStatus = computed(() => selectedMatch.value?.status ?? null);
 const postponedOrCancelled = computed(
@@ -96,7 +85,6 @@ const waitlistRows = computed(() => registrations.value.filter((row) => row.stat
 const guestRows = computed(() =>
   registrations.value.filter((row) => row.type === 0 && row.status === 0),
 );
-const tempRows = computed(() => attendance.value.filter((row) => row.status === 2));
 const bulkCheckInTargets = computed(() =>
   pickBulkCheckInTargets(registrations.value, attendance.value),
 );
@@ -284,79 +272,37 @@ async function bulkCheckIn(): Promise<void> {
   }
 }
 
-interface RemoveWithConfirmOptions {
-  key: string;
-  title: string;
-  message: string;
-  request: () => Promise<string>;
-  refreshOnError?: boolean;
-}
-
-function tempRemoveKey(playerId: number): string {
-  return `temp-remove:${playerId}`;
-}
-
-async function removeWithConfirm(options: RemoveWithConfirmOptions): Promise<void> {
-  try {
-    await ElMessageBox.confirm(options.message, options.title, {
-      type: 'warning',
-      confirmButtonText: '移除',
-      cancelButtonText: '取消',
-    });
-  } catch {
-    return;
-  }
-  actionBusy.value = options.key;
-  try {
-    ElMessage.success(await options.request());
-    await loadRoster();
-  } catch (caught) {
-    ElMessage.error(isApiError(caught) ? caught.message : '移除失败');
-    if (options.refreshOnError) {
-      await loadRoster();
-    }
-  } finally {
-    if (actionBusy.value === options.key) {
-      actionBusy.value = null;
-    }
-  }
-}
-
 async function removeRegistration(row: RegistrationRow): Promise<void> {
   if (!canRemove.value || actionBusy.value) {
     return;
   }
-  await removeWithConfirm({
-    key: `remove:${row.id}`,
-    title: '移除报名',
-    message: `确认移除 ${row.player.name} 的报名？若为已确认报名，候补会自动递补。`,
-    request: async () => {
-      const result = await removeRegistrationApi(row.id);
-      const promotedName = result.promotedPlayerId
-        ? registrations.value.find((item) => item.player.id === result.promotedPlayerId)?.player
-            .name
-        : undefined;
-      return result.promoted ? `已移除，${promotedName ?? '候补球员'} 已递补` : '已移除，未触发递补';
-    },
-  });
-}
-
-async function removeTemp(row: AttendanceRow): Promise<void> {
-  const matchId = selectedMatchId.value;
-  if (matchId === null || !canMark.value || actionBusy.value) {
+  try {
+    await ElMessageBox.confirm(
+      `确认移除 ${row.player.name} 的报名？若为已确认报名，候补会自动递补。`,
+      '移除报名',
+      { type: 'warning', confirmButtonText: '移除', cancelButtonText: '取消' },
+    );
+  } catch {
     return;
   }
-  const activeMatchId: number = matchId;
-  await removeWithConfirm({
-    key: tempRemoveKey(row.player.id),
-    title: '移除临时到场',
-    message: `确认移除 ${row.player.name} 的临时到场记录？移除后不再计入考勤到场。`,
-    request: async () => {
-      const result = await removeTempAttendanceApi(activeMatchId, row.player.id);
-      return result.removed ? '已移除临时到场' : '该临时到场记录已不存在';
-    },
-    refreshOnError: true,
-  });
+  const key = `remove:${row.id}`;
+  actionBusy.value = key;
+  try {
+    const result = await removeRegistrationApi(row.id);
+    const promotedName = result.promotedPlayerId
+      ? registrations.value.find((item) => item.player.id === result.promotedPlayerId)?.player.name
+      : undefined;
+    ElMessage.success(
+      result.promoted ? `已移除，${promotedName ?? '候补球员'} 已递补` : '已移除，未触发递补',
+    );
+    await loadRoster();
+  } catch (caught) {
+    ElMessage.error(isApiError(caught) ? caught.message : '移除失败');
+  } finally {
+    if (actionBusy.value === key) {
+      actionBusy.value = null;
+    }
+  }
 }
 
 const {
@@ -379,50 +325,6 @@ const {
     await loadRoster();
   },
 });
-
-async function openTempDialog(): Promise<void> {
-  tempDialogVisible.value = true;
-  tempPlayerId.value = null;
-  tempLoading.value = true;
-  try {
-    const players = await api.get<Page<PlayerAdmin>>('/players', {
-      query: { status: 1, page: 1, pageSize: 100 },
-    });
-    const confirmedIds = new Set(
-      registrations.value.filter((row) => row.status === 0).map((row) => row.player.id),
-    );
-    const tempIds = new Set(tempRows.value.map((row) => row.player.id));
-    tempPlayers.value = players.items.filter(
-      (player) => !confirmedIds.has(player.id) && !tempIds.has(player.id),
-    );
-  } catch (caught) {
-    ElMessage.error(isApiError(caught) ? caught.message : '球员列表加载失败');
-  } finally {
-    tempLoading.value = false;
-  }
-}
-
-async function submitTemp(): Promise<void> {
-  const matchId = selectedMatchId.value;
-  if (matchId === null || tempPlayerId.value === null || tempSubmitting.value) {
-    return;
-  }
-  tempSubmitting.value = true;
-  try {
-    await api.post<{ attendance: Attendance }>(
-      `/matches/${matchId}/attendance/temp`,
-      { playerId: tempPlayerId.value },
-      { idempotencyKey: newIdempotencyKey() },
-    );
-    ElMessage.success('已补录临时到场');
-    tempDialogVisible.value = false;
-    await loadRoster();
-  } catch (caught) {
-    ElMessage.error(isApiError(caught) ? caught.message : '补录失败');
-  } finally {
-    tempSubmitting.value = false;
-  }
-}
 </script>
 
 <template>
@@ -430,16 +332,9 @@ async function submitTemp(): Promise<void> {
     <div class="page-head">
       <div>
         <h2>报名 / 考勤</h2>
-        <p class="muted">移除已确认报名会自动递补；临时到场不占名额。</p>
+        <p class="muted">移除已确认报名会自动递补。</p>
       </div>
       <div class="page-actions">
-        <el-button
-          v-if="selectedMatch && canAddRegistration"
-          :disabled="loadingRoster || actionBusy !== null"
-          @click="openAddRegistration"
-        >
-          补录球员
-        </el-button>
         <el-button
           v-if="selectedMatch && hasAttendanceMarkPermission"
           type="primary"
@@ -500,11 +395,6 @@ async function submitTemp(): Promise<void> {
             <b>{{ waitlistRows.length }}</b>
             <small>{{ cancelled ? '已作废' : `上限 ${selectedMatch.waitlistCapacity}` }}</small>
           </div>
-          <div v-if="!cancelled" class="stat-card">
-            <span>临时到场</span>
-            <b>{{ tempRows.length }}</b>
-            <small>管理员补录</small>
-          </div>
         </div>
 
         <el-alert
@@ -521,7 +411,7 @@ async function submitTemp(): Promise<void> {
           type="info"
           :closable="false"
           show-icon
-          title="比赛已延期，暂不可标记或补录考勤。"
+          title="比赛已延期，暂不可标记考勤。"
         />
 
         <div v-loading="loadingRoster" class="roster-grid">
@@ -594,69 +484,20 @@ async function submitTemp(): Promise<void> {
           </section>
         </div>
 
-        <section v-if="!cancelled" class="temp-card">
+        <section v-if="canAddRegistration" class="add-registration-card">
           <header class="roster-head">
-            <h3>临时到场</h3>
-            <el-button v-if="canMark" size="small" @click="openTempDialog">
-              + 补录临时到场
+            <h3>补录球员</h3>
+            <el-button
+              size="small"
+              :disabled="loadingRoster || actionBusy !== null"
+              @click="openAddRegistration"
+            >
+              补录球员
             </el-button>
           </header>
-          <div v-if="!tempRows.length" class="empty-inline">暂无临时到场</div>
-          <div v-for="row in tempRows" :key="row.id" class="temp-row">
-            <strong>{{ row.player.name }}</strong>
-            <span class="muted small">
-              #{{ row.player.jersey ?? '—' }} · {{ positionText(row.player.position) }}
-            </span>
-            <el-tag size="small" type="warning" effect="light">
-              临时到场 · {{ attendanceSourceText(row.status, row.source) }}
-            </el-tag>
-            <span class="muted small">{{ formatDateTime(row.recordedAt) }}</span>
-            <el-button
-              v-if="canMark"
-              class="temp-remove"
-              size="small"
-              type="danger"
-              plain
-              :loading="actionBusy === tempRemoveKey(row.player.id)"
-              @click="removeTemp(row)"
-            >
-              移除
-            </el-button>
-          </div>
         </section>
       </template>
     </div>
-
-    <el-dialog v-model="tempDialogVisible" title="补录临时到场" width="480px">
-      <div v-loading="tempLoading">
-        <el-select
-          v-model="tempPlayerId"
-          filterable
-          placeholder="选择未确认报名的本队球员"
-          style="width: 100%"
-          :no-data-text="'没有可补录的球员'"
-        >
-          <el-option
-            v-for="player in tempPlayers"
-            :key="player.id"
-            :value="player.id"
-            :label="`${player.name}${player.jersey === null || player.jersey === undefined ? '' : ` #${player.jersey}`} · ${positionText(player.position)}`"
-          />
-        </el-select>
-        <p class="hint">仅可补录本队未注销且本场无确认报名的球员；临时到场不占名额、不计缺勤。</p>
-      </div>
-      <template #footer>
-        <el-button @click="tempDialogVisible = false">取消</el-button>
-        <el-button
-          type="primary"
-          :disabled="tempPlayerId === null"
-          :loading="tempSubmitting"
-          @click="submitTemp"
-        >
-          补录
-        </el-button>
-      </template>
-    </el-dialog>
 
     <el-dialog v-model="addRegistrationDialog.visible" title="补录球员报名" width="480px">
       <div v-loading="addRegistrationDialog.loading">
@@ -756,7 +597,7 @@ async function submitTemp(): Promise<void> {
 }
 
 .roster-column,
-.temp-card {
+.add-registration-card {
   padding: 16px;
   background: var(--yh-surface);
   border: 1px solid var(--yh-line);
@@ -815,25 +656,8 @@ async function submitTemp(): Promise<void> {
   margin-left: auto;
 }
 
-.temp-card {
+.add-registration-card {
   margin-top: 16px;
-}
-
-.temp-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
-  padding: 8px 0;
-  border-bottom: 1px solid var(--yh-line);
-}
-
-.temp-row:last-child {
-  border-bottom: none;
-}
-
-.temp-remove {
-  margin-left: auto;
 }
 
 @media (max-width: 1000px) {

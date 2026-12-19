@@ -766,13 +766,25 @@ export const ATTENDANCE_SOURCE_TEXT: Readonly<Record<number, string>> = {
 /** 考勤来源「管理员后台标记」编码，对应 ATTENDANCE_SOURCE_TEXT 键 1。 */
 export const ATTENDANCE_SOURCE_ADMIN = 1;
 
+/** 考勤状态编码：正常 / 缺勤，对应 ATTENDANCE_STATUS_TEXT 键 0 / 1。 */
+export const ATTENDANCE_STATUS_PRESENT = 0;
+export const ATTENDANCE_STATUS_ABSENT = 1;
+
 /** 正常考勤由管理员标记时的来源文案。 */
 export const ATTENDANCE_ADMIN_SOURCE_TEXT = '管理员后台辅助签到';
 
-/** 考勤来源文案：仅正常且由管理员标记时使用专属文案，其余沿用 ATTENDANCE_SOURCE_TEXT。 */
+/** 缺勤考勤由管理员标记时的来源文案。 */
+export const ATTENDANCE_ADMIN_ABSENT_SOURCE_TEXT = '管理员后台辅助登记';
+
+/** 考勤来源文案：正常/缺勤且由管理员标记时使用专属文案，其余沿用 ATTENDANCE_SOURCE_TEXT。 */
 export function attendanceSourceText(status: number, source: number): string {
-  if (status === 0 && source === ATTENDANCE_SOURCE_ADMIN) {
-    return ATTENDANCE_ADMIN_SOURCE_TEXT;
+  if (source === ATTENDANCE_SOURCE_ADMIN) {
+    if (status === ATTENDANCE_STATUS_PRESENT) {
+      return ATTENDANCE_ADMIN_SOURCE_TEXT;
+    }
+    if (status === ATTENDANCE_STATUS_ABSENT) {
+      return ATTENDANCE_ADMIN_ABSENT_SOURCE_TEXT;
+    }
   }
   return ATTENDANCE_SOURCE_TEXT[source] ?? '';
 }

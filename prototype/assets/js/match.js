@@ -339,19 +339,6 @@
     return { ok: true };
   }
 
-  function removeTempAttendance(match, playerId, actorName) {
-    if (!Y.hasPermission('attendance:mark:any')) return { ok: false, message: '没有标记考勤的权限' };
-    if (attendanceClosed(match)) return { ok: false, message: '比赛已取消或已延期，不能移除临时到场记录' };
-    const existing = attendanceOf(match, playerId);
-    if (!existing) return { ok: true, removed: false };
-    if (existing.status !== 'TEMP_PRESENT') return { ok: false, message: '仅可移除临时到场记录' };
-    match.attendance = (match.attendance || []).filter((item) => item.playerId !== Number(playerId));
-    save();
-    addAudit(attendanceActor(actorName), '移除临时到场',
-      `${match.title} / ${playerById(playerId)?.name || playerId}`);
-    return { ok: true, removed: true };
-  }
-
   function checkInWindow(match) {
     const dayStart = new Date(match.start);
     dayStart.setHours(0, 0, 0, 0);
@@ -406,6 +393,6 @@
     matchSnapshot, notifyRegistrants, deriveAutoStatus, autoTransitionMatches, setMatchStatus, STATUS_TRANSITIONS, statusOptions, isManualToggleStatus,
     cancelMatch, postponeMatch, rescheduleMatch, nextOrdinals, matchesByStartDesc, nextMatch, registrationOf, confirmed, waitlisted, identityType,
     signupGate, cancelGate, signup, promote, cancelSignup, removeRegistration, cancelPlayerRegistrations, attendanceOf,
-    markAttendance, removeTempAttendance, checkInWindow, checkIn, autoMarkAbsences
+    markAttendance, checkInWindow, checkIn, autoMarkAbsences
   });
 })();

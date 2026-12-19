@@ -124,8 +124,8 @@ describe('match presentation', () => {
         id: 1,
         status: 0,
         source: 1,
+        playerId: 11,
         recordedAt: '2026-12-06T19:00:00+08:00',
-        player: { id: 11, name: '张三', jersey: 7, position: 2 },
       }),
     ).toBe('正常 · 管理员后台辅助签到 · 2026/12/06 19:00');
   });

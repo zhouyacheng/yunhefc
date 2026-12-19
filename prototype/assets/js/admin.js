@@ -1237,7 +1237,7 @@
       const eligibleAllIds = new Set(Y.groupingEligiblePlayers(match).map((player) => Number(player.id)));
       const ungrouped = registrations.filter(({ player }) => eligibleAllIds.has(Number(player.id)) && !groupOfSide(player.id, 'HOME') && !groupOfSide(player.id, 'AWAY'));
       const nonParticipating = registrations.filter(({ player }) => !eligibleAllIds.has(Number(player.id)) && player.status === 'ACTIVE' && player.type === 'GUEST' && !match.includeGuests);
-      const lineupRosterRow = ({ registration, player }) => `<div class="reg-admin-row">${Y.avatar(player, 'sm')}<div class="grow"><strong>${esc(player.name)}</strong><small>#${player.jersey ?? '—'} · ${Y.positionShort(player.position)} · ${registration.type === 'GUEST' ? '外挂' : '球队球员'}</small></div></div>`;
+      const lineupRosterRow = ({ registration, player }) => `<div class="reg-admin-row">${Y.avatar(player, 'sm')}<div class="grow"><strong>${esc(player.name)}</strong><small>#${player.jersey ?? '—'} · ${Y.positionShort(player.position)} · ${registration.type === 'GUEST' ? '外挂' : '正式球员'}</small></div></div>`;
       if (!match.lineups[lineupSide]) {
         match.lineups[lineupSide] = {
           formationId: '232',
@@ -1496,7 +1496,7 @@
       const rosterRow = ({ registration, player }) => {
         const group = groupOf(player.id);
         const groupLabel = group ? Y.groupingTeamName(match, group) : (registration.type === 'GUEST' && !match.includeGuests ? '外挂（本场不参与）' : '未分组');
-        return `<div class="reg-admin-row">${Y.avatar(player, 'sm')}<div class="grow"><strong>${esc(player.name)}</strong><small>#${player.jersey ?? '—'} · ${Y.positionLabel(player.position)} · ${registration.type === 'GUEST' ? '外挂' : '球队球员'} · ${Y.stars(player.skill)} ${Number(player.skill).toFixed(2)}</small></div><span class="badge ${group ? 'badge-open' : 'badge-muted'}">${groupLabel}</span></div>`;
+        return `<div class="reg-admin-row">${Y.avatar(player, 'sm')}<div class="grow"><strong>${esc(player.name)}</strong><small>#${player.jersey ?? '—'} · ${Y.positionLabel(player.position)} · ${registration.type === 'GUEST' ? '外挂' : '正式球员'} · ${Y.stars(player.skill)} ${Number(player.skill).toFixed(2)}</small></div><span class="badge ${group ? 'badge-open' : 'badge-muted'}">${groupLabel}</span></div>`;
       };
       const nameOf = (id) => Y.playerById(id)?.name || `#${id}`;
       const warnings = Y.combinedWarnings(grouping, summary);
@@ -1527,7 +1527,7 @@
            <div class="card" style="margin-top:14px"><div class="between"><span class="muted small">保存后不随报名变化自动重算；名单变化时提示重新生成。</span>${canGenerate ? `<button class="btn btn-primary btn-sm" data-action="save-grouping"${locked ? '' : ' disabled'}>保存分组</button>` : '<span class="muted small">只读</span>'}</div></div>`
         : `<div class="empty-state card"><h2>尚未生成</h2><p>${locked ? '点击右上角“生成分组”，按确认名单自动分成两队。' : '比赛锁定后才能生成分组。'}</p></div>`}
       <section class="card" style="margin-top:14px">
-        <div class="card-head"><h2>本场报名球员</h2><span class="muted">${registrations.length} 人 · 球队球员 / 外挂</span></div>
+        <div class="card-head"><h2>本场报名球员</h2><span class="muted">${registrations.length} 人 · 正式球员 / 外挂</span></div>
         ${grouping ? `<div class="group-admin-grid">
           ${['A', 'B'].map((team) => `<div class="group-column"><div class="group-head"><strong>${Y.groupingTeamName(match, team)}</strong><span>${registrations.filter(({ player }) => groupOf(player.id) === team).length} 人</span></div>${registrations.filter(({ player }) => groupOf(player.id) === team).map(rosterRow).join('') || '<div class="empty-inline">该队暂无球员</div>'}</div>`).join('')}
         </div>

@@ -1329,6 +1329,7 @@ h3 {
 .event-card-head {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 6px;
 }
 
@@ -1336,23 +1337,42 @@ h3 {
   font-size: 12px;
 }
 
-.event-card-head .icon-btn {
-  width: 24px;
-  height: 24px;
-  margin-left: auto;
-  font-size: 14px;
+.event-card-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
 }
 
-.event-icon {
-  font-size: 15px;
+.event-edit,
+.event-delete {
+  padding: 0;
+  font: inherit;
+  font-size: 11px;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.event-edit {
+  color: var(--green);
+}
+
+.event-delete {
+  color: var(--red);
 }
 
 .event-card p {
-  margin: 4px 0 0;
+  margin: 4px 0 2px;
   color: var(--muted);
   font-size: 12px;
   line-height: 1.5;
   overflow-wrap: anywhere;
+}
+
+.event-card small {
+  display: block;
+  color: var(--muted);
+  font-size: 11px;
 }
 
 /* ---------- Pitch / chips ---------- */

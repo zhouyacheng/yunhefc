@@ -22,10 +22,12 @@ import {
   settingsErrors,
   toSettingsPayload,
 } from '@yunhefc/shared';
-import { ElMessage } from 'element-plus';
-import { computed, onMounted, reactive, ref } from 'vue';
+import { ElMessage, ElMessageBox } from 'element-plus';
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
+import { onBeforeRouteLeave } from 'vue-router';
 
 import { api } from '../api/client';
+import { settingsSnapshot } from '../features/settings/snapshot';
 import { useSessionStore } from '../stores/session';
 
 interface SettingsResponse {
@@ -61,7 +63,15 @@ const errors = ref<SettingsErrors>({});
 const loading = ref(false);
 const saving = ref(false);
 const error = ref('');
+const savedSnapshot = ref('');
 let requestSeq = 0;
+
+const dirty = computed(
+  () =>
+    savedSnapshot.value !== '' &&
+    !loading.value &&
+    savedSnapshot.value !== settingsSnapshot(form),
+);
 
 function applySettings(settings: SystemSettings): void {
   for (const key of SETTINGS_KEYS) {
@@ -73,6 +83,7 @@ function applySettings(settings: SystemSettings): void {
   form.dashboardCharts = { ...settings.dashboardCharts };
   form.homeMenus = { ...settings.homeMenus };
   errors.value = {};
+  savedSnapshot.value = settingsSnapshot(form);
 }
 
 async function load(): Promise<void> {
@@ -122,7 +133,44 @@ async function save(): Promise<void> {
   }
 }
 
-onMounted(load);
+async function confirmLeave(): Promise<boolean> {
+  if (!dirty.value || !session.isAuthenticated) {
+    return true;
+  }
+  try {
+    await ElMessageBox.confirm(
+      '有未保存的修改，确定离开？未保存的修改将丢失。',
+      '有未保存的修改',
+      {
+        confirmButtonText: '放弃修改并离开',
+        cancelButtonText: '留在本页',
+        type: 'warning',
+      },
+    );
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+onBeforeRouteLeave(() => confirmLeave());
+
+function handleBeforeUnload(event: BeforeUnloadEvent): void {
+  if (!dirty.value) {
+    return;
+  }
+  event.preventDefault();
+  event.returnValue = '';
+}
+
+onMounted(() => {
+  window.addEventListener('beforeunload', handleBeforeUnload);
+  void load();
+});
+
+onBeforeUnmount(() => {
+  window.removeEventListener('beforeunload', handleBeforeUnload);
+});
 </script>
 
 <template>
@@ -145,8 +193,17 @@ onMounted(load);
       <el-button size="small" @click="load">重试</el-button>
     </el-alert>
 
+    <el-alert
+      v-if="dirty && !error"
+      class="page-dirty"
+      type="warning"
+      title="系统设置已修改，尚未保存"
+      :closable="false"
+      show-icon
+    />
+
     <el-form
-      v-else
+      v-if="!error"
       v-loading="loading"
       class="settings-form"
       label-width="160px"
@@ -241,7 +298,13 @@ onMounted(load);
       </p>
 
       <div class="settings-actions">
-        <el-button type="primary" :disabled="!canManage || loading" :loading="saving" @click="save">
+        <el-button
+          type="primary"
+          :class="{ 'is-unsaved': dirty }"
+          :disabled="!canManage || loading"
+          :loading="saving"
+          @click="save"
+        >
           保存设置
         </el-button>
         <span v-if="!canManage" class="muted small">只读：没有管理系统设置的权限。</span>
@@ -252,6 +315,10 @@ onMounted(load);
 
 <style scoped>
 .page-head {
+  margin-bottom: 16px;
+}
+
+.page-dirty {
   margin-bottom: 16px;
 }
 
@@ -280,5 +347,9 @@ onMounted(load);
   align-items: center;
   gap: 12px;
   margin-top: 16px;
+}
+
+.settings-actions .is-unsaved {
+  box-shadow: 0 0 0 3px rgba(230, 162, 60, 0.35);
 }
 </style>

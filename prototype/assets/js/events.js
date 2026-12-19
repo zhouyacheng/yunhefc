@@ -259,25 +259,28 @@
         const assist = event.assistId ? playerById(event.assistId) : null;
         const inPlayer = event.inId ? playerById(event.inId) : null;
         const outPlayer = event.outId ? playerById(event.outId) : null;
-        const meta = {
-          GOAL: ['⚽', '进球'],
-          OWN_GOAL: ['🙃', '乌龙球'],
-          SUBSTITUTION: ['🔁', '换人'],
-          YELLOW_CARD: ['🟨', '黄牌'],
-          RED_CARD: ['🟥', '红牌']
-        }[event.type] || ['•', event.type];
+        const typeLabel = {
+          GOAL: '进球',
+          OWN_GOAL: '乌龙球',
+          SUBSTITUTION: '换人',
+          YELLOW_CARD: '黄牌',
+          RED_CARD: '红牌'
+        }[event.type] || event.type;
         const detail = event.type === 'SUBSTITUTION'
-          ? `${escapeHtml(inPlayer?.name || '—')} 换下 ${escapeHtml(outPlayer?.name || '—')}`
+          ? `${escapeHtml(inPlayer?.name || '—')} 换上 · ${escapeHtml(outPlayer?.name || '—')} 换下`
           : `${escapeHtml(player?.name || '—')}${assist ? ` · 助攻 ${escapeHtml(assist.name)}` : ''}${event.penalty ? ' · 点球' : ''}`;
         const side = event.team === 'AWAY' ? 'away' : 'home';
+        const teamName = side === 'home' ? names.home : names.away;
         const card = `<div class="event-card">
           <div class="event-card-head">
-            <span class="event-icon">${meta[0]}</span>
-            <strong>${meta[1]}</strong>
-            ${canEdit(event) ? `<button class="icon-btn" data-edit-event="${event.id}" title="编辑">✎</button>` : ''}
-            ${canDelete(event) ? `<button class="icon-btn danger" data-delete-event="${event.id}" title="删除">×</button>` : ''}
+            <strong>${typeLabel}</strong>
+            <span class="event-card-actions">
+              ${canEdit(event) ? `<button type="button" class="event-edit" data-edit-event="${event.id}">编辑</button>` : ''}
+              ${canDelete(event) ? `<button type="button" class="event-delete" data-delete-event="${event.id}">删除</button>` : ''}
+            </span>
           </div>
           <p>${detail}</p>
+          <small class="muted">${escapeHtml(teamName)}</small>
         </div>`;
         return `<div class="timeline-event ${side}">
           <div class="event-side event-left">${side === 'home' ? card : ''}</div>

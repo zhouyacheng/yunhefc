@@ -126,6 +126,12 @@
       .filter(([, items]) => items.length);
     const sections = visibleNav.map(([key]) => key);
     let section = sections.includes(params.get('section')) ? params.get('section') : sections[0];
+    let settingsDirty = false;
+    window.addEventListener('beforeunload', (event) => {
+      if (!settingsDirty) return;
+      event.preventDefault();
+      event.returnValue = '';
+    });
 
     function matchPicker(selectedId, attr) {
       const groups = new Map();
@@ -164,7 +170,10 @@
       </div>`;
       $$('[data-nav]', app).forEach((button) => {
         button.addEventListener('click', () => {
-          section = button.dataset.nav;
+          const next = button.dataset.nav;
+          if (next !== section && settingsDirty && !window.confirm('有未保存的修改，确定离开？未保存的修改将丢失。')) return;
+          settingsDirty = false;
+          section = next;
           render();
         });
       });
@@ -174,6 +183,7 @@
       const host = $('#admin-content');
       if (!host) return;
       if (!sections.includes(section)) section = sections[0];
+      if (section !== 'settings') settingsDirty = false;
       try {
         if (section === 'matches') renderMatches(host);
         if (section === 'registrations') renderRegistrations(host);
@@ -2387,6 +2397,7 @@
       host.innerHTML = `<div class="admin-section-head">
         <div><h1>系统设置</h1><p class="muted">报名默认参数、比赛报名截止/锁定时刻、自动建赛、首页功能菜单与球队看板图表显隐；新建比赛时自动带入，可在比赛里覆盖。</p></div>
       </div>
+      <p class="muted small" data-settings-dirty style="display:none;background:#fff7e6;border:1px solid #f0c36d;color:#8a5a00;padding:8px 12px;border-radius:6px;margin:0 0 12px">系统设置已修改，尚未保存</p>
       <section class="admin-form-card" style="max-width:760px">
         <div class="admin-form-row">
           <label>正式球员报名上限<input class="input" type="number" min="1" data-setting="maxPlayers" value="${settings.maxPlayers}"></label>
@@ -2423,7 +2434,26 @@
         </div>
         ${Y.hasPermission('settings:manage:any') ? '<button class="btn btn-primary btn-sm" data-action="save-settings" style="margin-top:12px">保存设置</button>' : '<p class="muted small" style="margin-top:12px">只读：没有管理系统设置的权限。</p>'}
       </section>`;
+      const settingsSnapshotOf = () => JSON.stringify({
+        numbers: $$('[data-setting]', host).map((input) => input.value),
+        autoCreateMatch: $('[data-switch="autoCreateMatch"]', host).checked,
+        clocks: $$('[data-setting-clock]', host).map((input) => input.value),
+        charts: $$('[data-chart]', host).map((input) => input.checked),
+        menus: $$('[data-menu]', host).map((input) => input.checked)
+      });
+      let settingsBaseline = settingsSnapshotOf();
       const saveSettings = $('[data-action="save-settings"]', host);
+      const dirtyBanner = $('[data-settings-dirty]', host);
+      const settingsCard = $('.admin-form-card', host);
+      const syncSettingsDirty = () => {
+        settingsDirty = settingsSnapshotOf() !== settingsBaseline;
+        if (dirtyBanner) dirtyBanner.style.display = settingsDirty ? '' : 'none';
+        if (saveSettings) saveSettings.style.boxShadow = settingsDirty ? '0 0 0 3px rgba(230, 162, 60, 0.35)' : '';
+      };
+      if (settingsCard) {
+        settingsCard.addEventListener('input', syncSettingsDirty);
+        settingsCard.addEventListener('change', syncSettingsDirty);
+      }
       if (saveSettings) saveSettings.addEventListener('click', () => {
         if (!Y.hasPermission('settings:manage:any')) { Y.toast('没有管理系统设置的权限'); return; }
         const next = {};
@@ -2467,6 +2497,8 @@
         Y.addAudit(Y.currentUser().name, '修改系统设置',
           `报名 ${next.maxPlayers}/${next.maxGuests}/候补 ${next.maxWaitlist}；报名截止/锁定 ${signupDeadlineTime}/${cancelLockTime}；自动建赛${autoCreateMatch ? '开启' : '关闭'}；首页菜单${hiddenMenus.length ? '隐藏 ' + hiddenMenus.map((key) => menuLabels[key]).join('、') : '全部展示'}；看板图表${hidden.length ? '隐藏 ' + hidden.map((key) => chartLabels[key]).join('、') : '全部展示'}`);
         Y.toast('设置已保存');
+        settingsBaseline = settingsSnapshotOf();
+        syncSettingsDirty();
       });
     }
 
@@ -2627,7 +2659,7 @@
           <button class="btn btn-ghost btn-sm" data-stats-import-delete="${row.id}">删除</button>` : '<span class="muted small">只读</span>'}</td>
       </tr>`).join('');
       host.innerHTML = `<div class="admin-section-head">
-        <div><h1>历史排行榜</h1><p class="muted">维护旧系统导入的排行榜基线（player_stats_import）；仅在排行榜读取时叠加，不影响其他统计入口。</p></div>
+        <div><h1>历史排行榜</h1><p class="muted">维护旧系统导入的排行榜基线；仅在排行榜读取时叠加，不影响球队页、看板与其他统计入口。</p></div>
         ${canManage ? '<button class="btn btn-primary btn-sm" data-stats-import-create>新增数据</button>' : ''}
       </div>
       <div class="filter-row">

@@ -386,14 +386,14 @@ const {
             <small>{{ cancelled ? '已作废' : `名额 ${selectedMatch.capacity}` }}</small>
           </div>
           <div class="stat-card">
-            <span>外挂报名</span>
-            <b>{{ guestRows.length }}</b>
-            <small>{{ cancelled ? '已作废' : `名额 ${selectedMatch.guestCapacity}` }}</small>
-          </div>
-          <div class="stat-card">
             <span>候补（正式）</span>
             <b>{{ waitlistRows.length }}</b>
             <small>{{ cancelled ? '已作废' : `上限 ${selectedMatch.waitlistCapacity}` }}</small>
+          </div>
+          <div class="stat-card">
+            <span>外挂报名</span>
+            <b>{{ guestRows.length }}</b>
+            <small>{{ cancelled ? '已作废' : `名额 ${selectedMatch.guestCapacity}` }}</small>
           </div>
         </div>
 

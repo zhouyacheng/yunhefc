@@ -1045,8 +1045,8 @@
       </div>
       <div class="stat-cards">
         <div class="stat-card"><span>正式报名</span><b>${formal.length}</b><small>${match.status === 'CANCELLED' ? '已作废' : `名额 ${match.capacity}`}</small></div>
-        <div class="stat-card"><span>外挂报名</span><b>${guest.length}</b><small>${match.status === 'CANCELLED' ? '已作废' : `名额 ${match.guestCapacity}`}</small></div>
         <div class="stat-card"><span>候补（正式）</span><b>${match.status === 'CANCELLED' ? `${formalWait.length} 条` : `${formalWait.length}/${waitlistCapacity}`}</b><small>${match.status === 'CANCELLED' ? '已作废' : '全场合计'}</small></div>
+        <div class="stat-card"><span>外挂报名</span><b>${guest.length}</b><small>${match.status === 'CANCELLED' ? '已作废' : `名额 ${match.guestCapacity}`}</small></div>
       </div>
       ${match.status === 'CANCELLED' ? `<div class="banner banner-warn">${Y.CANCELLED_REGISTRATION_NOTICE}</div>` : ''}
       <div class="registration-admin-grid">

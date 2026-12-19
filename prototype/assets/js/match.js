@@ -275,6 +275,9 @@
     const wasConfirmed = registration.status === 'CONFIRMED';
     registration.status = 'REMOVED';
     const promoted = wasConfirmed ? Boolean(promote(match, registration.type)) : false;
+    if (match.attendance) {
+      match.attendance = match.attendance.filter((item) => Number(item.playerId) !== Number(playerId));
+    }
     notify(playerId, '报名已移除', `你的报名已从「${match.title}」移除。`);
     save();
     addAudit(actorName || currentUser().name || '管理员', '移除报名', `${match.title} / ${playerById(playerId)?.name || playerId}`);

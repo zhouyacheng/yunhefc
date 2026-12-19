@@ -1115,7 +1115,7 @@
       });
       $$('[data-remove]', host).forEach((button) => {
         button.addEventListener('click', () => {
-          if (!window.confirm('确认移除这名球员的报名？若为已确认报名，候补会自动递补。')) return;
+          if (!window.confirm('确认移除这名球员的报名？若为已确认报名，候补会自动递补；若已记录本场考勤，考勤记录将一并删除。')) return;
           const result = Y.removeRegistration(match, Number(button.dataset.remove), Y.currentUser().name);
           Y.toast(result.ok ? (result.promoted ? '已移除，候补已递补' : '已移除') : result.message);
           if (result.ok) render();

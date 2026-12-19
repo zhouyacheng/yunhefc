@@ -3,6 +3,7 @@ package com.yunhefc;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -37,6 +38,7 @@ class RegistrationAdminRemoveIT extends IntegrationTestSupport {
     @AfterEach
     void cleanup() {
         for (Long matchId : createdMatchIds) {
+            deleteAttendanceByMatch(matchId);
             jdbc.update("DELETE FROM registration WHERE match_id = ?", matchId);
             jdbc.update("DELETE FROM team_match WHERE id = ?", matchId);
         }
@@ -99,7 +101,51 @@ class RegistrationAdminRemoveIT extends IntegrationTestSupport {
         assertThat((String) audit.get("after_json"))
                 .contains("\"status\":3",
                         "\"promoted\":true",
-                        "\"promotedPlayerId\":" + playerId("13900001203"));
+                        "\"promotedPlayerId\":" + playerId("13900001203"),
+                        "\"attendanceRemoved\":false");
+    }
+
+    @Test
+    void removingRegistrationSoftDeletesMatchAttendanceAndCanReviveOnReturn() throws Exception {
+        Cookie admin = bAdminLogin("13900001222");
+        Cookie player = playerLogin("13900001223", "移除清考勤");
+        Long matchId = createMatch(admin, "M04移除清考勤", "2099-08-08T20:00:00");
+        setCapacities(matchId, 2, 1, 2);
+        signup(player, matchId).andExpect(status().isOk());
+        Long registrationId = registrationId(matchId, "13900001223");
+        Long playerId = playerId("13900001223");
+        markAttendance(admin, matchId, playerId, 0).andExpect(status().isOk());
+        Long attendanceId = attendanceId(matchId, playerId);
+
+        remove(admin, registrationId, UUID.randomUUID().toString())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.removed").value(true));
+
+        assertThat(jdbc.queryForObject(
+                "SELECT is_deleted FROM attendance WHERE id = ?", Integer.class, attendanceId))
+                .isEqualTo(1);
+        mockMvc.perform(get("/api/v1/b/matches/" + matchId + "/attendance").cookie(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.total").value(0));
+        Map<String, Object> audit = jdbc.queryForMap("""
+                SELECT JSON_UNQUOTE(JSON_EXTRACT(payload_json, '$.afterJson')) AS after_json
+                FROM outbox_event
+                WHERE event_type = 'AUDIT_RECORDED' AND aggregate_id = ?
+                  AND JSON_UNQUOTE(JSON_EXTRACT(payload_json, '$.action')) = 'REGISTRATION_REMOVE'
+                ORDER BY id DESC LIMIT 1
+                """, registrationId);
+        assertThat((String) audit.get("after_json")).contains("\"attendanceRemoved\":true");
+
+        // 重新报名并记录考勤时复用原行复活，不产生重复记录。
+        signup(player, matchId).andExpect(status().isOk());
+        markAttendance(admin, matchId, playerId, 1).andExpect(status().isOk());
+        assertThat(attendanceId(matchId, playerId)).isEqualTo(attendanceId);
+        assertThat(jdbc.queryForObject(
+                "SELECT is_deleted FROM attendance WHERE id = ?", Integer.class, attendanceId))
+                .isZero();
+        assertThat(jdbc.queryForObject(
+                "SELECT status FROM attendance WHERE id = ?", Integer.class, attendanceId))
+                .isEqualTo(1);
     }
 
     @Test
@@ -114,8 +160,12 @@ class RegistrationAdminRemoveIT extends IntegrationTestSupport {
         signup(confirmed, matchId).andExpect(status().isOk());
         signup(waitlisted, matchId).andExpect(jsonPath("$.data.registration.status").value(1));
         signup(next, matchId).andExpect(jsonPath("$.data.registration.status").value(1));
+        Long waitlistedPlayerId = playerId("13900001207");
+        markTempAttendance(admin, matchId, waitlistedPlayerId).andExpect(status().isOk());
+        Long attendanceId = attendanceId(matchId, waitlistedPlayerId);
+        Long waitlistedRegistrationId = registrationId(matchId, "13900001207");
 
-        remove(admin, registrationId(matchId, "13900001207"), UUID.randomUUID().toString())
+        remove(admin, waitlistedRegistrationId, UUID.randomUUID().toString())
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.removed").value(true))
                 .andExpect(jsonPath("$.data.promoted").value(false))
@@ -126,6 +176,51 @@ class RegistrationAdminRemoveIT extends IntegrationTestSupport {
         assertThat(statusOf(matchId, "13900001208")).isEqualTo(1);
         assertThat(countStatus(matchId, 0)).isEqualTo(1);
         assertThat(countStatus(matchId, 1)).isEqualTo(1);
+        assertThat(jdbc.queryForObject(
+                "SELECT is_deleted FROM attendance WHERE id = ?", Integer.class, attendanceId))
+                .isEqualTo(1);
+        assertThat(jdbc.queryForObject("""
+                SELECT JSON_UNQUOTE(JSON_EXTRACT(payload_json, '$.afterJson'))
+                FROM outbox_event
+                WHERE event_type = 'AUDIT_RECORDED' AND aggregate_id = ?
+                  AND JSON_UNQUOTE(JSON_EXTRACT(payload_json, '$.action')) = 'REGISTRATION_REMOVE'
+                ORDER BY id DESC LIMIT 1
+                """, String.class, waitlistedRegistrationId))
+                .contains("\"attendanceRemoved\":true");
+    }
+
+    @Test
+    void removingRegistrationForCrossTeamPlayerRollsBackByIdentityGuard() throws Exception {
+        Cookie admin = bAdminLogin("13900001224");
+        Long crossTeamUserId = insertUser("13900001225", 1, roleId("PLAYER"));
+        jdbc.update("""
+                INSERT INTO player (team_id, user_id, name, type, position, skill)
+                VALUES (2, ?, ?, 1, 1, 3)
+                """, crossTeamUserId, "跨队守卫");
+        Long matchId = createMatch(admin, "M04跨队考勤守卫", "2099-08-09T20:00:00");
+        Long crossPlayerId = playerId("13900001225");
+        jdbc.update("""
+                INSERT INTO registration (match_id, player_id, type, status, registered_at)
+                VALUES (?, ?, 1, 0, '2026-11-01 08:00:00')
+                """, matchId, crossPlayerId);
+        Long registrationId = jdbc.queryForObject(
+                "SELECT id FROM registration WHERE match_id = ? AND player_id = ?",
+                Long.class, matchId, crossPlayerId);
+        jdbc.update("""
+                INSERT INTO attendance (match_id, player_id, status, source, recorded_at)
+                VALUES (?, ?, 0, 1, '2026-11-01 10:00:00')
+                """, matchId, crossPlayerId);
+
+        remove(admin, registrationId, UUID.randomUUID().toString())
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value(40401));
+
+        assertThat(jdbc.queryForObject(
+                "SELECT status FROM registration WHERE id = ?", Integer.class, registrationId))
+                .isZero();
+        assertThat(jdbc.queryForObject(
+                "SELECT is_deleted FROM attendance WHERE match_id = ? AND player_id = ?",
+                Integer.class, matchId, crossPlayerId)).isZero();
     }
 
     @Test
@@ -293,6 +388,22 @@ class RegistrationAdminRemoveIT extends IntegrationTestSupport {
                 .cookie(cookie)
                 .with(csrf())
                 .header("Idempotency-Key", UUID.randomUUID().toString()));
+    }
+
+    private ResultActions markTempAttendance(Cookie admin, Long matchId, Long playerId)
+            throws Exception {
+        return mockMvc.perform(post("/api/v1/b/matches/" + matchId + "/attendance/temp")
+                .cookie(admin)
+                .with(csrf())
+                .header("Idempotency-Key", UUID.randomUUID().toString())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"playerId\":%d}".formatted(playerId)));
+    }
+
+    private Long attendanceId(Long matchId, Long playerId) {
+        return jdbc.queryForObject(
+                "SELECT id FROM attendance WHERE match_id = ? AND player_id = ?",
+                Long.class, matchId, playerId);
     }
 
     private Long registrationId(Long matchId, String phone) {

@@ -278,7 +278,7 @@ async function removeRegistration(row: RegistrationRow): Promise<void> {
   }
   try {
     await ElMessageBox.confirm(
-      `确认移除 ${row.player.name} 的报名？若为已确认报名，候补会自动递补。`,
+      `确认移除 ${row.player.name} 的报名？若为已确认报名，候补会自动递补；若已记录本场考勤，考勤记录将一并删除。`,
       '移除报名',
       { type: 'warning', confirmButtonText: '移除', cancelButtonText: '取消' },
     );

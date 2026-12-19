@@ -952,7 +952,7 @@ onMounted(loadTemplates);
           type="warning"
           :closable="false"
           show-icon
-          title="本场确认名单与已保存分组不一致；阵容只能使用分组内球员，请先到 B06 重新生成并保存分组。"
+          title="本场确认名单与已保存分组不一致；阵容只能使用分组内球员，请先到分组页面重新生成并保存分组。"
         >
           <p v-if="rosterDiffNames.added.length" class="small">
             新增：{{ rosterDiffNames.added.join('、') }}

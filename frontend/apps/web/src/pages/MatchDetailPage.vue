@@ -51,7 +51,7 @@ import type {
   RegistrationRow,
 } from '@yunhefc/shared';
 import {
-  ATTENDANCE_SOURCE_TEXT,
+  attendanceSourceText,
   ATTENDANCE_STATUS_TEXT,
   EVENT_TYPE_TEXT,
   MATCH_STATUS_CANCELLED,
@@ -1648,7 +1648,7 @@ onBeforeUnmount(() => {
                     考勤状态：<strong>{{ ATTENDANCE_STATUS_TEXT[attendance.status] }}</strong>
                   </p>
                   <p class="muted small">
-                    来源：{{ ATTENDANCE_SOURCE_TEXT[attendance.source] }} ·
+                    来源：{{ attendanceSourceText(attendance.status, attendance.source) || '—' }} ·
                     {{ formatDateTime(attendance.recordedAt) }}
                   </p>
                 </div>

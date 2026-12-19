@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { RosterEntry, RosterSections } from './roster';
-import { ATTENDANCE_SOURCE_TEXT, ATTENDANCE_STATUS_TEXT, positionText } from '@yunhefc/shared';
+import { ATTENDANCE_STATUS_TEXT, attendanceSourceText, positionText } from '@yunhefc/shared';
 import { Button, Loading } from 'vant';
 import { computed } from 'vue';
 
@@ -59,8 +59,8 @@ function attendanceText(entry: RosterEntry): string {
     return '未记录';
   }
   const status = ATTENDANCE_STATUS_TEXT[entry.attendance.status] ?? entry.attendance.status;
-  const source = ATTENDANCE_SOURCE_TEXT[entry.attendance.source] ?? entry.attendance.source;
-  return `${status} · ${source}`;
+  const source = attendanceSourceText(entry.attendance.status, entry.attendance.source);
+  return source ? `${status} · ${source}` : `${status}`;
 }
 </script>
 

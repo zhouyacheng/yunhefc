@@ -16,7 +16,7 @@ import {
   MATCH_STATUS_FINISHED,
   MATCH_STATUS_POSTPONED,
   REGISTRATION_STATUS_TEXT,
-  adminAttendanceSourceText,
+  attendanceSourceText,
   formatDateTime,
   matchRegistrationAddable,
   playerLabel,
@@ -553,7 +553,7 @@ async function submitTemp(): Promise<void> {
                   effect="light"
                 >
                   {{ ATTENDANCE_STATUS_TEXT[attendanceOf(row)!.status] }} ·
-                  {{ adminAttendanceSourceText(attendanceOf(row)!.status, attendanceOf(row)!.source) }}
+                  {{ attendanceSourceText(attendanceOf(row)!.status, attendanceOf(row)!.source) }}
                 </el-tag>
                 <span v-else class="muted small">未记录</span>
               </div>
@@ -608,7 +608,7 @@ async function submitTemp(): Promise<void> {
               #{{ row.player.jersey ?? '—' }} · {{ positionText(row.player.position) }}
             </span>
             <el-tag size="small" type="warning" effect="light">
-              临时到场 · {{ adminAttendanceSourceText(row.status, row.source) }}
+              临时到场 · {{ attendanceSourceText(row.status, row.source) }}
             </el-tag>
             <span class="muted small">{{ formatDateTime(row.recordedAt) }}</span>
             <el-button

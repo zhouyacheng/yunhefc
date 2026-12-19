@@ -263,6 +263,18 @@ describe('buildRosterView', () => {
       total: 3,
     };
 
+    const adminMarked = {
+      ...sections,
+      formalConfirmed: [
+        {
+          ...sections.formalConfirmed[0],
+          attendance: { ...sections.formalConfirmed[0].attendance!, source: 1 },
+        },
+      ],
+    };
+    expect(buildRosterView(adminMarked).formal[0]?.attendanceText).toBe(
+      '正常 · 管理员后台辅助签到',
+    );
     expect(buildRosterView(sections)).toMatchObject({
       formal: [
         {

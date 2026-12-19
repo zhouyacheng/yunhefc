@@ -436,6 +436,11 @@
       bindGo(host);
     }
 
+    function registrationAddable(match) {
+      return Y.hasPermission('registration:remove:any')
+        && ['SIGNUP_OPEN', 'SIGNUP_CLOSED', 'LOCKED'].includes(match.status);
+    }
+
     function openRosterModal(match, page, pageSize) {
       if (!match) return;
       const size = pageSize || 10;
@@ -448,11 +453,7 @@
       const paged = active.slice((current - 1) * size, current * size);
       const formal = confirmed.filter((item) => item.type === 'PLAYER').length;
       const guest = confirmed.filter((item) => item.type === 'GUEST').length;
-      const canAddRegistration = Y.hasPermission('registration:remove:any')
-        && ['SIGNUP_OPEN', 'SIGNUP_CLOSED', 'LOCKED'].includes(match.status);
-      const registeredIds = new Set(active.map((item) => item.playerId));
-      const candidates = Y.state.players.filter((player) => player.type === 'PLAYER'
-        && player.status === 'ACTIVE' && !registeredIds.has(player.id));
+      const canAddRegistration = registrationAddable(match);
       const statusText = { CONFIRMED: '已确认', WAITLISTED: '候补中' };
       const rowsHtml = paged.map((registration) => {
         const player = Y.playerById(registration.playerId) || { name: `#${registration.playerId}` };
@@ -482,11 +483,26 @@
       }
       const addButton = modal.querySelector('[data-add-registration]');
       if (addButton) {
-        addButton.addEventListener('click', () => openAddRegistrationModal(match, candidates, size));
+        addButton.addEventListener('click', () => openAddRegistrationDialog(match, addRegistrationCandidates(match), ({ status, confirmed, waitlist }) => {
+          const targetPage = Math.max(1, Math.floor(
+            (status === 'CONFIRMED' ? confirmed : confirmed + waitlist) / size,
+          ) + 1);
+          openRosterModal(match, targetPage, size);
+        }));
       }
     }
 
-    function openAddRegistrationModal(match, candidates, size) {
+    function addRegistrationCandidates(match) {
+      const registeredIds = new Set(
+        match.registrations
+          .filter((item) => ['CONFIRMED', 'WAITLISTED'].includes(item.status))
+          .map((item) => item.playerId)
+      );
+      return Y.state.players.filter((player) => player.type === 'PLAYER'
+        && player.status === 'ACTIVE' && !registeredIds.has(player.id));
+    }
+
+    function openAddRegistrationDialog(match, candidates, onAdded) {
       if (!candidates.length) {
         Y.toast('没有可补录的球员');
         return;
@@ -494,7 +510,7 @@
       const options = candidates.map((player) => `<option value="${player.id}">${esc(player.name)} #${player.jersey == null ? '—' : esc(String(player.jersey))} · ${esc(Y.positionShort(player.position))}</option>`).join('');
       const modal = Y.openModal('补录球员报名', `<form id="add-registration-form" class="form-stack">
         <label>球员<select name="playerId" required>${options}</select></label>
-        <p class="muted small">仅可选择本队正式且账号正常的球员；已确认与候补球员不会列出。名额满时自动进入候补。</p>
+        <p class="muted small">仅可选择本队正式且账号正常的球员；已确认与候补球员不会列出。补录不受报名截止时间限制，名额满时自动进入候补。</p>
       </form>`, '<button class="btn btn-primary" data-add-registration-submit>补录</button><button class="btn btn-ghost" data-close-modal>取消</button>');
       modal.querySelector('[data-add-registration-submit]').addEventListener('click', () => {
         const form = modal.querySelector('#add-registration-form');
@@ -511,14 +527,12 @@
           Y.toast('正式名额与候补均已满');
           return;
         }
-        const targetPage = Math.max(1, Math.floor(
-          (status === 'CONFIRMED' ? confirmed : confirmed + waitlist) / size,
-        ) + 1);
         match.registrations.push({ playerId, type: 'PLAYER', status, at: new Date().toISOString() });
         Y.addAudit(Y.currentUser().name, 'REGISTRATION_ADD', `比赛 ${match.title}`, { playerId, status });
         Y.save();
+        Y.closeModal();
         Y.toast('已补录报名');
-        openRosterModal(match, targetPage, size);
+        onAdded({ status, confirmed, waitlist });
       });
     }
 
@@ -1022,10 +1036,12 @@
       const voided = ['CANCELLED', 'POSTPONED'].includes(match.status);
       const cancelled = match.status === 'CANCELLED';
       const canMarkAttendance = Y.hasPermission('attendance:mark:any');
+      const canAddRegistration = registrationAddable(match);
       host.innerHTML = `<div class="admin-section-head">
         <div><h1>报名 / 考勤</h1><p class="muted">移除已确认报名会自动递补；临时到场不占名额。</p></div>
         <div class="table-actions">
           ${matchPicker(match.id, 'data-match-picker')}
+          ${canAddRegistration ? '<button class="btn btn-ghost" data-action="add-registration">补录球员</button>' : ''}
           ${canMarkAttendance ? `<button class="btn btn-primary" data-action="bulk-att"${voided || !bulkTargets.length ? ' disabled' : ''}>一键签到</button>` : ''}
         </div>
       </div>
@@ -1071,6 +1087,8 @@
         Y.toast(failed ? `已签到 ${bulkTargets.length - failed} 人，${failed} 人失败` : `已签到 ${bulkTargets.length} 人`);
         if (failed < bulkTargets.length) render();
       });
+      const addRegistrationButton = $('[data-action="add-registration"]', host);
+      if (addRegistrationButton) addRegistrationButton.addEventListener('click', () => openAddRegistrationFromAttendance(match));
       const tempButton = $('[data-action="temp-add"]', host);
       if (tempButton) tempButton.addEventListener('click', () => openTempAttendance(match));
       $$('[data-temp-remove]', host).forEach((button) => {
@@ -1120,6 +1138,10 @@
           if (result.ok) render();
         });
       });
+    }
+
+    function openAddRegistrationFromAttendance(match) {
+      openAddRegistrationDialog(match, addRegistrationCandidates(match), () => render());
     }
 
     function openTempAttendance(match) {

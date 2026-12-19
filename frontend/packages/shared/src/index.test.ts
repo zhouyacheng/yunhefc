@@ -138,7 +138,7 @@ describe('enum helpers', () => {
     expect(ATTENDANCE_SOURCE_TEXT[0]).toBe('自助签到');
     expect(ATTENDANCE_SOURCE_TEXT[2]).toBe('系统');
     expect(attendanceSourceText(0, 1)).toBe('管理员后台辅助签到');
-    expect(attendanceSourceText(1, 1)).toBe('管理员');
+    expect(attendanceSourceText(1, 1)).toBe('管理员后台辅助登记');
     expect(attendanceSourceText(2, 1)).toBe('管理员');
     expect(attendanceSourceText(0, 9)).toBe('');
   });

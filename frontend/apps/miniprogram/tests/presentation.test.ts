@@ -113,9 +113,9 @@ describe('match presentation', () => {
     expect(isSubstitutionType(0)).toBe(false);
   });
 
-  it('labels admin-marked normal attendance as 管理员后台辅助签到', () => {
+  it('labels admin-marked normal/absent attendance with dedicated text', () => {
     expect(attendanceSourceText(0, 1)).toBe('管理员后台辅助签到');
-    expect(attendanceSourceText(1, 1)).toBe('管理员');
+    expect(attendanceSourceText(1, 1)).toBe('管理员后台辅助登记');
     expect(attendanceSourceText(2, 1)).toBe('管理员');
     expect(attendanceSourceText(0, 0)).toBe('自助签到');
     expect(attendanceSourceText(0, 9)).toBe('');
@@ -128,6 +128,15 @@ describe('match presentation', () => {
         recordedAt: '2026-12-06T19:00:00+08:00',
       }),
     ).toBe('正常 · 管理员后台辅助签到 · 2026/12/06 19:00');
+    expect(
+      attendanceText({
+        id: 2,
+        status: 1,
+        source: 1,
+        playerId: 12,
+        recordedAt: '2026-12-06T19:00:00+08:00',
+      }),
+    ).toBe('缺勤 · 管理员后台辅助登记 · 2026/12/06 19:00');
   });
 
   it('prefers the event-derived score over the stored score', () => {

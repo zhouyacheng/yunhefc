@@ -229,7 +229,7 @@ onMounted(load);
       <div>
         <h2>历史排行榜</h2>
         <p class="muted">
-          维护旧系统导入的排行榜基线（player_stats_import）；仅在 STA-03 排行榜读取时叠加，不影响球队页、看板与其他统计入口。
+          维护旧系统导入的排行榜基线；仅在排行榜读取时叠加，不影响球队页、看板与其他统计入口。
         </p>
       </div>
       <div class="page-actions">

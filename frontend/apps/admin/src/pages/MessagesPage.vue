@@ -5,6 +5,7 @@ import type { MessageAdminSummary } from '@yunhefc/shared';
 import {
   MESSAGE_CONTENT_MAX,
   MESSAGE_TITLE_MAX,
+  creatorDisplayText,
   formatDateTime,
   messageStatusText,
 } from '@yunhefc/shared';
@@ -267,6 +268,11 @@ onMounted(load);
         </el-table-column>
         <el-table-column label="创建时间" min-width="160">
           <template #default="{ row }">{{ formatDateTime(row.createdAt) }}</template>
+        </el-table-column>
+        <el-table-column label="创建人" width="120">
+          <template #default="{ row }">
+            {{ creatorDisplayText({ name: row.createdByName, userId: row.createdBy }) }}
+          </template>
         </el-table-column>
         <el-table-column label="操作" width="200" fixed="right">
           <template #default="{ row }">

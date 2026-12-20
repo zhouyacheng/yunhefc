@@ -18,6 +18,8 @@ const ROW: SponsorAdminSummary = {
   logoUrl: 'mock://oss/sponsor/1/a.jpg',
   description: '长期支持',
   sortOrder: 0,
+  createdBy: 1,
+  createdByName: '管理员',
   createdAt: '2026-12-06T10:00:00+08:00',
   updatedAt: '2026-12-06T10:00:00+08:00',
 };

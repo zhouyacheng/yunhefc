@@ -67,6 +67,7 @@ public class StatsImportAdminApplicationService {
             LocalDateTime now = ShanghaiTime.now();
             applyValues(existing, values);
             existing.setImportedAt(now);
+            existing.setCreatedBy(principal.userId());
             existing.setUpdatedAt(now);
             existing.setIsDeleted(0);
             importMapper.revive(existing);
@@ -81,6 +82,7 @@ public class StatsImportAdminApplicationService {
         row.setTeamId(teamId);
         applyValues(row, values);
         row.setImportedAt(ShanghaiTime.now());
+        row.setCreatedBy(principal.userId());
         try {
             importMapper.insert(row);
         } catch (DuplicateKeyException ex) {

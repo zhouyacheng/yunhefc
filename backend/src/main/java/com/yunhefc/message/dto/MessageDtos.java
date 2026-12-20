@@ -38,6 +38,8 @@ public final class MessageDtos {
             int status,
             String statusLabel,
             LocalDateTime publishedAt,
+            Long createdBy,
+            String createdByName,
             LocalDateTime createdAt,
             LocalDateTime updatedAt) {
     }

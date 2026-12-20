@@ -113,6 +113,9 @@ export interface FixedGroupCycleSummary {
   statsWindow: FixedGroupStatsWindow;
   publishedAt: string | null;
   generatedAt: string;
+  /** 生成人用户 ID；定时任务生成时为 null。 */
+  generatedBy: number | null;
+  generatedByName: string | null;
 }
 
 export interface FixedGroupCycleDetail {

@@ -45,6 +45,12 @@ class MatchAdminIT extends IntegrationTestSupport {
     @Test
     void createAppliesOptionalDefaultsAndDerivesTimes() throws Exception {
         Cookie admin = adminLogin("13900000501");
+        Long adminUserId = jdbc.queryForObject(
+                "SELECT id FROM app_user WHERE phone = ?", Long.class, "13900000501");
+        jdbc.update("""
+                INSERT INTO player (team_id, user_id, name, jersey, type, position, skill)
+                VALUES (1, ?, '比赛管理员', 990, 1, 1, 3)
+                """, adminUserId);
 
         MvcResult result = mockMvc.perform(post("/api/v1/b/matches")
                         .cookie(admin)
@@ -57,6 +63,8 @@ class MatchAdminIT extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.data.type").value(1))
                 .andExpect(jsonPath("$.data.typeLabel").value("INTERNAL"))
                 .andExpect(jsonPath("$.data.title").value("橙队VS兰队"))
+                .andExpect(jsonPath("$.data.createdBy").value(adminUserId))
+                .andExpect(jsonPath("$.data.createdByName").value("比赛管理员"))
                 .andExpect(jsonPath("$.data.homeTeamName").value("橙队"))
                 .andExpect(jsonPath("$.data.awayTeamName").value("兰队"))
                 .andExpect(jsonPath("$.data.venue").value("聚龙足球场"))

@@ -653,6 +653,14 @@
     return ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][new Date(iso).getDay()];
   }
 
+  function creatorDisplayText(creator) {
+    const { name, userId, system } = creator || {};
+    if (system) return '系统';
+    if (name) return name;
+    if (userId !== null && userId !== undefined) return `用户 #${userId}`;
+    return '—';
+  }
+
   function formatDateTime(iso) {
     return `${formatDate(iso)} ${weekday(iso)} ${formatTime(iso)}`;
   }
@@ -1194,6 +1202,7 @@
     persistCatalogsAndAudit,
     formatDate,
     formatTime,
+    creatorDisplayText,
     formatDateTime,
     formatMatchDay,
     inviteValidityDaysText,

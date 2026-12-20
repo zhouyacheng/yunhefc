@@ -73,6 +73,8 @@ export type MatchAdmin = Omit<MatchDetail, 'derivedScore' | 'myRegistration'> & 
   statusUpdatedAt?: string | null;
   statusUpdatedBy?: number | null;
   createdBy: number;
+  /** 创建人姓名（球员档案姓名）；系统自动建赛或档案缺失时为 null。 */
+  createdByName: string | null;
   createdAt: string;
   updatedAt: string;
   derivedScore?: DerivedScore;

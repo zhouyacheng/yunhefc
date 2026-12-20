@@ -48,6 +48,8 @@ export interface SponsorAdminSummary {
   logoUrl: string;
   description: string;
   sortOrder: number;
+  createdBy: number;
+  createdByName: string | null;
   createdAt: string;
   updatedAt: string;
 }

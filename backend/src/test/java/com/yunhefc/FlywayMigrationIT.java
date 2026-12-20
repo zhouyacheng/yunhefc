@@ -48,7 +48,7 @@ class FlywayMigrationIT {
 
     @Test
     void migratesEmptyDatabaseAndSeedsReferenceData() {
-        assertThat(count("SELECT COUNT(*) FROM flyway_schema_history WHERE success = 1")).isEqualTo(41);
+        assertThat(count("SELECT COUNT(*) FROM flyway_schema_history WHERE success = 1")).isEqualTo(42);
         assertThat(count("""
                 SELECT COUNT(*) FROM team
                 WHERE id = 1 AND ABS(TIMESTAMPDIFF(MINUTE, created_at, NOW())) <= 5
@@ -83,6 +83,11 @@ class FlywayMigrationIT {
                 WHERE table_schema = DATABASE() AND table_name = 'match_grouping'
                   AND column_name = 'strategy' AND column_type = 'tinyint unsigned'
                   AND is_nullable = 'NO' AND column_default = '0'
+                """)).isEqualTo(1);
+        assertThat(count("""
+                SELECT COUNT(*) FROM information_schema.columns
+                WHERE table_schema = DATABASE() AND table_name = 'player_stats_import'
+                  AND column_name = 'created_by' AND is_nullable = 'YES'
                 """)).isEqualTo(1);
         assertThat(count("""
                 SELECT COUNT(*) FROM information_schema.table_constraints

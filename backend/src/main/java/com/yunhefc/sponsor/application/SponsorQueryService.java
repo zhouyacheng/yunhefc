@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.yunhefc.common.error.BusinessException;
 import com.yunhefc.common.error.ErrorCode;
 import com.yunhefc.common.security.CurrentUser;
+import com.yunhefc.contracts.player.PlayerReadPort;
 import com.yunhefc.contracts.security.AuthPrincipal;
 import com.yunhefc.contracts.team.TeamReadPort;
 import com.yunhefc.infra.storage.ImageUrlSigner;
@@ -21,6 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 赞助读侧（SPA-01/02）：公开列表按等级分组、只返回非空分组；管理列表全量平铺（05 §3.20）。
@@ -32,6 +34,7 @@ public class SponsorQueryService {
     private final SponsorMapper sponsorMapper;
     private final ImageUrlSigner imageUrlSigner;
     private final TeamReadPort teamReadPort;
+    private final PlayerReadPort playerReadPort;
 
     @Transactional(readOnly = true)
     public SponsorPublicList publicGroups() {
@@ -52,8 +55,11 @@ public class SponsorQueryService {
     @Transactional(readOnly = true)
     public SponsorAdminList adminList() {
         AuthPrincipal principal = CurrentUser.principal();
-        List<SponsorAdminSummary> items = listByTeam(principal.teamId()).stream()
-                .map(this::toAdmin)
+        List<Sponsor> sponsors = listByTeam(principal.teamId());
+        Map<Long, String> creatorNames = playerReadPort.findNamesByUserIds(principal.teamId(),
+                sponsors.stream().map(Sponsor::getCreatedBy).toList());
+        List<SponsorAdminSummary> items = sponsors.stream()
+                .map(sponsor -> toAdmin(sponsor, creatorNames.get(sponsor.getCreatedBy())))
                 .toList();
         return new SponsorAdminList(items);
     }
@@ -61,7 +67,9 @@ public class SponsorQueryService {
     @Transactional(readOnly = true)
     public SponsorAdminSummary adminSummary(Long sponsorId) {
         AuthPrincipal principal = CurrentUser.principal();
-        return toAdmin(require(principal.teamId(), sponsorId));
+        Sponsor sponsor = require(principal.teamId(), sponsorId);
+        return toAdmin(sponsor,
+                playerReadPort.findNameByUserId(principal.teamId(), sponsor.getCreatedBy()).orElse(null));
     }
 
     private List<Sponsor> listByTeam(Long teamId) {
@@ -90,7 +98,7 @@ public class SponsorQueryService {
                 sponsor.getDescription());
     }
 
-    private SponsorAdminSummary toAdmin(Sponsor sponsor) {
+    private SponsorAdminSummary toAdmin(Sponsor sponsor, String createdByName) {
         return new SponsorAdminSummary(
                 sponsor.getId(),
                 sponsor.getName(),
@@ -99,6 +107,8 @@ public class SponsorQueryService {
                 imageUrlSigner.signLongLived(sponsor.getLogoObjectKey()),
                 sponsor.getDescription(),
                 sponsor.getSortOrder(),
+                sponsor.getCreatedBy(),
+                createdByName,
                 sponsor.getCreatedAt(),
                 sponsor.getUpdatedAt());
     }

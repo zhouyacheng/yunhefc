@@ -2,6 +2,7 @@ package com.yunhefc.contracts.player;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 public interface PlayerReadPort {
@@ -16,6 +17,21 @@ public interface PlayerReadPort {
     List<PlayerSnapshot> findByIds(Long teamId, Collection<Long> playerIds);
 
     List<PlayerSnapshot> findByUserIds(Collection<Long> userIds);
+
+    /**
+     * 在指定球队内按用户 ID 批量读取球员档案姓名；空值/缺失的用户 ID 忽略。
+     */
+    Map<Long, String> findNamesByUserIds(Long teamId, Collection<Long> userIds);
+
+    /**
+     * 在指定球队内按用户 ID 读取球员档案姓名；空值或无档案返回空。
+     */
+    default Optional<String> findNameByUserId(Long teamId, Long userId) {
+        if (userId == null) {
+            return Optional.empty();
+        }
+        return Optional.ofNullable(findNamesByUserIds(teamId, List.of(userId)).get(userId));
+    }
 
     /**
      * 在指定球队内按姓名模糊匹配读取用户 ID；关键词按字面量匹配。

@@ -27,6 +27,8 @@ class StatsImportAdminIT extends AccountITSupport {
     @Test
     void lifecycleFiltersAuditAndRevive() throws Exception {
         Cookie admin = bAdminLogin("13900009001");
+        Long adminUserId = userId("13900009001");
+        insertPlayer(adminUserId, "管理员甲", 90, 1);
         createPlayerUser("13900009002", "历史球员", 9, 1);
         Long playerId = playerId("13900009002");
         createPlayerUser("13900009003", "乙球员", 10, 1);
@@ -44,6 +46,8 @@ class StatsImportAdminIT extends AccountITSupport {
                 .andExpect(jsonPath("$.data.goals").value(54))
                 .andExpect(jsonPath("$.data.assists").value(27))
                 .andExpect(jsonPath("$.data.importedAt").isNotEmpty())
+                .andExpect(jsonPath("$.data.createdBy").value(adminUserId))
+                .andExpect(jsonPath("$.data.createdByName").value("管理员甲"))
                 .andReturn();
         Long id = jsonLong(created, "$.data.id");
 
@@ -83,7 +87,8 @@ class StatsImportAdminIT extends AccountITSupport {
                 .andExpect(jsonPath("$.data.appearances").value(40))
                 .andExpect(jsonPath("$.data.goals").value(50))
                 .andExpect(jsonPath("$.data.assists").value(25))
-                .andExpect(jsonPath("$.data.season").value("HIST"));
+                .andExpect(jsonPath("$.data.season").value("HIST"))
+                .andExpect(jsonPath("$.data.createdByName").value("管理员甲"));
 
         // 键冲突：改到另一球员同赛季同来源时报 42201。
         createImport(admin, otherPlayerId, "HIST", SOURCE, "6", 1, 1, 1)
@@ -116,6 +121,8 @@ class StatsImportAdminIT extends AccountITSupport {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.appearances").value(3))
                 .andExpect(jsonPath("$.data.goals").value(2))
+                .andExpect(jsonPath("$.data.createdBy").value(adminUserId))
+                .andExpect(jsonPath("$.data.createdByName").value("管理员甲"))
                 .andReturn();
         assertThat(jsonLong(revived, "$.data.id")).isEqualTo(id);
 
@@ -280,6 +287,48 @@ class StatsImportAdminIT extends AccountITSupport {
                         .content(body.replace("\"goals\":6", "\"goals\":7")))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value(40906));
+    }
+
+    @Test
+    void updateKeepsCreatorAndReviveRecordsCurrentAdmin() throws Exception {
+        Cookie adminA = bAdminLogin("13900009041");
+        Long adminAId = userId("13900009041");
+        insertPlayer(adminAId, "管理员甲", 91, 1);
+        Cookie adminB = bAdminLogin("13900009042");
+        Long adminBId = userId("13900009042");
+        insertPlayer(adminBId, "管理员乙", 92, 1);
+        createPlayerUser("13900009043", "历史球员", 43, 1);
+        Long playerId = playerId("13900009043");
+
+        MvcResult created = createImport(adminA, playerId, "2026", SOURCE, "41", 3, 2, 1)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.createdBy").value(adminAId))
+                .andExpect(jsonPath("$.data.createdByName").value("管理员甲"))
+                .andReturn();
+        Long id = jsonLong(created, "$.data.id");
+
+        // STA-06 由另一管理员编辑不改变创建人。
+        mockMvc.perform(patch("/api/v1/b/stats-imports/" + id)
+                        .cookie(adminB).with(csrf())
+                        .header("Idempotency-Key", idemKey())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"goals\":4}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.goals").value(4))
+                .andExpect(jsonPath("$.data.createdBy").value(adminAId))
+                .andExpect(jsonPath("$.data.createdByName").value("管理员甲"));
+
+        // 删除后由另一管理员同键新增：复活复用原行并记录当前管理员为创建人。
+        mockMvc.perform(delete("/api/v1/b/stats-imports/" + id)
+                        .cookie(adminA).with(csrf())
+                        .header("Idempotency-Key", idemKey()))
+                .andExpect(status().isOk());
+        MvcResult revived = createImport(adminB, playerId, "2026", SOURCE, "41", 5, 3, 1)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.createdBy").value(adminBId))
+                .andExpect(jsonPath("$.data.createdByName").value("管理员乙"))
+                .andReturn();
+        assertThat(jsonLong(revived, "$.data.id")).isEqualTo(id);
     }
 
     private ResultActions createImport(Cookie admin, Long playerId, String season, String source,

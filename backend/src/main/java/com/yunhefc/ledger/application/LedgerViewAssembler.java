@@ -48,10 +48,13 @@ class LedgerViewAssembler {
                         .collect(Collectors.toMap(PlayerSnapshot::id, PlayerSnapshot::name));
         Map<Long, ActivitySnapshot> activities = activityIds.isEmpty() ? Map.of()
                 : activityReadPort.findByIds(teamId, activityIds);
+        Map<Long, String> creatorNames = playerReadPort.findNamesByUserIds(teamId,
+                entries.stream().map(LedgerEntry::getCreatedBy).toList());
         return entries.stream()
                 .map(entry -> view(entry, categories.get(entry.getCategoryId()),
                         get(playerNames, entry.getPlayerId()),
-                        getTitle(activities, entry.getActivityId())))
+                        getTitle(activities, entry.getActivityId()),
+                        creatorNames.get(entry.getCreatedBy())))
                 .toList();
     }
 
@@ -66,7 +69,8 @@ class LedgerViewAssembler {
                 : activityReadPort.findById(teamId, entry.getActivityId())
                         .map(ActivitySnapshot::title)
                         .orElse(null);
-        return view(entry, category, playerName, activityTitle);
+        String createdByName = playerReadPort.findNameByUserId(teamId, entry.getCreatedBy()).orElse(null);
+        return view(entry, category, playerName, activityTitle, createdByName);
     }
 
     LedgerCategoryView categoryView(LedgerCategoryRow row) {
@@ -93,7 +97,7 @@ class LedgerViewAssembler {
     }
 
     private LedgerEntryView view(LedgerEntry entry, LedgerCategory category,
-                                 String playerName, String activityTitle) {
+                                 String playerName, String activityTitle, String createdByName) {
         return new LedgerEntryView(
                 entry.getId(),
                 entry.getType().code(),
@@ -109,7 +113,9 @@ class LedgerViewAssembler {
                 playerName,
                 entry.getActivityId(),
                 activityTitle,
-                entry.getVersion());
+                entry.getVersion(),
+                entry.getCreatedBy(),
+                createdByName);
     }
 
     private Map<Long, LedgerCategory> categories(Long teamId, Collection<Long> categoryIds) {

@@ -83,6 +83,10 @@ class FixedGroupApiIT extends AccountITSupport {
                 "2026-07-01", "2026-09-15");
         seedCycle(QUARTER, 0, List.of(players.subList(0, 4), players.subList(4, 8)), List.of());
         Cookie admin = bLogin("13910007011", "ADMIN");
+        Long adminUserId = userId("13910007011");
+        insertPlayer(adminUserId, "小组管理员", 991, 1);
+        jdbc.update("UPDATE fixed_group_cycle SET generated_by = ? WHERE quarter = ?",
+                adminUserId, QUARTER);
 
         mockMvc.perform(get("/api/v1/b/fixed-groups/cycles").cookie(admin))
                 .andExpect(status().isOk())
@@ -91,7 +95,11 @@ class FixedGroupApiIT extends AccountITSupport {
                 .andExpect(jsonPath("$.data.items[0].statusLabel").value("DRAFT"))
                 .andExpect(jsonPath("$.data.items[0].statsWindow.start").value("2026-10-01"))
                 .andExpect(jsonPath("$.data.items[0].statsWindow.end").value("2026-12-15"))
-                .andExpect(jsonPath("$.data.items[1].statusLabel").value("PUBLISHED"));
+                .andExpect(jsonPath("$.data.items[0].generatedBy").value(adminUserId))
+                .andExpect(jsonPath("$.data.items[0].generatedByName").value("小组管理员"))
+                .andExpect(jsonPath("$.data.items[1].statusLabel").value("PUBLISHED"))
+                .andExpect(jsonPath("$.data.items[1].generatedBy").doesNotExist())
+                .andExpect(jsonPath("$.data.items[1].generatedByName").doesNotExist());
         mockMvc.perform(get("/api/v1/b/fixed-groups/cycles").param("status", "1").cookie(admin))
                 .andExpect(jsonPath("$.data.total").value(1))
                 .andExpect(jsonPath("$.data.items[0].quarter").value("2026Q4"));

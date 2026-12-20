@@ -66,7 +66,9 @@ public final class FixedGroupDtos {
             String statusLabel,
             FixedGroupStatsWindow statsWindow,
             LocalDateTime publishedAt,
-            LocalDateTime generatedAt) {
+            LocalDateTime generatedAt,
+            Long generatedBy,
+            String generatedByName) {
     }
 
     public record FixedGroupCycleDetailView(

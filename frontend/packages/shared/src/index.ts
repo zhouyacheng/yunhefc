@@ -6,6 +6,7 @@ export * from './avatar';
 export * from './base-path';
 export * from './chunk-reload';
 export * from './content';
+export * from './creator';
 export * from './dashboard';
 export * from './event';
 export * from './fixedgroup';

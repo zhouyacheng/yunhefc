@@ -2,7 +2,12 @@
 import { isApiError } from '@yunhefc/api-client';
 import { JOB_MANAGE_ANY, hasPermission } from '@yunhefc/permissions';
 import type { ScheduledJob } from '@yunhefc/shared';
-import { formatDateTime, scheduledJobStateText, scheduledJobStateTone } from '@yunhefc/shared';
+import {
+  creatorDisplayText,
+  formatDateTime,
+  scheduledJobStateText,
+  scheduledJobStateTone,
+} from '@yunhefc/shared';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { computed, onMounted, reactive, ref } from 'vue';
 
@@ -205,6 +210,9 @@ onMounted(load);
             <span v-else class="muted">固定间隔</span>
             <div class="job-meta">{{ row.timeZone }}</div>
           </template>
+        </el-table-column>
+        <el-table-column label="创建人" width="100">
+          <template #default>{{ creatorDisplayText({ system: true }) }}</template>
         </el-table-column>
         <el-table-column label="上次执行" min-width="150">
           <template #default="{ row }">{{ formatDateTime(row.previousFireTime) }}</template>

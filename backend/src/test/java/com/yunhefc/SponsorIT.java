@@ -38,6 +38,8 @@ class SponsorIT extends ActivityITSupport {
     @Test
     void publicWallAndAdminLifecycle() throws Exception {
         Cookie admin = bAdmin("13900007001");
+        Long adminUserId = userId("13900007001");
+        insertPlayer(adminUserId, "赞助管理员", 990, 1);
         String platinumKey = uploadLogo(admin);
         String goldKey = uploadLogo(admin);
         String supportKey = uploadLogo(admin);
@@ -46,6 +48,8 @@ class SponsorIT extends ActivityITSupport {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.tierLabel").value("PLATINUM"))
                 .andExpect(jsonPath("$.data.sortOrder").value(0))
+                .andExpect(jsonPath("$.data.createdBy").value(adminUserId))
+                .andExpect(jsonPath("$.data.createdByName").value("赞助管理员"))
                 .andReturn();
         Long platinumId = jsonLong(platinumCreated, "$.data.id");
         Long goldId = jsonLong(createSponsor(admin, "海港建设", 1, goldKey, null)

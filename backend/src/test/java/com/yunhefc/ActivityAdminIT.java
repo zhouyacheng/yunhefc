@@ -33,6 +33,7 @@ class ActivityAdminIT extends ActivityITSupport {
     @Test
     void createsActivityAndWritesAuditAndNotificationEvent() throws Exception {
         Cookie admin = bAdminLogin("13900002001");
+        insertPlayer(userId("13900002001"), "活动管理员", 990, 1);
 
         MvcResult result = createActivity(admin, "冬季聚餐", futureAt(30, 18), 4)
                 .andExpect(jsonPath("$.data.title").value("冬季聚餐"))
@@ -43,7 +44,8 @@ class ActivityAdminIT extends ActivityITSupport {
                 .andExpect(jsonPath("$.data.signupCount").value(0))
                 .andExpect(jsonPath("$.data.signupOpen").value(true))
                 .andExpect(jsonPath("$.data.version").value(0))
-                .andExpect(jsonPath("$.data.createdBy").isNumber())
+                .andExpect(jsonPath("$.data.createdBy").value(userId("13900002001")))
+                .andExpect(jsonPath("$.data.createdByName").value("活动管理员"))
                 .andExpect(jsonPath("$.data.familyAllowed").value(true))
                 .andExpect(jsonPath("$.data.locationImageUrls").isEmpty())
                 .andExpect(jsonPath("$.data.costPerPerson").value(88.50))

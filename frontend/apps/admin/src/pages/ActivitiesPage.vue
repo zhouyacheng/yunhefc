@@ -18,6 +18,7 @@ import type {
 import {
   activityStatusCanTransit,
   activityStatusDisabledReason,
+  creatorDisplayText,
   formatDateTime,
   playerLabel,
 } from '@yunhefc/shared';
@@ -971,6 +972,11 @@ onBeforeUnmount(() => {
           <el-tag :type="activityStatusTone(row.status)" effect="light">
             {{ activityStatusText(row.status) }}
           </el-tag>
+        </template>
+      </el-table-column>
+      <el-table-column label="创建人" width="120">
+        <template #default="{ row }">
+          {{ creatorDisplayText({ name: row.createdByName, userId: row.createdBy }) }}
         </template>
       </el-table-column>
       <el-table-column label="操作" width="330" fixed="right">

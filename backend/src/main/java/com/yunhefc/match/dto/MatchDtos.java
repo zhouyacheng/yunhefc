@@ -233,6 +233,7 @@ public final class MatchDtos {
             LocalDateTime statusUpdatedAt,
             Long statusUpdatedBy,
             Long createdBy,
+            String createdByName,
             LocalDateTime createdAt,
             LocalDateTime updatedAt) {
     }

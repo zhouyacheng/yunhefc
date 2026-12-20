@@ -32,6 +32,8 @@ export interface LedgerEntry {
   activityId: number | null;
   activityTitle: string | null;
   version: number;
+  createdBy: number;
+  createdByName: string | null;
 }
 
 /** LED-02/07：余额 = 收入 − 支出，无期初余额。 */

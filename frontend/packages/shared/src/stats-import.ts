@@ -18,6 +18,9 @@ export interface StatsImportAdminSummary {
   goals: number;
   assists: number;
   importedAt: string;
+  /** 创建人用户 ID；存量导入数据为 null。 */
+  createdBy: number | null;
+  createdByName: string | null;
   createdAt: string;
   updatedAt: string;
 }

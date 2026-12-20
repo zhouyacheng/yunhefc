@@ -291,7 +291,7 @@
         <button type="button" class="btn btn-ghost btn-sm" data-match-reset>清空条件</button>
       </form>
       <div class="table-wrap"><table class="data-table">
-        <thead><tr><th>ID</th><th class="sortable" data-match-sort="season">赛季${matchSortMark('season')}</th><th class="sortable" data-match-sort="seasonMatchNo">场次${matchSortMark('seasonMatchNo')}</th><th>比赛</th><th class="sortable" data-match-sort="type">类型${matchSortMark('type')}</th><th class="sortable" data-match-sort="startAt">开始时间${matchSortMark('startAt')}</th><th class="sortable" data-match-sort="endAt">结束时间${matchSortMark('endAt')}</th><th>状态</th><th>创建方式</th><th>状态控制</th><th>报名</th><th>创建时间</th><th>操作</th></tr></thead>
+        <thead><tr><th>ID</th><th class="sortable" data-match-sort="season">赛季${matchSortMark('season')}</th><th class="sortable" data-match-sort="seasonMatchNo">场次${matchSortMark('seasonMatchNo')}</th><th>比赛</th><th class="sortable" data-match-sort="type">类型${matchSortMark('type')}</th><th class="sortable" data-match-sort="startAt">开始时间${matchSortMark('startAt')}</th><th class="sortable" data-match-sort="endAt">结束时间${matchSortMark('endAt')}</th><th>状态</th><th>创建方式</th><th>创建人</th><th>状态控制</th><th>报名</th><th>创建时间</th><th>操作</th></tr></thead>
         <tbody>${paged.items.map((match) => {
           const statusCellHtml = !canStatus
             ? `<span class="badge">${Y.statusLabel(match.status)}</span>`
@@ -306,6 +306,7 @@
           <td>${Y.formatDateTime(match.end)}</td>
           <td>${statusCellHtml}</td>
           <td>${match.createdBy === SYSTEM_CREATED_BY ? '系统自动' : '管理员手动'}</td>
+          <td>${esc(Y.creatorDisplayText({ name: match.createdByName, userId: match.createdBy, system: match.createdBy === SYSTEM_CREATED_BY }))}</td>
           <td>${match.manualStatus ? '手动' : '自动'}</td>
           <td>${match.status === 'CANCELLED'
             ? `${Y.confirmed(match).length} 条（已作废）`
@@ -908,6 +909,8 @@
             ...ordinals,
             format: '8人制',
             status: 'SIGNUP_OPEN',
+            createdBy: Y.currentUser().id || 1,
+            createdByName: Y.currentUser().name || '管理员',
             createdAt: new Date().toISOString(),
             registrations: [],
             attendance: [],
@@ -2529,6 +2532,7 @@
         <td><span class="badge ${message.status === 1 ? 'badge-open' : ''}">${statusText(message.status)}</span></td>
         <td class="muted small">${Y.escapeHtml(message.publishedAt || '—')}</td>
         <td class="muted small">${Y.escapeHtml(message.createdAt || '—')}</td>
+        <td class="muted small">${Y.escapeHtml(Y.creatorDisplayText({ name: message.createdByName, userId: message.createdBy }))}</td>
         <td>${canManage ? `<button class="btn btn-ghost btn-sm" data-message-edit="${message.id}">编辑</button>
           <button class="btn btn-ghost btn-sm" data-message-toggle="${message.id}">${message.status === 1 ? '下架' : '发布'}</button>
           <button class="btn btn-ghost btn-sm" data-message-delete="${message.id}">删除</button>` : '<span class="muted small">只读</span>'}</td>
@@ -2538,8 +2542,8 @@
         ${canManage ? '<button class="btn btn-primary btn-sm" data-message-create>新建消息</button>' : ''}
       </div>
       <div class="table-wrap"><table class="data-table">
-        <thead><tr><th>标题 / 正文</th><th>状态</th><th>发布时间</th><th>创建时间</th><th>操作</th></tr></thead>
-        <tbody>${rows || '<tr><td colspan="5" class="muted">暂无消息</td></tr>'}</tbody>
+        <thead><tr><th>标题 / 正文</th><th>状态</th><th>发布时间</th><th>创建时间</th><th>创建人</th><th>操作</th></tr></thead>
+        <tbody>${rows || '<tr><td colspan="6" class="muted">暂无消息</td></tr>'}</tbody>
       </table></div>`;
 
       const now = () => new Date().toISOString().slice(0, 16).replace('T', ' ');
@@ -2579,6 +2583,8 @@
               content,
               status,
               publishedAt: status === 1 ? timestamp : null,
+              createdBy: Y.currentUser().id || 1,
+              createdByName: Y.currentUser().name || '管理员',
               createdAt: timestamp,
               updatedAt: timestamp
             });
@@ -2656,6 +2662,7 @@
         <td class="muted">${row.goals}</td>
         <td class="muted">${row.assists}</td>
         <td class="muted small">${Y.escapeHtml(row.importedAt || '—')}</td>
+        <td class="muted small">${Y.escapeHtml(Y.creatorDisplayText({ name: row.createdByName, userId: row.createdBy }))}</td>
         <td class="muted small">${Y.escapeHtml(row.updatedAt || '—')}</td>
         <td>${canManage ? `<button class="btn btn-ghost btn-sm" data-stats-import-edit="${row.id}">编辑</button>
           <button class="btn btn-ghost btn-sm" data-stats-import-delete="${row.id}">删除</button>` : '<span class="muted small">只读</span>'}</td>
@@ -2671,8 +2678,8 @@
         <button class="btn btn-primary btn-sm" id="stats-import-search">搜索</button>
       </div>
       <div class="table-wrap"><table class="data-table">
-        <thead><tr><th>球员</th><th>赛季</th><th>来源</th><th>旧系统球员 ID</th><th>出场</th><th>进球</th><th>助攻</th><th>导入时间</th><th>更新时间</th><th>操作</th></tr></thead>
-        <tbody>${body || '<tr><td colspan="10" class="muted">暂无历史排行榜数据</td></tr>'}</tbody>
+        <thead><tr><th>球员</th><th>赛季</th><th>来源</th><th>旧系统球员 ID</th><th>出场</th><th>进球</th><th>助攻</th><th>导入时间</th><th>创建人</th><th>更新时间</th><th>操作</th></tr></thead>
+        <tbody>${body || '<tr><td colspan="11" class="muted">暂无历史排行榜数据</td></tr>'}</tbody>
       </table></div>`;
 
       const search = () => {
@@ -2729,10 +2736,10 @@
             Y.toast('该球员在该赛季与来源下已有历史排行榜数据');
             return;
           } else if (existing) {
-            Object.assign(existing, { playerId, season, source, legacyPlayerId, appearances, goals, assists, importedAt: timestamp, updatedAt: timestamp, is_deleted: false });
+            Object.assign(existing, { playerId, season, source, legacyPlayerId, appearances, goals, assists, importedAt: timestamp, createdBy: Y.currentUser().id || 1, createdByName: Y.currentUser().name || '管理员', updatedAt: timestamp, is_deleted: false });
           } else {
             const id = Math.max(0, ...(Y.state.statsImports || []).map((item) => Number(item.id) || 0)) + 1;
-            Y.state.statsImports.push({ id, playerId, season, source, legacyPlayerId, appearances, goals, assists, importedAt: timestamp, createdAt: timestamp, updatedAt: timestamp, is_deleted: false });
+            Y.state.statsImports.push({ id, playerId, season, source, legacyPlayerId, appearances, goals, assists, importedAt: timestamp, createdBy: Y.currentUser().id || 1, createdByName: Y.currentUser().name || '管理员', createdAt: timestamp, updatedAt: timestamp, is_deleted: false });
           }
           Y.save();
           Y.addAudit(Y.currentUser().name, editing ? '编辑历史排行榜数据' : '创建历史排行榜数据', `${playerText({ playerId })} · ${season}`);
@@ -2765,6 +2772,7 @@
         <td><strong>${Y.escapeHtml(job.title)}</strong><div class="muted small">${Y.escapeHtml(job.description)}</div><div class="muted small mono">${Y.escapeHtml(job.jobName)} · ${Y.escapeHtml(job.jobClass)}</div></td>
         <td>${job.enabled ? '<span class="badge badge-open">正常</span>' : '<span class="badge">已停用</span>'}</td>
         <td>${job.cronEditable === false ? `<span class="muted">${Y.escapeHtml(job.cron)}</span>` : `<code>${Y.escapeHtml(job.cron)}</code>`}<div class="muted small">Asia/Shanghai</div></td>
+        <td class="muted small">${esc(Y.creatorDisplayText({ system: true }))}</td>
         <td class="muted small">${Y.escapeHtml(job.last)}</td>
         <td class="muted small">${Y.escapeHtml(job.next)}</td>
         <td>
@@ -2777,7 +2785,7 @@
         ${canManage ? '<button class="btn btn-primary btn-sm" data-action="new-job">新建任务</button>' : ''}
       </div>
       <div class="table-wrap"><table class="data-table">
-        <thead><tr><th>任务</th><th>状态</th><th>cron</th><th>上次执行</th><th>下次执行</th><th>操作</th></tr></thead>
+        <thead><tr><th>任务</th><th>状态</th><th>cron</th><th>创建人</th><th>上次执行</th><th>下次执行</th><th>操作</th></tr></thead>
         <tbody>${rows}</tbody>
       </table></div>
       <p class="muted small" style="margin-top:10px">「新建」= 从当前停用的内置任务中选择并设置 cron 后启用；「删除」= 停用。任务类型固定，不支持新增任务类型或物理删除。</p>`;
@@ -3472,11 +3480,12 @@
             <button class="btn btn-ghost btn-sm" data-fg-page="next" ${page >= totalPages ? 'disabled' : ''}>下一页</button>
           </div>
           ${list.length ? `<table class="table">
-            <thead><tr><th>季度</th><th>状态</th><th>统计窗口</th><th>生成时间</th><th>公示时间</th><th>操作</th></tr></thead>
+            <thead><tr><th>季度</th><th>状态</th><th>统计窗口</th><th>创建人</th><th>生成时间</th><th>公示时间</th><th>操作</th></tr></thead>
             <tbody>${list.map((item) => `<tr>
               <td><b>${esc(item.quarter)}</b></td>
               <td><span class="badge ${Number(item.status) === 1 ? 'badge-open' : 'badge-type'}">${fixedGroupStatusLabel(item.status)}</span></td>
               <td class="muted small">${esc(item.statsWindow.start)} ~ ${esc(item.statsWindow.end)}</td>
+              <td class="muted small">${esc(Y.creatorDisplayText({ name: item.generatedByName, userId: item.generatedBy, system: item.generatedBy == null }))}</td>
               <td class="muted small">${esc(item.generatedAt || '—')}</td>
               <td class="muted small">${esc(item.publishedAt || '—')}</td>
               <td><button class="btn btn-ghost btn-sm" data-fg-view="${item.id}">${Number(item.status) === 0 ? '编辑草稿' : '查看'}</button></td>
@@ -3623,6 +3632,8 @@
           draft.quarter = targetQuarter;
           draft.status = 0;
           draft.statusLabel = '草稿';
+          draft.generatedBy = Y.currentUser().id || 1;
+          draft.generatedByName = Y.currentUser().name || '管理员';
           draft.generatedAt = new Date().toISOString().slice(0, 16).replace('T', ' ');
           draft.publishedAt = null;
           draft.warnings = [];

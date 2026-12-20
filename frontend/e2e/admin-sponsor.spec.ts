@@ -11,6 +11,8 @@ const ITEMS = [
     logoUrl: '',
     description: '长期支持',
     sortOrder: 0,
+    createdBy: 1,
+    createdByName: '管理员甲',
     createdAt: '2026-12-06T10:00:00+08:00',
     updatedAt: '2026-12-06T10:00:00+08:00',
   },
@@ -22,6 +24,8 @@ const ITEMS = [
     logoUrl: '',
     description: '',
     sortOrder: 1,
+    createdBy: 1,
+    createdByName: '管理员甲',
     createdAt: '2026-12-06T10:05:00+08:00',
     updatedAt: '2026-12-06T10:05:00+08:00',
   },
@@ -76,7 +80,9 @@ test('B15 赞助管理：列表、搜索禁用移动、上移与删除', async (
 
   await page.goto('/admin/sponsors');
   await expect(page.getByRole('heading', { level: 2, name: '赞助管理' })).toBeVisible();
+  await expect(page.getByRole('columnheader', { name: '创建人' })).toBeVisible();
   const firstRow = page.locator('.el-table__body tr').filter({ hasText: '云河体育' });
+  await expect(firstRow).toContainText('管理员甲');
   const secondRow = page.locator('.el-table__body tr').filter({ hasText: '海港建设' });
   await expect(firstRow).toBeVisible();
   await expect(firstRow.getByRole('button', { name: '上移' })).toBeDisabled();

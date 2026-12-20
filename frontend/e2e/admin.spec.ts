@@ -1329,6 +1329,7 @@ test('B 端：B12 活动管理页渲染、状态流转与名单补录', async ({
   await expect(page).toHaveURL(/\/admin\/activities$/);
   await expect(page.getByRole('heading', { name: '活动管理', level: 2 })).toBeVisible();
   await expect(page.getByRole('columnheader', { name: '活动名' })).toBeVisible();
+  await expect(page.getByRole('columnheader', { name: '创建人' })).toBeVisible();
   await expect(page.getByRole('button', { name: '新建活动' })).toBeVisible();
 
   await page.getByRole('button', { name: '新建活动' }).click();
@@ -1572,15 +1573,29 @@ test('B 端：B13 账本管理页渲染汇总与关键操作', async ({ page }) 
   await expect(page.getByRole('heading', { name: '账本管理', level: 2 })).toBeVisible();
   await expect(page.locator('.summary-card')).toHaveCount(3);
   await expect(page.getByRole('columnheader', { name: '摘要' })).toBeVisible();
+  await expect(page.getByRole('columnheader', { name: '创建人' })).toBeVisible();
   await expect(page.getByRole('button', { name: '新增流水' })).toBeVisible();
   await expect(page.getByRole('button', { name: '分类管理' })).toBeVisible();
 
+  const description = `E2E账本${Date.now()}`;
   await page.getByRole('button', { name: '新增流水' }).click();
   const dialog = page.locator('.el-dialog').filter({ hasText: '新增流水' });
   await expect(dialog).toBeVisible();
   await expect(dialog.locator('.el-form-item').filter({ hasText: '金额' })).toBeVisible();
-  await dialog.getByRole('button', { name: '取消' }).click();
+  await dialog.locator('.el-select').first().click();
+  await page.locator('.el-select__popper:visible .el-select-dropdown__item').first().click();
+  await dialog.getByPlaceholder('0.00').fill('12.34');
+  await dialog.getByPlaceholder('可选，例如 场地费、队费收入').fill(description);
+  await dialog.getByRole('button', { name: '新增流水' }).click();
   await expect(dialog).toBeHidden();
+  const entryRow = page.locator('.el-table__row').filter({ hasText: description });
+  await expect(entryRow).toBeVisible();
+  await expect(entryRow).toContainText('测试门将01');
+  await entryRow.getByRole('button', { name: '删除' }).click();
+  const deleteConfirm = page.locator('.el-message-box');
+  await expect(deleteConfirm).toBeVisible();
+  await deleteConfirm.getByRole('button', { name: '删除' }).click();
+  await expect(entryRow).toHaveCount(0);
 
   await page.getByRole('button', { name: '分类管理' }).click();
   const drawer = page.locator('.el-drawer').filter({ hasText: '分类管理' });
@@ -1750,7 +1765,7 @@ test('B 端：B02 比赛列表字段与赛季编辑', async ({ page }) => {
   expect(headerTexts.some((text) => text.includes('开始时间'))).toBe(true);
   expect(headerTexts.some((text) => text.includes('结束时间'))).toBe(true);
   expect(headerTexts.some((text) => text.includes('创建时间'))).toBe(true);
-  expect(headerTexts.slice(7, 10)).toEqual(['状态', '创建方式', '状态控制']);
+  expect(headerTexts.slice(7, 11)).toEqual(['状态', '创建方式', '创建人', '状态控制']);
 
   const title = `E2E比赛字段${Date.now()}`;
   const start = futureInstant(15);
@@ -1779,7 +1794,8 @@ test('B 端：B02 比赛列表字段与赛季编辑', async ({ page }) => {
   await expect(createdCells.nth(5)).toHaveText(shanghaiDateTimeInput(start).replaceAll('-', '/'));
   await expect(createdCells.nth(6)).toHaveText(shanghaiDateTimeInput(end).replaceAll('-', '/'));
   await expect(createdCells.nth(8)).toHaveText('管理员手动');
-  await expect(createdCells.nth(9)).toHaveText('自动');
+  await expect(createdCells.nth(9)).toHaveText('测试门将01');
+  await expect(createdCells.nth(10)).toHaveText('自动');
 
   // 目标赛季先放一场，保证被编辑比赛重算后的 seasonMatchNo 与其 round 不同，
   // 这样“场次”列若仍展示 round 就会被断言抓住。
@@ -1821,25 +1837,26 @@ test('B 端：B02 比赛列表字段与赛季编辑', async ({ page }) => {
   await expect(editedRow.locator('td').nth(2)).toHaveText(/^\d+$/);
 
   // P-226：状态控制可在手动/自动间切换，切换只改 manualStatus、不改比赛状态。
-  await expect(editedRow.locator('td').nth(9)).toHaveText('自动');
+  await expect(editedRow.locator('td').nth(9)).toHaveText('测试门将01');
+  await expect(editedRow.locator('td').nth(10)).toHaveText('自动');
   await editedRow.getByRole('button', { name: '转为手动' }).click();
   const manualBox = page.locator('.el-message-box');
   await expect(manualBox).toContainText('停止自动流转');
   await manualBox.getByRole('button', { name: '确认' }).click();
-  await expect(editedRow.locator('td').nth(9)).toHaveText('手动');
+  await expect(editedRow.locator('td').nth(10)).toHaveText('手动');
   await expect(editedRow.locator('td').nth(7)).toHaveText('报名中');
   await expect(editedRow.getByRole('button', { name: '转为自动' })).toBeVisible();
 
   await editedRow.getByRole('button', { name: '转为自动' }).click();
   await expect(manualBox).toContainText('按时间自动流转');
   await manualBox.getByRole('button', { name: '确认' }).click();
-  await expect(editedRow.locator('td').nth(9)).toHaveText('自动');
+  await expect(editedRow.locator('td').nth(10)).toHaveText('自动');
   await expect(editedRow.locator('td').nth(7)).toHaveText('报名中');
 
   // 已结束属于普通状态（0–4），切换按钮仍可见；状态下拉重置后为手动覆盖。
   await chooseStatus(page, editedRow, '已结束');
   await expect(editedRow.locator('td').nth(7)).toHaveText('已结束');
-  await expect(editedRow.locator('td').nth(9)).toHaveText('手动');
+  await expect(editedRow.locator('td').nth(10)).toHaveText('手动');
   await expect(editedRow.getByRole('button', { name: '转为自动' })).toBeVisible();
 
   expect(errors).toEqual([]);

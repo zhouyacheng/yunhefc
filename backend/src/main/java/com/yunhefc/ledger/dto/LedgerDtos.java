@@ -62,7 +62,9 @@ public final class LedgerDtos {
             String playerName,
             Long activityId,
             String activityTitle,
-            Integer version) {
+            Integer version,
+            Long createdBy,
+            String createdByName) {
     }
 
     public record LedgerSummaryView(

@@ -2078,6 +2078,29 @@ textarea {
   margin-bottom: 14px;
 }
 
+.home-post-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.home-post {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}
+
+.home-post .content-post__text {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+}
+
+.home-post .content-post__album {
+  margin-bottom: 0;
+}
+
 .home-entries {
   display: flex;
   flex-direction: column;

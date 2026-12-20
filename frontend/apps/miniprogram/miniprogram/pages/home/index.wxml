@@ -1,4 +1,5 @@
 <import src="../../templates/match-card.wxml" />
+<import src="../../templates/post-card.wxml" />
 
 <view class="home">
   <view wx:if="{{noticeMessages[noticeIndex]}}" class="home-notice">
@@ -112,6 +113,26 @@
             hover-class="card--pressed"
           >
             <template is="match-card" data="{{match: item}}" />
+          </view>
+        </view>
+      </view>
+
+      <view wx:if="{{recentPosts.length > 0}}" class="section home-posts">
+        <view class="section-head">
+          <text class="section-head__title">最近动态</text>
+          <view class="ghost-link" bindtap="goPosts" hover-class="link--pressed">全部动态 →</view>
+        </view>
+
+        <view class="home-post-list">
+          <view
+            class="card post"
+            wx:for="{{recentPosts}}"
+            wx:key="id"
+            data-id="{{item.id}}"
+            bindtap="goPost"
+            hover-class="card--pressed"
+          >
+            <template is="post-card" data="{{post: item, coverBroken: coverBroken}}" />
           </view>
         </view>
       </view>

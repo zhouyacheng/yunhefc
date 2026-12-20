@@ -276,7 +276,7 @@ onBeforeUnmount(() => {
           <el-switch v-model="form.homeMenus[key]" :disabled="!canManage" />
         </el-form-item>
         <p class="muted small auto-hint">
-          控制 Web 用户端与小程序首页入口的展示/隐藏；小程序不提供投票入口，该开关仅影响 Web；隐藏仅影响首页入口，不改变页面直达与接口权限
+          控制 Web 用户端与小程序首页入口的展示/隐藏（「动态」开关控制首页最近动态区块）；小程序不提供投票入口，该开关仅影响 Web；隐藏仅影响首页展示，不改变页面直达与接口权限
         </p>
       </el-card>
 

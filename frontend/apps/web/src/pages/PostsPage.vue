@@ -6,13 +6,11 @@ import {
   CONTENT_ALBUM_TITLE_MAX_LENGTH,
   CONTENT_POST_MAX_LENGTH,
   CONTENT_REPORT_POST,
-  avatarPlaceholder,
   contentAlbumTitleError,
   contentOwnerText,
   contentPostTextError,
   formatDateTime,
   formatDayStartTime,
-  isDisplayableAvatarUrl,
 } from '@yunhefc/shared';
 import { usePagedFeed } from '@yunhefc/shared/use-paged-feed';
 import { Button, Empty, Loading, Pagination, Popup, showToast } from 'vant';
@@ -20,6 +18,7 @@ import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
 import AccessGate from '../components/AccessGate.vue';
+import ContentPostCard from '../components/ContentPostCard.vue';
 import {
   createAlbum,
   createPost,
@@ -39,6 +38,7 @@ import {
   canDeleteOwned,
   toPositiveId,
 } from '../features/content/presentation';
+import { markCoverBroken, showCover, type BrokenCovers } from '../features/content/cover-broken';
 import { confirmAndReport } from '../features/content/report';
 import { useContentAccess } from '../features/content/useContentAccess';
 import { useSessionStore } from '../stores/session';
@@ -278,17 +278,7 @@ async function locatePost(id: number): Promise<void> {
 }
 
 /** 签名 URL 失败时显示占位，避免破图。 */
-const brokenCovers = ref<Record<string, true>>({});
-
-function showCover(url: string | null): boolean {
-  return !!url && !brokenCovers.value[url];
-}
-
-function markCoverBroken(url: string | null): void {
-  if (url) {
-    brokenCovers.value[url] = true;
-  }
-}
+const brokenCovers = ref<BrokenCovers>({});
 
 // ---------- 相册 ----------
 
@@ -577,46 +567,7 @@ onMounted(boot);
             :data-post-id="post.id"
             data-testid="content-post"
           >
-            <header class="content-post__head">
-              <span class="content-avatar">
-                <img
-                  v-if="isDisplayableAvatarUrl(post.author.avatarUrl)"
-                  :src="post.author.avatarUrl ?? ''"
-                  alt=""
-                  loading="lazy"
-                  decoding="async"
-                />
-                <template v-else>{{ avatarPlaceholder(post.author.name) }}</template>
-              </span>
-              <div class="content-post__meta">
-                <strong>{{ post.author.name }}</strong>
-                <p class="muted small">{{ formatDateTime(post.createdAt) }}</p>
-              </div>
-            </header>
-
-            <p class="content-post__text">{{ post.content }}</p>
-
-            <RouterLink
-              v-if="post.album"
-              class="content-post__album"
-              :to="`/posts/albums/${post.album.id}`"
-            >
-              <span class="content-post__cover">
-                <img
-                  v-if="showCover(post.album.coverThumbnailUrl)"
-                  :src="post.album.coverThumbnailUrl ?? ''"
-                  alt=""
-                  @error="markCoverBroken(post.album.coverThumbnailUrl)"
-                />
-                <span v-else class="muted small">
-                  {{ post.album.coverThumbnailUrl ? '图片加载失败' : '暂无封面' }}
-                </span>
-              </span>
-              <span class="content-post__album-main">
-                <b>{{ post.album.title }}</b>
-                <small>{{ contentOwnerText(post.album) }} · {{ post.album.photoCount }} 张</small>
-              </span>
-            </RouterLink>
+            <ContentPostCard :post="post" />
 
             <footer class="content-post__actions">
               <button
@@ -732,10 +683,10 @@ onMounted(boot);
               >
                 <span class="content-album__cover">
                   <img
-                    v-if="showCover(album.coverThumbnailUrl)"
+                    v-if="showCover(brokenCovers, album.coverThumbnailUrl)"
                     :src="album.coverThumbnailUrl ?? ''"
                     alt=""
-                    @error="markCoverBroken(album.coverThumbnailUrl)"
+                    @error="markCoverBroken(brokenCovers, album.coverThumbnailUrl)"
                   />
                   <span v-else class="muted small">
                     {{ album.coverThumbnailUrl ? '图片加载失败' : '暂无封面' }}
@@ -908,84 +859,6 @@ onMounted(boot);
 .content-post--focus {
   outline: 2px solid var(--yh-green-bright);
   outline-offset: 2px;
-}
-
-.content-post__head {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-  margin-bottom: 10px;
-}
-
-.content-avatar {
-  display: grid;
-  flex: 0 0 40px;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  overflow: hidden;
-  font-weight: 700;
-  color: var(--yh-green-ink);
-  background: var(--yh-green-soft);
-  border-radius: 50%;
-}
-
-.content-avatar img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.content-post__meta p {
-  margin: 2px 0 0;
-}
-
-.content-post__text {
-  margin: 0 0 12px;
-  line-height: 1.65;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-.content-post__album {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-  padding: 10px;
-  margin-bottom: 12px;
-  color: inherit;
-  text-decoration: none;
-  background: var(--yh-surface-soft);
-  border: 1px solid var(--yh-line);
-  border-radius: var(--yh-radius-sm);
-}
-
-.content-post__cover {
-  display: grid;
-  flex: 0 0 64px;
-  place-items: center;
-  width: 64px;
-  height: 48px;
-  overflow: hidden;
-  background: var(--yh-slate-soft);
-  border-radius: 8px;
-}
-
-.content-post__cover img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.content-post__album-main {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-}
-
-.content-post__album-main small {
-  color: var(--yh-muted);
 }
 
 .content-post__actions {

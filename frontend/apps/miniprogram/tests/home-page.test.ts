@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   getPlayer: vi.fn(),
   getPermissions: vi.fn(),
   listRecentMatches: vi.fn(),
+  listPosts: vi.fn(),
   fetchMatchDetail: vi.fn(),
   listHomeMessages: vi.fn(),
   fetchHomeMenus: vi.fn(),
@@ -26,6 +27,7 @@ vi.mock('../miniprogram/utils/api-client', () => ({
   listHomeMessages: mocks.listHomeMessages,
   fetchHomeMenus: mocks.fetchHomeMenus,
   listRecentMatches: mocks.listRecentMatches,
+  listPosts: mocks.listPosts,
   signupMatch: mocks.signupMatch,
 }));
 
@@ -42,6 +44,8 @@ vi.mock('../miniprogram/utils/invalidation', () => ({ invalidate: mocks.invalida
 interface HomePage {
   data: {
     quickEntries: Array<{ icon: string; title: string; url: string }>;
+    recentPosts: Array<{ id: number; authorName: string; content: string }>;
+    showPosts: boolean;
     canEnterAdmin: boolean;
     noticeMessages: MessagePublic[];
     noticeIndex: number;
@@ -75,6 +79,14 @@ beforeEach(() => {
   });
   mocks.listHomeMessages.mockResolvedValue({ items: [] });
   mocks.listHomeMessages.mockClear();
+  mocks.listPosts.mockResolvedValue({
+    items: [],
+    total: 0,
+    page: 1,
+    pageSize: 10,
+    totalPages: 0,
+  });
+  mocks.listPosts.mockClear();
   mocks.fetchHomeMenus.mockResolvedValue({
     activities: true,
     ledger: true,
@@ -114,7 +126,74 @@ describe('MP06 首页入口', () => {
     ]);
   });
 
-  it('正式球员在活动下方追加动态入口；待审核与外挂不展示（P-184）', async () => {
+  it('正式球员首页直接展示最近 3 条动态且不再提供动态入口；待审核与外挂不展示', async () => {
+    const user = {
+      id: 7,
+      name: '张三',
+      phoneMasked: '139****0000',
+      status: 1,
+      statusLabel: 'ACTIVE',
+      roles: ['PLAYER'],
+      createdAt: '2026-11-01T10:00:00+08:00',
+      wechatBound: true,
+    };
+    const posts = Array.from({ length: 6 }, (_, index) => ({
+      id: 100 - index,
+      author: { id: 3, name: '张伟', avatarUrl: null },
+      content: `动态 ${index + 1}`,
+      album: null,
+      likeCount: index,
+      likedByMe: false,
+      createdAt: '2026-11-20T22:10:00+08:00',
+    }));
+    mocks.getUser.mockReturnValue(user);
+    mocks.getPermissions.mockReturnValue(['content:view:any']);
+    mocks.listPosts.mockResolvedValue({
+      items: posts,
+      total: 6,
+      page: 1,
+      pageSize: 10,
+      totalPages: 1,
+    });
+
+    const page = pageInstance();
+    await page.bootstrap();
+    expect(page.data.quickEntries).toEqual([
+      { icon: '🎉', title: '活动', url: '/pages/activity/index' },
+      { icon: '🤝', title: '赞助', url: '/pages/sponsor/index' },
+      { icon: '🏅', title: '排行榜', url: '/pages/leaderboard/index' },
+    ]);
+    expect(mocks.listPosts).toHaveBeenCalledWith({ page: 1, pageSize: 10 });
+    expect(page.data.recentPosts).toHaveLength(3);
+    expect(page.data.recentPosts.map((post) => post.id)).toEqual([100, 99, 98]);
+    expect(page.data.recentPosts[0]).toMatchObject({ authorName: '张伟', content: '动态 1' });
+
+    mocks.listPosts.mockClear();
+    mocks.getUser.mockReturnValue({ ...user, status: 0 });
+    const pending = pageInstance();
+    await pending.bootstrap();
+    expect(pending.data.quickEntries).toEqual([
+      { icon: '🎉', title: '活动', url: '/pages/activity/index' },
+      { icon: '🤝', title: '赞助', url: '/pages/sponsor/index' },
+      { icon: '🏅', title: '排行榜', url: '/pages/leaderboard/index' },
+    ]);
+    expect(pending.data.recentPosts).toEqual([]);
+    expect(mocks.listPosts).not.toHaveBeenCalled();
+
+    mocks.getUser.mockReturnValue(user);
+    mocks.getPermissions.mockReturnValue(['activity:signup:own']);
+    const external = pageInstance();
+    await external.bootstrap();
+    expect(external.data.quickEntries).toEqual([
+      { icon: '🎉', title: '活动', url: '/pages/activity/index' },
+      { icon: '🤝', title: '赞助', url: '/pages/sponsor/index' },
+      { icon: '🏅', title: '排行榜', url: '/pages/leaderboard/index' },
+    ]);
+    expect(external.data.recentPosts).toEqual([]);
+    expect(mocks.listPosts).not.toHaveBeenCalled();
+  });
+
+  it('首页功能菜单「动态」关闭或加载失败时静默隐藏最近动态', async () => {
     const user = {
       id: 7,
       name: '张三',
@@ -128,33 +207,39 @@ describe('MP06 首页入口', () => {
     mocks.getUser.mockReturnValue(user);
     mocks.getPermissions.mockReturnValue(['content:view:any']);
 
-    const page = pageInstance();
-    await page.bootstrap();
-    expect(page.data.quickEntries).toEqual([
-      { icon: '🎉', title: '活动', url: '/pages/activity/index' },
-      { icon: '📸', title: '动态', url: '/pages/posts/index' },
-      { icon: '🤝', title: '赞助', url: '/pages/sponsor/index' },
-      { icon: '🏅', title: '排行榜', url: '/pages/leaderboard/index' },
-    ]);
+    mocks.fetchHomeMenus.mockResolvedValue({
+      activities: true,
+      ledger: true,
+      posts: false,
+      sponsors: true,
+      votes: true,
+      dashboard: true,
+      leaderboards: true,
+      fixedGroups: true,
+    });
+    const hidden = pageInstance();
+    await hidden.bootstrap();
+    expect(hidden.data.showPosts).toBe(false);
+    expect(hidden.data.recentPosts).toEqual([]);
+    expect(mocks.listPosts).not.toHaveBeenCalled();
 
-    mocks.getUser.mockReturnValue({ ...user, status: 0 });
-    const pending = pageInstance();
-    await pending.bootstrap();
-    expect(pending.data.quickEntries).toEqual([
-      { icon: '🎉', title: '活动', url: '/pages/activity/index' },
-      { icon: '🤝', title: '赞助', url: '/pages/sponsor/index' },
-      { icon: '🏅', title: '排行榜', url: '/pages/leaderboard/index' },
-    ]);
-
-    mocks.getUser.mockReturnValue(user);
-    mocks.getPermissions.mockReturnValue(['activity:signup:own']);
-    const external = pageInstance();
-    await external.bootstrap();
-    expect(external.data.quickEntries).toEqual([
-      { icon: '🎉', title: '活动', url: '/pages/activity/index' },
-      { icon: '🤝', title: '赞助', url: '/pages/sponsor/index' },
-      { icon: '🏅', title: '排行榜', url: '/pages/leaderboard/index' },
-    ]);
+    mocks.fetchHomeMenus.mockResolvedValue({
+      activities: true,
+      ledger: true,
+      posts: true,
+      sponsors: true,
+      votes: true,
+      dashboard: true,
+      leaderboards: true,
+      fixedGroups: true,
+    });
+    mocks.listPosts.mockRejectedValue(new Error('network'));
+    const failed = pageInstance();
+    await failed.bootstrap();
+    expect(failed.data.recentPosts).toEqual([]);
+    expect(failed.data.quickEntries).toContainEqual(
+      expect.objectContaining({ title: '活动' }),
+    );
   });
 
   it('正式球员在活动下方追加账本入口；待审核不展示（P-192）', async () => {
@@ -196,7 +281,6 @@ describe('MP06 首页入口', () => {
     expect(all.data.quickEntries).toEqual([
       { icon: '🎉', title: '活动', url: '/pages/activity/index' },
       { icon: '💰', title: '账本', url: '/pages/ledger/index' },
-      { icon: '📸', title: '动态', url: '/pages/posts/index' },
       { icon: '🤝', title: '赞助', url: '/pages/sponsor/index' },
       { icon: '🏅', title: '排行榜', url: '/pages/leaderboard/index' },
     ]);

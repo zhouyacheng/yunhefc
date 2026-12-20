@@ -616,10 +616,16 @@ test('C14 通知：CONTENT_PHOTO 进入相册，CONTENT_POST 定位动态', asyn
   expect(errors).toEqual([]);
 });
 
-test('C01 动态入口：正式球员可进入，待审核不展示', async ({ page }) => {
+test('C01 最近动态：正式球员首页展示最近 3 条且无动态入口，待审核不展示', async ({ page }) => {
   const errors = collectConsoleErrors(page);
   await mockSession(page);
-  const state: ContentState = { albums: [albumSummary()], posts: [BASE_POST] };
+  const posts = Array.from({ length: 6 }, (_, index) => ({
+    ...BASE_POST,
+    id: 50 - index,
+    content: `动态 ${index + 1}`,
+    album: index === 0 ? albumSummary() : null,
+  }));
+  const state: ContentState = { albums: [albumSummary()], posts };
   await mockContent(page, state);
   let current = meWith(CONTENT_PERMS, 1);
   await page.route(
@@ -636,16 +642,82 @@ test('C01 动态入口：正式球员可进入，待审核不展示', async ({ p
   );
 
   await page.goto('/');
-  const entry = page.locator('.home-entry[href="/posts"]');
-  await expect(entry).toContainText('动态');
-  await entry.click();
-  await expect(page).toHaveURL(/\/posts$/);
-  await expect(page.getByTestId('content-post')).toHaveCount(1);
+  await expect(page.locator('.home-entry[href="/posts"]')).toHaveCount(0);
+  const section = page.locator('.home-posts');
+  await expect(section).toBeVisible();
+  await expect(section.getByRole('heading', { name: '最近动态' })).toBeVisible();
+  await expect(section.getByRole('link', { name: '全部动态 →' })).toHaveAttribute('href', '/posts');
+  await expect(section.locator('.home-post')).toHaveCount(3);
+  await expect(section.locator('.home-post').first()).toContainText('动态 1');
+  await expect(section.locator('.home-post').first()).toContainText('第3场 照片');
 
-  // 待审核账号首页不展示动态入口。
+  // 点击卡片进入 C14 并定位动态。
+  await section.locator('.home-post').first().click();
+  await expect(page).toHaveURL(/\/posts\?post=50$/);
+  await expect(page.locator('[data-post-id="50"]')).toBeVisible();
+
+  // 待审核账号首页不展示最近动态，也不请求 CNT-09。
+  const postRequests: string[] = [];
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname === '/api/v1/c/posts') {
+      postRequests.push(request.url());
+    }
+  });
   current = meWith(CONTENT_PERMS, 0);
   await page.goto('/');
-  await expect(page.locator('.home-entry[href="/posts"]')).toHaveCount(0);
+  await expect(page.locator('.home-posts')).toHaveCount(0);
+  expect(postRequests).toEqual([]);
+
+  expect(errors).toEqual([]);
+});
+
+test('C01 最近动态：B09「动态」菜单关闭时不请求且隐藏区块', async ({ page }) => {
+  const errors = collectConsoleErrors(page);
+  const postRequests: string[] = [];
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname === '/api/v1/c/posts') {
+      postRequests.push(request.url());
+    }
+  });
+  await mockSession(page);
+  const state: ContentState = { albums: [albumSummary()], posts: [BASE_POST] };
+  await mockContent(page, state);
+  await page.route('**/api/v1/c/home/menus', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        code: 0,
+        message: 'success',
+        data: {
+          homeMenus: {
+            activities: true,
+            ledger: true,
+            posts: false,
+            sponsors: true,
+            votes: true,
+            dashboard: true,
+            leaderboards: true,
+            fixedGroups: true,
+          },
+        },
+        requestId: 'e2e-home-menus-posts',
+      }),
+    }),
+  );
+  await page.route(
+    (url) => url.pathname === '/api/v1/c/matches' && url.searchParams.get('pageSize') === '4',
+    (route) => fulfill(route, pageOf([MATCH], 4)),
+  );
+  await page.route(
+    (url) => url.pathname === '/api/v1/c/matches/1001',
+    (route) => fulfill(route, MATCH),
+  );
+
+  await page.goto('/');
+  await expect(page.locator('.home-hero__teams')).toBeVisible();
+  await expect(page.locator('.home-posts')).toHaveCount(0);
+  expect(postRequests).toEqual([]);
 
   expect(errors).toEqual([]);
 });

@@ -22,6 +22,9 @@ export const CONTENT_PHOTO_JPEG_QUALITY = 0.8;
 export const CONTENT_ALBUM_MAX_PHOTOS = 200;
 export const CONTENT_POST_MAX_LENGTH = 2000;
 export const CONTENT_ALBUM_TITLE_MAX_LENGTH = 64;
+/** 首页「最近动态」展示条数与拉取页大小（CNT-09 分页白名单为 10/20/50/100）。 */
+export const HOME_RECENT_POST_LIMIT = 3;
+export const HOME_RECENT_POST_FETCH_PAGE_SIZE = 10;
 
 export const CONTENT_ALBUM_FULL_ERROR = '相册已满，最多 200 张';
 export const CONTENT_ALBUM_TITLE_REQUIRED = '请输入相册名称';
@@ -186,6 +189,19 @@ export function buildContentPostRow(post: ContentPost, viewer: ContentViewer): C
     likedByMe: post.likedByMe,
     canDelete: canDeleteOwned(post.author.id, viewer.userId, viewer.canDeleteAny),
   };
+}
+
+/** 动态卡片头像加载失败：清空该行头像，模板回退姓名首字。 */
+export function clearPostAvatar(rows: ContentPostRow[], id: number): ContentPostRow[] {
+  return rows.map((item) => (item.id === id ? { ...item, avatarUrl: '' } : item));
+}
+
+/** 动态卡片相册封面加载失败：记录失败 URL，模板回退占位文案。 */
+export function markCoverBroken(
+  coverBroken: Record<string, true>,
+  url: string,
+): Record<string, true> {
+  return url ? { ...coverBroken, [url]: true } : coverBroken;
 }
 
 /** CNT-12 响应即目标状态，点赞/取消都直接覆盖本地行。 */

@@ -330,6 +330,23 @@
 
 /* Recent matches: 卡片结构样式见 styles/match-card.wxss。 */
 
+/* Recent posts：卡片结构沿用 MP14 时间线样式，首页仅展示摘要（正文最多 4 行）与相册引用。 */
+.home-post-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.home-posts .post__text {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+}
+
+.home-posts .post__album {
+  margin-bottom: 0;
+}
+
 .quick-entry {
   display: flex;
   align-items: center;

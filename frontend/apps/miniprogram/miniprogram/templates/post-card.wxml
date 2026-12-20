@@ -1,0 +1,48 @@
+<template name="post-card">
+  <view class="post__head">
+    <view class="post__avatar">
+      <image
+        wx:if="{{post.avatarUrl}}"
+        class="post__avatar-img"
+        src="{{post.avatarUrl}}"
+        mode="aspectFill"
+        lazy-load
+        data-id="{{post.id}}"
+        binderror="onAvatarError"
+      />
+      <text wx:else class="post__avatar-initial">{{post.authorInitial}}</text>
+    </view>
+    <view class="post__meta">
+      <text class="post__author">{{post.authorName}}</text>
+      <text class="muted">{{post.timeText}}</text>
+    </view>
+  </view>
+
+  <text class="post__text">{{post.content}}</text>
+
+  <view
+    wx:if="{{post.album}}"
+    class="post__album"
+    data-id="{{post.album.id}}"
+    data-post-id="{{post.id}}"
+    catchtap="onAlbumBlockTap"
+    hover-class="card--pressed"
+  >
+    <view class="post__cover">
+      <image
+        wx:if="{{post.album.coverUrl && !coverBroken[post.album.coverUrl]}}"
+        class="post__cover-img"
+        src="{{post.album.coverUrl}}"
+        mode="aspectFill"
+        lazy-load
+        data-url="{{post.album.coverUrl}}"
+        binderror="onCoverError"
+      />
+      <text wx:else class="muted">{{post.album.coverUrl ? '图片加载失败' : '暂无封面'}}</text>
+    </view>
+    <view class="post__album-main">
+      <text class="post__album-title">{{post.album.title}}</text>
+      <text class="muted">{{post.album.ownerText}} · {{post.album.photoCountText}}</text>
+    </view>
+  </view>
+</template>

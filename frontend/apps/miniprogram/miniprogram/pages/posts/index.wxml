@@ -1,3 +1,4 @@
+<import src="../../templates/post-card.wxml" />
 <view class="container content-page">
   <view wx:if="{{access === 'loading'}}" class="state">
     <van-loading size="20px">加载中…</van-loading>
@@ -80,50 +81,7 @@
           id="post-{{item.id}}"
           class="card post {{focusPostId === item.id ? 'post--focus' : ''}}"
         >
-          <view class="post__head">
-            <view class="post__avatar">
-              <image
-                wx:if="{{item.avatarUrl}}"
-                class="post__avatar-img"
-                src="{{item.avatarUrl}}"
-                mode="aspectFill"
-                lazy-load
-                data-id="{{item.id}}"
-                binderror="onAvatarError"
-              />
-              <text wx:else class="post__avatar-initial">{{item.authorInitial}}</text>
-            </view>
-            <view class="post__meta">
-              <text class="post__author">{{item.authorName}}</text>
-              <text class="muted">{{item.timeText}}</text>
-            </view>
-          </view>
-
-          <text class="post__text">{{item.content}}</text>
-
-          <view
-            wx:if="{{item.album}}"
-            class="post__album"
-            data-id="{{item.album.id}}"
-            bindtap="openAlbum"
-            hover-class="card--pressed"
-          >
-            <view class="post__cover">
-              <image
-                wx:if="{{item.album.coverUrl && !coverBroken[item.album.coverUrl]}}"
-                class="post__cover-img"
-                src="{{item.album.coverUrl}}"
-                mode="aspectFill"
-                data-url="{{item.album.coverUrl}}"
-                binderror="onCoverError"
-              />
-              <text wx:else class="muted">{{item.album.coverUrl ? '图片加载失败' : '暂无封面'}}</text>
-            </view>
-            <view class="post__album-main">
-              <text class="post__album-title">{{item.album.title}}</text>
-              <text class="muted">{{item.album.ownerText}} · {{item.album.photoCountText}}</text>
-            </view>
-          </view>
+          <template is="post-card" data="{{post: item, coverBroken: coverBroken}}" />
 
           <view class="post__actions">
             <view
@@ -198,7 +156,7 @@
           wx:key="id"
           class="card album-card"
           data-id="{{item.id}}"
-          bindtap="openAlbum"
+          bindtap="onAlbumBlockTap"
           hover-class="card--pressed"
         >
           <view class="album-card__cover">

@@ -613,6 +613,52 @@
     { id: 3, playerId: 4, season: 'HIST', source: 'legacy_leaderboard_2024_2026', legacyPlayerId: '11', appearances: 51, goals: 5, assists: 12, importedAt: '2026-12-15 14:30', createdAt: '2026-12-15 14:30', updatedAt: '2026-12-15 14:30' }
   ];
 
+  // 首页最近动态与 C14 动态/相册演示数据（共用）：相册只存一份，动态按 albumId 引用。
+  const albums = [
+    {
+      id: 1,
+      title: '2026 秋季联赛 · 第 12 场',
+      matchId: 12,
+      activityId: null,
+      createdBy: '队长',
+      createdAt: '2026-11-20 21:30',
+      photos: [
+        { id: 101, label: '赛前热身', uploadedBy: '队长', url: '' },
+        { id: 102, label: '首发合影', uploadedBy: '张伟', url: '' },
+        { id: 103, label: '下半场远射', uploadedBy: '李强', url: '' }
+      ]
+    },
+    {
+      id: 2,
+      title: '2026 年度年会',
+      matchId: null,
+      activityId: 2,
+      createdBy: '队务',
+      createdAt: '2026-11-18 20:00',
+      photos: [
+        { id: 201, label: '宴会厅', uploadedBy: '队务', url: '' },
+        { id: 202, label: '抽奖环节', uploadedBy: '王磊', url: '' }
+      ]
+    },
+    {
+      id: 3,
+      title: '球队日常',
+      matchId: null,
+      activityId: null,
+      createdBy: '张伟',
+      createdAt: '2026-11-12 19:40',
+      photos: [{ id: 301, label: '训练场', uploadedBy: '张伟', url: '' }]
+    }
+  ];
+  const posts = [
+    { id: 1, author: '张伟', content: '今天这场太爽了，下半场那脚远射值得回看十遍。', albumId: 1, likes: 6, createdAt: '2026-11-20 22:10' },
+    { id: 2, author: '李强', content: '下周三加练，能来的接龙。', albumId: null, likes: 3, createdAt: '2026-11-21 09:05' },
+    { id: 3, author: '王磊', content: '新队服到货了，尺码登记表发在群里，大家周末前确认一下。', albumId: null, likes: 4, createdAt: '2026-11-22 18:30' },
+    { id: 4, author: '陈子昂', content: '年度聚餐照片已上传相册，没来的队友可以云吃一顿。', albumId: 2, likes: 8, createdAt: '2026-11-23 20:15' },
+    { id: 5, author: '队务', content: '本周六场地正常，雨天备选方案另行通知。', albumId: null, likes: 2, createdAt: '2026-11-24 12:00' },
+    { id: 6, author: '张伟', content: '训练场灯光修好了，晚上加练可以到场地跑圈。', albumId: 3, likes: 5, createdAt: '2026-11-25 19:20' }
+  ];
+
   const messages = [
     { id: 2101, title: '本周六比赛改到周日 14:00', content: '因场地原因，本周六队内赛调整到周日 14:00，请留意报名截止时间。', status: 1, publishedAt: '2026-12-13 10:00', createdAt: '2026-12-12 20:00', updatedAt: '2026-12-13 10:00' },
     { id: 2102, title: '队服订购截止本周五', content: '新赛季队服订购本周五 20:00 截止，需要订购的队友请在群内接龙。', status: 1, publishedAt: '2026-12-12 18:00', createdAt: '2026-12-12 09:00', updatedAt: '2026-12-12 18:00' },
@@ -818,6 +864,8 @@
     audit,
     customFormations,
     sponsors,
+    albums,
+    posts,
     messages,
     statsImports,
     settings,

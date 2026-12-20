@@ -6,6 +6,7 @@ import {
   STATS_IMPORT_KEYWORD_MAX,
   STATS_IMPORT_LEGACY_ID_MAX,
   STATS_IMPORT_SOURCE_MAX,
+  creatorDisplayText,
   formatDateTime,
   playerLabel,
   statsImportPlayerText,
@@ -288,6 +289,11 @@ onMounted(load);
         <el-table-column prop="assists" label="助攻" width="84" align="right" />
         <el-table-column label="导入时间" min-width="160">
           <template #default="{ row }">{{ formatDateTime(row.importedAt) }}</template>
+        </el-table-column>
+        <el-table-column label="创建人" width="120">
+          <template #default="{ row }">
+            {{ creatorDisplayText({ name: row.createdByName, userId: row.createdBy }) }}
+          </template>
         </el-table-column>
         <el-table-column label="更新时间" min-width="160">
           <template #default="{ row }">{{ formatDateTime(row.updatedAt) }}</template>

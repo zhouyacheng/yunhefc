@@ -65,6 +65,8 @@ function entry(overrides: Partial<LedgerEntry>): LedgerEntry {
     activityId: null,
     activityTitle: null,
     version: 0,
+    createdBy: 1,
+    createdByName: '管理员',
     ...overrides,
   };
 }

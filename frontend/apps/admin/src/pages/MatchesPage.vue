@@ -32,7 +32,9 @@ import {
   MATCH_TYPE_TEXT,
   REGISTRATION_STATUS,
   REGISTRATION_STATUS_TEXT,
+  SYSTEM_MATCH_CREATED_BY,
   capacityDefaults,
+  creatorDisplayText,
   deriveMatchDeadlines,
   formatDateTime,
   matchCancellable,
@@ -1227,6 +1229,17 @@ onMounted(loadSeasons);
       <el-table-column label="创建方式" width="110">
         <template #default="{ row }">
           {{ matchCreationMethodText(row.createdBy) }}
+        </template>
+      </el-table-column>
+      <el-table-column label="创建人" width="120">
+        <template #default="{ row }">
+          {{
+            creatorDisplayText({
+              name: row.createdByName,
+              userId: row.createdBy,
+              system: row.createdBy === SYSTEM_MATCH_CREATED_BY,
+            })
+          }}
         </template>
       </el-table-column>
       <el-table-column label="状态控制" width="100">

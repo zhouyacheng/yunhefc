@@ -11,7 +11,7 @@ import type {
   Page,
   PlayerAdmin,
 } from '@yunhefc/shared';
-import { formatAmount, formatDateTime } from '@yunhefc/shared';
+import { creatorDisplayText, formatAmount, formatDateTime } from '@yunhefc/shared';
 import { usePagedFeed } from '@yunhefc/shared/use-paged-feed';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { computed, onMounted, reactive, ref } from 'vue';
@@ -817,6 +817,11 @@ onMounted(() => {
       </el-table-column>
       <el-table-column label="关联活动" min-width="140">
         <template #default="{ row }">{{ row.activityTitle || '—' }}</template>
+      </el-table-column>
+      <el-table-column label="创建人" min-width="110">
+        <template #default="{ row }">
+          {{ creatorDisplayText({ name: row.createdByName, userId: row.createdBy }) }}
+        </template>
       </el-table-column>
       <el-table-column v-if="canManage" label="操作" width="120" fixed="right">
         <template #default="{ row }">

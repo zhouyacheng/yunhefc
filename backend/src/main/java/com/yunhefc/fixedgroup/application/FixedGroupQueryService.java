@@ -106,8 +106,11 @@ public class FixedGroupQueryService {
                                 FixedGroupCycle::getQuarter, quarter)
                         .orderByDesc(FixedGroupCycle::getQuarter)
                         .orderByDesc(FixedGroupCycle::getId));
+        Map<Long, String> generatedByNames = playerReadPort.findNamesByUserIds(principal.teamId(),
+                result.getRecords().stream().map(FixedGroupCycle::getGeneratedBy).toList());
         return PageResponse.of(result.getRecords().stream()
-                        .map(FixedGroupQueryService::summaryView).toList(),
+                        .map(cycle -> summaryView(cycle, generatedByNames.get(cycle.getGeneratedBy())))
+                        .toList(),
                 result.getTotal(), pageQuery.page(), pageQuery.pageSize());
     }
 
@@ -272,11 +275,13 @@ public class FixedGroupQueryService {
         }
     }
 
-    private static FixedGroupCycleSummaryView summaryView(FixedGroupCycle cycle) {
+    private static FixedGroupCycleSummaryView summaryView(FixedGroupCycle cycle,
+                                                           String generatedByName) {
         return new FixedGroupCycleSummaryView(
                 cycle.getId(), cycle.getQuarter(),
                 cycle.getStatus().code(), cycle.getStatus().label(),
                 new FixedGroupStatsWindow(cycle.getStatsWindowStart(), cycle.getStatsWindowEnd()),
-                cycle.getPublishedAt(), cycle.getGeneratedAt());
+                cycle.getPublishedAt(), cycle.getGeneratedAt(),
+                cycle.getGeneratedBy(), generatedByName);
     }
 }

@@ -8,6 +8,7 @@ import type {
   FixedGroupPairing,
 } from '@yunhefc/shared';
 import {
+  creatorDisplayText,
   fixedGroupLabels,
   fixedGroupMemberLabel,
   fixedGroupMembersMissingPositions,
@@ -542,6 +543,17 @@ async function submitSwap(): Promise<void> {
       <el-table-column label="统计窗口" min-width="210">
         <template #default="{ row }">
           {{ row.statsWindow.start }} ~ {{ row.statsWindow.end }}
+        </template>
+      </el-table-column>
+      <el-table-column label="创建人" min-width="120">
+        <template #default="{ row }">
+          {{
+            creatorDisplayText({
+              name: row.generatedByName,
+              userId: row.generatedBy,
+              system: row.generatedBy == null,
+            })
+          }}
         </template>
       </el-table-column>
       <el-table-column label="生成时间" min-width="160">

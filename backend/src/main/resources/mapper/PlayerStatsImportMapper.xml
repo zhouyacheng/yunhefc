@@ -5,7 +5,7 @@
 
     <sql id="columns">
         id, team_id, player_id, season, source, legacy_player_id,
-        appearances, goals, assists, imported_at, created_at, updated_at, is_deleted
+        appearances, goals, assists, imported_at, created_by, created_at, updated_at, is_deleted
     </sql>
 
     <select id="selectActiveByTeam" resultType="com.yunhefc.stats.domain.PlayerStatsImport">
@@ -37,6 +37,7 @@
             goals = #{goals},
             assists = #{assists},
             imported_at = #{importedAt},
+            created_by = #{createdBy},
             is_deleted = 0,
             updated_at = #{updatedAt}
         WHERE id = #{id} AND team_id = #{teamId}

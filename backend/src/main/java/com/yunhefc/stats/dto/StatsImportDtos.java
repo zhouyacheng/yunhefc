@@ -27,6 +27,8 @@ public final class StatsImportDtos {
             int goals,
             int assists,
             LocalDateTime importedAt,
+            Long createdBy,
+            String createdByName,
             LocalDateTime createdAt,
             LocalDateTime updatedAt) {
     }

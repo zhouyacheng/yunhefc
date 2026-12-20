@@ -32,6 +32,8 @@ export interface MessageAdminSummary {
   status: number;
   statusLabel: string;
   publishedAt: string | null;
+  createdBy: number;
+  createdByName: string | null;
   createdAt: string;
   updatedAt: string;
 }

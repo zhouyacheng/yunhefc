@@ -29,6 +29,8 @@ class LedgerIT extends AccountITSupport {
     @Test
     void createListSummaryAndAliasesMatch() throws Exception {
         Cookie admin = bAdminLogin("13900004001");
+        Long adminUserId = userId("13900004001");
+        insertPlayer(adminUserId, "账本管理员", 990, 1);
         Cookie player = player("13900004002", "账本球员", 901);
         Long playerId = playerId("13900004002");
         Long activityId = insertActivity("账本聚餐", futureAt(20, 18), 0, 10, futureAt(20, 17), 1);
@@ -50,6 +52,8 @@ class LedgerIT extends AccountITSupport {
                 .andExpect(jsonPath("$.data.activityId").value(activityId))
                 .andExpect(jsonPath("$.data.activityTitle").value("账本聚餐"))
                 .andExpect(jsonPath("$.data.version").value(0))
+                .andExpect(jsonPath("$.data.createdBy").value(adminUserId))
+                .andExpect(jsonPath("$.data.createdByName").value("账本管理员"))
                 .andReturn();
         Long entryId = JsonPath.<Number>read(
                 created.getResponse().getContentAsString(), "$.data.id").longValue();

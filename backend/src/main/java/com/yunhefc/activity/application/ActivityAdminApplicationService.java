@@ -40,6 +40,7 @@ import com.yunhefc.common.util.LikePattern;
 import com.yunhefc.contracts.messaging.ActivityCancelledEvent;
 import com.yunhefc.contracts.messaging.ActivityCreatedEvent;
 import com.yunhefc.contracts.messaging.EventTypes;
+import com.yunhefc.contracts.player.PlayerReadPort;
 import com.yunhefc.contracts.player.PlayerSnapshot;
 import com.yunhefc.contracts.security.AuthPrincipal;
 import com.yunhefc.infra.outbox.OutboxService;
@@ -90,6 +91,7 @@ public class ActivityAdminApplicationService {
     private final ObjectRemoval objectRemoval;
     private final LedgerApplicationService ledgerApplicationService;
     private final ContentAlbumApplicationService contentAlbumApplicationService;
+    private final PlayerReadPort playerReadPort;
 
     @Transactional(readOnly = true)
     public PageResponse<ActivityAdmin> list(ActivityAdminQuery query) {
@@ -117,9 +119,12 @@ public class ActivityAdminApplicationService {
         List<Long> activityIds = result.getRecords().stream().map(TeamActivity::getId).toList();
         Map<Long, Integer> counts = counts(activityIds);
         Map<Long, List<String>> images = imageRepository.keysByActivity(activityIds);
+        Map<Long, String> creatorNames = playerReadPort.findNamesByUserIds(teamId,
+                result.getRecords().stream().map(TeamActivity::getCreatedBy).toList());
         List<ActivityAdmin> items = result.getRecords().stream()
                 .map(activity -> toAdmin(activity, counts.getOrDefault(activity.getId(), 0),
-                        images.getOrDefault(activity.getId(), List.of())))
+                        images.getOrDefault(activity.getId(), List.of()),
+                        creatorNames.get(activity.getCreatedBy())))
                 .toList();
         return PageResponse.of(items, result.getTotal(), query.page(), query.pageSize());
     }
@@ -472,6 +477,12 @@ public class ActivityAdminApplicationService {
     }
 
     private ActivityAdmin toAdmin(TeamActivity activity, int signupCount, List<String> imageKeys) {
+        return toAdmin(activity, signupCount, imageKeys,
+                playerReadPort.findNameByUserId(activity.getTeamId(), activity.getCreatedBy()).orElse(null));
+    }
+
+    private ActivityAdmin toAdmin(TeamActivity activity, int signupCount, List<String> imageKeys,
+                                  String createdByName) {
         return new ActivityAdmin(
                 activity.getId(),
                 activity.getTitle(),
@@ -492,7 +503,8 @@ public class ActivityAdminApplicationService {
                 signupCount,
                 ActivityRules.signupOpen(activity, signupCount, ShanghaiTime.now()),
                 activity.getVersion(),
-                activity.getCreatedBy());
+                activity.getCreatedBy(),
+                createdByName);
     }
 
     private void rejectUnknownFields(ActivityUpdateRequest request) {

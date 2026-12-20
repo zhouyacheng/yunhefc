@@ -15,6 +15,7 @@ test('B19：历史排行榜数据新增、编辑、筛选与删除', async ({ pa
 
   await page.goto('/admin/stats-imports');
   await expect(page.locator('.stats-imports-page h2')).toHaveText('历史排行榜');
+  await expect(page.getByRole('columnheader', { name: '创建人' })).toBeVisible();
 
   await page.getByRole('button', { name: '新增数据' }).click();
   const dialog = page.locator('.el-dialog');
@@ -34,6 +35,7 @@ test('B19：历史排行榜数据新增、编辑、筛选与删除', async ({ pa
   const row = page.locator('.el-table__row').filter({ hasText: source });
   await expect(row).toBeVisible();
   await expect(row).toContainText(legacyId);
+  await expect(row).toContainText('测试门将01');
 
   await row.getByRole('button', { name: '编辑' }).click();
   const editDialog = page.locator('.el-dialog');

@@ -16,9 +16,14 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 import java.util.Collection;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 @Component
 @RequiredArgsConstructor
@@ -62,6 +67,28 @@ public class PlayerReadAdapter implements PlayerReadPort {
                 .stream()
                 .map(PlayerReadAdapter::toSnapshot)
                 .toList();
+    }
+
+    @Override
+    public Map<Long, String> findNamesByUserIds(Long teamId, Collection<Long> userIds) {
+        if (userIds == null) {
+            return Collections.emptyMap();
+        }
+        Set<Long> ids = userIds.stream().filter(Objects::nonNull).collect(Collectors.toSet());
+        if (ids.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        Map<Long, String> names = new LinkedHashMap<>();
+        for (Player player : playerMapper.selectList(new LambdaQueryWrapper<Player>()
+                .select(Player::getUserId, Player::getName)
+                .eq(Player::getTeamId, teamId)
+                .in(Player::getUserId, ids))) {
+            String name = player.getName();
+            if (name != null && !name.isBlank()) {
+                names.putIfAbsent(player.getUserId(), name);
+            }
+        }
+        return names;
     }
 
     @Override

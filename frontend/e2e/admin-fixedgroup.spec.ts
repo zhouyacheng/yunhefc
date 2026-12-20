@@ -62,13 +62,15 @@ test('B 端：B16 生成草稿 → 公示 → 等额互换与错误分支', asyn
   await loginAdmin(page);
   await openFixedGroups(page);
 
-  for (const column of ['季度', '状态', '统计窗口', '生成时间', '公示时间', '操作']) {
+  for (const column of ['季度', '状态', '统计窗口', '创建人', '生成时间', '公示时间', '操作']) {
     await expect(page.getByRole('columnheader', { name: column })).toBeVisible();
   }
   await expect(page.getByRole('button', { name: '生成下一季度草稿' })).toBeVisible();
 
   const drawer = page.locator('.el-drawer');
   let title = await openCycle(page);
+  const cycleRow = page.locator('.el-table__row').filter({ hasText: title.split(' · ')[0] });
+  await expect(cycleRow).toContainText('测试门将01');
 
   if (!title.includes('已公示')) {
     // 草稿：统计快照、warnings 与 seed/指纹可见后公示。
@@ -189,6 +191,8 @@ async function mockB06Apis(
                 statsWindow: { start: '2026-10-01', end: '2026-12-15' },
                 publishedAt: '2026-12-15T09:30:00+08:00',
                 generatedAt: '2026-12-15T00:00:00+08:00',
+                generatedBy: 1,
+                generatedByName: '管理员',
               },
             ],
             page: 1,
@@ -441,6 +445,8 @@ test('B 端：B16 公示前置校验列出三级位置未齐球员', async ({ pa
                 statsWindow: { start: '2026-10-01', end: '2026-12-15' },
                 publishedAt: null,
                 generatedAt: '2026-12-15T00:00:00+08:00',
+                generatedBy: null,
+                generatedByName: null,
               },
             ],
             page: 1,

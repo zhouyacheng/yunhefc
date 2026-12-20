@@ -46,6 +46,8 @@ public final class SponsorDtos {
             String logoUrl,
             String description,
             int sortOrder,
+            Long createdBy,
+            String createdByName,
             LocalDateTime createdAt,
             LocalDateTime updatedAt) {
     }

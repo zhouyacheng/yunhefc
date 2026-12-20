@@ -13,6 +13,8 @@ test('B17：定时任务列表、编辑弹窗与新建提示', async ({ page }) 
 
   await page.goto('/admin/jobs');
   await expect(page.locator('.jobs-page h2')).toHaveText('定时任务');
+  await expect(page.getByRole('columnheader', { name: '创建人' })).toBeVisible();
+  await expect(page.locator('.el-table__row').first()).toContainText('系统');
 
   const rows = page.locator('.el-table__row');
   await expect(rows).toHaveCount(10);

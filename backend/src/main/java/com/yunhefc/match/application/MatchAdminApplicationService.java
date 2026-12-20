@@ -22,6 +22,7 @@ import com.yunhefc.contracts.event.EventScoreReadPort;
 import com.yunhefc.contracts.messaging.EventTypes;
 import com.yunhefc.contracts.messaging.MatchCancelledEvent;
 import com.yunhefc.contracts.messaging.MatchPostponedEvent;
+import com.yunhefc.contracts.player.PlayerReadPort;
 import com.yunhefc.contracts.registration.RegistrationQueueCounts;
 import com.yunhefc.contracts.registration.RegistrationReadPort;
 import com.yunhefc.contracts.security.AuthPrincipal;
@@ -91,6 +92,7 @@ public class MatchAdminApplicationService {
     private final GroupingApplicationService groupingApplicationService;
     private final InviteService inviteService;
     private final ContentAlbumApplicationService contentAlbumApplicationService;
+    private final PlayerReadPort playerReadPort;
 
     public MatchAdminView create(MatchCreateRequest request) {
         AuthPrincipal actor = CurrentUser.principal();
@@ -172,10 +174,13 @@ public class MatchAdminApplicationService {
         List<Long> matchIds = result.getRecords().stream().map(TeamMatch::getId).toList();
         Map<Long, RegistrationQueueCounts> counts = registrationReadPort.queueCounts(matchIds);
         Map<Long, DerivedScoreSnapshot> derivedScores = eventScoreReadPort.findDerivedScores(matchIds);
+        Map<Long, String> creatorNames = playerReadPort.findNamesByUserIds(teamId,
+                result.getRecords().stream().map(TeamMatch::getCreatedBy).toList());
         List<MatchAdminView> items = result.getRecords().stream()
                 .map(match -> toView(match,
                         counts.getOrDefault(match.getId(), RegistrationQueueCounts.EMPTY),
-                        derivedScores.get(match.getId())))
+                        derivedScores.get(match.getId()),
+                        creatorNames.get(match.getCreatedBy())))
                 .toList();
         return PageResponse.of(items, result.getTotal(), page, pageSize);
     }
@@ -703,6 +708,12 @@ public class MatchAdminApplicationService {
 
     private MatchAdminView toView(TeamMatch match, RegistrationQueueCounts counts,
                                   DerivedScoreSnapshot derived) {
+        return toView(match, counts, derived,
+                playerReadPort.findNameByUserId(match.getTeamId(), match.getCreatedBy()).orElse(null));
+    }
+
+    private MatchAdminView toView(TeamMatch match, RegistrationQueueCounts counts,
+                                  DerivedScoreSnapshot derived, String createdByName) {
         MatchSummaryMapping.ResolvedScore score = MatchSummaryMapping.resolveScore(match, derived);
         return new MatchAdminView(
                 match.getId(),
@@ -740,6 +751,7 @@ public class MatchAdminApplicationService {
                 match.getStatusUpdatedAt(),
                 match.getStatusUpdatedBy(),
                 match.getCreatedBy(),
+                createdByName,
                 match.getCreatedAt(),
                 match.getUpdatedAt());
     }

@@ -14,6 +14,7 @@ test('B18：公共消息新建、编辑、发布、下架与删除', async ({ pa
 
   await page.goto('/admin/messages');
   await expect(page.locator('.messages-page h2')).toHaveText('消息中心');
+  await expect(page.getByRole('columnheader', { name: '创建人' })).toBeVisible();
 
   await page.getByRole('button', { name: '新建消息' }).click();
   const dialog = page.locator('.el-dialog');
@@ -28,6 +29,7 @@ test('B18：公共消息新建、编辑、发布、下架与删除', async ({ pa
   const row = page.locator('.el-table__row').filter({ hasText: title });
   await expect(row).toBeVisible();
   await expect(row).toContainText('草稿');
+  await expect(row).toContainText('测试门将01');
 
   // 编辑正文（状态不变），验证已下架/同状态编辑不会 42201。
   await row.getByRole('button', { name: '编辑' }).click();

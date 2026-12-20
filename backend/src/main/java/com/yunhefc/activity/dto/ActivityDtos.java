@@ -264,7 +264,8 @@ public final class ActivityDtos {
             int signupCount,
             boolean signupOpen,
             Integer version,
-            Long createdBy) {
+            Long createdBy,
+            String createdByName) {
     }
 
     public record ActivitySignupView(

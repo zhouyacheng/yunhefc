@@ -8,6 +8,7 @@ import com.yunhefc.common.error.BusinessException;
 import com.yunhefc.common.error.ErrorCode;
 import com.yunhefc.common.security.CurrentUser;
 import com.yunhefc.common.util.LikePattern;
+import com.yunhefc.contracts.player.PlayerReadPort;
 import com.yunhefc.contracts.security.AuthPrincipal;
 import com.yunhefc.message.domain.Message;
 import com.yunhefc.message.domain.MessageRules;
@@ -21,6 +22,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * 公共消息读侧（MSC-01/02）：C 端只读已发布最多 10 条；B 端分页筛选（05 §3.23）。
@@ -30,6 +32,7 @@ import java.util.List;
 public class MessageQueryService {
 
     private final MessageMapper messageMapper;
+    private final PlayerReadPort playerReadPort;
 
     @Transactional(readOnly = true)
     public MessagePublicList listPublic() {
@@ -66,7 +69,11 @@ public class MessageQueryService {
         }
         Page<Message> result = messageMapper.selectPage(
                 new Page<>(pageQuery.page(), pageQuery.pageSize()), query);
-        return PageResponse.of(result.getRecords().stream().map(this::toAdmin).toList(),
+        Map<Long, String> creatorNames = playerReadPort.findNamesByUserIds(principal.teamId(),
+                result.getRecords().stream().map(Message::getCreatedBy).toList());
+        return PageResponse.of(result.getRecords().stream()
+                        .map(message -> toAdmin(message, creatorNames.get(message.getCreatedBy())))
+                        .toList(),
                 result.getTotal(), pageQuery.page(), pageQuery.pageSize());
     }
 
@@ -79,7 +86,8 @@ public class MessageQueryService {
         if (message == null) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "消息不存在");
         }
-        return toAdmin(message);
+        return toAdmin(message,
+                playerReadPort.findNameByUserId(principal.teamId(), message.getCreatedBy()).orElse(null));
     }
 
     private MessagePublic toPublic(Message message) {
@@ -87,7 +95,7 @@ public class MessageQueryService {
                 message.getPublishedAt());
     }
 
-    private MessageAdminSummary toAdmin(Message message) {
+    private MessageAdminSummary toAdmin(Message message, String createdByName) {
         return new MessageAdminSummary(
                 message.getId(),
                 message.getTitle(),
@@ -95,6 +103,8 @@ public class MessageQueryService {
                 message.getStatus().code(),
                 message.getStatus().label(),
                 message.getPublishedAt(),
+                message.getCreatedBy(),
+                createdByName,
                 message.getCreatedAt(),
                 message.getUpdatedAt());
     }

@@ -78,6 +78,8 @@
       format: '8人制',
       start: iso(3, 20, 0),
       createdAt: iso(-4, 10, 0),
+      createdBy: 1,
+      createdByName: '管理员',
       end: iso(3, 22, 0),
       signupDeadline: iso(2, 20, 0),
       cancelLock: iso(2, 20, 1),
@@ -122,6 +124,8 @@
       format: '8人制',
       start: iso(9, 19, 30),
       createdAt: iso(2, 10, 0),
+      createdBy: 1,
+      createdByName: '管理员',
       end: iso(9, 21, 30),
       signupDeadline: iso(8, 20, 0),
       cancelLock: iso(8, 20, 1),
@@ -167,6 +171,8 @@
       format: '8人制',
       start: iso(-3, 20, 0),
       createdAt: iso(-10, 10, 0),
+      createdBy: 1,
+      createdByName: '管理员',
       end: iso(-3, 22, 0),
       signupDeadline: iso(-4, 20, 0),
       cancelLock: iso(-4, 20, 1),
@@ -224,6 +230,8 @@
       format: '8人制',
       start: iso(-10, 20, 0),
       createdAt: iso(-17, 10, 0),
+      createdBy: 1,
+      createdByName: '管理员',
       end: iso(-10, 22, 0),
       signupDeadline: iso(-11, 20, 0),
       cancelLock: iso(-11, 20, 1),
@@ -272,6 +280,8 @@
       format: '8人制',
       start: iso(16, 15, 0),
       createdAt: iso(9, 10, 0),
+      createdBy: 1,
+      createdByName: '管理员',
       end: iso(16, 17, 0),
       signupDeadline: iso(15, 20, 0),
       cancelLock: iso(15, 20, 1),
@@ -306,6 +316,8 @@
       format: '8人制',
       start: iso(-17, 20, 0),
       createdAt: iso(-24, 10, 0),
+      createdBy: 1,
+      createdByName: '管理员',
       end: iso(-17, 22, 0),
       signupDeadline: iso(-18, 20, 0),
       cancelLock: iso(-18, 20, 1),
@@ -391,6 +403,8 @@
       format: '8人制',
       start: iso(-24, 20, 0),
       createdAt: iso(-31, 10, 0),
+      createdBy: 1,
+      createdByName: '管理员',
       end: iso(-24, 22, 0),
       signupDeadline: iso(-25, 20, 0),
       cancelLock: iso(-25, 20, 1),
@@ -431,6 +445,8 @@
       format: '8人制',
       start: iso(18, 20, 0),
       createdAt: iso(11, 10, 0),
+      createdBy: 1,
+      createdByName: '管理员',
       end: iso(18, 22, 0),
       signupDeadline: iso(17, 20, 0),
       cancelLock: iso(17, 20, 1),
@@ -608,9 +624,9 @@
 
   // P-224 公共消息演示数据：2101/2102 已发布（公告条按发布时间倒序），2103 草稿、2104 已下架。
   const statsImports = [
-    { id: 1, playerId: 1, season: 'HIST', source: 'legacy_leaderboard_2024_2026', legacyPlayerId: '15', appearances: 91, goals: 305, assists: 101, importedAt: '2026-12-15 14:30', createdAt: '2026-12-15 14:30', updatedAt: '2026-12-15 14:30' },
-    { id: 2, playerId: 3, season: '2026', source: 'legacy_leaderboard_2024_2026', legacyPlayerId: '6', appearances: 32, goals: 3, assists: 10, importedAt: '2026-12-15 14:30', createdAt: '2026-12-15 14:30', updatedAt: '2026-12-15 14:30' },
-    { id: 3, playerId: 4, season: 'HIST', source: 'legacy_leaderboard_2024_2026', legacyPlayerId: '11', appearances: 51, goals: 5, assists: 12, importedAt: '2026-12-15 14:30', createdAt: '2026-12-15 14:30', updatedAt: '2026-12-15 14:30' }
+    { id: 1, playerId: 1, season: 'HIST', source: 'legacy_leaderboard_2024_2026', legacyPlayerId: '15', appearances: 91, goals: 305, assists: 101, importedAt: '2026-12-15 14:30', createdBy: null, createdByName: null, createdAt: '2026-12-15 14:30', updatedAt: '2026-12-15 14:30' },
+    { id: 2, playerId: 3, season: '2026', source: 'legacy_leaderboard_2024_2026', legacyPlayerId: '6', appearances: 32, goals: 3, assists: 10, importedAt: '2026-12-15 14:30', createdBy: null, createdByName: null, createdAt: '2026-12-15 14:30', updatedAt: '2026-12-15 14:30' },
+    { id: 3, playerId: 4, season: 'HIST', source: 'legacy_leaderboard_2024_2026', legacyPlayerId: '11', appearances: 51, goals: 5, assists: 12, importedAt: '2026-12-15 14:30', createdBy: null, createdByName: null, createdAt: '2026-12-15 14:30', updatedAt: '2026-12-15 14:30' }
   ];
 
   // 首页最近动态与 C14 动态/相册演示数据（共用）：相册只存一份，动态按 albumId 引用。
@@ -660,10 +676,10 @@
   ];
 
   const messages = [
-    { id: 2101, title: '本周六比赛改到周日 14:00', content: '因场地原因，本周六队内赛调整到周日 14:00，请留意报名截止时间。', status: 1, publishedAt: '2026-12-13 10:00', createdAt: '2026-12-12 20:00', updatedAt: '2026-12-13 10:00' },
-    { id: 2102, title: '队服订购截止本周五', content: '新赛季队服订购本周五 20:00 截止，需要订购的队友请在群内接龙。', status: 1, publishedAt: '2026-12-12 18:00', createdAt: '2026-12-12 09:00', updatedAt: '2026-12-12 18:00' },
-    { id: 2103, title: '草稿：年度总结会', content: '年度总结会时间待定。', status: 0, publishedAt: null, createdAt: '2026-12-11 16:00', updatedAt: '2026-12-11 16:00' },
-    { id: 2104, title: '已下架示例', content: '该消息已下架，不应出现在首页公告条。', status: 2, publishedAt: '2026-12-10 10:00', createdAt: '2026-12-10 09:00', updatedAt: '2026-12-11 09:00' }
+    { id: 2101, title: '本周六比赛改到周日 14:00', content: '因场地原因，本周六队内赛调整到周日 14:00，请留意报名截止时间。', status: 1, publishedAt: '2026-12-13 10:00', createdBy: 1, createdByName: '管理员', createdAt: '2026-12-12 20:00', updatedAt: '2026-12-13 10:00' },
+    { id: 2102, title: '队服订购截止本周五', content: '新赛季队服订购本周五 20:00 截止，需要订购的队友请在群内接龙。', status: 1, publishedAt: '2026-12-12 18:00', createdBy: 1, createdByName: '管理员', createdAt: '2026-12-12 09:00', updatedAt: '2026-12-12 18:00' },
+    { id: 2103, title: '草稿：年度总结会', content: '年度总结会时间待定。', status: 0, publishedAt: null, createdBy: 1, createdByName: '管理员', createdAt: '2026-12-11 16:00', updatedAt: '2026-12-11 16:00' },
+    { id: 2104, title: '已下架示例', content: '该消息已下架，不应出现在首页公告条。', status: 2, publishedAt: '2026-12-10 10:00', createdBy: 1, createdByName: '管理员', createdAt: '2026-12-10 09:00', updatedAt: '2026-12-11 09:00' }
   ];
 
   const settings = {
@@ -785,6 +801,8 @@
     status: 1,
     statusLabel: 'PUBLISHED',
     statsWindow: { start: '2026-10-01', end: '2026-12-15' },
+    generatedBy: 1,
+    generatedByName: '管理员',
     generatedAt: '2026-12-15 00:00',
     publishedAt: '2026-12-15 09:30',
     seed: 20261215,

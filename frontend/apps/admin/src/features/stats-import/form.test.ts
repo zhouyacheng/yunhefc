@@ -93,6 +93,8 @@ describe('stats import form', () => {
       goals: 2,
       assists: 1,
       importedAt: '',
+      createdBy: null,
+      createdByName: null,
       createdAt: '',
       updatedAt: '',
     };
@@ -131,6 +133,8 @@ describe('stats import form', () => {
         goals: 2,
         assists: 1,
         importedAt: '',
+        createdBy: null,
+        createdByName: null,
         createdAt: '',
         updatedAt: '',
       }),

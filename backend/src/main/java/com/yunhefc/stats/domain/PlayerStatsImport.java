@@ -28,6 +28,7 @@ public class PlayerStatsImport {
     private Integer goals;
     private Integer assists;
     private LocalDateTime importedAt;
+    private Long createdBy;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
     @TableLogic

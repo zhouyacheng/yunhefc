@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { SponsorAdminSummary } from '@yunhefc/shared';
-import { sponsorTierName } from '@yunhefc/shared';
+import { creatorDisplayText, sponsorTierName } from '@yunhefc/shared';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { computed, onMounted, reactive, ref } from 'vue';
 
@@ -258,6 +258,11 @@ onMounted(load);
       <el-table-column label="简介" min-width="220">
         <template #default="{ row }">
           <span class="muted">{{ descriptionText(row) }}</span>
+        </template>
+      </el-table-column>
+      <el-table-column label="创建人" min-width="110">
+        <template #default="{ row }">
+          {{ creatorDisplayText({ name: row.createdByName, userId: row.createdBy }) }}
         </template>
       </el-table-column>
       <el-table-column label="操作" width="260">

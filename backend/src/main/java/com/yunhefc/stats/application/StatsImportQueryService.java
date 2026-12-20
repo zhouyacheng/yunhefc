@@ -80,7 +80,9 @@ public class StatsImportQueryService {
                 .stream()
                 .findFirst()
                 .orElse(null);
-        return toView(row, player);
+        String createdByName = playerReadPort.findNameByUserId(principal.teamId(), row.getCreatedBy())
+                .orElse(null);
+        return toView(row, player, createdByName);
     }
 
     private List<StatsImportAdminSummary> toViews(Long teamId, List<PlayerStatsImport> rows) {
@@ -93,12 +95,16 @@ public class StatsImportQueryService {
                 .toList();
         Map<Long, PlayerSnapshot> players = playerReadPort.findByIds(teamId, playerIds).stream()
                 .collect(Collectors.toMap(PlayerSnapshot::id, Function.identity()));
+        Map<Long, String> creatorNames = playerReadPort.findNamesByUserIds(teamId,
+                rows.stream().map(PlayerStatsImport::getCreatedBy).toList());
         return rows.stream()
-                .map(row -> toView(row, players.get(row.getPlayerId())))
+                .map(row -> toView(row, players.get(row.getPlayerId()),
+                        creatorNames.get(row.getCreatedBy())))
                 .toList();
     }
 
-    private StatsImportAdminSummary toView(PlayerStatsImport row, PlayerSnapshot player) {
+    private StatsImportAdminSummary toView(PlayerStatsImport row, PlayerSnapshot player,
+                                           String createdByName) {
         return new StatsImportAdminSummary(
                 row.getId(),
                 row.getPlayerId(),
@@ -111,6 +117,8 @@ public class StatsImportQueryService {
                 row.getGoals(),
                 row.getAssists(),
                 row.getImportedAt(),
+                row.getCreatedBy(),
+                createdByName,
                 row.getCreatedAt(),
                 row.getUpdatedAt());
     }

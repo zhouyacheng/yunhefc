@@ -53,6 +53,8 @@ describe('message form', () => {
         status: 2,
         statusLabel: 'OFFLINE',
         publishedAt: null,
+        createdBy: 1,
+        createdByName: '管理员',
         createdAt: '',
         updatedAt: '',
       }),

@@ -64,12 +64,16 @@ class MessageIT extends AccountITSupport {
     @Test
     void adminLifecycleAndAudit() throws Exception {
         Cookie admin = bAdmin("13900008011");
+        Long adminUserId = userId("13900008011");
+        insertPlayer(adminUserId, "消息管理员", 990, 1);
         Cookie player = cPlayer("13900008012", "公告球员");
 
         MvcResult created = createMessage(admin, "本周比赛调整", "改到周日 14:00", 0)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.status").value(0))
                 .andExpect(jsonPath("$.data.statusLabel").value("DRAFT"))
+                .andExpect(jsonPath("$.data.createdBy").value(adminUserId))
+                .andExpect(jsonPath("$.data.createdByName").value("消息管理员"))
                 .andReturn();
         Long messageId = jsonLong(created, "$.data.id");
 

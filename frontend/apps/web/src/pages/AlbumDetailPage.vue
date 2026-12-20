@@ -11,7 +11,6 @@ import {
   CONTENT_ALBUM_FULL_ERROR,
   CONTENT_ALBUM_MAX_PHOTOS,
   CONTENT_ALBUM_TITLE_MAX_LENGTH,
-  CONTENT_PHOTO_MAX_EDGE,
   CONTENT_REPORT_PHOTO,
   compressContentPhoto,
   contentAlbumTitleError,
@@ -463,14 +462,13 @@ onMounted(boot);
           ref="fileInput"
           class="album-upload__input"
           type="file"
-          accept="image/jpeg,image/png,image/webp"
+          accept="image/jpeg,image/png"
           multiple
           data-testid="album-photo-input"
           @change="onFilesChange"
         />
         <p class="muted small">
-          支持 JPG/PNG/WebP；客户端压缩长边 {{ CONTENT_PHOTO_MAX_EDGE }}px，单张 ≤5 MB，单相册最多
-          {{ CONTENT_ALBUM_MAX_PHOTOS }} 张。
+          支持 JPG/PNG，单张 ≤5 MB，单相册最多 {{ CONTENT_ALBUM_MAX_PHOTOS }} 张。
         </p>
         <p v-if="uploadMessage" class="action-error" data-testid="album-upload-message">
           {{ uploadMessage }}

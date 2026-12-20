@@ -7,10 +7,10 @@ import {
   CONTENT_PHOTO_MAX_EDGE,
 } from './content';
 
-export const CONTENT_PHOTO_TYPE_ERROR = '仅支持 JPG/PNG/WebP';
+export const CONTENT_PHOTO_TYPE_ERROR = '仅支持 JPG/PNG';
 export const CONTENT_PHOTO_SIZE_ERROR = '图片不能超过 5MB';
 
-const ACCEPTED_EXTENSIONS = new Set(['jpg', 'jpeg', 'png', 'webp']);
+const ACCEPTED_EXTENSIONS = new Set(['jpg', 'jpeg', 'png']);
 
 export interface ContentPhotoInput {
   tempFilePath: string;

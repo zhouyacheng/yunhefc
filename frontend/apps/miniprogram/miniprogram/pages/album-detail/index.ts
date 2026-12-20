@@ -19,7 +19,6 @@ import {
   CONTENT_ALBUM_FULL_ERROR,
   CONTENT_ALBUM_MAX_PHOTOS,
   CONTENT_ALBUM_TITLE_MAX_LENGTH,
-  CONTENT_PHOTO_MAX_EDGE,
   CONTENT_REPORT_PHOTO,
   type ContentAccessState,
   type ContentPhotoRow,
@@ -85,7 +84,6 @@ Page({
     savingTitle: false,
     deletingAlbum: false,
     albumTitleMax: CONTENT_ALBUM_TITLE_MAX_LENGTH,
-    photoMaxEdge: CONTENT_PHOTO_MAX_EDGE,
     albumMaxPhotos: CONTENT_ALBUM_MAX_PHOTOS,
   },
 

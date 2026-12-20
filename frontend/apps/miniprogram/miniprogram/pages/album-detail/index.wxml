@@ -54,7 +54,7 @@
             hover-class="btn--pressed"
           >{{albumFull ? '相册已满' : uploading ? '上传中…' : '上传照片'}}</view>
         </view>
-        <text class="muted">支持 JPG/PNG/WebP；客户端压缩长边 {{photoMaxEdge}}px，单张 ≤5MB，单相册最多 {{albumMaxPhotos}} 张。</text>
+        <text class="muted">支持 JPG/PNG，单张 ≤5 MB，单相册最多 {{albumMaxPhotos}} 张。</text>
         <text wx:if="{{uploadMessage}}" class="action-error">{{uploadMessage}}</text>
         <view wx:if="{{uploadTasks.length}}" class="upload-tasks">
           <view wx:for="{{uploadTasks}}" wx:key="key" class="upload-task">

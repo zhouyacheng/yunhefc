@@ -20,11 +20,13 @@ import {
 } from './content';
 
 describe('content photo rules', () => {
-  it('accepts JPEG, PNG and WebP', () => {
-    for (const type of ['image/jpeg', 'image/png', 'image/webp']) {
+  it('accepts JPEG and PNG only', () => {
+    for (const type of ['image/jpeg', 'image/png']) {
       expect(contentPhotoTypeError(type)).toBeNull();
     }
+    expect(contentPhotoTypeError('image/webp')).toBe(CONTENT_PHOTO_TYPE_ERROR);
     expect(contentPhotoTypeError('image/gif')).toBe(CONTENT_PHOTO_TYPE_ERROR);
+    expect(CONTENT_PHOTO_TYPE_ERROR).toBe('仅支持 JPG/PNG');
   });
 
   it('rejects compressed files above 5MiB', () => {

@@ -464,18 +464,24 @@ onUnmounted(() => {
         </div>
       </section>
 
-      <div v-if="homeEntries.length > 0" class="home-entries">
-        <RouterLink
-          v-for="entry in homeEntries"
-          :key="entry.to"
-          class="card home-entry"
-          :to="entry.to"
-        >
-          <span class="home-entry__icon" aria-hidden="true">{{ entry.icon }}</span>
-          <span class="home-entry__title">{{ entry.title }}</span>
-          <span class="home-entry__arrow" aria-hidden="true">→</span>
-        </RouterLink>
-      </div>
+      <section v-if="homeEntries.length > 0" class="home-section home-entries">
+        <div class="card-head">
+          <h2>更多</h2>
+        </div>
+
+        <div class="home-entry-list">
+          <RouterLink
+            v-for="entry in homeEntries"
+            :key="entry.to"
+            class="card home-entry"
+            :to="entry.to"
+          >
+            <span class="home-entry__icon" aria-hidden="true">{{ entry.icon }}</span>
+            <span class="home-entry__title">{{ entry.title }}</span>
+            <span class="home-entry__arrow" aria-hidden="true">→</span>
+          </RouterLink>
+        </div>
+      </section>
 
       <section class="home-firepower">
         <div class="section-head">

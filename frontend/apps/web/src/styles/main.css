@@ -2100,11 +2100,10 @@ textarea {
   outline-offset: -2px;
 }
 
-.home-entries {
+.home-entry-list {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  margin-bottom: 32px;
 }
 
 .home-entry {

@@ -132,7 +132,7 @@
       return `<div class="between" style="margin-bottom:12px">
         <div><h2 style="margin:0">${esc(album.title)}</h2><p class="muted small">${esc(ownerLabel(album))} · ${photos.length} 张</p></div>
         <div style="display:flex;gap:8px">
-          <label class="btn btn-ghost btn-sm" style="cursor:pointer">上传照片<input type="file" id="photo-upload" accept="image/jpeg,image/png,image/webp" hidden></label>
+          <label class="btn btn-ghost btn-sm" style="cursor:pointer">上传照片<input type="file" id="photo-upload" accept="image/jpeg,image/png" hidden></label>
           <button class="btn btn-ghost btn-sm" data-back-album>返回相册</button>
         </div>
       </div>
@@ -146,7 +146,7 @@
             </div>
           </figure>`).join('')}</div>`
         : '<div class="empty-state card"><p>相册还没有照片，点右上角上传。</p></div>'}
-      <p class="muted small" style="margin-top:12px">单张 ≤5 MB，单相册 ≤200 张；列表使用缩略图、查看使用原图。封面默认第一张，管理员可修改。</p>`;
+      <p class="muted small" style="margin-top:12px">支持 JPG/PNG，单张 ≤5 MB，单相册最多 200 张。列表使用缩略图、查看使用原图。封面默认第一张，管理员可修改。</p>`;
     }
 
     function render() {

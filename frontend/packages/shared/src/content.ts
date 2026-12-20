@@ -15,12 +15,12 @@ export const CONTENT_ALBUM_TITLE_MAX_LENGTH = 64;
 export const HOME_RECENT_POST_LIMIT = 3;
 export const HOME_RECENT_POST_FETCH_PAGE_SIZE = 10;
 
-export const CONTENT_PHOTO_TYPE_ERROR = '仅支持 JPG/PNG/WebP';
+export const CONTENT_PHOTO_TYPE_ERROR = '仅支持 JPG/PNG';
 export const CONTENT_PHOTO_SIZE_ERROR = '图片不能超过 5MB';
 export const CONTENT_ALBUM_FULL_ERROR = '相册已满，最多 200 张';
 export const CONTENT_ALBUM_TITLE_REQUIRED = '请输入相册名称';
 
-const ACCEPTED_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+const ACCEPTED_TYPES = new Set(['image/jpeg', 'image/png']);
 
 /** CONTENT-10 举报目标：0-动态；1-照片。 */
 export const CONTENT_REPORT_POST = 0 as const;

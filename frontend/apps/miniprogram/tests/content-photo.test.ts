@@ -27,7 +27,7 @@ describe('content photo target size', () => {
   it('validates type and compressed size', () => {
     expect(contentPhotoTypeError('/tmp/a.jpg')).toBeNull();
     expect(contentPhotoTypeError('/tmp/a.PNG')).toBeNull();
-    expect(contentPhotoTypeError('/tmp/a.webp')).toBeNull();
+    expect(contentPhotoTypeError('/tmp/a.webp')).toBe(CONTENT_PHOTO_TYPE_ERROR);
     expect(contentPhotoTypeError('/tmp/a.gif')).toBe(CONTENT_PHOTO_TYPE_ERROR);
     expect(contentPhotoTypeError('/tmp/a')).toBeNull();
     expect(contentPhotoSizeError(CONTENT_PHOTO_MAX_BYTES)).toBeNull();

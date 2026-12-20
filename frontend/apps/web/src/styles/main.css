@@ -2086,19 +2086,18 @@ textarea {
 
 .home-post {
   display: block;
+  padding: 14px 16px;
   color: inherit;
   text-decoration: none;
 }
 
-.home-post .content-post__text {
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 4;
+.home-post:hover {
+  background: var(--yh-surface-soft);
 }
 
-.home-post .content-post__album {
-  margin-bottom: 0;
+.home-post:focus-visible {
+  outline: 2px solid var(--yh-green);
+  outline-offset: -2px;
 }
 
 .home-entries {

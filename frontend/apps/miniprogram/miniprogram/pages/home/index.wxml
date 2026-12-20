@@ -125,14 +125,14 @@
 
         <view class="home-post-list">
           <view
-            class="card post"
+            class="card home-post"
             wx:for="{{recentPosts}}"
             wx:key="id"
             data-id="{{item.id}}"
             bindtap="goPost"
-            hover-class="card--pressed"
+            hover-class="home-post--pressed"
           >
-            <template is="post-card" data="{{post: item, coverBroken: coverBroken}}" />
+            <template is="post-card" data="{{post: item, coverBroken: coverBroken, compact: true}}" />
           </view>
         </view>
       </view>

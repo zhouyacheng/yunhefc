@@ -18,7 +18,7 @@ import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
 import AccessGate from '../components/AccessGate.vue';
-import ContentPostCard from '../components/ContentPostCard.vue';
+import ContentPostItem from '../components/ContentPostItem.vue';
 import {
   createAlbum,
   createPost,
@@ -567,7 +567,7 @@ onMounted(boot);
             :data-post-id="post.id"
             data-testid="content-post"
           >
-            <ContentPostCard :post="post" />
+            <ContentPostItem :post="post" />
 
             <footer class="content-post__actions">
               <button

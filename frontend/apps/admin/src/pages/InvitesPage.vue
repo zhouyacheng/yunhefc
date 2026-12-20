@@ -8,6 +8,7 @@ import {
   inviteQuotaText,
   inviteStatusMeta,
   inviteTypeText,
+  inviteValidityDaysText,
   matchStatusText,
 } from '@yunhefc/shared';
 import { usePagedFeed } from '@yunhefc/shared/use-paged-feed';
@@ -357,6 +358,9 @@ onUnmounted(() => {
         </el-table-column>
         <el-table-column label="有效期" width="170">
           <template #default="{ row }">{{ formatDateTime(row.expiresAt) }}</template>
+        </el-table-column>
+        <el-table-column label="有效期（天）" width="120">
+          <template #default="{ row }">{{ inviteValidityDaysText(row) }}</template>
         </el-table-column>
         <el-table-column label="已用/上限" width="110">
           <template #default="{ row }">{{ inviteQuotaText(row) }}</template>

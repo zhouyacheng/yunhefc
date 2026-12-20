@@ -623,7 +623,7 @@
       createdBy: '队长',
       createdAt: '2026-11-20 21:30',
       photos: [
-        { id: 101, label: '赛前热身', uploadedBy: '队长', url: '' },
+        { id: 101, label: '赛前热身', uploadedBy: '队长', url: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='60'%3E%3Crect width='80' height='60' fill='%230f7a4d'/%3E%3C/svg%3E" },
         { id: 102, label: '首发合影', uploadedBy: '张伟', url: '' },
         { id: 103, label: '下半场远射', uploadedBy: '李强', url: '' }
       ]

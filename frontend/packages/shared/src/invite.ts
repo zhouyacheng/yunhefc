@@ -59,6 +59,18 @@ export function inviteQuotaText(invite: Pick<Invite, 'usedCount' | 'maxUses'>): 
   return `${invite.usedCount} / ${invite.maxUses == null ? '不限' : invite.maxUses}`;
 }
 
+/** 有效期天数由创建时间与过期时间推导，兼容时间戳毫秒误差。 */
+export function inviteValidityDaysText(
+  invite: Pick<Invite, 'createdAt' | 'expiresAt'>,
+): string {
+  const createdAt = Date.parse(invite.createdAt);
+  const expiresAt = Date.parse(invite.expiresAt);
+  if (Number.isNaN(createdAt) || Number.isNaN(expiresAt) || expiresAt <= createdAt) {
+    return '—';
+  }
+  return `${Math.max(1, Math.round((expiresAt - createdAt) / 86_400_000))} 天`;
+}
+
 /** 关联比赛展示：赛程场次文案 + 比赛标题，如「2026赛季第52场（累计209场）橙队VS兰队」；赛季为空时只显示标题。 */
 export function inviteMatchLabel(invite: Pick<Invite, 'match'>): string {
   const match = invite.match;

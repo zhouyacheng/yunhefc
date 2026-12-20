@@ -2960,6 +2960,8 @@ test('B 端：B11 创建入队邀请、复制链接并撤销', async ({ page }) 
   // 列表按 id 倒序，新创建的邀请在第一行；列表行不提供复制。
   const firstRow = page.locator('.el-table__row').first();
   await expect(firstRow).toContainText('入队邀请');
+  // 列顺序：类型、关联比赛、邀请人、有效期、有效期（天）、已用/上限、状态、操作。
+  await expect(firstRow.locator('td').nth(4)).toHaveText('7 天');
   await expect(firstRow.locator('.el-tag')).toHaveText('有效');
   await expect(firstRow.getByRole('button', { name: '复制' })).toHaveCount(0);
 

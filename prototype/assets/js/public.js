@@ -69,12 +69,13 @@
     const recentPostsHtml = recentPosts.length
       ? `<section class="container section home-posts">
           <div class="section-head"><h2>最近动态</h2><a class="link" href="content.html">全部动态 →</a></div>
-          <div style="display:flex;flex-direction:column;gap:12px">${recentPosts.map((post) => {
+          <div class="home-post-list">${recentPosts.map((post) => {
             const album = post.albumId ? albums.find((item) => item.id === Number(post.albumId)) : null;
-            return `<a class="card home-post" href="content.html?post=${post.id}" style="display:block;text-decoration:none;color:inherit">
-              <div class="between"><span style="display:flex;gap:8px;align-items:center"><span class="home-post__avatar">${esc(String(post.author || '?').slice(0, 1))}</span><b>${esc(post.author)}</b></span><span class="muted small">${esc(post.createdAt)}</span></div>
+            const coverUrl = album ? ((album.photos || []).map((photo) => photo.url).find(Boolean) || '') : '';
+            return `<a class="card home-post" href="content.html?post=${post.id}">
+              <div class="home-post__head"><span class="home-post__avatar">${esc(String(post.author || '?').slice(0, 1))}</span><b class="home-post__author">${esc(post.author)}</b><span class="home-post__time">${esc(post.createdAt)}</span></div>
               <p class="home-post__text">${esc(post.content)}</p>
-              ${album ? `<div class="home-post__album"><span class="home-post__cover"></span><span><b class="small">${esc(album.title)}</b><span class="muted small" style="display:block">${esc(Y.albumOwnerLabel(album))} · ${album.photos.length} 张</span></span></div>` : ''}
+              ${album ? `<div class="home-post__album"><span class="home-post__cover">${coverUrl ? `<img src="${esc(coverUrl)}" alt="" loading="lazy" onerror="this.parentNode.textContent='相册'">` : '相册'}</span><span class="home-post__album-title">${esc(album.title)}</span></div>` : ''}
             </a>`;
           }).join('')}</div>
         </section>`

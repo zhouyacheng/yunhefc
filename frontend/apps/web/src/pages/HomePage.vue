@@ -26,7 +26,7 @@ import { useRouter } from 'vue-router';
 
 import crestUrl from '../assets/crest.png';
 import { api } from '../api/client';
-import ContentPostCard from '../components/ContentPostCard.vue';
+import ContentPostItem from '../components/ContentPostItem.vue';
 import HomeNoticeBar from '../components/HomeNoticeBar.vue';
 import MatchCard from '../components/MatchCard.vue';
 import { adminUrl, openAdmin } from '../features/admin-handoff/admin-handoff';
@@ -459,7 +459,7 @@ onUnmounted(() => {
             class="card home-post"
             :to="`/posts?post=${post.id}`"
           >
-            <ContentPostCard :post="post" :album-link="false" />
+            <ContentPostItem :post="post" compact />
           </RouterLink>
         </div>
       </section>

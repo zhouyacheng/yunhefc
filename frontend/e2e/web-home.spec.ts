@@ -28,11 +28,13 @@ test('C01 首页：访客看到 Hero 并引导登录', async ({ page }) => {
     page.locator('.home-hero').getByRole('button', { name: '活动', exact: true }),
   ).toHaveCount(0);
   expect(
-    await page
-      .locator('.home-section, .home-entries')
-      .evaluateAll((els) =>
-        els.map((el) => (el.classList.contains('home-entries') ? 'entries' : 'matches')),
-      ),
+    await page.locator('.home-section').evaluateAll((els) =>
+      els.map((el) => {
+        if (el.classList.contains('home-posts')) return 'posts';
+        if (el.classList.contains('home-entries')) return 'entries';
+        return 'matches';
+      }),
+    ),
   ).toEqual(['matches', 'entries']);
   // 最近比赛取 Hero 之后的 3 场：1001、1003、1005。
   // 排行榜与账本已上线，二期能力只保留占位卡（不含排行榜/账本）。
@@ -58,6 +60,7 @@ test('C01 首页：访客看到 Hero 并引导登录', async ({ page }) => {
   await expect(page.locator('.home-entry[href="/posts"]')).toHaveCount(0);
   await expect(page.locator('.home-posts')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: '最近比赛' })).toBeVisible();
+  await expect(page.locator('.home-entries').getByRole('heading', { name: '更多' })).toBeVisible();
   await expect(page.locator('.home-section .match-card')).toHaveCount(3);
   await expect(page.locator('.home-section .match-card-link[href="/matches/1006"]')).toHaveCount(0);
   await expect(page.locator('.home-section .match-card-link').first()).toHaveAttribute(

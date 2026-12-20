@@ -137,19 +137,25 @@
         </view>
       </view>
 
-      <view
-        wx:for="{{quickEntries}}"
-        wx:key="url"
-        class="quick-entry"
-        data-url="{{item.url}}"
-        bindtap="goQuickEntry"
-        hover-class="card--pressed"
-      >
-        <text class="quick-entry__icon">{{item.icon}}</text>
-        <view class="quick-entry__body">
-          <text class="quick-entry__title">{{item.title}}</text>
+      <view wx:if="{{quickEntries.length > 0}}" class="section">
+        <view class="section-head">
+          <text class="section-head__title">更多</text>
         </view>
-        <text class="quick-entry__arrow">→</text>
+
+        <view
+          wx:for="{{quickEntries}}"
+          wx:key="url"
+          class="quick-entry"
+          data-url="{{item.url}}"
+          bindtap="goQuickEntry"
+          hover-class="card--pressed"
+        >
+          <text class="quick-entry__icon">{{item.icon}}</text>
+          <view class="quick-entry__body">
+            <text class="quick-entry__title">{{item.title}}</text>
+          </view>
+          <text class="quick-entry__arrow">→</text>
+        </view>
       </view>
     </view>
   </block>

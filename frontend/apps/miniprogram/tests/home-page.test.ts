@@ -542,4 +542,10 @@ describe('MP06 首页 Hero 结构', () => {
     expect(existsSync(asset)).toBe(true);
     expect(statSync(asset).size).toBeLessThanOrEqual(CREST_MAX_BYTES);
   });
+
+  it('快捷入口区块沿用最近比赛/最近动态标题样式，入口为空时整块隐藏', () => {
+    expect(wxml).toMatch(
+      /<view\b[^>]*wx:if="\{\{quickEntries\.length > 0\}\}"[^>]*class="section"[^>]*>\s*<view\b[^>]*class="section-head"[^>]*>\s*<text\b[^>]*class="section-head__title"[^>]*>更多<\/text>/,
+    );
+  });
 });

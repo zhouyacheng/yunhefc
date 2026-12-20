@@ -11,6 +11,9 @@ export const CONTENT_PHOTO_JPEG_QUALITY = 0.8;
 export const CONTENT_ALBUM_MAX_PHOTOS = 200;
 export const CONTENT_POST_MAX_LENGTH = 2000;
 export const CONTENT_ALBUM_TITLE_MAX_LENGTH = 64;
+/** 首页「最近动态」展示条数与拉取页大小（CNT-09 分页白名单为 10/20/50/100）。 */
+export const HOME_RECENT_POST_LIMIT = 3;
+export const HOME_RECENT_POST_FETCH_PAGE_SIZE = 10;
 
 export const CONTENT_PHOTO_TYPE_ERROR = '仅支持 JPG/PNG/WebP';
 export const CONTENT_PHOTO_SIZE_ERROR = '图片不能超过 5MB';

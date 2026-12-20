@@ -3,6 +3,8 @@
   const $ = (selector, root) => (root || document).querySelector(selector);
   const $$ = (selector, root) => Array.from((root || document).querySelectorAll(selector));
   const esc = Y.escapeHtml;
+  /** 首页「最近动态」展示条数，与 shared/小程序 HOME_RECENT_POST_LIMIT 镜像。 */
+  const HOME_RECENT_POST_LIMIT = 3;
 
   document.addEventListener('DOMContentLoaded', () => {
     const page = document.body.dataset.page;
@@ -29,9 +31,9 @@
     const next = byStartDesc[0] || null;
     const finished = Y.state.matches.filter((match) => match.status === 'FINISHED');
     const recent = byStartDesc.slice(1, 4);
-    // P-142：动态入口仅正式球员与管理员可见；P-134：活动入口常驻；P-166：动态入口移到账本下方；
-    // P-175 转正（实施票 05）：投票入口追加在动态下方，可见性与动态同口径；
-    // P-187：赞助入口公开常驻，位于动态下方、投票上方；
+    // 动态不再作为入口：可查看内容的账号在「最近比赛」下方直接看到最近 3 条动态（受首页功能菜单「动态」开关控制）；
+    // P-134：活动入口常驻；P-175 转正（实施票 05）：投票入口可见性与动态同口径；
+    // P-187：赞助入口公开常驻，位于账本下方、投票上方；
     // 排行榜与固定小组入口从球队页迁移到首页，位于投票下方。
     const homeUser = Y.currentUser();
     const canViewFixedGroups = !Y.isVisitor() && !Y.isPending() && Y.hasPermission('fixedgroup:view:any');
@@ -42,9 +44,6 @@
       ...(menuVisible('activities') ? [{ icon: '🎉', title: '活动', href: 'activity.html' }] : []),
       ...(menuVisible('ledger') && Boolean(homeUser.id) && Y.userRole(homeUser) !== 'GUEST'
         ? [{ icon: '💰', title: '账本', href: 'ledger.html' }]
-        : []),
-      ...(menuVisible('posts') && Y.hasPermission('content:view:any')
-        ? [{ icon: '📸', title: '动态与相册', href: 'content.html' }]
         : []),
       ...(menuVisible('sponsors') ? [{ icon: '🤝', title: '赞助', href: 'sponsor.html' }] : []),
       ...(menuVisible('votes') && Y.hasPermission('vote:view:any')
@@ -60,6 +59,26 @@
         ? [{ icon: '👥', title: '固定小组', href: 'fixed-group.html' }]
         : []),
     ];
+    const albums = Y.state.albums || [];
+    const recentPosts = menuVisible('posts') && Y.hasPermission('content:view:any')
+      ? (Y.state.posts || [])
+        .slice()
+        .sort((a, b) => (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0))
+        .slice(0, HOME_RECENT_POST_LIMIT)
+      : [];
+    const recentPostsHtml = recentPosts.length
+      ? `<section class="container section home-posts">
+          <div class="section-head"><h2>最近动态</h2><a class="link" href="content.html">全部动态 →</a></div>
+          <div style="display:flex;flex-direction:column;gap:12px">${recentPosts.map((post) => {
+            const album = post.albumId ? albums.find((item) => item.id === Number(post.albumId)) : null;
+            return `<a class="card home-post" href="content.html?post=${post.id}" style="display:block;text-decoration:none;color:inherit">
+              <div class="between"><span style="display:flex;gap:8px;align-items:center"><span class="home-post__avatar">${esc(String(post.author || '?').slice(0, 1))}</span><b>${esc(post.author)}</b></span><span class="muted small">${esc(post.createdAt)}</span></div>
+              <p class="home-post__text">${esc(post.content)}</p>
+              ${album ? `<div class="home-post__album"><span class="home-post__cover"></span><span><b class="small">${esc(album.title)}</b><span class="muted small" style="display:block">${esc(Y.albumOwnerLabel(album))} · ${album.photos.length} 张</span></span></div>` : ''}
+            </a>`;
+          }).join('')}</div>
+        </section>`
+      : '';
     const homeEntries = homeEntryLinks.length
       ? `<section class="container section"><div style="display:flex;flex-direction:column;gap:12px">${homeEntryLinks.map(({ icon, title, href }) => `<a class="card between" href="${href}" style="text-decoration:none;color:inherit"><span>${icon} ${title}</span><span class="link">查看 →</span></a>`).join('')}</div></section>`
       : '';
@@ -73,7 +92,7 @@
       ? `<section class="notice-band" id="home-notice"><div class="container notice-band__inner"><div class="notice-band__head"><span class="notice-band__label"><span class="notice-band__rule"></span>公告</span><span class="notice-band__actions">${noticeMessages.length > 1 ? `<span class="notice-band__counter" id="home-notice-counter">1 / ${noticeMessages.length}</span>` : ''}<button class="notice-band__close" type="button" data-close-notice aria-label="关闭公告">✕</button></span></div><div class="muted" id="home-notice-text">${noticeMessages[0].content}</div></div></section>`
       : '';
     if (!next) {
-      host.innerHTML = `${noticeBar}<section class="container section"><div class="empty-state card"><h2>暂无比赛</h2><p class="muted">还没有比赛记录，等管理员排期后这里会显示最近一场。</p><a class="btn btn-primary" href="matches.html">查看比赛</a></div></section>${homeEntries}`;
+      host.innerHTML = `${noticeBar}<section class="container section"><div class="empty-state card"><h2>暂无比赛</h2><p class="muted">还没有比赛记录，等管理员排期后这里会显示最近一场。</p><a class="btn btn-primary" href="matches.html">查看比赛</a></div></section>${recentPostsHtml}${homeEntries}`;
       initNotice(noticeMessages);
       return;
     }
@@ -146,6 +165,7 @@
       <div class="section-head"><div><h2>最近比赛</h2><p class="muted">已结束 ${finished.length} 场 · 报名中 ${upcoming.filter((match) => match.status === 'SIGNUP_OPEN').length} 场</p></div><a class="link" href="matches.html">全部比赛 →</a></div>
       <div class="match-grid">${recent.map(Y.renderMatchCard).join('')}</div>
     </section>` : ''}
+    ${recentPostsHtml}
     ${homeEntries}
     <section class="container section">
       <div class="section-head"><div><h2>球队火力</h2><p class="muted">二期能力占位，首版不展示数据</p></div><a class="link" href="team.html">查看球队 →</a></div>

@@ -5,9 +5,18 @@ import {
   fetchMatchDetail,
   issueAdminTicket,
   listHomeMessages,
+  listPosts,
   listRecentMatches,
 } from '../../utils/api-client';
-import { contentVisible } from '../../utils/content';
+import {
+  buildContentPostRow,
+  clearPostAvatar,
+  contentVisible,
+  HOME_RECENT_POST_FETCH_PAGE_SIZE,
+  HOME_RECENT_POST_LIMIT,
+  markCoverBroken,
+  type ContentPostRow,
+} from '../../utils/content';
 import { dashboardVisible } from '../../utils/dashboard';
 import { fixedGroupVisible } from '../../utils/fixedgroup';
 import { createGuardedLoads, type GuardedLoads } from '../../utils/guarded-load';
@@ -41,6 +50,9 @@ Page({
     error: '',
     hero: null as HeroView | null,
     recent: [] as MatchCardView[],
+    showPosts: false,
+    recentPosts: [] as ContentPostRow[],
+    coverBroken: {} as Record<string, true>,
     signupBusy: false,
     canEnterAdmin: false,
     quickEntries: [] as QuickEntryView[],
@@ -52,6 +64,8 @@ Page({
 
   /** 主加载 + 30 秒 CTA 周期共用的代次登记表；随页面实例回收。 */
   loadRegistry: null as GuardedLoads | null,
+  /** 最近动态请求代次：避免慢响应覆盖新结果。 */
+  postsSeq: 0,
 
   guardedLoads(): GuardedLoads {
     if (!this.loadRegistry) {
@@ -84,7 +98,9 @@ Page({
 
   onPullDownRefresh() {
     // 静默刷新：失败保留已有内容并 toast，仅首次加载无内容时展示整页错误。
-    void this.load(true).then(() => wx.stopPullDownRefresh());
+    void Promise.all([this.load(true), this.loadPosts(this.data.showPosts)]).then(() =>
+      wx.stopPullDownRefresh(),
+    );
   },
 
   async bootstrap() {
@@ -93,9 +109,10 @@ Page({
     // 等启动静默登录结束再加载，保证 myRegistration 与 CTA 使用当前身份。
     await sessionReady();
     const permissions = getPermissions();
-    // P-192/P-184/P-187：活动下方依次为账本（条件）→ 动态（条件）→ 赞助（公开常驻）→ 排行榜 → 固定小组（条件）。
+    // 首页入口依次为活动 → 账本（条件）→ 赞助（公开常驻）→ 看板（条件）→ 排行榜 → 固定小组（条件）。
     // P-206/P-212：首页不提供投票入口；投票页面路由已取消注册，VOTE 通知保留文案但不再带落点。
-    // 账本与 Web C01 同口径，仅具备 ledger:view:any 且非待审核的账号可见；动态仅正式球员与管理员可见。
+    // 账本与 Web C01 同口径，仅具备 ledger:view:any 且非待审核的账号可见。
+    // 动态不再作为入口：可查看内容的账号在「最近比赛」下方直接看到最近 3 条动态（受首页功能菜单「动态」开关控制）。
     const user = getUser();
     const menusPromise = fetchHomeMenus();
     const matchesPromise = this.load(true);
@@ -110,9 +127,6 @@ Page({
       hasPermission(permissions, LEDGER_VIEW_ANY)
     ) {
       quickEntries.push({ icon: '💰', title: '账本', url: '/pages/ledger/index' });
-    }
-    if (menus.posts && contentVisible(user, permissions)) {
-      quickEntries.push({ icon: '📸', title: '动态', url: '/pages/posts/index' });
     }
     if (menus.sponsors) {
       quickEntries.push({ icon: '🤝', title: '赞助', url: '/pages/sponsor/index' });
@@ -130,16 +144,18 @@ Page({
     if (menus.fixedGroups && fixedGroupVisible(user, permissions)) {
       quickEntries.push({ icon: '👥', title: '固定小组', url: '/pages/fixed-groups/index' });
     }
+    const showPosts = menus.posts && contentVisible(user, permissions);
     this.setData({
       canEnterAdmin: hasBackendPermission(permissions, user?.roles),
       quickEntries,
+      showPosts,
     });
     if (user) {
       await this.loadNotice();
     } else {
       this.setData({ noticeMessages: [], noticeIndex: 0 });
     }
-    await matchesPromise;
+    await Promise.all([matchesPromise, this.loadPosts(showPosts)]);
   },
 
   async load(silent: boolean) {
@@ -184,6 +200,55 @@ Page({
       return;
     }
     this.setData({ hero: heroView(heroDetail, Date.now()) });
+  },
+
+  /** 最近动态：仅取第一页前 3 条；未授权、开关关闭或失败时静默隐藏，不影响首页其余内容。 */
+  async loadPosts(show: boolean) {
+    const seq = ++this.postsSeq;
+    if (!show) {
+      this.setData({ recentPosts: [] });
+      return;
+    }
+    try {
+      const result = await listPosts({ page: 1, pageSize: HOME_RECENT_POST_FETCH_PAGE_SIZE });
+      if (seq !== this.postsSeq) {
+        return;
+      }
+      const viewer = { userId: getUser()?.id ?? null, canDeleteAny: false };
+      this.setData({
+        recentPosts: result.items
+          .slice(0, HOME_RECENT_POST_LIMIT)
+          .map((post) => buildContentPostRow(post, viewer)),
+      });
+    } catch {
+      if (seq === this.postsSeq) {
+        this.setData({ recentPosts: [] });
+      }
+    }
+  },
+
+  onAvatarError(event: WechatMiniprogram.CustomEvent) {
+    const id = Number(event.currentTarget.dataset.id);
+    if (!this.data.recentPosts.some((item) => item.id === id)) {
+      return;
+    }
+    this.setData({ recentPosts: clearPostAvatar(this.data.recentPosts, id) });
+  },
+
+  onCoverError(event: WechatMiniprogram.CustomEvent) {
+    const url = String(event.currentTarget.dataset.url ?? '');
+    if (!url) {
+      return;
+    }
+    this.setData({ coverBroken: markCoverBroken(this.data.coverBroken, url) });
+  },
+
+  /** 首页整卡进入动态详情并定位；模板点击相册块阻止冒泡后也落到同一目标。 */
+  onAlbumBlockTap(event: WechatMiniprogram.BaseEvent) {
+    const postId = Number(event.currentTarget.dataset.postId);
+    if (postId) {
+      this.goPostById(postId);
+    }
   },
 
   async loadNotice() {
@@ -296,5 +361,17 @@ Page({
   goQuickEntry(event: WechatMiniprogram.BaseEvent) {
     const url = event.currentTarget.dataset.url as string;
     void wx.navigateTo({ url });
+  },
+
+  goPosts() {
+    void wx.navigateTo({ url: '/pages/posts/index' });
+  },
+
+  goPost(event: WechatMiniprogram.BaseEvent) {
+    this.goPostById(Number(event.currentTarget.dataset.id));
+  },
+
+  goPostById(id: number) {
+    void wx.navigateTo({ url: `/pages/posts/index?post=${id}` });
   },
 });

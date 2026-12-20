@@ -2,6 +2,7 @@
 @import "styles/controls.wxss";
 @import "styles/layout.wxss";
 @import "styles/match-card.wxss";
+@import "styles/post-card.wxss";
 
 page {
   background: var(--yh-bg);

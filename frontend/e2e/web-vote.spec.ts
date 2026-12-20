@@ -183,10 +183,15 @@ async function mockSession(page: Page, permissions = VOTE_PERMS, status = 1): Pr
     (url) => url.pathname === '/api/v1/c/notifications/unread-count',
     (route) => fulfill(route, { count: 0 }),
   );
-  // 首页登录后拉取公告条（MSC-01），未 mock 会打到真实后端并因无会话 401。
+  // 首页登录后拉取公告条（MSC-01）与最近动态（CNT-09），未 mock 会打到真实后端并因无会话 401。
   await page.route(
     (url) => url.pathname === '/api/v1/c/messages',
     (route) => fulfill(route, { items: [] }),
+  );
+  await page.route(
+    (url) => url.pathname === '/api/v1/c/posts',
+    (route) =>
+      fulfill(route, { items: [], total: 0, page: 1, pageSize: 10, totalPages: 0 }),
   );
   await page.route(
     (url) => url.pathname === '/api/v1/c/auth/csrf',
@@ -657,7 +662,10 @@ test('C01 入口转正：正式球员入口序列追加投票，二期网格仅�
     await page
       .locator('.home-entry')
       .evaluateAll((els) => els.map((el) => el.getAttribute('href'))),
-  ).toEqual(['/activities', '/ledger', '/posts', '/sponsors', '/votes', '/leaderboards']);
+  ).toEqual(['/activities', '/ledger', '/sponsors', '/votes', '/leaderboards']);
+  // 动态不再作为入口，改为首页最近动态区块（本用例 mock 为空列表时隐藏）。
+  await expect(page.locator('.home-entry[href="/posts"]')).toHaveCount(0);
+  await expect(page.locator('.home-posts')).toHaveCount(0);
   // P-200：固定小组入口需要 fixedgroup:view:any；本用例的 mock 权限不含该码，故不展示。
   await expect(page.locator('.home-entry[href="/fixed-groups"]')).toHaveCount(0);
   await expect(page.locator('.feature-card').filter({ hasText: '投票' })).toHaveCount(0);

@@ -1221,6 +1221,52 @@ h3 {
   font-weight: 700;
 }
 
+.home-post__avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #0f5132;
+  background: #dcfce7;
+  border-radius: 50%;
+}
+
+.home-post__text {
+  display: -webkit-box;
+  margin: 8px 0 4px;
+  overflow: hidden;
+  white-space: pre-wrap;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+}
+
+.home-post__album {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 8px;
+  margin-top: 8px;
+  background: var(--yh-surface-soft, #f8fafc);
+  border: 1px solid var(--yh-line, #e2e8f0);
+  border-radius: 10px;
+}
+
+.home-post__cover {
+  flex: 0 0 64px;
+  width: 64px;
+  height: 48px;
+  border-radius: 8px;
+  background: linear-gradient(135deg, #0b1220, #1e3a5f);
+}
+
+.post--focus {
+  outline: 2px solid var(--yh-green-bright, #22c55e);
+  outline-offset: 2px;
+}
+
 .home-name {
   text-align: right;
   color: #c2410c;

@@ -17,6 +17,7 @@ import {
   applyPostLike,
   buildAlbumCardView,
   buildContentPostRow,
+  clearPostAvatar,
   contentAccessState,
   contentAlbumTitleError,
   contentIdFromQuery,
@@ -24,6 +25,7 @@ import {
   CONTENT_ALBUM_TITLE_MAX_LENGTH,
   CONTENT_POST_MAX_LENGTH,
   CONTENT_REPORT_POST,
+  markCoverBroken,
   type AlbumCardView,
   type ContentAccessState,
   type ContentPostRow,
@@ -475,9 +477,7 @@ Page({
     if (!feed || !feed.state.items.some((item) => item.id === id)) {
       return;
     }
-    feed.update((items) =>
-      items.map((item) => (item.id === id ? { ...item, avatarUrl: '' } : item)),
-    );
+    feed.update((items) => clearPostAvatar(items, id));
   },
 
   onCoverError(event: WechatMiniprogram.CustomEvent) {
@@ -485,7 +485,7 @@ Page({
     if (!url) {
       return;
     }
-    this.setData({ coverBroken: { ...this.data.coverBroken, [url]: true } });
+    this.setData({ coverBroken: markCoverBroken(this.data.coverBroken, url) });
   },
 
   // ---------- 相册 ----------
@@ -499,7 +499,8 @@ Page({
     void this.albumFeed?.load();
   },
 
-  openAlbum(event: WechatMiniprogram.BaseEvent) {
+  /** 点击动态卡片或相册卡片的相册块：进入相册详情。 */
+  onAlbumBlockTap(event: WechatMiniprogram.BaseEvent) {
     const id = Number(event.currentTarget.dataset.id);
     if (!id) {
       return;

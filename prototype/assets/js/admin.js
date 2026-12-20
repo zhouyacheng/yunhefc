@@ -2412,7 +2412,7 @@
         <p class="muted small" style="margin-top:6px">默认 20:00 / 20:01，报名截止不得晚于锁定；单场比赛可在编辑中单独覆盖。</p>
         <label style="display:flex;align-items:center;gap:8px;margin-top:14px"><input type="checkbox" data-switch="autoCreateMatch" ${settings.autoCreateMatch !== false ? 'checked' : ''}> 每周一 09:00 自动创建本周六 16:00–18:00 的橙队VS兰队队内赛</label>
         <p class="muted small" style="margin-top:6px">该开赛时间已有比赛或补跑时已过开赛时间则跳过。</p>
-        <p class="muted small" style="margin-top:14px">首页功能菜单（控制 Web 用户端与小程序首页入口的展示/隐藏；小程序不提供投票入口，该开关仅影响 Web；隐藏仅影响首页入口，不改变页面直达与接口权限）</p>
+        <p class="muted small" style="margin-top:14px">首页功能菜单（控制 Web 用户端与小程序首页入口的展示/隐藏；「动态」开关控制首页最近动态区块；小程序不提供投票入口，该开关仅影响 Web；隐藏仅影响首页展示，不改变页面直达与接口权限）</p>
         <div class="admin-form-row" style="margin-top:8px">
           ${menuRow('activities')}
           ${menuRow('ledger')}
@@ -3170,7 +3170,7 @@
               </td>
             </tr>`).join('')}</tbody>
           </table>` : '<div class="empty-state card"><p>暂无赞助商</p></div>'}
-          <p class="muted small" style="margin-top:10px">赞助墙公开可见，首页入口在「动态」下方且始终展示；名称与 Logo 必填、简介可选（非空即展示）；删除为伪删除，不发通知${searching ? '；名称搜索生效时禁用上移/下移' : ''}。</p>`;
+          <p class="muted small" style="margin-top:10px">赞助墙公开可见，首页入口在「账本」下方且始终展示；名称与 Logo 必填、简介可选（非空即展示）；删除为伪删除，不发通知${searching ? '；名称搜索生效时禁用上移/下移' : ''}。</p>`;
         bind();
       }
 

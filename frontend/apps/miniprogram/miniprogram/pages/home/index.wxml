@@ -1,4 +1,5 @@
 <import src="../../templates/match-card.wxml" />
+<import src="../../templates/post-card.wxml" />
 
 <view class="home">
   <view wx:if="{{noticeMessages[noticeIndex]}}" class="home-notice">
@@ -116,19 +117,45 @@
         </view>
       </view>
 
-      <view
-        wx:for="{{quickEntries}}"
-        wx:key="url"
-        class="quick-entry"
-        data-url="{{item.url}}"
-        bindtap="goQuickEntry"
-        hover-class="card--pressed"
-      >
-        <text class="quick-entry__icon">{{item.icon}}</text>
-        <view class="quick-entry__body">
-          <text class="quick-entry__title">{{item.title}}</text>
+      <view wx:if="{{recentPosts.length > 0}}" class="section home-posts">
+        <view class="section-head">
+          <text class="section-head__title">最近动态</text>
+          <view class="ghost-link" bindtap="goPosts" hover-class="link--pressed">全部动态 →</view>
         </view>
-        <text class="quick-entry__arrow">→</text>
+
+        <view class="home-post-list">
+          <view
+            class="card post"
+            wx:for="{{recentPosts}}"
+            wx:key="id"
+            data-id="{{item.id}}"
+            bindtap="goPost"
+            hover-class="card--pressed"
+          >
+            <template is="post-card" data="{{post: item, coverBroken: coverBroken}}" />
+          </view>
+        </view>
+      </view>
+
+      <view wx:if="{{quickEntries.length > 0}}" class="section">
+        <view class="section-head">
+          <text class="section-head__title">更多</text>
+        </view>
+
+        <view
+          wx:for="{{quickEntries}}"
+          wx:key="url"
+          class="quick-entry"
+          data-url="{{item.url}}"
+          bindtap="goQuickEntry"
+          hover-class="card--pressed"
+        >
+          <text class="quick-entry__icon">{{item.icon}}</text>
+          <view class="quick-entry__body">
+            <text class="quick-entry__title">{{item.title}}</text>
+          </view>
+          <text class="quick-entry__arrow">→</text>
+        </view>
       </view>
     </view>
   </block>

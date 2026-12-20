@@ -16,62 +16,12 @@
     const matchFilter = params.get('matchId') || '';
     const activityFilter = params.get('activityId') || '';
 
-    const albums = [
-      {
-        id: 1,
-        title: '2026 秋季联赛 · 第 12 场',
-        matchId: 12,
-        activityId: null,
-        createdBy: '队长',
-        createdAt: '2026-11-20 21:30',
-        photos: [
-          { id: 101, label: '赛前热身', uploadedBy: '队长', url: '' },
-          { id: 102, label: '首发合影', uploadedBy: '张伟', url: '' },
-          { id: 103, label: '下半场远射', uploadedBy: '李强', url: '' }
-        ]
-      },
-      {
-        id: 2,
-        title: '2026 年度年会',
-        matchId: null,
-        activityId: 2,
-        createdBy: '队务',
-        createdAt: '2026-11-18 20:00',
-        photos: [
-          { id: 201, label: '宴会厅', uploadedBy: '队务', url: '' },
-          { id: 202, label: '抽奖环节', uploadedBy: '王磊', url: '' }
-        ]
-      },
-      {
-        id: 3,
-        title: '球队日常',
-        matchId: null,
-        activityId: null,
-        createdBy: '张伟',
-        createdAt: '2026-11-12 19:40',
-        photos: [{ id: 301, label: '训练场', uploadedBy: '张伟', url: '' }]
-      }
-    ];
-    const posts = [
-      {
-        id: 1,
-        author: '张伟',
-        content: '今天这场太爽了，下半场那脚远射值得回看十遍。',
-        albumId: 1,
-        likes: 6,
-        createdAt: '2026-11-20 22:10'
-      },
-      {
-        id: 2,
-        author: '李强',
-        content: '下周三加练，能来的接龙。',
-        albumId: null,
-        likes: 3,
-        createdAt: '2026-11-21 09:05'
-      }
-    ];
+    const albums = Y.state.albums;
+    const posts = Y.state.posts;
+    const postFilter = params.get('post') || '';
 
     const liked = new Set();
+    let locateFocus = Boolean(postFilter);
     let nextAlbumId = 10;
     let nextPhotoId = 400;
     let nextPostId = 10;
@@ -97,11 +47,7 @@
         .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
     }
 
-    function ownerLabel(album) {
-      if (album.matchId) return `比赛 #${album.matchId}`;
-      if (album.activityId) return `活动 #${album.activityId}`;
-      return '球队通用';
-    }
+    const ownerLabel = Y.albumOwnerLabel;
 
     function likeCount(post) {
       return post.likes + (liked.has(post.id) ? 1 : 0);
@@ -139,7 +85,8 @@
       return composer + list.map((post) => {
         const album = post.albumId ? albumById(post.albumId) : null;
         const mine = post.author === me().name;
-        return `<article class="card" style="padding:14px;margin-bottom:12px">
+        const focused = postFilter && String(post.id) === postFilter;
+        return `<article class="card post ${focused ? 'post--focus' : ''}" id="post-${post.id}" style="padding:14px;margin-bottom:12px">
           <div class="between"><b>${esc(post.author)}</b><span class="muted small">${esc(post.createdAt)}</span></div>
           <p style="white-space:pre-wrap;margin:8px 0">${esc(post.content)}</p>
           ${album ? `<a class="card" href="content.html?${album.matchId ? `matchId=${album.matchId}` : `activityId=${album.activityId}`}" style="display:flex;gap:10px;padding:8px;text-decoration:none;color:inherit;margin-bottom:8px">
@@ -218,6 +165,11 @@
         ${body}
       </div>`;
       bind();
+      if (locateFocus) {
+        locateFocus = false;
+        const target = $('.post--focus', host);
+        if (target) target.scrollIntoView({ block: 'center' });
+      }
     }
 
     function bind() {

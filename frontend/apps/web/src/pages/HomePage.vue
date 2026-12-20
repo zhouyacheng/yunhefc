@@ -2,6 +2,7 @@
 import { isApiError, newIdempotencyKey } from '@yunhefc/api-client';
 import { LEDGER_VIEW_ANY, hasBackendPermission, hasPermission } from '@yunhefc/permissions';
 import type {
+  ContentPost,
   HomeMenuKey,
   HomeMenuVisibility,
   MatchDetail,
@@ -11,6 +12,8 @@ import type {
   Registration,
 } from '@yunhefc/shared';
 import {
+  HOME_RECENT_POST_FETCH_PAGE_SIZE,
+  HOME_RECENT_POST_LIMIT,
   allHomeMenusVisible,
   formatDayStartTime,
   matchStatusText,
@@ -23,11 +26,13 @@ import { useRouter } from 'vue-router';
 
 import crestUrl from '../assets/crest.png';
 import { api } from '../api/client';
+import ContentPostCard from '../components/ContentPostCard.vue';
 import HomeNoticeBar from '../components/HomeNoticeBar.vue';
 import MatchCard from '../components/MatchCard.vue';
 import { adminUrl, openAdmin } from '../features/admin-handoff/admin-handoff';
 import { isPending } from '../features/auth/user-status';
 import { contentVisible } from '../features/content/access';
+import { listPosts } from '../features/content/api';
 import { dashboardVisible } from '../features/dashboard/access';
 import { fixedGroupVisible } from '../features/fixedgroup/access';
 import { homeCta, type HomeCtaResult } from '../features/home/cta';
@@ -47,7 +52,7 @@ const canEnterAdmin = computed(
   () => session.isAuthenticated && hasBackendPermission(session.permissions, session.user?.roles),
 );
 const adminEntryUrl = computed(() => adminUrl({ path: '/' }));
-/** 动态入口：仅登录的正式球员与管理员可见，待审核与外挂不展示（P-142）。 */
+/** 最近动态（与 C14 同门禁）：仅登录的正式球员与管理员可见，待审核与外挂不展示。 */
 const canViewContent = computed(() => contentVisible(session.user, session.permissions));
 /** 投票入口：与动态同口径，仅登录的正式球员与管理员可见（P-175 转正，06 §198）。 */
 const canViewVotes = computed(() => voteVisible(session.user, session.permissions));
@@ -63,8 +68,9 @@ const canViewLedger = computed(
     !isPending(session.user?.status ?? 1) && hasPermission(session.permissions, LEDGER_VIEW_ANY),
 );
 
-/** 首页功能菜单显隐（P-232）：初始与读取失败时按全部展示兜底。 */
+/** 首页功能菜单显隐（P-232）：初始与读取失败时按全部展示兜底；loaded 用于等待 SET-03 后再决定是否请求最近动态。 */
 const homeMenus = ref<HomeMenuVisibility>(allHomeMenusVisible());
+const homeMenusLoaded = ref(false);
 
 interface HomeEntry {
   key: HomeMenuKey;
@@ -74,13 +80,12 @@ interface HomeEntry {
   allowed: boolean;
 }
 
-/** 最近比赛之后依次为活动、账本、动态、赞助、投票、看板、排行榜、固定小组入口；受 B09 首页功能菜单配置控制。 */
+/** 最近比赛与最近动态之后依次为活动、账本、赞助、投票、看板、排行榜、固定小组入口；受 B09 首页功能菜单配置控制。 */
 const homeEntries = computed(() => {
   const menus = homeMenus.value;
   const entries: HomeEntry[] = [
     { key: 'activities', to: '/activities', icon: '🎉', title: '活动', allowed: true },
     { key: 'ledger', to: '/ledger', icon: '💰', title: '账本', allowed: canViewLedger.value },
-    { key: 'posts', to: '/posts', icon: '📸', title: '动态', allowed: canViewContent.value },
     { key: 'sponsors', to: '/sponsors', icon: '🤝', title: '赞助', allowed: true },
     { key: 'votes', to: '/votes', icon: '🗳️', title: '投票', allowed: canViewVotes.value },
     { key: 'dashboard', to: '/dashboard', icon: '📊', title: '看板', allowed: canViewDashboard.value },
@@ -110,6 +115,36 @@ let requestSeq = 0;
 let deadlineTimer: ReturnType<typeof setInterval> | null = null;
 const messages = ref<MessagePublic[]>([]);
 let messageSeq = 0;
+const recentPosts = ref<ContentPost[]>([]);
+let postSeq = 0;
+
+/** 最近动态仅对可查看内容的账号展示，并受 B09「动态」首页菜单开关控制；SET-03 加载完成前不请求，失败静默隐藏。 */
+async function loadRecentPosts(): Promise<void> {
+  const seq = ++postSeq;
+  if (!homeMenusLoaded.value || !canViewContent.value || !homeMenus.value.posts) {
+    recentPosts.value = [];
+    return;
+  }
+  try {
+    const result = await listPosts({ page: 1, pageSize: HOME_RECENT_POST_FETCH_PAGE_SIZE });
+    if (seq !== postSeq) {
+      return;
+    }
+    recentPosts.value = result.items.slice(0, HOME_RECENT_POST_LIMIT);
+  } catch {
+    if (seq === postSeq) {
+      recentPosts.value = [];
+    }
+  }
+}
+
+watch(
+  () => [homeMenusLoaded.value, canViewContent.value, homeMenus.value.posts] as const,
+  () => {
+    void loadRecentPosts();
+  },
+  { immediate: true },
+);
 
 /** 公告条仅登录可见：会话就绪后拉取，未登录不请求；失败静默。 */
 async function loadMessages(): Promise<void> {
@@ -187,6 +222,7 @@ async function load(silent = false): Promise<void> {
       return;
     }
     homeMenus.value = menus;
+    homeMenusLoaded.value = true;
     // Hero 取全部比赛里开赛时间最大的一条；最近比赛取其后 3 场，不重复展示 Hero。
     const [first] = page.items;
     matches.value = page.items.filter((match) => match.id !== first?.id).slice(0, 3);
@@ -406,6 +442,24 @@ onUnmounted(() => {
             :to="`/matches/${match.id}`"
           >
             <MatchCard :match="match" />
+          </RouterLink>
+        </div>
+      </section>
+
+      <section v-if="recentPosts.length > 0" class="home-section home-posts">
+        <div class="card-head">
+          <h2>最近动态</h2>
+          <RouterLink class="ghost-link" to="/posts">全部动态 →</RouterLink>
+        </div>
+
+        <div class="home-post-list">
+          <RouterLink
+            v-for="post in recentPosts"
+            :key="post.id"
+            class="card home-post"
+            :to="`/posts?post=${post.id}`"
+          >
+            <ContentPostCard :post="post" :album-link="false" />
           </RouterLink>
         </div>
       </section>

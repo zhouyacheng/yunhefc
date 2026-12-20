@@ -35,6 +35,8 @@
       invites: clone(DATA.invites || []),
       customFormations: clone(DATA.customFormations || []),
       sponsors: clone(DATA.sponsors || []),
+      albums: clone(DATA.albums || []),
+      posts: clone(DATA.posts || []),
       messages: clone(DATA.messages || []),
       statsImports: clone(DATA.statsImports || []),
       fixedGroupCycles: clone(DATA.fixedGroupCycles || []),
@@ -105,7 +107,7 @@
     let changed = false;
     const mark = () => { changed = true; };
     const defaults = defaultState();
-    ['players', 'matches', 'roles', 'permissions', 'notifications', 'audit', 'invites', 'sponsors', 'messages', 'statsImports', 'fixedGroupCycles', 'fixedGroupPairings'].forEach((key) => {
+    ['players', 'matches', 'roles', 'permissions', 'notifications', 'audit', 'invites', 'sponsors', 'albums', 'posts', 'messages', 'statsImports', 'fixedGroupCycles', 'fixedGroupPairings'].forEach((key) => {
       if (!Array.isArray(loaded[key])) {
         loaded[key] = defaults[key];
         mark();
@@ -1134,9 +1136,16 @@
 
   document.addEventListener('DOMContentLoaded', initialize);
 
+  function albumOwnerLabel(album) {
+    if (album.matchId) return `比赛 #${album.matchId}`;
+    if (album.activityId) return `活动 #${album.activityId}`;
+    return '球队通用';
+  }
+
   window.YHFC = {
     state,
     DATA,
+    albumOwnerLabel,
     DEMO_PHONES,
     save,
     clone,

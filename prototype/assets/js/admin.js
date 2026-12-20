@@ -2300,24 +2300,26 @@
         <button class="btn btn-primary" data-action="create-invite">+ 创建邀请</button>
       </div>
       <div class="table-wrap"><table class="data-table">
-        <thead><tr><th>类型</th><th>关联比赛</th><th>邀请人</th><th>有效期</th><th>已用/上限</th><th>状态</th><th>操作</th></tr></thead>
+        <thead><tr><th>类型</th><th>关联比赛</th><th>邀请人</th><th>有效期</th><th>有效期（天）</th><th>已用/上限</th><th>状态</th><th>操作</th></tr></thead>
         <tbody>${rows.map((invite) => {
           const match = invite.matchId ? Y.matchById(invite.matchId) : null;
           // 与正式实现同口径：赛季为空或标题缺失时不展示场次文案。
           const ordinal = match && match.season && match.seasonMatchNo != null && match.totalMatchNo != null
             ? Y.matchOrdinalLabel(match) : '';
+          const validityDays = Y.inviteValidityDaysText(invite);
           return `<tr>
             <td>${invite.type === 'TEAM' ? '入队邀请' : '比赛邀请'}</td>
             <td>${match && match.title ? `${ordinal}${esc(match.title)}` : '—'}</td>
             <td>${esc(invite.inviter || '—')}</td>
             <td>${Y.formatDateTime(invite.expiresAt)}</td>
+            <td>${validityDays}</td>
             <td>${invite.usedCount || 0}/${invite.maxUses == null ? '不限' : invite.maxUses}</td>
             <td><span class="badge ${invite.status === 'ACTIVE' ? 'badge-open' : 'badge-cancelled'}">${invite.status === 'ACTIVE' ? '有效' : '已撤销'}</span></td>
             <td><div class="table-actions">
               ${invite.status === 'ACTIVE' ? `<button class="btn btn-ghost btn-sm" data-invite-copy="${invite.id}">复制链接</button><button class="btn btn-ghost btn-sm" data-invite-revoke="${invite.id}">撤销</button>` : '—'}
             </div></td>
           </tr>`;
-        }).join('') || '<tr><td colspan="7"><div class="empty-inline">暂无邀请</div></td></tr>'}</tbody>
+        }).join('') || '<tr><td colspan="8"><div class="empty-inline">暂无邀请</div></td></tr>'}</tbody>
       </table></div>`;
       $('[data-action="create-invite"]', host).addEventListener('click', openInviteModal);
       $$('[data-invite-copy]', host).forEach((button) => {

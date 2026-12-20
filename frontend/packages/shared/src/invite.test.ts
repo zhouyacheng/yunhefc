@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
 import type { Invite } from './auth';
-import { inviteMatchLabel, inviteQuotaText, inviteStatusMeta, inviteTypeText } from './index';
+import {
+  inviteMatchLabel,
+  inviteQuotaText,
+  inviteStatusMeta,
+  inviteTypeText,
+  inviteValidityDaysText,
+} from './index';
 
 const NOW = Date.parse('2026-11-13T12:00:00Z');
 
@@ -87,5 +93,29 @@ describe('invite display helpers', () => {
     expect(inviteMatchLabel({ match: null })).toBe('—');
     expect(inviteMatchLabel({})).toBe('—');
     expect(inviteMatchLabel({ match: matchFixture({ title: '' }) })).toBe('—');
+  });
+
+  it('derives validity days from createdAt and expiresAt', () => {
+    expect(
+      inviteValidityDaysText({
+        createdAt: '2026-11-13T12:00:00Z',
+        expiresAt: '2026-11-20T12:00:00Z',
+      }),
+    ).toBe('7 天');
+    expect(
+      inviteValidityDaysText({
+        createdAt: '2026-11-13T12:00:00.000Z',
+        expiresAt: '2026-11-13T12:00:59.999Z',
+      }),
+    ).toBe('1 天');
+    expect(
+      inviteValidityDaysText({ createdAt: '2026-11-13T12:00:00Z', expiresAt: 'invalid' }),
+    ).toBe('—');
+    expect(
+      inviteValidityDaysText({
+        createdAt: '2026-11-20T12:00:00Z',
+        expiresAt: '2026-11-13T12:00:00Z',
+      }),
+    ).toBe('—');
   });
 });

@@ -657,6 +657,16 @@
     return `${formatDate(iso)} ${weekday(iso)} ${formatTime(iso)}`;
   }
 
+  // 与 shared inviteValidityDaysText 同口径（原型不使用 TS 共享包）。
+  function inviteValidityDaysText(invite) {
+    const createdAt = new Date(invite.createdAt).getTime();
+    const expiresAt = new Date(invite.expiresAt).getTime();
+    if (!Number.isFinite(createdAt) || !Number.isFinite(expiresAt) || expiresAt <= createdAt) {
+      return '—';
+    }
+    return `${Math.max(1, Math.round((expiresAt - createdAt) / 86400000))} 天`;
+  }
+
   function formatMatchDay(iso) {
     const date = new Date(iso);
     const year = date.getFullYear();
@@ -1186,6 +1196,7 @@
     formatTime,
     formatDateTime,
     formatMatchDay,
+    inviteValidityDaysText,
     formatDateTimeRange,
     formatRelative,
     positionLabel,

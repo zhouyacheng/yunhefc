@@ -38,11 +38,11 @@
         data-url="{{post.album.coverUrl}}"
         binderror="onCoverError"
       />
-      <text wx:else class="muted">{{post.album.coverUrl ? '图片加载失败' : '暂无封面'}}</text>
+      <text wx:else class="muted">{{compact ? '相册' : (post.album.coverUrl ? '图片加载失败' : '暂无封面')}}</text>
     </view>
     <view class="post__album-main">
       <text class="post__album-title">{{post.album.title}}</text>
-      <text class="muted">{{post.album.ownerText}} · {{post.album.photoCountText}}</text>
+      <text wx:if="{{!compact}}" class="muted post__album-meta">{{post.album.ownerText}} · {{post.album.photoCountText}}</text>
     </view>
   </view>
 </template>

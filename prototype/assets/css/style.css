@@ -1221,49 +1221,108 @@ h3 {
   font-weight: 700;
 }
 
+.home-post-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.home-post {
+  display: block;
+  padding: 14px 16px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.home-post:hover {
+  background: var(--surface-soft);
+}
+
+.home-post:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: -2px;
+}
+
+.home-post__head {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
 .home-post__avatar {
   display: inline-flex;
+  flex: none;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
-  font-size: 13px;
+  width: 24px;
+  height: 24px;
+  font-size: 12px;
   font-weight: 700;
   color: #0f5132;
   background: #dcfce7;
   border-radius: 50%;
 }
 
+.home-post__author {
+  font-size: 13px;
+}
+
+.home-post__time {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--muted);
+}
+
 .home-post__text {
   display: -webkit-box;
-  margin: 8px 0 4px;
+  max-width: 78ch;
+  margin: 6px 0 0;
   overflow: hidden;
+  font-size: 14px;
+  line-height: 1.6;
   white-space: pre-wrap;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 4;
+  -webkit-line-clamp: 2;
 }
 
 .home-post__album {
   display: flex;
-  gap: 10px;
+  gap: 8px;
   align-items: center;
-  padding: 8px;
+  max-width: 78ch;
   margin-top: 8px;
-  background: var(--yh-surface-soft, #f8fafc);
-  border: 1px solid var(--yh-line, #e2e8f0);
-  border-radius: 10px;
 }
 
 .home-post__cover {
-  flex: 0 0 64px;
-  width: 64px;
-  height: 48px;
-  border-radius: 8px;
+  display: inline-flex;
+  flex: 0 0 40px;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 30px;
+  overflow: hidden;
+  color: rgb(255 255 255 / 80%);
+  font-size: 10px;
+  border-radius: 6px;
   background: linear-gradient(135deg, #0b1220, #1e3a5f);
 }
 
+.home-post__cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.home-post__album-title {
+  overflow: hidden;
+  font-size: 12px;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .post--focus {
-  outline: 2px solid var(--yh-green-bright, #22c55e);
+  outline: 2px solid var(--green-bright);
   outline-offset: 2px;
 }
 
@@ -3667,7 +3726,7 @@ a.player-match-row:focus-visible {
 }
 
 .invalid-ticket__kind--internal {
-  color: #166534;
+  color: #0f5132;
   background: #dcfce7;
 }
 

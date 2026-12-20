@@ -548,4 +548,39 @@ describe('MP06 首页 Hero 结构', () => {
       /<view\b[^>]*wx:if="\{\{quickEntries\.length > 0\}\}"[^>]*class="section"[^>]*>\s*<view\b[^>]*class="section-head"[^>]*>\s*<text\b[^>]*class="section-head__title"[^>]*>更多<\/text>/,
     );
   });
+
+  it('最近动态为简洁单列表：复用 post-card 模板，紧凑样式为 2 行摘要、小头像、封面与单行相册名', () => {
+    const start = wxml.indexOf('class="section home-posts"');
+    const end = wxml.indexOf('quickEntries.length > 0');
+    expect(start).toBeGreaterThan(-1);
+    expect(end).toBeGreaterThan(start);
+    const section = wxml.slice(start, end);
+    expect(section).toContain('class="home-post-list"');
+    expect(section).toContain('bindtap="goPost"');
+    expect(section).toContain('hover-class="home-post--pressed"');
+    expect(section).toMatch(/<template\s+is="post-card"[^>]*compact/);
+    const template = readFileSync(
+      fileURLToPath(new URL('../miniprogram/templates/post-card.wxml', import.meta.url)),
+      'utf8',
+    );
+    expect(template).toContain("compact ? '相册'");
+    expect(template).toMatch(/<text\s+wx:if="\{\{!compact\}\}"[^>]*post__album-meta[^>]*>[\s\S]*?photoCountText/);
+    const wxss = readFileSync(
+      fileURLToPath(new URL('../miniprogram/pages/home/index.wxss', import.meta.url)),
+      'utf8',
+    );
+    expect(wxss).toMatch(/\.home-post-list\s*\{[^}]*flex-direction:\s*column[^}]*gap:\s*20rpx/);
+    expect(section).toContain('class="card home-post"');
+    expect(wxss).toMatch(/\.home-post\s*\{[^}]*margin-bottom:\s*0/);
+    expect(wxss).toMatch(
+      /\.home-posts \.post__meta\s*\{[^}]*justify-content:\s*space-between/,
+    );
+    expect(wxss).toMatch(/\.home-post--pressed\s*\{[^}]*background:/);
+    expect(wxss).toMatch(/\.home-posts \.post__avatar\s*\{[^}]*width:\s*56rpx/);
+    expect(wxss).toMatch(/\.home-posts \.post__text\s*\{[^}]*-webkit-line-clamp:\s*2/);
+    expect(wxss).toMatch(/\.home-posts \.post__cover\s*\{[^}]*width:\s*80rpx[^}]*height:\s*60rpx/);
+    expect(wxss).toMatch(
+      /\.home-posts \.post__album-title\s*\{[^}]*text-overflow:\s*ellipsis[^}]*white-space:\s*nowrap/,
+    );
+  });
 });

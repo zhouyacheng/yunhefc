@@ -623,7 +623,12 @@ test('C01 最近动态：正式球员首页展示最近 3 条且无动态入口�
     ...BASE_POST,
     id: 50 - index,
     content: `动态 ${index + 1}`,
-    album: index === 0 ? albumSummary() : null,
+    album:
+      index === 0
+        ? albumSummary()
+        : index === 1
+          ? albumSummary({ id: 7002, title: '第2场 照片', coverThumbnailUrl: null })
+          : null,
   }));
   const state: ContentState = { albums: [albumSummary()], posts };
   await mockContent(page, state);
@@ -647,12 +652,56 @@ test('C01 最近动态：正式球员首页展示最近 3 条且无动态入口�
   await expect(section).toBeVisible();
   await expect(section.getByRole('heading', { name: '最近动态' })).toBeVisible();
   await expect(section.getByRole('link', { name: '全部动态 →' })).toHaveAttribute('href', '/posts');
-  await expect(section.locator('.home-post')).toHaveCount(3);
-  await expect(section.locator('.home-post').first()).toContainText('动态 1');
-  await expect(section.locator('.home-post').first()).toContainText('第3场 照片');
+  await expect(section.locator('.home-post-list')).toHaveCSS('row-gap', '12px');
+  await expect(section.locator('.home-post .content-post-item--compact')).toHaveCount(3);
+  // 整行即链接：行内不得再有嵌套 <a>。
+  await expect(section.locator('.home-post a')).toHaveCount(0);
+  const firstPost = section.locator('.home-post').first();
+  await expect(firstPost).toContainText('动态 1');
+  await expect(firstPost).toContainText('第3场 照片');
+  await expect(firstPost.locator('.content-post__text')).toHaveCSS('-webkit-line-clamp', '2');
+  await expect(firstPost.locator('.content-avatar')).toHaveCSS('width', '24px');
+  await expect(firstPost.locator('.content-avatar')).toHaveCSS('height', '24px');
+  await expect(firstPost.locator('.content-post__cover')).toHaveCSS('width', '40px');
+  await expect(firstPost.locator('.content-post__cover')).toHaveCSS('height', '30px');
+  // 动态之间有 12px 卡片间距，发布时间右对齐（卡片右边框 + 内边距 17px）。
+  await expect(firstPost).toHaveClass(/\bcard\b/);
+  const firstRowBox = await firstPost.boundingBox();
+  const secondRowBox = await section.locator('.home-post').nth(1).boundingBox();
+  expect(firstRowBox && secondRowBox).toBeTruthy();
+  const rowGap = secondRowBox!.y - (firstRowBox!.y + firstRowBox!.height);
+  expect(rowGap).toBeGreaterThanOrEqual(11.5);
+  expect(rowGap).toBeLessThanOrEqual(12.5);
+  const timeBox = await firstPost.locator('.content-post__meta p').boundingBox();
+  expect(timeBox).toBeTruthy();
+  const contentRight = firstRowBox!.x + firstRowBox!.width - 17;
+  expect(Math.abs(contentRight - (timeBox!.x + timeBox!.width))).toBeLessThanOrEqual(1);
+  // 首页紧凑行仅保留相册封面与名称，不展示归属与照片数。
+  await expect(firstPost).not.toContainText('聚龙FC');
+  await expect(firstPost).not.toContainText('2 张');
+  await expect(section.locator('.home-post').nth(1).locator('.content-post__cover')).toHaveText(
+    '相册',
+  );
+  // 封面加载失败回退「相册」占位。
+  await expect(firstPost.locator('.content-post__cover img')).toHaveCount(1);
+  await firstPost.locator('.content-post__cover img').dispatchEvent('error');
+  await expect(firstPost.locator('.content-post__cover')).toHaveText('相册');
+  // 悬停浅底反馈与键盘焦点描边。
+  const bgBeforeHover = await firstPost.evaluate(
+    (element) => getComputedStyle(element).backgroundColor,
+  );
+  await firstPost.hover();
+  await expect(firstPost).not.toHaveCSS('background-color', bgBeforeHover);
+  let postFocused = false;
+  for (let i = 0; i < 60 && !postFocused; i += 1) {
+    await page.keyboard.press('Tab');
+    postFocused = await firstPost.evaluate((element) => element === document.activeElement);
+  }
+  expect(postFocused).toBe(true);
+  await expect(firstPost).toHaveCSS('outline-style', 'solid');
 
-  // 点击卡片进入 C14 并定位动态。
-  await section.locator('.home-post').first().click();
+  // 点击相册封面仍进入 C14 并定位该动态（整行链接不被相册区拦截）。
+  await firstPost.locator('.content-post__album').click();
   await expect(page).toHaveURL(/\/posts\?post=50$/);
   await expect(page.locator('[data-post-id="50"]')).toBeVisible();
 

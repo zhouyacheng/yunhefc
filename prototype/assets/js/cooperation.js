@@ -44,7 +44,7 @@
     const totalAssists = rawCells.reduce((sum, cell) => sum + cell[2], 0) + guestCellAssists;
     const guestInvolved = guestCellAssists;
     const guestHint = guestInvolved > 0
-      ? `另有 ${guestInvolved} 次助攻涉及外挂球员，已计入对应球员总计，不在矩阵与前 5 名球员中展示`
+      ? `另有 ${guestInvolved} 次助攻涉及外挂球员，已计入对应球员总计，不在矩阵与前 10 名球员中展示`
       : '';
     const guestHintHtml = guestHint ? `<p class="coop-hint">${esc(guestHint)}</p>` : '';
     if (!players.length) {
@@ -104,9 +104,9 @@
     topRows.sort((a, b) => (b.total - a.total)
       || (minJersey(a) - minJersey(b))
       || (maxJersey(a) - maxJersey(b)));
-    const top5 = topRows.slice(0, 5);
-    const maxTotal = Math.max(1, ...top5.map((row) => row.total));
-    const chartHtml = top5.length ? top5.map((row) => {
+    const top10 = topRows.slice(0, 10);
+    const maxTotal = Math.max(1, ...top10.map((row) => row.total));
+    const chartHtml = top10.length ? top10.map((row) => {
       const width = Math.round((row.total / maxTotal) * 100);
       const forward = Math.round((row.firstToSecond / Math.max(1, row.total)) * 100);
       return `<div style="display:flex;align-items:center;gap:12px;margin:8px 0">
@@ -118,10 +118,10 @@
         <span class="muted small" style="flex:0 0 28px;text-align:right">${row.total}</span>
       </div>`;
     }).join('') : '';
-    const topTable = top5.length ? `<table class="coop-top-table">
+    const topTable = top10.length ? `<table class="coop-top-table">
       <thead><tr><th>球员</th><th class="coop-num">总数</th><th class="coop-num"><i class="coop-dot coop-dot--forward"></i>→</th><th class="coop-num"><i class="coop-dot coop-dot--backward"></i>←</th></tr></thead>
-      <tbody>${top5.map((row, index) => `<tr><th><span class="coop-rank ${index === 0 ? 'coop-rank--top' : ''}">${index + 1}</span>${esc(row.first.name)} ⇄ ${esc(row.second.name)}</th><td class="coop-num coop-num--total">${row.total}</td><td class="coop-num">${row.firstToSecond}</td><td class="coop-num">${row.secondToFirst}</td></tr>`).join('')}</tbody>
-    </table>` : '<p class="muted">暂无前 5 组合数据</p>';
+      <tbody>${top10.map((row, index) => `<tr><th><span class="coop-rank ${index === 0 ? 'coop-rank--top' : ''}">${index + 1}</span>${esc(row.first.name)} ⇄ ${esc(row.second.name)}</th><td class="coop-num coop-num--total">${row.total}</td><td class="coop-num">${row.firstToSecond}</td><td class="coop-num">${row.secondToFirst}</td></tr>`).join('')}</tbody>
+    </table>` : '<p class="muted">暂无前 10 组合数据</p>';
 
     host.innerHTML = `<section class="container section">
       <header class="section-head">
@@ -143,8 +143,8 @@
         <div class="coop-matrix">${matrixHtml}${totalsRow}</div>
       </div>
       <div class="card coop-section">
-        <div class="section-head coop-head"><div><h2>相互配合前 5 名球员</h2></div></div>
-        ${top5.length ? `<div class="coop-chart-panel">${chartHtml}<p class="muted small coop-chart-legend"><i class="coop-dot coop-dot--forward"></i>→ 前者助攻后者 <i class="coop-dot coop-dot--backward"></i>← 后者助攻前者</p></div><div class="coop-detail-head"><span>助攻明细</span><span class="muted small">默认按双向助攻总数降序</span></div>` : ''}
+        <div class="section-head coop-head"><div><h2>相互配合前 10 名球员</h2></div></div>
+        ${top10.length ? `<div class="coop-chart-panel">${chartHtml}<p class="muted small coop-chart-legend"><i class="coop-dot coop-dot--forward"></i>→ 前者助攻后者 <i class="coop-dot coop-dot--backward"></i>← 后者助攻前者</p></div><div class="coop-detail-head"><span>明细</span><span class="muted small">默认按双向助攻总数降序</span></div>` : ''}
         ${topTable}
       </div>
     </section>`;

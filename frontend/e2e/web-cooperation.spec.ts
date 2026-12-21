@@ -39,6 +39,11 @@ const COOPERATION_FIXTURE = {
     { firstPlayerId: 25, secondPlayerId: 11, total: 10, firstToSecond: 5, secondToFirst: 5 },
     { firstPlayerId: 9, secondPlayerId: 10, total: 9, firstToSecond: 3, secondToFirst: 6 },
     { firstPlayerId: 11, secondPlayerId: 9, total: 8, firstToSecond: 3, secondToFirst: 5 },
+    { firstPlayerId: 29, secondPlayerId: 11, total: 7, firstToSecond: 4, secondToFirst: 3 },
+    { firstPlayerId: 6, secondPlayerId: 29, total: 6, firstToSecond: 2, secondToFirst: 4 },
+    { firstPlayerId: 3, secondPlayerId: 24, total: 5, firstToSecond: 1, secondToFirst: 4 },
+    { firstPlayerId: 10, secondPlayerId: 24, total: 4, firstToSecond: 4, secondToFirst: 0 },
+    { firstPlayerId: 5, secondPlayerId: 23, total: 3, firstToSecond: 2, secondToFirst: 1 },
   ],
   totalAssists: 223,
   guestInvolvedAssists: 2,
@@ -54,14 +59,17 @@ async function mockCooperation(page: import('@playwright/test').Page, data: unkn
   );
 }
 
-test('C20 相互配合：访客可查看分块矩阵、前 5 表格与条形图', async ({ page }) => {
+test('C20 相互配合：访客可查看分块矩阵、前 10 表格与条形图', async ({ page }) => {
   const errors = collectConsoleErrors(page);
+  // 窄屏下矩阵块横向滚动，验证左侧「从」与球员行标签列固定。
+  await page.setViewportSize({ width: 480, height: 900 });
   await mockCooperation(page, COOPERATION_FIXTURE);
 
   await page.goto('/cooperation');
   await expect(page.getByRole('heading', { level: 1, name: '相互配合' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: '相互配合前 10 名球员' })).toBeVisible();
   await expect(page.getByTestId('cooperation-guest-hint')).toContainText(
-    '另有 2 次助攻涉及外挂球员，已计入对应球员总计，不在矩阵与前 5 名球员中展示',
+    '另有 2 次助攻涉及外挂球员，已计入对应球员总计，不在矩阵与前 10 名球员中展示',
   );
 
   // 14 名球员拆成 11+3 两行块，每行 2 个列块；单元格按配合次数着热力档位。
@@ -72,12 +80,32 @@ test('C20 相互配合：访客可查看分块矩阵、前 5 表格与条形图'
   await expect(page.getByTestId('cooperation-matrix-grid')).toContainText('高拉特');
   await expect(page.locator('.cooperation-cell--heat-3').first()).toBeVisible();
 
-  // 前 5 明细表与 ECharts 条形图。
+  // 横向滚动时左侧「从」与球员行标签列保持固定（sticky）。
+  const matrixRow = page.locator('.cooperation-block-row').first();
+  const axisLabel = matrixRow.locator('.cooperation-axis-label');
+  const rowLabel = matrixRow.locator('.cooperation-row-label').first();
+  await expect(axisLabel).toHaveCSS('position', 'sticky');
+  await expect(rowLabel).toHaveCSS('position', 'sticky');
+  const axisBefore = await axisLabel.boundingBox();
+  const labelBefore = await rowLabel.boundingBox();
+  await matrixRow.evaluate((el) => {
+    el.scrollLeft = 240;
+  });
+  await expect.poll(() => matrixRow.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
+  const axisAfter = await axisLabel.boundingBox();
+  const labelAfter = await rowLabel.boundingBox();
+  expect(axisAfter?.x).toBe(axisBefore?.x);
+  expect(labelAfter?.x).toBe(labelBefore?.x);
+
+  // 前 10 明细表与 ECharts 条形图。
   const rows = page.locator('[data-testid="cooperation-top-table"] tbody tr');
-  await expect(rows).toHaveCount(5);
+  await expect(rows).toHaveCount(10);
   await expect(rows.first()).toContainText('高拉特');
   await expect(rows.first()).toContainText('塔利斯卡');
   await expect(rows.first().locator('td')).toHaveText(['13', '5', '8']);
+  await expect(rows.last()).toContainText('张琳芃');
+  await expect(rows.last()).toContainText('邓涵文');
+  await expect(rows.last().locator('td')).toHaveText(['3', '2', '1']);
   await expect(page.getByTestId('cooperation-top').getByTestId('echart')).toHaveCount(1);
 
   expect(errors).toEqual([]);

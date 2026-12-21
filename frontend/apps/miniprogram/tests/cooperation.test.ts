@@ -38,7 +38,7 @@ describe('cooperation (miniprogram)', () => {
 
     expect(board.hasData).toBe(true);
     expect(board.guestHint).toBe(
-      '另有 1 次助攻涉及外挂球员，已计入对应球员总计，不在矩阵与前 5 名球员中展示',
+      '另有 1 次助攻涉及外挂球员，已计入对应球员总计，不在矩阵与前 10 名球员中展示',
     );
     const block = board.rowChunks[0]!.blocks[0]!;
     expect(block.rows[0]!.label).toBe('11 高拉特');
@@ -132,5 +132,17 @@ describe('cooperation page wxml', () => {
     expect(wxml).toContain('wx:key="pairLabel"');
     expect(wxml).toContain('cell.heatClass');
     expect(wxml).toContain('cooperation-rank');
+    expect(wxml).toContain('相互配合前 10 名球员');
+    expect(wxml).toContain('暂无前 10 组合数据');
+    expect(wxml).toContain('cooperation-chart--tall');
+    expect(wxml).toContain('cooperation-fixed');
+    expect(wxml).toContain('cooperation-fixed-cells');
+    expect(wxml).toContain('cooperation-fixed-band');
+    expect(wxml.indexOf('cooperation-fixed')).toBeLessThan(
+      wxml.indexOf('cooperation-block-scroll'),
+    );
+    expect(wxml.slice(0, wxml.indexOf('cooperation-block-scroll'))).toContain(
+      'cooperation-row-label',
+    );
   });
 });

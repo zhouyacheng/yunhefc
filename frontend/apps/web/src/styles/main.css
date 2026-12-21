@@ -2443,7 +2443,7 @@ textarea {
   }
 }
 
-/* C20 相互配合（助攻）—— 矩阵热力 + 前 5 组合重设计 */
+/* C20 相互配合（助攻）—— 矩阵热力 + 前 10 组合重设计 */
 .cooperation-hint {
   margin: 0 0 16px;
   padding: 12px 14px;
@@ -2521,6 +2521,9 @@ textarea {
 }
 
 .cooperation-axis-label {
+  position: sticky;
+  left: 0;
+  z-index: 4;
   flex: 0 0 34px;
   display: flex;
   align-items: center;
@@ -2572,6 +2575,15 @@ textarea {
   padding: 0;
   background: #f8fafc;
   border-right-color: #e2e8f0;
+}
+
+/* 横向滚动时固定左侧行标签列（从 + 球员姓名/球衣号）。 */
+.cooperation-block .cooperation-corner,
+.cooperation-block .cooperation-row-label {
+  position: sticky;
+  left: 34px;
+  z-index: 3;
+  box-shadow: 6px 0 8px -8px rgba(15, 23, 42, 0.3);
 }
 
 .cooperation-band {

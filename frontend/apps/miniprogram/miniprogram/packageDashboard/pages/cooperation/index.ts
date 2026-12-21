@@ -65,7 +65,11 @@ Page({
         this.chartOption = null;
         return { board: null };
       },
-      after: () => wx.nextTick(() => this.initChart()),
+      after: () => {
+        // setData 回调在视图层渲染完成后触发，确保 wx:else 内的 ec-canvas 已挂载；
+        // wx.nextTick 可能早于组件挂载，导致 selectComponent 返回 null 而图表空白。
+        this.setData({}, () => this.initChart());
+      },
     });
   },
 
@@ -73,12 +77,18 @@ Page({
     void this.load();
   },
 
-  initChart() {
+  initChart(retry = 0) {
     const option = this.chartOption;
     if (!option || !this.data.board || this.data.board.topRows.length === 0) {
       return;
     }
     const component = this.selectComponent('#top-pairs') as unknown as EcCanvasComponent | null;
+    if (!component) {
+      if (retry < 5) {
+        setTimeout(() => this.initChart(retry + 1), 50);
+      }
+      return;
+    }
     renderEcChart('#top-pairs', component, option, '相互配合');
   },
 });

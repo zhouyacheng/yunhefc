@@ -75,9 +75,9 @@ class CooperationDataServiceTest {
         long guest = 99L;
         List<EventStatsSnapshot> events = List.of(
                 goal(1L, 2L),
-                // 正式助攻外挂：计入助攻者行总计与总计，不入矩阵与前 5。
+                // 正式助攻外挂：计入助攻者行总计与总计，不入矩阵与前 10。
                 goal(guest, 1L),
-                // 外挂助攻正式：计入进球者列总计与总计，不入矩阵与前 5。
+                // 外挂助攻正式：计入进球者列总计与总计，不入矩阵与前 10。
                 goal(1L, guest),
                 // 外挂进球外挂助攻：仅计入总计与外挂事件计数。
                 goal(guest, guest));
@@ -165,25 +165,38 @@ class CooperationDataServiceTest {
     }
 
     @Test
-    void topPairsTieBreakBySmallerJerseyThenPlayerIdAndCapAtFive() {
+    void topPairsTieBreakBySmallerJerseyThenPlayerIdAndCapAtTen() {
         Map<Long, MatrixPlayer> formal = new HashMap<>();
-        // 每对总数均为 1；球衣号：1 无号码，2 号 20，3 号 5，4 号 5。
+        // 每对总数均为 1；球衣号：1 无号码，2 号 20，3 号 5，4 号 5，5 号 3，6 号 4，
+        // 7 号 6，8 号 7，9 号 8，10 号 9，11 号 10，12 号 11（共 11 对，截断为前 10）。
         formal.put(1L, matrix(1L, "无号", null));
         formal.put(2L, matrix(2L, "二十", 20));
         formal.put(3L, matrix(3L, "五甲", 5));
         formal.put(4L, matrix(4L, "五乙", 5));
         formal.put(5L, matrix(5L, "三号", 3));
         formal.put(6L, matrix(6L, "四号", 4));
+        formal.put(7L, matrix(7L, "六号", 6));
+        formal.put(8L, matrix(8L, "七号", 7));
+        formal.put(9L, matrix(9L, "八号", 8));
+        formal.put(10L, matrix(10L, "九号", 9));
+        formal.put(11L, matrix(11L, "十号", 10));
+        formal.put(12L, matrix(12L, "十一号", 11));
         List<EventStatsSnapshot> events = List.of(
                 goal(2L, 1L),
                 goal(3L, 1L),
                 goal(4L, 1L),
                 goal(5L, 1L),
-                goal(6L, 1L));
+                goal(6L, 1L),
+                goal(7L, 1L),
+                goal(8L, 1L),
+                goal(9L, 1L),
+                goal(10L, 1L),
+                goal(11L, 1L),
+                goal(12L, 1L));
 
         CooperationView view = CooperationDataService.aggregate(events, formal);
 
-        assertThat(view.topPairs()).hasSize(5);
+        assertThat(view.topPairs()).hasSize(10);
         assertThat(view.topPairs())
                 .extracting(p -> p.firstPlayerId(), p -> p.secondPlayerId())
                 .containsExactly(
@@ -191,7 +204,12 @@ class CooperationDataServiceTest {
                         tuple(1L, 6L),
                         tuple(1L, 3L),
                         tuple(1L, 4L),
-                        tuple(1L, 2L));
+                        tuple(1L, 7L),
+                        tuple(1L, 8L),
+                        tuple(1L, 9L),
+                        tuple(1L, 10L),
+                        tuple(1L, 11L),
+                        tuple(1L, 12L));
     }
 
     @Test

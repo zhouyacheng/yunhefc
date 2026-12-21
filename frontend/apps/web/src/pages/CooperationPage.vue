@@ -90,7 +90,7 @@ onMounted(load);
         <section class="card cooperation-section" data-testid="cooperation-top">
           <header class="cooperation-section__head">
             <div>
-              <h2>相互配合前 5 名球员</h2>
+              <h2>相互配合前 10 名球员</h2>
             </div>
           </header>
           <Empty v-if="board.topRows.length === 0" :description="COOPERATION_TOP_PAIR_EMPTY_TEXT" />
@@ -100,12 +100,12 @@ onMounted(load);
                 v-if="chartOption"
                 :option="chartOption"
                 :height="chartHeight"
-                aria-label="相互配合前 5 名球员横向堆叠条形图"
+                aria-label="相互配合前 10 名球员横向堆叠条形图"
               />
             </div>
             <div class="cooperation-detail">
               <div class="cooperation-detail__head">
-                <span>助攻明细</span>
+                <span>明细</span>
                 <span class="muted small">默认按双向助攻总数降序</span>
               </div>
               <div class="cooperation-top-table-wrap">

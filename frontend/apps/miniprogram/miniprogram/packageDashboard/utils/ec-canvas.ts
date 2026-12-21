@@ -37,7 +37,13 @@ export function renderEcChart(
         dpr: number,
       ) => {
         try {
-          const chart = echarts.init(canvas, null, { width, height, devicePixelRatio: dpr });
+          // WeChat Canvas 2D 物理像素上限 1365×1365，超出会静默空白；DPR 封顶 2 留足余量。
+          const safeDpr = Math.min(dpr, 2);
+          const chart = echarts.init(canvas, null, {
+            width,
+            height,
+            devicePixelRatio: safeDpr,
+          });
           canvas.setChart(chart);
           chart.setOption(option);
           return chart;

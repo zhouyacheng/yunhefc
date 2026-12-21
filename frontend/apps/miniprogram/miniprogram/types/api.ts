@@ -909,6 +909,7 @@ export const HOME_MENU_KEYS = [
   'votes',
   'dashboard',
   'leaderboards',
+  'cooperation',
   'fixedGroups',
 ] as const;
 
@@ -918,6 +919,37 @@ export type HomeMenuVisibility = Record<HomeMenuKey, boolean>;
 
 export interface HomeMenusResponse {
   homeMenus: HomeMenuVisibility;
+}
+
+/** 相互配合（助攻）COOP-01（02 §5.21）。 */
+export interface CooperationPlayer {
+  playerId: number;
+  name: string;
+  jersey: number | null;
+  assists: number;
+  assistedGoals: number;
+}
+
+export interface CooperationCell {
+  fromPlayerId: number;
+  toPlayerId: number;
+  count: number;
+}
+
+export interface CooperationPair {
+  firstPlayerId: number;
+  secondPlayerId: number;
+  total: number;
+  firstToSecond: number;
+  secondToFirst: number;
+}
+
+export interface CooperationView {
+  players: CooperationPlayer[];
+  cells: CooperationCell[];
+  topPairs: CooperationPair[];
+  totalAssists: number;
+  guestInvolvedAssists: number;
 }
 
 export interface TeamDashboard {

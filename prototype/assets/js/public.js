@@ -55,6 +55,9 @@
       ...(menuVisible('leaderboards')
         ? [{ icon: '🏅', title: '排行榜', href: 'leaderboard.html' }]
         : []),
+      ...(menuVisible('cooperation')
+        ? [{ icon: '🔗', title: '相互配合', href: 'cooperation.html' }]
+        : []),
       ...(menuVisible('fixedGroups') && canViewFixedGroups
         ? [{ icon: '👥', title: '固定小组', href: 'fixed-group.html' }]
         : []),

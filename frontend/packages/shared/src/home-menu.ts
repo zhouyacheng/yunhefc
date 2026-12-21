@@ -8,6 +8,7 @@ export const HOME_MENU_KEYS = [
   'votes',
   'dashboard',
   'leaderboards',
+  'cooperation',
   'fixedGroups',
 ] as const;
 
@@ -23,6 +24,7 @@ export const HOME_MENU_LABELS: Record<HomeMenuKey, string> = {
   votes: '投票',
   dashboard: '看板',
   leaderboards: '排行榜',
+  cooperation: '相互配合',
   fixedGroups: '固定小组',
 };
 

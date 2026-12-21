@@ -58,6 +58,11 @@ export const router = createRouter({
           component: () => import('../pages/LeaderboardPage.vue'),
         },
         {
+          path: 'cooperation',
+          name: 'cooperation',
+          component: () => import('../pages/CooperationPage.vue'),
+        },
+        {
           path: 'fixed-groups',
           name: 'fixed-groups',
           component: () => import('../pages/FixedGroupsPage.vue'),

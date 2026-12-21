@@ -13,7 +13,8 @@ public record HomeMenuSettings(@JsonValue Map<String, Boolean> values)
 
     /** 菜单键（按 C01/MP06 首页入口顺序）；新增入口需同步前端键表、DTO 与页面渲染。 */
     public static final List<String> KEYS = List.of(
-            "activities", "ledger", "posts", "sponsors", "votes", "dashboard", "leaderboards", "fixedGroups");
+            "activities", "ledger", "posts", "sponsors", "votes", "dashboard", "leaderboards",
+            "cooperation", "fixedGroups");
 
     public static final HomeMenuSettings ALL_VISIBLE = allVisible();
 

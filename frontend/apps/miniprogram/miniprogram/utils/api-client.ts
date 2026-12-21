@@ -20,6 +20,7 @@ import type {
   BindPhonePayload,
   CancellationResult,
   ContentPost,
+  CooperationView,
   EventCreate,
   EventTimeline,
   EventUpdate,
@@ -417,6 +418,11 @@ export function fetchTeamStats(season?: string): Promise<TeamStats> {
 /** DBD-01 球队看板：数据缓存 10 分钟，仅持 dashboard:view:any 的账号可读。 */
 export function fetchTeamDashboard(): Promise<TeamDashboard> {
   return request<TeamDashboard>('GET', '/team/dashboard');
+}
+
+/** COOP-01 相互配合（助攻）公开只读。 */
+export function fetchCooperation(): Promise<CooperationView> {
+  return request<CooperationView>('GET', '/team/cooperation');
 }
 
 /** PLR-10 球员个人比赛数据；season 缺省由服务端取当前上海年份。 */

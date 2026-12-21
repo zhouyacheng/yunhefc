@@ -2397,7 +2397,7 @@
       const chartLabels = { positions: '位置分布', goals: '赛季进球 / 助攻', monthlyGoals: '月度进球 / 助攻', registrations: '每场报名人数', regions: '地区分布', ledger: '每月账本收支' };
       const chartRow = (key) => `<label style="display:flex;align-items:center;gap:8px"><input type="checkbox" data-chart="${key}" ${charts[key] !== false ? 'checked' : ''}> ${chartLabels[key]}</label>`;
       const menus = settings.homeMenus || {};
-      const menuLabels = { activities: '活动', ledger: '账本', posts: '动态', sponsors: '赞助', votes: '投票', dashboard: '看板', leaderboards: '排行榜', fixedGroups: '固定小组' };
+      const menuLabels = { activities: '活动', ledger: '账本', posts: '动态', sponsors: '赞助', votes: '投票', dashboard: '看板', leaderboards: '排行榜', cooperation: '相互配合', fixedGroups: '固定小组' };
       const menuRow = (key) => `<label style="display:flex;align-items:center;gap:8px"><input type="checkbox" data-menu="${key}" ${menus[key] !== false ? 'checked' : ''}> ${menuLabels[key]}</label>`;
       host.innerHTML = `<div class="admin-section-head">
         <div><h1>系统设置</h1><p class="muted">报名默认参数、比赛报名截止/锁定时刻、自动建赛、首页功能菜单与球队看板图表显隐；新建比赛时自动带入，可在比赛里覆盖。</p></div>
@@ -2426,6 +2426,7 @@
           ${menuRow('votes')}
           ${menuRow('dashboard')}
           ${menuRow('leaderboards')}
+          ${menuRow('cooperation')}
           ${menuRow('fixedGroups')}
         </div>
         <p class="muted small" style="margin-top:14px">球队看板图表（全部关闭时页面显示空态，首页入口保留）</p>

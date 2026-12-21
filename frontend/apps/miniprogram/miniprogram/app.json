@@ -24,7 +24,7 @@
   "subPackages": [
     {
       "root": "packageDashboard",
-      "pages": ["pages/dashboard/index"]
+      "pages": ["pages/dashboard/index", "pages/cooperation/index"]
     }
   ],
   "preloadRule": {

@@ -1,0 +1,202 @@
+<view class="container cooperation-page">
+  <view class="page-head">
+    <text class="page-head__eyebrow">COOPERATION</text>
+    <view class="page-head__title">相互配合</view>
+    <text class="muted">全部已结束比赛 · 助攻配合矩阵与前 5 名球员</text>
+  </view>
+
+  <view wx:if="{{loading}}" class="state">
+    <van-loading size="20px">加载中…</van-loading>
+  </view>
+
+  <view wx:elif="{{error}}" class="state">
+    <text class="muted">{{error}}</text>
+    <view class="btn btn--primary btn--small" bindtap="retry" hover-class="btn--pressed">重试</view>
+  </view>
+
+  <block wx:else>
+    <text wx:if="{{board.guestHint}}" class="cooperation-hint">{{board.guestHint}}</text>
+
+    <view wx:if="{{!board.hasData}}" class="state card">
+      <van-empty description="暂无助攻配合数据" />
+    </view>
+
+    <block wx:else>
+      <view class="cooperation-card">
+        <view class="cooperation-card__head">
+          <view class="cooperation-card__heading">
+            <text class="cooperation-card__title">相互配合矩阵</text>
+            <text class="muted small">行「从」= 助攻者 · 列「到」= 进球者</text>
+          </view>
+          <view class="cooperation-kpis">
+            <text class="cooperation-kpi"><text class="cooperation-kpi__value">{{board.players.length}}</text> 名球员</text>
+            <text class="cooperation-kpi"><text class="cooperation-kpi__value">{{board.totalAssists}}</text> 次助攻</text>
+          </view>
+        </view>
+
+        <view class="cooperation-legend">
+          <text class="cooperation-legend__title">配合次数</text>
+          <view class="cooperation-legend__item">
+            <view class="cooperation-swatch cooperation-swatch--1"></view><text>1–2</text>
+          </view>
+          <view class="cooperation-legend__item">
+            <view class="cooperation-swatch cooperation-swatch--2"></view><text>3–5</text>
+          </view>
+          <view class="cooperation-legend__item">
+            <view class="cooperation-swatch cooperation-swatch--3"></view><text>6–9</text>
+          </view>
+          <view class="cooperation-legend__item">
+            <view class="cooperation-swatch cooperation-swatch--4"></view><text>10+</text>
+          </view>
+          <view class="cooperation-legend__item">
+            <view class="cooperation-swatch cooperation-swatch--self"></view><text>自身</text>
+          </view>
+          <text class="cooperation-legend__zero">空白=0</text>
+        </view>
+
+        <view class="cooperation-matrix">
+            <scroll-view
+              scroll-x
+              class="cooperation-block-scroll"
+              wx:for="{{board.rowChunks}}"
+              wx:key="index"
+              wx:for-index="chunkIndex"
+              wx:for-item="chunk"
+            >
+            <view class="cooperation-block-row">
+              <view class="cooperation-axis-label">从</view>
+              <view
+                class="cooperation-block"
+                wx:for="{{chunk.blocks}}"
+                wx:key="index"
+                wx:for-index="blockIndex"
+                wx:for-item="block"
+              >
+                <view wx:if="{{chunkIndex === 0}}" class="cooperation-band cooperation-band--to">
+                  <text>到</text><text class="cooperation-band__hint">进球者</text>
+                </view>
+                <view class="cooperation-row cooperation-row--head">
+                  <view wx:if="{{blockIndex === 0}}" class="cooperation-corner"></view>
+                  <view
+                    class="cooperation-jersey"
+                    wx:for="{{block.columns}}"
+                    wx:key="playerId"
+                    wx:for-item="column"
+                  >{{column.jersey === null ? '—' : column.jersey}}</view>
+                </view>
+                <view
+                  class="cooperation-row"
+                  wx:for="{{block.rows}}"
+                  wx:key="key"
+                  wx:for-item="matrixRow"
+                >
+                  <view wx:if="{{blockIndex === 0}}" class="cooperation-row-label">
+                    <text wx:if="{{matrixRow.player.jersey !== null}}" class="cooperation-row-label__number">{{matrixRow.player.jersey}}</text>
+                    <text class="cooperation-row-label__name">{{matrixRow.player.name}}</text>
+                  </view>
+                  <view
+                    class="cooperation-cell {{cell.self ? 'cooperation-cell--self' : cell.heatClass}}"
+                    wx:for="{{matrixRow.cells}}"
+                    wx:key="index"
+                    wx:for-item="cell"
+                  >{{cell.text}}</view>
+                </view>
+              </view>
+              <view class="cooperation-block cooperation-total-column">
+                <view wx:if="{{chunkIndex === 0}}" class="cooperation-band cooperation-band--total">总计</view>
+                <view class="cooperation-row cooperation-row--head">
+                  <view class="cooperation-jersey cooperation-jersey--empty"></view>
+                </view>
+                <view
+                  class="cooperation-row"
+                  wx:for="{{chunk.rowPlayers}}"
+                  wx:key="playerId"
+                  wx:for-item="totalPlayer"
+                >
+                  <view class="cooperation-cell cooperation-total-cell">{{totalPlayer.assists}}</view>
+                </view>
+              </view>
+            </view>
+            </scroll-view>
+
+            <scroll-view scroll-x class="cooperation-block-scroll">
+            <view class="cooperation-block-row cooperation-total-row">
+              <view class="cooperation-axis-label cooperation-axis-label--total">总计</view>
+              <view
+                class="cooperation-block"
+                wx:for="{{board.columnChunks}}"
+                wx:key="index"
+                wx:for-index="totalChunkIndex"
+                wx:for-item="columnChunk"
+              >
+                <view class="cooperation-row">
+                  <view wx:if="{{totalChunkIndex === 0}}" class="cooperation-corner"></view>
+                  <view
+                    class="cooperation-cell cooperation-total-cell"
+                    wx:for="{{columnChunk.totals}}"
+                    wx:key="index"
+                    wx:for-item="total"
+                  >{{total}}</view>
+                </view>
+              </view>
+              <view class="cooperation-block cooperation-total-column">
+                <view class="cooperation-row">
+                  <view class="cooperation-cell cooperation-grand-total">{{board.totalAssists}}</view>
+                </view>
+              </view>
+            </view>
+            </scroll-view>
+        </view>
+      </view>
+
+      <view class="cooperation-card">
+        <view class="cooperation-card__head">
+          <view class="cooperation-card__heading">
+            <text class="cooperation-card__title">相互配合前 5 名球员</text>
+            <text class="muted small">双向助攻总数最高的 5 组搭档</text>
+          </view>
+        </view>
+        <view wx:if="{{board.topRows.length === 0}}" class="state">
+          <text class="muted">暂无前 5 组合数据</text>
+        </view>
+        <block wx:else>
+          <view class="cooperation-chart-panel">
+            <ec-canvas id="top-pairs" canvas-id="cooperation-top-pairs" ec="{{ec}}" class="cooperation-chart" />
+          </view>
+          <view class="cooperation-detail">
+            <view class="cooperation-detail__head">
+              <text>组合明细</text>
+              <text class="muted small">按双向助攻总数降序</text>
+            </view>
+            <view class="cooperation-top-table">
+              <view class="cooperation-top-row cooperation-top-row--head">
+                <text class="cooperation-top-cell cooperation-top-cell--pair">球员</text>
+                <text class="cooperation-top-cell cooperation-top-cell--num">总数</text>
+                <view class="cooperation-top-cell cooperation-top-cell--num">
+                  <view class="cooperation-dot cooperation-dot--forward"></view><text>→</text>
+                </view>
+                <view class="cooperation-top-cell cooperation-top-cell--num">
+                  <view class="cooperation-dot cooperation-dot--backward"></view><text>←</text>
+                </view>
+              </view>
+              <view
+                class="cooperation-top-row"
+                wx:for="{{board.topRows}}"
+                wx:key="pairLabel"
+                wx:for-item="pair"
+              >
+                <view class="cooperation-top-cell cooperation-top-cell--pair">
+                  <text class="cooperation-rank {{index === 0 ? 'cooperation-rank--top' : ''}}">{{index + 1}}</text>
+                  <text>{{pair.first.name}} ⇄ {{pair.second.name}}</text>
+                </view>
+                <text class="cooperation-top-cell cooperation-top-cell--num cooperation-top-cell--total">{{pair.total}}</text>
+                <text class="cooperation-top-cell cooperation-top-cell--num">{{pair.firstToSecond}}</text>
+                <text class="cooperation-top-cell cooperation-top-cell--num">{{pair.secondToFirst}}</text>
+              </view>
+            </view>
+          </view>
+        </block>
+      </view>
+    </block>
+  </block>
+</view>

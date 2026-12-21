@@ -2442,3 +2442,466 @@ textarea {
     grid-column: auto;
   }
 }
+
+/* C20 相互配合（助攻）—— 矩阵热力 + 前 5 组合重设计 */
+.cooperation-hint {
+  margin: 0 0 16px;
+  padding: 12px 14px;
+  border-left: 3px solid #d97706;
+  border-radius: 10px;
+  background: #fffbeb;
+  color: #78350f;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.cooperation-section {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-bottom: 16px;
+  padding: 20px;
+  min-width: 0;
+  border-radius: 16px;
+}
+
+.cooperation-section__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.cooperation-section__head h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.cooperation-section__head p {
+  margin: 4px 0 0;
+}
+
+.cooperation-kpis {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.cooperation-kpi {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  color: #64748b;
+  font-size: 12px;
+}
+
+.cooperation-kpi b {
+  font-size: 22px;
+  line-height: 1;
+  font-weight: 650;
+  color: #0f172a;
+}
+
+.cooperation-heat-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #f8fafc;
+  color: #475569;
+  font-size: 12px;
+}
+
+.cooperation-heat-legend__title {
+  font-weight: 600;
+  color: #334155;
+}
+
+.cooperation-heat-legend__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.cooperation-heat-legend__zero {
+  margin-left: auto;
+  color: #94a3b8;
+}
+
+.cooperation-swatch {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+}
+
+.cooperation-swatch--1 {
+  background: #d9ede1;
+}
+
+.cooperation-swatch--2 {
+  background: #bfe0cc;
+}
+
+.cooperation-swatch--3 {
+  background: #68b487;
+}
+
+.cooperation-swatch--4 {
+  background: #0f7a4d;
+}
+
+.cooperation-swatch--self {
+  background: repeating-linear-gradient(135deg, #f8fafc 0 3px, #e2e8f0 3px 6px);
+}
+
+.cooperation-matrix {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.cooperation-block-row {
+  display: flex;
+  align-items: stretch;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  scrollbar-width: thin;
+}
+
+.cooperation-axis-label {
+  flex: 0 0 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px 0 0 8px;
+  background: #0f7a4d;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  writing-mode: vertical-rl;
+}
+
+.cooperation-total-row .cooperation-axis-label {
+  writing-mode: horizontal-tb;
+  letter-spacing: 0;
+  border-radius: 8px 0 0 8px;
+  background: #e8f3ec;
+  color: #0f5132;
+}
+
+.cooperation-block {
+  flex: 0 0 auto;
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+  background: #ffffff;
+}
+
+.cooperation-block th,
+.cooperation-block td {
+  height: 32px;
+  padding: 0 6px;
+  border-right: 1px solid #eef2f7;
+  border-bottom: 1px solid #eef2f7;
+  text-align: center;
+  font-size: 13px;
+  white-space: nowrap;
+  box-sizing: border-box;
+}
+
+.cooperation-block thead th {
+  border-bottom-color: #e2e8f0;
+}
+
+.cooperation-corner {
+  width: 112px;
+  min-width: 112px;
+  padding: 0;
+  background: #f8fafc;
+  border-right-color: #e2e8f0;
+}
+
+.cooperation-band {
+  height: 26px;
+  background: #e8f3ec;
+  color: #0f5132;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+
+.cooperation-band--to {
+  border-bottom: 0;
+}
+
+.cooperation-band--total {
+  background: #f1f5f9;
+  color: #334155;
+}
+
+.cooperation-band__hint {
+  margin-left: 5px;
+  color: #4b7f63;
+  font-size: 10px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+.cooperation-jersey {
+  width: 48px;
+  background: #f8fafc;
+  color: #475569;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.cooperation-jersey--empty {
+  background: #f8fafc;
+}
+
+.cooperation-row-label {
+  width: 112px;
+  min-width: 112px;
+  padding: 0 10px;
+  background: #ffffff;
+  color: #0f172a;
+  font-weight: 500;
+  text-align: left;
+  border-right-color: #e2e8f0;
+}
+
+.cooperation-row-label__number {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 20px;
+  margin-right: 6px;
+  border-radius: 6px;
+  background: #f1f5f9;
+  color: #475569;
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.cooperation-row-label__name {
+  font-size: 13px;
+}
+
+.cooperation-cell {
+  width: 48px;
+  color: #0f172a;
+  font-variant-numeric: tabular-nums;
+  transition: box-shadow 0.12s ease;
+}
+
+.cooperation-cell__value {
+  font-weight: 500;
+}
+
+.cooperation-cell--self {
+  background: repeating-linear-gradient(135deg, #f8fafc 0 4px, #eef2f7 4px 8px);
+}
+
+.cooperation-cell--heat-1 {
+  background: #d9ede1;
+}
+
+.cooperation-cell--heat-2 {
+  background: #bfe0cc;
+}
+
+.cooperation-cell--heat-3 {
+  background: #68b487;
+}
+
+.cooperation-cell--heat-3 .cooperation-cell__value {
+  font-weight: 600;
+}
+
+.cooperation-cell--heat-4 {
+  background: #0f7a4d;
+  color: #ffffff;
+}
+
+.cooperation-cell--heat-4 .cooperation-cell__value {
+  font-weight: 650;
+}
+
+.cooperation-block td.cooperation-cell:not(.cooperation-cell--self):hover {
+  box-shadow: inset 0 0 0 2px rgba(15, 23, 42, 0.45);
+}
+
+.cooperation-total-column {
+  margin-left: 10px;
+}
+
+.cooperation-total-column .cooperation-band,
+.cooperation-total-column .cooperation-cell {
+  width: 64px;
+}
+
+.cooperation-total-column .cooperation-cell {
+  border-left: 1px solid #e2e8f0;
+}
+
+.cooperation-total-cell {
+  background: #f8fafc;
+  color: #0f172a;
+  font-weight: 600;
+}
+
+.cooperation-total-row .cooperation-cell {
+  background: #f1f5f9;
+}
+
+.cooperation-grand-total {
+  background: #0f7a4d !important;
+  color: #ffffff !important;
+  font-weight: 700 !important;
+}
+
+.cooperation-chart-panel {
+  padding: 12px 12px 4px;
+  border: 1px solid #eef2f7;
+  border-radius: 12px;
+  background: #fbfdfc;
+}
+
+.cooperation-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cooperation-detail__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  color: #334155;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.cooperation-detail__head .small {
+  font-weight: 400;
+}
+
+.cooperation-top-table-wrap {
+  overflow-x: auto;
+}
+
+.cooperation-top-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.cooperation-top-table thead th {
+  padding: 8px 10px;
+  border-bottom: 1px solid #e2e8f0;
+  color: #64748b;
+  font-size: 12px;
+  font-weight: 500;
+  text-align: right;
+}
+
+.cooperation-top-table thead th:first-child {
+  text-align: left;
+}
+
+.cooperation-top-table tbody th,
+.cooperation-top-table tbody td {
+  padding: 12px 10px;
+  border-bottom: 1px solid #f1f5f9;
+  font-size: 13px;
+}
+
+.cooperation-top-table tbody tr:last-child th,
+.cooperation-top-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.cooperation-top-table tbody th {
+  color: #0f172a;
+  font-weight: 500;
+  text-align: left;
+}
+
+.cooperation-rank {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  margin-right: 10px;
+  border-radius: 50%;
+  background: #f1f5f9;
+  color: #475569;
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.cooperation-rank--top {
+  background: #0f7a4d;
+  color: #ffffff;
+}
+
+.cooperation-pair {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cooperation-pair-arrow {
+  color: #0f7a4d;
+}
+
+.cooperation-num {
+  color: #334155;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.cooperation-num--total {
+  color: #0f172a;
+  font-size: 16px;
+  font-weight: 650;
+}
+
+.cooperation-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 4px;
+  border-radius: 2px;
+  vertical-align: middle;
+}
+
+.cooperation-dot--forward {
+  background: #2a78d6;
+}
+
+.cooperation-dot--backward {
+  background: #eb6834;
+}
+
+@media (max-width: 720px) {
+  .cooperation-section {
+    padding: 16px 14px;
+  }
+
+  .cooperation-heat-legend__zero {
+    margin-left: 0;
+  }
+}

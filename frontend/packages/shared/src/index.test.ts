@@ -605,6 +605,7 @@ describe('system settings', () => {
       votes: true,
       dashboard: true,
       leaderboards: true,
+      cooperation: true,
       fixedGroups: true,
     },
   };

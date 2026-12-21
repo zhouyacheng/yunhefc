@@ -2303,7 +2303,7 @@
         <button class="btn btn-primary" data-action="create-invite">+ 创建邀请</button>
       </div>
       <div class="table-wrap"><table class="data-table">
-        <thead><tr><th>类型</th><th>关联比赛</th><th>邀请人</th><th>有效期</th><th>有效期（天）</th><th>已用/上限</th><th>状态</th><th>操作</th></tr></thead>
+        <thead><tr><th>类型</th><th>关联比赛</th><th>邀请人</th><th>有效期至</th><th>有效期（天）</th><th>已用/上限</th><th>状态</th><th>操作</th></tr></thead>
         <tbody>${rows.map((invite) => {
           const match = invite.matchId ? Y.matchById(invite.matchId) : null;
           // 与正式实现同口径：赛季为空或标题缺失时不展示场次文案。

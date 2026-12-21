@@ -3,6 +3,11 @@
   const $ = (selector, root) => (root || document).querySelector(selector);
   const esc = Y.escapeHtml;
   const BLOCK_SIZE = 11;
+  const COOPERATION_SUBTITLE = '已结束比赛的相互配合统计，排除进球无助攻数据';
+
+  function cooperationHeadHtml(noteHtml) {
+    return `<header class="section-head"><div><h2>相互配合</h2><p class="muted">${COOPERATION_SUBTITLE}</p>${noteHtml || ''}</div></header>`;
+  }
 
   document.addEventListener('DOMContentLoaded', () => {
     if (document.body.dataset.page === 'cooperation') initCooperation();
@@ -49,7 +54,7 @@
     const guestHintHtml = guestHint ? `<p class="coop-hint">${esc(guestHint)}</p>` : '';
     if (!players.length) {
       host.innerHTML = `<section class="container section">
-        <header class="section-head"><div><h2>相互配合</h2><p class="muted">已结束比赛的相互配合统计</p></div></header>
+        ${cooperationHeadHtml('')}
         ${guestHintHtml}
         <div class="empty-state card"><p class="muted">暂无助攻配合数据</p></div>
       </section>`;
@@ -124,13 +129,7 @@
     </table>` : '<p class="muted">暂无前 10 组合数据</p>';
 
     host.innerHTML = `<section class="container section">
-      <header class="section-head">
-        <div>
-          <h2>相互配合</h2>
-          <p class="muted">已结束比赛的相互配合统计</p>
-          <p class="muted small">原型用 CSS 近似图表；Web C20 与小程序 MP22 使用 ECharts。</p>
-        </div>
-      </header>
+      ${cooperationHeadHtml('<p class="muted small">原型用 CSS 近似图表；Web C20 与小程序 MP22 使用 ECharts。</p>')}
       ${guestHintHtml}
       <div class="card coop-section">
         <div class="section-head coop-head">

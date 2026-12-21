@@ -153,6 +153,7 @@ describe('cooperation page wxml', () => {
     expect(wxml).toContain('wx:key="pairLabel"');
     expect(wxml).toContain('cell.heatClass');
     expect(wxml).toContain('cooperation-rank');
+    expect(wxml).toContain('已结束比赛的相互配合统计，排除进球无助攻数据');
     expect(wxml).toContain('相互配合前 10 名球员');
     expect(wxml).toContain('暂无前 10 组合数据');
     expect(wxml).toContain('cooperation-chart--tall');

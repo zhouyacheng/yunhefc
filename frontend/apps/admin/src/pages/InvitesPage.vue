@@ -356,7 +356,7 @@ onUnmounted(() => {
         <el-table-column label="邀请人" width="130">
           <template #default="{ row }">{{ row.inviter?.name ?? '—' }}</template>
         </el-table-column>
-        <el-table-column label="有效期" width="170">
+        <el-table-column label="有效期至" width="170">
           <template #default="{ row }">{{ formatDateTime(row.expiresAt) }}</template>
         </el-table-column>
         <el-table-column label="有效期（天）" width="120">

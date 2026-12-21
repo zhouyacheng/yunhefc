@@ -49,7 +49,7 @@ onMounted(load);
     <header class="page-head">
       <p class="eyebrow">COOPERATION</p>
       <h1>相互配合</h1>
-      <p class="muted">已结束比赛的相互配合统计</p>
+      <p class="muted">已结束比赛的相互配合统计，排除进球无助攻数据</p>
     </header>
 
     <div v-if="loading" class="state"><Loading size="24">加载中…</Loading></div>

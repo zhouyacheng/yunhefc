@@ -21,10 +21,14 @@ function deferred<T>() {
 
 function recorder() {
   const patches: Array<Record<string, unknown>> = [];
+  const callbacks: Array<(() => void) | undefined> = [];
   return {
     patches,
-    setData: (patch: Record<string, unknown>) => {
+    callbacks,
+    setData: (patch: Record<string, unknown>, callback?: () => void) => {
       patches.push(patch);
+      callbacks.push(callback);
+      callback?.();
     },
   };
 }
@@ -47,6 +51,57 @@ describe('guarded load', () => {
       { roster: 7 },
       { rosterLoading: false },
     ]);
+  });
+
+  it('runs afterRender after the loading=false patch renders', async () => {
+    const calls = recorder();
+    const loads = createGuardedLoads(calls.setData);
+    const seen: Array<Record<string, unknown> | undefined> = [];
+
+    await loads.run(
+      spec({
+        fetch: async () => 7,
+        map: (value) => ({ roster: value }),
+        afterRender: () => {
+          seen.push(calls.patches[calls.patches.length - 1]);
+        },
+      }),
+    );
+
+    expect(seen).toEqual([{ rosterLoading: false }]);
+    expect(calls.callbacks[calls.callbacks.length - 1]).toEqual(expect.any(Function));
+  });
+
+  it('skips afterRender for superseded runs', async () => {
+    const calls = recorder();
+    const loads = createGuardedLoads(calls.setData);
+    const first = deferred<number>();
+    const second = deferred<number>();
+    const afterRender = vi.fn();
+
+    const firstRun = loads.run(
+      spec({
+        key: 'lineup',
+        fetch: () => first.promise,
+        map: (value) => ({ lineup: value }),
+        afterRender,
+      }),
+    );
+    const secondRun = loads.run(
+      spec({
+        key: 'lineup',
+        fetch: () => second.promise,
+        map: (value) => ({ lineup: value }),
+        afterRender,
+      }),
+    );
+
+    second.resolve(2);
+    await secondRun;
+    first.resolve(1);
+    await firstRun;
+
+    expect(afterRender).toHaveBeenCalledTimes(1);
   });
 
   it('merges the begin patch and clears previous errors', async () => {

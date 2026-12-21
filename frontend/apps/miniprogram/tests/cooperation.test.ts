@@ -57,6 +57,27 @@ describe('cooperation (miniprogram)', () => {
     });
   });
 
+  it('marks tall chart when top pairs reach six rows', () => {
+    const players = Array.from({ length: 7 }, (_, index) =>
+      player(index + 1, `球员${index + 1}`, index + 1),
+    );
+    const pairs = (count: number) =>
+      Array.from({ length: count }, (_, index) => ({
+        firstPlayerId: 1,
+        secondPlayerId: index + 2,
+        total: count - index,
+        firstToSecond: count - index,
+        secondToFirst: 0,
+      }));
+
+    expect(
+      buildCooperationBoard(view({ players, cells: [], topPairs: pairs(5) })).tallChart,
+    ).toBe(false);
+    expect(
+      buildCooperationBoard(view({ players, cells: [], topPairs: pairs(6) })).tallChart,
+    ).toBe(true);
+  });
+
   it('splits players into 11x11 blocks', () => {
     const players = Array.from({ length: 14 }, (_, index) =>
       player(index + 1, `球员${index + 1}`, index + 1, 14 - index, 14 - index),

@@ -24,12 +24,14 @@ Page({
   } as CooperationPageData,
 
   chartOption: null as Record<string, unknown> | null,
+  /** 上次绘制时的画布高度档位；null 表示尚未绘制，跨过加高阈值（6 行）时需重建图表。 */
+  chartTier: null as boolean | null,
   /** 主加载的代次登记表；随页面实例回收（guarded-load module）。 */
   loadRegistry: null as GuardedLoads | null,
 
   guardedLoads(): GuardedLoads {
     if (!this.loadRegistry) {
-      this.loadRegistry = createGuardedLoads((patch) => this.setData(patch));
+      this.loadRegistry = createGuardedLoads((patch, callback) => this.setData(patch, callback));
     }
     return this.loadRegistry;
   },
@@ -65,11 +67,8 @@ Page({
         this.chartOption = null;
         return { board: null };
       },
-      after: () => {
-        // setData 回调在视图层渲染完成后触发，确保 wx:else 内的 ec-canvas 已挂载；
-        // wx.nextTick 可能早于组件挂载，导致 selectComponent 返回 null 而图表空白。
-        this.setData({}, () => this.initChart());
-      },
+      // loading=false 写入并渲染完成且仍为当前代次时再初始化，确保 wx:else 内的 ec-canvas 已挂载。
+      afterRender: () => this.initChart(),
     });
   },
 
@@ -77,18 +76,19 @@ Page({
     void this.load();
   },
 
-  initChart(retry = 0) {
+  initChart() {
     const option = this.chartOption;
-    if (!option || !this.data.board || this.data.board.topRows.length === 0) {
+    const board = this.data.board;
+    if (!option || !board || board.topRows.length === 0) {
       return;
     }
     const component = this.selectComponent('#top-pairs') as unknown as EcCanvasComponent | null;
     if (!component) {
-      if (retry < 5) {
-        setTimeout(() => this.initChart(retry + 1), 50);
-      }
+      console.warn('相互配合图表组件未找到：#top-pairs');
       return;
     }
-    renderEcChart('#top-pairs', component, option, '相互配合');
+    const recreate = this.chartTier !== null && this.chartTier !== board.tallChart;
+    this.chartTier = board.tallChart;
+    renderEcChart('#top-pairs', component, option, '相互配合', recreate);
   },
 });

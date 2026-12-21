@@ -10,6 +10,8 @@ import {
 } from './chart-theme';
 
 export const COOPERATION_BLOCK_SIZE = 11;
+/** 超过 5 行（即 6 行起）时使用加高画布。 */
+export const COOPERATION_TALL_CHART_MIN_ROWS = 6;
 
 export function cooperationPlayerLabel(player: Pick<CooperationPlayer, 'name' | 'jersey'>): string {
   return player.jersey === null || player.jersey === undefined
@@ -86,6 +88,8 @@ export interface CooperationBoard {
   rowChunks: CooperationMatrixBlockRow[];
   columnChunks: CooperationColumnChunk[];
   topRows: CooperationTopRow[];
+  /** 是否使用加高画布（超过 5 行）。 */
+  tallChart: boolean;
   totalAssists: number;
   guestHint: string | null;
 }
@@ -161,6 +165,7 @@ export function buildCooperationBoard(view: CooperationView): CooperationBoard {
     rowChunks,
     columnChunks,
     topRows,
+    tallChart: topRows.length >= COOPERATION_TALL_CHART_MIN_ROWS,
     totalAssists: view.totalAssists,
     guestHint: cooperationGuestHint(view.guestInvolvedAssists),
   };

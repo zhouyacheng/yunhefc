@@ -1,6 +1,7 @@
 import type { CooperationTopRow } from '@yunhefc/shared';
 import { describe, expect, it } from 'vitest';
 
+import { CHART_SERIES } from '../charts/theme';
 import { cooperationTopPairsOption } from './chart-options';
 
 function topRow(label: string, firstToSecond: number, secondToFirst: number): CooperationTopRow {
@@ -26,7 +27,11 @@ describe('cooperation chart options', () => {
       legend: { data: string[] };
       series: Array<{
         name: string;
-        data: Array<{ value: number; itemStyle: { borderRadius: number | number[] } }>;
+        data: Array<{
+          value: number;
+          itemStyle: { color?: string; borderRadius: number | number[] };
+        }>;
+        itemStyle: { color?: string };
         stack: string;
         label?: { formatter: (params: { dataIndex: number }) => string };
       }>;
@@ -38,6 +43,10 @@ describe('cooperation chart options', () => {
     );
     expect(chart.legend.data).toEqual(['→ 前者助攻后者', '← 后者助攻前者']);
     expect(chart.series[0]!.name).toBe('→ 前者助攻后者');
+    expect(chart.series[0]!.itemStyle.color).toBe(CHART_SERIES[0]);
+    expect(chart.series[1]!.itemStyle.color).toBe(CHART_SERIES[1]);
+    expect(chart.series[0]!.itemStyle.color).toBe(chart.series[0]!.data[0]!.itemStyle.color);
+    expect(chart.series[1]!.itemStyle.color).toBe(chart.series[1]!.data[0]!.itemStyle.color);
     expect(chart.series[0]!.stack).toBe('pair');
     expect(chart.series[0]!.data.map((item) => item.value)).toEqual([5, 5]);
     expect(chart.series[1]!.name).toBe('← 后者助攻前者');

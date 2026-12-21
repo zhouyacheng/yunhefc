@@ -91,6 +91,8 @@ export function cooperationTopPairsOption(rows: CooperationTopRow[]): EChartsCor
         type: 'bar',
         stack: 'pair',
         barMaxWidth: 18,
+        // 系列色供图例/提示标记取色，与数据条 itemStyle 保持一致，避免落入 ECharts 默认色板。
+        itemStyle: { color: CHART_SERIES[0] },
         emphasis: { focus: 'series' },
         data: forwardData,
       },
@@ -99,6 +101,7 @@ export function cooperationTopPairsOption(rows: CooperationTopRow[]): EChartsCor
         type: 'bar',
         stack: 'pair',
         barMaxWidth: 18,
+        itemStyle: { color: CHART_SERIES[1] },
         emphasis: { focus: 'series' },
         data: backwardData,
       },

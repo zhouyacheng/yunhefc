@@ -9,25 +9,28 @@ import {
 } from '@yunhefc/shared';
 import type { EChartsCoreOption } from 'echarts/core';
 
-const SERIES = ['#2a78d6', '#eb6834', '#1baf7a', '#eda100'] as const;
-const AXIS_TEXT = '#64748b';
-const AXIS_LINE = '#e2e8f0';
-const SPLIT_LINE = '#eef2f7';
-const SURFACE = '#ffffff';
+import {
+  CHART_AXIS_LINE,
+  CHART_AXIS_TEXT,
+  CHART_SERIES,
+  CHART_SPLIT_LINE,
+  CHART_SURFACE,
+  type ChartAxisParam,
+} from '../charts/theme';
 const LEGEND = {
   bottom: 0,
   icon: 'circle',
   itemWidth: 8,
   itemHeight: 8,
-  textStyle: { color: AXIS_TEXT },
+  textStyle: { color: CHART_AXIS_TEXT },
 } as const;
 
 function categoryAxis(labels: string[]) {
   return {
     type: 'category' as const,
     data: labels,
-    axisLabel: { color: AXIS_TEXT },
-    axisLine: { lineStyle: { color: AXIS_LINE } },
+    axisLabel: { color: CHART_AXIS_TEXT },
+    axisLine: { lineStyle: { color: CHART_AXIS_LINE } },
     axisTick: { show: false },
   };
 }
@@ -36,8 +39,8 @@ function valueAxis(extra: Record<string, unknown> = {}) {
   return {
     type: 'value' as const,
     minInterval: 1,
-    axisLabel: { color: AXIS_TEXT },
-    splitLine: { lineStyle: { color: SPLIT_LINE } },
+    axisLabel: { color: CHART_AXIS_TEXT },
+    splitLine: { lineStyle: { color: CHART_SPLIT_LINE } },
     ...extra,
   };
 }
@@ -62,13 +65,13 @@ export function positionPieOption(view: TeamDashboard): EChartsCoreOption {
         radius: ['48%', '70%'],
         center: ['50%', '44%'],
         avoidLabelOverlap: true,
-        itemStyle: { borderColor: SURFACE, borderWidth: 2 },
+        itemStyle: { borderColor: CHART_SURFACE, borderWidth: 2 },
         label: { color: '#0f172a', formatter: '{b}\n{c} 人' },
         labelLine: { length: 10, length2: 8 },
         data: view.positions.map((row, index) => ({
           name: positionText(row.position),
           value: row.count,
-          itemStyle: { color: SERIES[index] },
+          itemStyle: { color: CHART_SERIES[index] },
         })),
       },
     ],
@@ -87,14 +90,14 @@ function goalsAssistsBarOption(
         name: '进球',
         type: 'bar',
         barMaxWidth: 14,
-        itemStyle: { color: SERIES[0], borderRadius: [4, 4, 0, 0] },
+        itemStyle: { color: CHART_SERIES[0], borderRadius: [4, 4, 0, 0] },
         data: rows.map((row) => row.goals),
       },
       {
         name: '助攻',
         type: 'bar',
         barMaxWidth: 14,
-        itemStyle: { color: SERIES[1], borderRadius: [4, 4, 0, 0] },
+        itemStyle: { color: CHART_SERIES[1], borderRadius: [4, 4, 0, 0] },
         data: rows.map((row) => row.assists),
       },
     ],
@@ -134,8 +137,8 @@ export function registrationsOption(view: TeamDashboard): EChartsCoreOption {
     xAxis: {
       type: 'category',
       data: rows.map(dashboardMatchLabel),
-      axisLabel: { color: AXIS_TEXT, rotate: rows.length > 8 ? 38 : 0 },
-      axisLine: { lineStyle: { color: AXIS_LINE } },
+      axisLabel: { color: CHART_AXIS_TEXT, rotate: rows.length > 8 ? 38 : 0 },
+      axisLine: { lineStyle: { color: CHART_AXIS_LINE } },
       axisTick: { show: false },
     },
     yAxis: valueAxis(),
@@ -145,7 +148,7 @@ export function registrationsOption(view: TeamDashboard): EChartsCoreOption {
         type: 'bar',
         stack: 'total',
         barMaxWidth: 18,
-        itemStyle: { color: SERIES[0], borderColor: SURFACE, borderWidth: 2 },
+        itemStyle: { color: CHART_SERIES[0], borderColor: CHART_SURFACE, borderWidth: 2 },
         data: rows.map((row) => row.formalCount),
       },
       {
@@ -154,8 +157,8 @@ export function registrationsOption(view: TeamDashboard): EChartsCoreOption {
         stack: 'total',
         barMaxWidth: 18,
         itemStyle: {
-          color: SERIES[1],
-          borderColor: SURFACE,
+          color: CHART_SERIES[1],
+          borderColor: CHART_SURFACE,
           borderWidth: 2,
           borderRadius: [4, 4, 0, 0],
         },
@@ -179,8 +182,8 @@ export function regionBarOption(view: TeamDashboard): EChartsCoreOption {
     yAxis: {
       type: 'category',
       data: rows.map((row) => row.regionLabel),
-      axisLabel: { color: AXIS_TEXT },
-      axisLine: { lineStyle: { color: AXIS_LINE } },
+      axisLabel: { color: CHART_AXIS_TEXT },
+      axisLine: { lineStyle: { color: CHART_AXIS_LINE } },
       axisTick: { show: false },
     },
     series: [
@@ -188,7 +191,7 @@ export function regionBarOption(view: TeamDashboard): EChartsCoreOption {
         name: '球员',
         type: 'bar',
         barMaxWidth: 14,
-        itemStyle: { color: SERIES[0], borderRadius: [0, 4, 4, 0] },
+        itemStyle: { color: CHART_SERIES[0], borderRadius: [0, 4, 4, 0] },
         data: rows.map((row) => row.count),
       },
     ],
@@ -201,21 +204,21 @@ export function ledgerOption(view: TeamDashboard): EChartsCoreOption {
     ...base(months.map(dashboardMonthTick)),
     yAxis: valueAxis({
       minInterval: undefined,
-      axisLabel: { color: AXIS_TEXT, formatter: (value: number) => formatAmount(value) },
+      axisLabel: { color: CHART_AXIS_TEXT, formatter: (value: number) => formatAmount(value) },
     }),
     series: [
       {
         name: '收入',
         type: 'bar',
         barMaxWidth: 14,
-        itemStyle: { color: SERIES[0], borderRadius: [4, 4, 0, 0] },
+        itemStyle: { color: CHART_SERIES[0], borderRadius: [4, 4, 0, 0] },
         data: view.ledgerMonthly.map((row) => row.income),
       },
       {
         name: '支出',
         type: 'bar',
         barMaxWidth: 14,
-        itemStyle: { color: SERIES[1], borderRadius: [4, 4, 0, 0] },
+        itemStyle: { color: CHART_SERIES[1], borderRadius: [4, 4, 0, 0] },
         data: view.ledgerMonthly.map((row) => row.expense),
       },
     ],
@@ -227,23 +230,15 @@ export function ledgerOption(view: TeamDashboard): EChartsCoreOption {
   };
 }
 
-interface AxisParam {
-  axisValueLabel?: string;
-  dataIndex?: number;
-  seriesName?: string;
-  value?: number;
-  marker?: string;
-}
-
 function axisTooltip(params: unknown): string {
-  const rows = Array.isArray(params) ? (params as AxisParam[]) : [];
+  const rows = Array.isArray(params) ? (params as ChartAxisParam[]) : [];
   const title = rows[0]?.axisValueLabel ?? '';
   const lines = rows.map((row) => `${row.marker ?? ''}${row.seriesName}：${row.value ?? 0}`);
   return [title, ...lines].join('<br/>');
 }
 
 function registrationTooltip(params: unknown, rows: TeamDashboard['matchRegistrations']): string {
-  const items = Array.isArray(params) ? (params as AxisParam[]) : [];
+  const items = Array.isArray(params) ? (params as ChartAxisParam[]) : [];
   const match = items[0]?.dataIndex !== undefined ? rows[items[0].dataIndex] : undefined;
   if (!match) {
     return axisTooltip(params);
@@ -253,7 +248,7 @@ function registrationTooltip(params: unknown, rows: TeamDashboard['matchRegistra
 }
 
 function ledgerTooltip(params: unknown): string {
-  const rows = Array.isArray(params) ? (params as AxisParam[]) : [];
+  const rows = Array.isArray(params) ? (params as ChartAxisParam[]) : [];
   const title = rows[0]?.axisValueLabel ?? '';
   const lines = rows.map(
     (row) => `${row.marker ?? ''}${row.seriesName}：¥${formatAmount(Number(row.value ?? 0))}`,

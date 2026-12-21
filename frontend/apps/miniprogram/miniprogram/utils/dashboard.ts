@@ -1,6 +1,13 @@
 // M21 球队看板：MP21 门禁、摘要与 ECharts 配置（02 §5.20、05 §3.22 DBD-01）。
 // 小程序不依赖 workspace 包，展示口径与 Web features/dashboard 保持同值。
 import type { AuthUser, DashboardChartVisibility, TeamDashboard } from '../types/api';
+import {
+  CHART_AXIS_LINE,
+  CHART_AXIS_TEXT,
+  CHART_COLORS,
+  CHART_SPLIT_LINE,
+  CHART_SURFACE,
+} from './chart-theme';
 import { ledgerAmountText } from './ledger-view';
 import { DASHBOARD_VIEW_ANY, hasPermission, isPending } from './permissions';
 import { positionText } from './presentation';
@@ -79,17 +86,12 @@ function sumGoalsAssists(
   );
 }
 
-const COLORS = ['#2a78d6', '#eb6834', '#1baf7a', '#eda100'] as const;
-const AXIS_TEXT = '#64748b';
-const AXIS_LINE = '#e2e8f0';
-const SPLIT_LINE = '#eef2f7';
-const SURFACE = '#ffffff';
 const LEGEND = {
   bottom: 0,
   icon: 'circle',
   itemWidth: 8,
   itemHeight: 8,
-  textStyle: { color: AXIS_TEXT },
+  textStyle: { color: CHART_AXIS_TEXT },
 };
 
 function monthTick(month: string): string {
@@ -112,8 +114,8 @@ function categoryAxis(labels: string[]) {
   return {
     type: 'category',
     data: labels,
-    axisLabel: { color: AXIS_TEXT, fontSize: 10 },
-    axisLine: { lineStyle: { color: AXIS_LINE } },
+    axisLabel: { color: CHART_AXIS_TEXT, fontSize: 10 },
+    axisLine: { lineStyle: { color: CHART_AXIS_LINE } },
     axisTick: { show: false },
   };
 }
@@ -122,8 +124,8 @@ function valueAxis(extra: Record<string, unknown> = {}) {
   return {
     type: 'value',
     minInterval: 1,
-    axisLabel: { color: AXIS_TEXT, fontSize: 10 },
-    splitLine: { lineStyle: { color: SPLIT_LINE } },
+    axisLabel: { color: CHART_AXIS_TEXT, fontSize: 10 },
+    splitLine: { lineStyle: { color: CHART_SPLIT_LINE } },
     ...extra,
   };
 }
@@ -153,14 +155,14 @@ function goalsAssistsBarOption(
         name: '进球',
         type: 'bar',
         barMaxWidth: 10,
-        itemStyle: { color: COLORS[0], borderRadius: [4, 4, 0, 0] },
+        itemStyle: { color: CHART_COLORS[0], borderRadius: [4, 4, 0, 0] },
         data: rows.map((row) => row.goals),
       },
       {
         name: '助攻',
         type: 'bar',
         barMaxWidth: 10,
-        itemStyle: { color: COLORS[1], borderRadius: [4, 4, 0, 0] },
+        itemStyle: { color: CHART_COLORS[1], borderRadius: [4, 4, 0, 0] },
         data: rows.map((row) => row.assists),
       },
     ],
@@ -179,13 +181,13 @@ export function buildDashboardOptions(view: TeamDashboard): DashboardChartOption
           radius: ['45%', '68%'],
           center: ['50%', '44%'],
           avoidLabelOverlap: true,
-          itemStyle: { borderColor: SURFACE, borderWidth: 2 },
+          itemStyle: { borderColor: CHART_SURFACE, borderWidth: 2 },
           label: { color: '#0f172a', fontSize: 11, formatter: '{b}\n{c} 人' },
           labelLine: { length: 8, length2: 6 },
           data: view.positions.map((row, index) => ({
             name: positionText(row.position),
             value: row.count,
-            itemStyle: { color: COLORS[index] },
+            itemStyle: { color: CHART_COLORS[index] },
           })),
         },
       ],
@@ -207,11 +209,11 @@ export function buildDashboardOptions(view: TeamDashboard): DashboardChartOption
         type: 'category',
         data: view.matchRegistrations.map(matchLabel),
         axisLabel: {
-          color: AXIS_TEXT,
+          color: CHART_AXIS_TEXT,
           fontSize: 10,
           rotate: view.matchRegistrations.length > 8 ? 38 : 0,
         },
-        axisLine: { lineStyle: { color: AXIS_LINE } },
+        axisLine: { lineStyle: { color: CHART_AXIS_LINE } },
         axisTick: { show: false },
       },
       yAxis: valueAxis(),
@@ -221,7 +223,7 @@ export function buildDashboardOptions(view: TeamDashboard): DashboardChartOption
           type: 'bar',
           stack: 'total',
           barMaxWidth: 14,
-          itemStyle: { color: COLORS[0], borderColor: SURFACE, borderWidth: 2 },
+          itemStyle: { color: CHART_COLORS[0], borderColor: CHART_SURFACE, borderWidth: 2 },
           data: view.matchRegistrations.map((row) => row.formalCount),
         },
         {
@@ -230,8 +232,8 @@ export function buildDashboardOptions(view: TeamDashboard): DashboardChartOption
           stack: 'total',
           barMaxWidth: 14,
           itemStyle: {
-            color: COLORS[1],
-            borderColor: SURFACE,
+            color: CHART_COLORS[1],
+            borderColor: CHART_SURFACE,
             borderWidth: 2,
             borderRadius: [4, 4, 0, 0],
           },
@@ -247,8 +249,8 @@ export function buildDashboardOptions(view: TeamDashboard): DashboardChartOption
       yAxis: {
         type: 'category',
         data: view.regions.map((row) => row.regionLabel).reverse(),
-        axisLabel: { color: AXIS_TEXT, fontSize: 10 },
-        axisLine: { lineStyle: { color: AXIS_LINE } },
+        axisLabel: { color: CHART_AXIS_TEXT, fontSize: 10 },
+        axisLine: { lineStyle: { color: CHART_AXIS_LINE } },
         axisTick: { show: false },
       },
       series: [
@@ -256,7 +258,7 @@ export function buildDashboardOptions(view: TeamDashboard): DashboardChartOption
           name: '球员',
           type: 'bar',
           barMaxWidth: 12,
-          itemStyle: { color: COLORS[0], borderRadius: [0, 4, 4, 0] },
+          itemStyle: { color: CHART_COLORS[0], borderRadius: [0, 4, 4, 0] },
           data: view.regions.map((row) => row.count).reverse(),
         },
       ],
@@ -270,7 +272,7 @@ export function buildDashboardOptions(view: TeamDashboard): DashboardChartOption
       yAxis: valueAxis({
         minInterval: undefined,
         axisLabel: {
-          color: AXIS_TEXT,
+          color: CHART_AXIS_TEXT,
           fontSize: 10,
           formatter: (value: number) => ledgerAmountText(value),
         },
@@ -280,14 +282,14 @@ export function buildDashboardOptions(view: TeamDashboard): DashboardChartOption
           name: '收入',
           type: 'bar',
           barMaxWidth: 10,
-          itemStyle: { color: COLORS[0], borderRadius: [4, 4, 0, 0] },
+          itemStyle: { color: CHART_COLORS[0], borderRadius: [4, 4, 0, 0] },
           data: view.ledgerMonthly.map((row) => row.income),
         },
         {
           name: '支出',
           type: 'bar',
           barMaxWidth: 10,
-          itemStyle: { color: COLORS[1], borderRadius: [4, 4, 0, 0] },
+          itemStyle: { color: CHART_COLORS[1], borderRadius: [4, 4, 0, 0] },
           data: view.ledgerMonthly.map((row) => row.expense),
         },
       ],

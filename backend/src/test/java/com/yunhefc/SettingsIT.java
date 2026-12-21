@@ -357,6 +357,7 @@ class SettingsIT extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.data.settings.homeMenus.votes").value(true))
                 .andExpect(jsonPath("$.data.settings.homeMenus.dashboard").value(true))
                 .andExpect(jsonPath("$.data.settings.homeMenus.leaderboards").value(true))
+                .andExpect(jsonPath("$.data.settings.homeMenus.cooperation").value(true))
                 .andExpect(jsonPath("$.data.settings.homeMenus.fixedGroups").value(true));
 
         patchSettings(admin,
@@ -407,6 +408,7 @@ class SettingsIT extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.data.homeMenus.votes").value(true))
                 .andExpect(jsonPath("$.data.homeMenus.dashboard").value(true))
                 .andExpect(jsonPath("$.data.homeMenus.leaderboards").value(true))
+                .andExpect(jsonPath("$.data.homeMenus.cooperation").value(true))
                 .andExpect(jsonPath("$.data.homeMenus.fixedGroups").value(true));
 
         jdbc.update("""
@@ -546,6 +548,7 @@ class SettingsIT extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.data.settings.homeMenus.votes").value(true))
                 .andExpect(jsonPath("$.data.settings.homeMenus.dashboard").value(true))
                 .andExpect(jsonPath("$.data.settings.homeMenus.leaderboards").value(true))
+                .andExpect(jsonPath("$.data.settings.homeMenus.cooperation").value(true))
                 .andExpect(jsonPath("$.data.settings.homeMenus.fixedGroups").value(true));
     }
 

@@ -109,7 +109,7 @@ Page({
     // 等启动静默登录结束再加载，保证 myRegistration 与 CTA 使用当前身份。
     await sessionReady();
     const permissions = getPermissions();
-    // 首页入口依次为活动 → 账本（条件）→ 赞助（公开常驻）→ 看板（条件）→ 排行榜 → 固定小组（条件）。
+    // 首页入口依次为活动 → 账本（条件）→ 赞助（公开常驻）→ 看板（条件）→ 排行榜 → 相互配合 → 固定小组（条件）。
     // P-206/P-212：首页不提供投票入口；投票页面路由已取消注册，VOTE 通知保留文案但不再带落点。
     // 账本与 Web C01 同口径，仅具备 ledger:view:any 且非待审核的账号可见。
     // 动态不再作为入口：可查看内容的账号在「最近比赛」下方直接看到最近 3 条动态（受首页功能菜单「动态」开关控制）。
@@ -140,6 +140,13 @@ Page({
     }
     if (menus.leaderboards) {
       quickEntries.push({ icon: '🏅', title: '排行榜', url: '/pages/leaderboard/index' });
+    }
+    if (menus.cooperation) {
+      quickEntries.push({
+        icon: '🔗',
+        title: '相互配合',
+        url: '/packageDashboard/pages/cooperation/index',
+      });
     }
     if (menus.fixedGroups && fixedGroupVisible(user, permissions)) {
       quickEntries.push({ icon: '👥', title: '固定小组', url: '/pages/fixed-groups/index' });

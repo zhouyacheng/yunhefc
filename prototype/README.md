@@ -24,6 +24,7 @@ python3 -m http.server 4173 --directory prototype
 - 赞助商：http://localhost:4173/sponsor.html（后台 `admin.html?section=sponsors`）
 - 季度固定小组：http://localhost:4173/fixed-group.html（后台 `admin.html?section=fixedgroups`）
 - 球队看板：http://localhost:4173/dashboard.html
+- 相互配合（助攻）：http://localhost:4173/cooperation.html
 - 消息中心：后台 `admin.html?section=messages`；C 端首页公告条随登录身份展示
 - 账本：http://localhost:4173/ledger.html
 - 登录/注册：http://localhost:4173/login.html

@@ -3810,3 +3810,62 @@ a.player-match-row:focus-visible {
 .invalid-ticket__actions .btn {
   width: 100%;
 }
+
+/* P-242 相互配合（助攻）原型 —— 矩阵热力 + 前 5 组合重设计 */
+.coop-hint { padding: 10px 12px; border-left: 3px solid #d97706; border-radius: 10px; background: #fffbeb; color: #78350f; font-size: 13px; line-height: 1.6; }
+.coop-section { padding: 20px; margin-bottom: 16px; border-radius: 16px; display: flex; flex-direction: column; gap: 16px; }
+.coop-head { margin: 0; }
+.coop-head h2 { margin: 0; font-size: 17px; }
+.coop-head p { margin: 4px 0 0; }
+.coop-kpis { display: flex; gap: 20px; color: #64748b; font-size: 12px; }
+.coop-kpis b { font-size: 22px; color: #0f172a; margin-right: 2px; }
+.coop-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 10px 12px; border-radius: 10px; background: #f8fafc; color: #475569; font-size: 12px; }
+.coop-legend__title { font-weight: 600; color: #334155; }
+.coop-legend > span { display: inline-flex; align-items: center; gap: 5px; }
+.coop-legend__zero { margin-left: auto; color: #94a3b8; }
+.coop-swatch { display: inline-block; width: 14px; height: 14px; border-radius: 4px; }
+.coop-swatch--1 { background: #d9ede1; }
+.coop-swatch--2 { background: #bfe0cc; }
+.coop-swatch--3 { background: #68b487; }
+.coop-swatch--4 { background: #0f7a4d; }
+.coop-swatch--self { background: repeating-linear-gradient(135deg, #f8fafc 0 3px, #e2e8f0 3px 6px); }
+.coop-matrix { display: flex; flex-direction: column; gap: 14px; }
+.coop-block-row { display: flex; align-items: stretch; overflow-x: auto; }
+.coop-axis-label { flex: 0 0 34px; display: flex; align-items: center; justify-content: center; border-radius: 8px 0 0 8px; background: #0f7a4d; color: #fff; font-size: 12px; font-weight: 600; writing-mode: vertical-rl; letter-spacing: 0.12em; }
+.coop-total-row .coop-axis-label { background: #e8f3ec; color: #0f5132; writing-mode: horizontal-tb; letter-spacing: 0; }
+.coop-block { flex: 0 0 auto; border-collapse: separate; border-spacing: 0; table-layout: fixed; background: #fff; }
+.coop-block th, .coop-block td { height: 32px; padding: 0 6px; border-right: 1px solid #eef2f7; border-bottom: 1px solid #eef2f7; text-align: center; font-size: 13px; white-space: nowrap; box-sizing: border-box; }
+.coop-band { height: 26px; background: #e8f3ec; color: #0f5132; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; border-right-color: transparent; }
+.coop-band--to { border-bottom-color: transparent; }
+.coop-band--total { background: #f1f5f9; color: #334155; }
+.coop-band__hint { margin-left: 5px; color: #4b7f63; font-size: 10px; font-weight: 400; letter-spacing: 0; }
+.coop-corner { width: 112px; min-width: 112px; background: #f8fafc; border-right-color: #e2e8f0 !important; }
+.coop-jersey { width: 48px; background: #f8fafc; color: #475569; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.coop-jersey--empty { background: #f8fafc; }
+.coop-row-label { width: 112px; min-width: 112px; padding: 0 10px !important; background: #fff; color: #0f172a; font-weight: 500; text-align: left !important; border-right-color: #e2e8f0 !important; }
+.coop-row-label__number { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 20px; margin-right: 6px; border-radius: 6px; background: #f1f5f9; color: #475569; font-size: 11px; font-weight: 600; vertical-align: middle; }
+.coop-cell { width: 48px; color: #0f172a; font-variant-numeric: tabular-nums; }
+.coop-cell--self { background: repeating-linear-gradient(135deg, #f8fafc 0 4px, #eef2f7 4px 8px); }
+.coop-cell--heat-1 { background: #d9ede1; }
+.coop-cell--heat-2 { background: #bfe0cc; }
+.coop-cell--heat-3 { background: #68b487; font-weight: 600; }
+.coop-cell--heat-4 { background: #0f7a4d; color: #fff; font-weight: 600; }
+.coop-total-column { margin-left: 10px; }
+.coop-total-column .coop-band, .coop-total-column .coop-cell { width: 64px; }
+.coop-total-column .coop-cell { border-left: 1px solid #e2e8f0; }
+.coop-total-cell { background: #f8fafc; font-weight: 600; }
+.coop-total-row .coop-cell { background: #f1f5f9; }
+.coop-grand-total { background: #0f7a4d !important; color: #fff !important; font-weight: 700 !important; }
+.coop-chart-panel { padding: 12px 12px 8px; border: 1px solid #eef2f7; border-radius: 12px; background: #fbfdfc; }
+.coop-chart-legend { margin: 8px 0 0; }
+.coop-dot { display: inline-block; width: 8px; height: 8px; margin-right: 4px; border-radius: 2px; vertical-align: middle; }
+.coop-dot--forward { background: #2a78d6; }
+.coop-dot--backward { background: #eb6834; margin-left: 12px; }
+.coop-top-table { width: 100%; border-collapse: collapse; }
+.coop-top-table th, .coop-top-table td { padding: 12px 10px; border-bottom: 1px solid #f1f5f9; font-size: 13px; text-align: left; }
+.coop-top-table thead th { color: #64748b; font-size: 12px; font-weight: 500; border-bottom-color: #e2e8f0; }
+.coop-top-table tbody tr:last-child th, .coop-top-table tbody tr:last-child td { border-bottom: 0; }
+.coop-num { text-align: right !important; font-variant-numeric: tabular-nums; color: #334155; }
+.coop-num--total { color: #0f172a; font-size: 16px; font-weight: 650; }
+.coop-rank { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; margin-right: 10px; border-radius: 50%; background: #f1f5f9; color: #475569; font-size: 11px; font-weight: 600; vertical-align: middle; }
+.coop-rank--top { background: #0f7a4d; color: #fff; }

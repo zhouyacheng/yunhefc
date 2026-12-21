@@ -14,3 +14,14 @@ describe('app 路由注册', () => {
     expect(appJson.pages).not.toContain('pages/vote-detail/index');
   });
 });
+
+describe('相互配合页注册', () => {
+  const appJson = JSON.parse(
+    readFileSync(fileURLToPath(new URL('../miniprogram/app.json', import.meta.url)), 'utf8'),
+  ) as { subPackages: Array<{ root: string; pages: string[] }> };
+
+  it('在 packageDashboard 分包注册相互配合页（复用 ec-canvas）', () => {
+    const dashboardPackage = appJson.subPackages.find((item) => item.root === 'packageDashboard');
+    expect(dashboardPackage?.pages).toContain('pages/cooperation/index');
+  });
+});

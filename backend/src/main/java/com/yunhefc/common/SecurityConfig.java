@@ -71,6 +71,7 @@ public class SecurityConfig {
                                 "/api/v1/c/team/players/*/matches",
                                 "/api/v1/c/team/stats",
                                 "/api/v1/c/team/leaderboards",
+                                "/api/v1/c/team/cooperation",
                                 "/api/v1/c/matches",
                                 "/api/v1/c/matches/*",
                                 "/api/v1/c/matches/*/events",

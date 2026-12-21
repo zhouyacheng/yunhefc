@@ -747,6 +747,7 @@ test('C01 最近动态：B09「动态」菜单关闭时不请求且隐藏区块'
             votes: true,
             dashboard: true,
             leaderboards: true,
+            cooperation: true,
             fixedGroups: true,
           },
         },

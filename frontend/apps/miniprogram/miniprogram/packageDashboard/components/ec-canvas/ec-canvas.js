@@ -243,15 +243,30 @@ Component({
     initByNewWay: function initByNewWay(callback) {
       var _this2 = this;
 
-      // version >= 2.9.0：使用新的方式初始化
-      var query = wx.createSelectorQuery().in(this);
-      query.select('.ec-canvas').fields({ node: true, size: true }).exec(function (res) {
-        var canvasNode = res[0].node;
+      // version >= 2.9.0：使用新的方式初始化（画布节点未就绪时短暂重试）
+      var retries = 0;
+      function queryCanvas() {
+        // 组件内查询使用组件自身的 createSelectorQuery，避免基础库对 .in(this) 作用域处理的差异。
+        var query = typeof _this2.createSelectorQuery === 'function'
+          ? _this2.createSelectorQuery()
+          : wx.createSelectorQuery().in(_this2);
+        query.select('.ec-canvas').fields({ node: true, size: true }).exec(function (res) {
+          var hit = res && res[0];
+          if ((!hit || !hit.node || !hit.width || !hit.height) && retries < 10) {
+            retries += 1;
+            setTimeout(queryCanvas, 50);
+            return;
+          }
+          if (!hit || !hit.node || !hit.width || !hit.height) {
+            console.error('ec-canvas 画布节点未就绪，图表未初始化', JSON.stringify({ found: !!(res && res.length), hasNode: !!(hit && hit.node), width: hit && hit.width, height: hit && hit.height }));
+            return;
+          }
+          var canvasNode = hit.node;
         _this2.canvasNode = canvasNode;
 
         var canvasDpr = wx.getSystemInfoSync().pixelRatio;
-        var canvasWidth = res[0].width;
-        var canvasHeight = res[0].height;
+        var canvasWidth = hit.width;
+        var canvasHeight = hit.height;
 
         var ctx = canvasNode.getContext('2d');
 
@@ -272,7 +287,9 @@ Component({
             dpr: canvasDpr
           });
         }
-      });
+        });
+      }
+      queryCanvas();
     },
     canvasToTempFilePath: function canvasToTempFilePath(opt) {
       var _this3 = this;

@@ -168,3 +168,18 @@ describe('cooperation page wxml', () => {
     );
   });
 });
+
+describe('cooperation page chart init', () => {
+  const page = readFileSync(
+    fileURLToPath(
+      new URL('../miniprogram/packageDashboard/pages/cooperation/index.ts', import.meta.url),
+    ),
+    'utf8',
+  );
+
+  it('组件挂载较慢时短暂重试并在卸载时清理定时器', () => {
+    expect(page).toContain('CHART_INIT_MAX_RETRIES');
+    expect(page).toContain('clearChartRetry');
+    expect(page).toContain('this.initChart(retry + 1)');
+  });
+});

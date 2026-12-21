@@ -14,10 +14,12 @@ import {
 const componentDir = '../miniprogram/packageDashboard/components/ec-canvas/';
 const wxmlPath = fileURLToPath(new URL(`${componentDir}ec-canvas.wxml`, import.meta.url));
 const jsPath = fileURLToPath(new URL(`${componentDir}ec-canvas.js`, import.meta.url));
+const wxssPath = fileURLToPath(new URL(`${componentDir}ec-canvas.wxss`, import.meta.url));
 
 describe('ec-canvas 组件壳', () => {
   const wxml = readFileSync(wxmlPath, 'utf8');
   const js = readFileSync(jsPath, 'utf8');
+  const wxss = readFileSync(wxssPath, 'utf8');
 
   it('只渲染一个 type="2d" 的 canvas', () => {
     expect(wxml.match(/<canvas/g)).toHaveLength(1);
@@ -32,6 +34,18 @@ describe('ec-canvas 组件壳', () => {
   it('为 ECharts 5 的 zrender 补齐 DOM 事件监听方法', () => {
     expect(js).toContain('WxCanvas.prototype.addEventListener');
     expect(js).toContain('WxCanvas.prototype.removeEventListener');
+  });
+
+  it('在 2d 画布节点未就绪时短暂重试后再初始化', () => {
+    expect(js).toContain('function queryCanvas()');
+    expect(js).toContain('setTimeout(queryCanvas, 50)');
+    expect(js).toContain('var canvasNode = hit.node;');
+  });
+
+  it('宿主与画布均为块级，保证页面设置的宽高生效', () => {
+    expect(wxss).toContain(':host');
+    expect(wxss).toMatch(/:host\s*\{\s*display:\s*block;/);
+    expect(wxss).toMatch(/\.ec-canvas\s*\{[^}]*display:\s*block;/);
   });
 });
 

@@ -1,20 +1,40 @@
 package com.yunhefc;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.yunhefc.common.time.ShanghaiTime;
+import com.yunhefc.query.application.CooperationApplicationService;
+import com.yunhefc.query.infrastructure.CooperationStatsJob;
 import org.junit.jupiter.api.Test;
+import org.quartz.CronTrigger;
+import org.quartz.JobDetail;
+import org.quartz.JobKey;
+import org.quartz.Trigger;
+import org.quartz.TriggerKey;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationContext;
 
 import java.time.LocalDateTime;
+import java.util.concurrent.TimeUnit;
 
 /**
- * 相互配合（助攻）COOP-01：公开只读、口径（已结束未取消/GOAL+助攻/正式×正式/外挂总计）。
+ * 相互配合（助攻）COOP-01：公开只读、口径（已结束未取消/GOAL+助攻/正式×正式/外挂总计）与统计快照缓存。
  */
 class CooperationIT extends AccountITSupport {
 
     private static final String PATH = "/api/v1/c/team/cooperation";
+    private static final String CACHE_KEY = "yunhefc:cooperation:1";
+
+    @Autowired
+    private CooperationApplicationService cooperationService;
+
+    @Autowired
+    private ApplicationContext context;
 
     @Test
     void publicAggregatesFinishedMatchesAndReportsGuestTotals() throws Exception {
@@ -63,6 +83,56 @@ class CooperationIT extends AccountITSupport {
                 .andExpect(jsonPath("$.data.topPairs[0].total").value(3))
                 .andExpect(jsonPath("$.data.topPairs[0].firstToSecond").value(2))
                 .andExpect(jsonPath("$.data.topPairs[0].secondToFirst").value(1));
+
+        assertSnapshotWritten(5);
+        assertThat(redisTemplate.hasKey(CACHE_KEY)).isTrue();
+        assertThat(redisTemplate.getExpire(CACHE_KEY, TimeUnit.SECONDS)).isBetween(540L, 600L);
+    }
+
+    @Test
+    void snapshotServedUntilRefreshJobUpdatesTableAndCache() throws Exception {
+        Long aId = playerIdAfterCreate("13900000941", "快照甲", 8, 1);
+        Long bId = playerIdAfterCreate("13900000942", "快照乙", 9, 1);
+        insertMatch(9641L, 4, 1);
+        event(9641L, 0, bId, aId);
+
+        mockMvc.perform(get(PATH))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalAssists").value(1));
+        assertSnapshotWritten(1);
+        assertThat(redisTemplate.getExpire(CACHE_KEY, TimeUnit.SECONDS)).isBetween(540L, 600L);
+
+        // 新事件先进入业务表；缓存快照未过期前仍返回上一次统计结果。
+        event(9641L, 0, bId, aId);
+        mockMvc.perform(get(PATH))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalAssists").value(1));
+
+        jdbc.update("UPDATE cooperation_stats SET computed_at = '2020-01-01 00:00:00.000' WHERE team_id = 1");
+        cooperationService.refresh();
+
+        assertSnapshotWritten(2);
+        assertThat(jdbc.queryForObject(
+                "SELECT computed_at FROM cooperation_stats WHERE team_id = 1", LocalDateTime.class))
+                .isAfter(LocalDateTime.of(2020, 1, 1, 0, 0));
+        assertThat(redisTemplate.getExpire(CACHE_KEY, TimeUnit.SECONDS)).isBetween(540L, 600L);
+        mockMvc.perform(get(PATH))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalAssists").value(2));
+    }
+
+    @Test
+    void quartzJobIsRegisteredEveryFiveMinutes() {
+        JobDetail detail = context.getBean("cooperationStatsJobDetail", JobDetail.class);
+        assertThat(detail.getJobClass()).isEqualTo(CooperationStatsJob.class);
+        assertThat(detail.getKey()).isEqualTo(JobKey.jobKey("cooperationStatsJob", "yunhefc"));
+
+        Trigger trigger = context.getBean("cooperationStatsTrigger", Trigger.class);
+        assertThat(trigger).isInstanceOf(CronTrigger.class);
+        assertThat(((CronTrigger) trigger).getCronExpression()).isEqualTo("0 0/5 * * * ?");
+        assertThat(trigger.getKey())
+                .isEqualTo(TriggerKey.triggerKey("cooperationStatsTrigger", "yunhefc"));
+        assertThat(trigger.getJobKey()).isEqualTo(detail.getKey());
     }
 
     @Test
@@ -126,6 +196,14 @@ class CooperationIT extends AccountITSupport {
                 .andExpect(jsonPath("$.data.topPairs.length()").value(2))
                 .andExpect(jsonPath("$.data.totalAssists").value(2))
                 .andExpect(jsonPath("$.data.guestInvolvedAssists").value(0));
+    }
+
+    private void assertSnapshotWritten(int expectedAssists) throws Exception {
+        String payload = jdbc.queryForObject(
+                "SELECT CAST(payload AS CHAR) FROM cooperation_stats WHERE team_id = 1 AND is_deleted = 0",
+                String.class);
+        JsonNode node = new ObjectMapper().readTree(payload);
+        assertThat(node.path("totalAssists").asInt()).isEqualTo(expectedAssists);
     }
 
     private Long playerIdAfterCreate(String phone, String name, int jersey, int type) {

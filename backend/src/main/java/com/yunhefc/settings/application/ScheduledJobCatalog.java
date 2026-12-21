@@ -15,7 +15,7 @@ public class ScheduledJobCatalog {
 
     /**
      * cronEditable=false 的任务使用固定间隔触发器（如 Outbox 事件分发），只支持启用/停用。
-     * id 为稳定的审计目标编号（1–10），不随展示顺序调整。
+     * id 为稳定的审计目标编号（1–11），不随展示顺序调整。
      */
     public record JobDefinition(long id, String jobName, String title, String description,
                                 boolean cronEditable) {
@@ -31,7 +31,8 @@ public class ScheduledJobCatalog {
             new JobDefinition(7, "auditExportJob", "审计年度导出", "每年将上一自然年审计日志导出到 OSS。", true),
             new JobDefinition(8, "fixedGroupDraftJob", "固定小组草稿生成", "每季度前一个月 15 日生成下一自然季度草稿。", true),
             new JobDefinition(9, "voteAutoCloseJob", "投票截止自动终态", "每分钟关闭已到截止时间的投票。", true),
-            new JobDefinition(10, "matchAutoCreateJob", "自动创建周赛", "每周一 09:00 创建本周六的队内赛。", true));
+            new JobDefinition(10, "matchAutoCreateJob", "自动创建周赛", "每周一 09:00 创建本周六的队内赛。", true),
+            new JobDefinition(11, "cooperationStatsJob", "相互配合统计刷新", "每 5 分钟重算相互配合统计并刷新统计表与缓存。", true));
 
     public List<JobDefinition> jobs() {
         return JOBS;

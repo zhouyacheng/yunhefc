@@ -4,7 +4,7 @@ import type { ScheduledJob, ScheduledJobList, ScheduledJobUpdateRequest } from '
 
 import { api } from '../../api/client';
 
-/** JOB-01：内置任务清单，固定 10 项、不分页。 */
+/** JOB-01：内置任务清单，固定 11 项、不分页。 */
 export function listJobs(): Promise<ScheduledJobList> {
   return api.get<ScheduledJobList>('/jobs');
 }

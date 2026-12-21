@@ -137,26 +137,16 @@ log.info("user login, phone={}", MaskUtils.maskPhone(user.getPhone()));
 
 ### 2.7 日志消息结构化
 
-日志的 JSON 结构由编码器生成，**禁止手工拼接 JSON 字符串**。
+日志的 JSON 结构由编码器生成，**禁止手工拼接 JSON 字符串**。项目当前未引入 `logstash-logback-encoder` 依赖，生产环境使用 Spring Boot `StructuredLogEncoder`（ECS 格式），业务字段按 §2.2 以 `key={}` 占位符写入 `message`；不在代码中引用 `StructuredArguments.kv`。
 
 ```java
-import static net.logstash.logback.argument.StructuredArguments.kv;
-
-log.info("registration created, registrationId={}",
-        registrationId,
-        kv("bizType", "registration"),
-        kv("bizId", registrationId),
-        kv("matchId", matchId),
-        kv("playerId", playerId),
-        kv("durationMs", cost));
+log.info("registration created, registrationId={}, matchId={}, playerId={}",
+        registrationId, matchId, playerId);
 ```
 
-- `message` 保持简洁、可读，描述“发生了什么”。
-- 业务字段通过 `StructuredArguments.kv` 输出为 JSON 顶层字段。
-- 字段命名使用 lowerCamelCase，例如 `bizType`、`bizId`、`matchId`、`registrationId`、`playerId`、`eventId`、`durationMs`、`result`。
-- 不要覆盖编码器的标准字段：`timestamp`、`level`、`logger`、`thread`、`message`、`exception`、`app`、`env`、`traceId`（启用链路追踪时）、`userId`。
-- 敏感字段先脱敏再放入 `kv`。
-- 控制台为文本 Pattern，结构化字段以 JSON 文件为准；不要为了控制台再手工拼 JSON。
+- `message` 保持简洁、可读，描述“发生了什么”，关键业务字段以 `lowerCamelCase` 名称通过占位符输出，例如 `bizType`、`bizId`、`matchId`、`registrationId`、`playerId`、`eventId`、`durationMs`、`result`。
+- 敏感字段先脱敏再写入日志（见 §2.6）。
+- 控制台为文本 Pattern，结构化字段以 ECS 编码器输出为准；不要为了控制台再手工拼 JSON。
 
 ---
 
@@ -193,7 +183,7 @@ log.info("registration created, registrationId={}",
 | `result` | 业务结果，如 `success`、`failed`、`retry` |
 
 - 只放必要的键值，不要把所有字段都塞进日志。
-- 不把集合、对象、JSON 字符串放进 `kv`。
+- 不把集合、对象、JSON 字符串直接序列化进日志字段。
 
 ---
 
@@ -207,7 +197,7 @@ log.info("registration created, registrationId={}",
 - [ ] 循环与高频路径没有逐条 INFO
 - [ ] 异常日志带异常对象
 - [ ] 敏感字段已脱敏
-- [ ] JSON 字段使用 `kv`，没有手工拼 JSON
+- [ ] 结构化字段使用 `key={}` 占位符，没有手工拼 JSON
 - [ ] 日志级别与场景匹配
 
 ### 5.2 CI 检查
@@ -236,5 +226,5 @@ grep -rnE 'log\.(trace|debug|info|warn|error)\([^)]*\+' backend --include='*.jav
 | 循环 | 循环内逐条 `log.info` | 循环结束后汇总数量与耗时 |
 | 异常 | `log.error(e.getMessage())` | `log.error("confirm registration failed, matchId={}", matchId, e)` |
 | 敏感信息 | `log.info("phone={}", phone)` | `log.info("phone={}", MaskUtils.maskPhone(phone))` |
-| 结构化 | `log.info(JSON.toJSONString(obj))` | `log.info("match created, matchId={}", matchId, kv("bizId", matchId))` |
+| 结构化 | `log.info(JSON.toJSONString(obj))` | `log.info("match created, bizId={}, matchId={}", bizId, matchId)` |
 | 输出 | `System.out.println(...)` | `log.info(...)` |

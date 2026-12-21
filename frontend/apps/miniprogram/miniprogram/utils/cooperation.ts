@@ -172,11 +172,12 @@ export function buildCooperationBoard(view: CooperationView): CooperationBoard {
 }
 
 
+const FORWARD_NAME = '→ 前者助攻后者';
+const BACKWARD_NAME = '← 后者助攻前者';
+
 /** 前 10 组合横向堆叠条形图（→ / ←），第 1 名在顶部；堆叠末端直接标注总数。 */
 export function buildCooperationTopPairsOption(rows: CooperationTopRow[]): Record<string, unknown> {
   const ordered = [...rows].reverse();
-  const FORWARD_NAME = '→ 前者助攻后者';
-  const BACKWARD_NAME = '← 后者助攻前者';
   const TOTAL_SERIES = '__total__';
   const forwardData = ordered.map((row) => ({
     value: row.firstToSecond,
@@ -201,6 +202,8 @@ export function buildCooperationTopPairsOption(rows: CooperationTopRow[]): Recor
     grid: { left: 4, right: 32, top: 44, bottom: 4, containLabel: true },
     tooltip: {
       trigger: 'axis',
+      // 小程序无 DOM，canvas 仅支持 richText；HTML formatter 会原样显示标签。
+      renderMode: 'richText',
       axisPointer: { type: 'shadow' },
       backgroundColor: '#ffffff',
       borderColor: '#e2e8f0',
@@ -283,30 +286,26 @@ export function buildCooperationTopPairsOption(rows: CooperationTopRow[]): Recor
   };
 }
 
-function escapeTooltipHtml(text: string): string {
-  return text.replace(
-    /[&<>"']/g,
-    (ch) =>
-      ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch] ?? ch,
-  );
+interface TopPairsTooltipParam {
+  dataIndex?: number;
+  seriesName?: string;
+  marker?: string;
 }
 
-function topPairsTooltip(
-  params: unknown,
-  rows: CooperationTopRow[],
-): string {
-  const items = Array.isArray(params)
-    ? (params as Array<{ dataIndex?: number }>)
-    : [];
+function topPairsTooltip(params: unknown, rows: CooperationTopRow[]): string {
+  const items = Array.isArray(params) ? (params as TopPairsTooltipParam[]) : [];
   const dataIndex = items[0]?.dataIndex;
   const row = dataIndex !== undefined ? rows[dataIndex] : undefined;
   if (!row) {
     return '';
   }
+  // richText 模式不解析 HTML；用 ECharts 预置的 marker 富文本令牌着色，文案与 Web 一致。
+  const markerOf = (name: string) =>
+    items.find((item) => item.seriesName === name)?.marker ?? '';
   return [
-    `<div style="margin-bottom:4px;color:#64748b">${escapeTooltipHtml(row.pairLabel)}</div>`,
-    `<div>→ 前者助攻后者：<b>${row.firstToSecond}</b></div>`,
-    `<div>← 后者助攻前者：<b>${row.secondToFirst}</b></div>`,
-    `<div style="margin-top:4px;border-top:1px solid #eef2f7;padding-top:4px">总数：<b>${row.total}</b></div>`,
-  ].join('');
+    row.pairLabel,
+    `${markerOf(FORWARD_NAME)}${FORWARD_NAME}：${row.firstToSecond}`,
+    `${markerOf(BACKWARD_NAME)}${BACKWARD_NAME}：${row.secondToFirst}`,
+    `总数：${row.total}`,
+  ].join('\n');
 }

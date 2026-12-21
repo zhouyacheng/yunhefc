@@ -104,9 +104,11 @@
   white-space: nowrap;
 }
 
+/* 块级 flex + max-content 撑开横向滚动宽度，避免行内布局在 scroll-view 内引入额外高度。 */
 .cooperation-block-row {
-  display: inline-flex;
+  display: flex;
   align-items: stretch;
+  width: max-content;
 }
 
 .cooperation-axis-label {
@@ -279,7 +281,13 @@
   font-weight: 700;
 }
 
-.cooperation-total-column .cooperation-band,
+/* band 在纵向 flex 中，flex-basis 会作用于高度（曾把 52rpx 表头撑成 88rpx），只固定宽度。 */
+.cooperation-total-column .cooperation-band {
+  flex: 0 0 auto;
+  width: 88rpx;
+}
+
+.cooperation-total-column .cooperation-jersey,
 .cooperation-total-column .cooperation-cell {
   flex: 0 0 88rpx;
   width: 88rpx;

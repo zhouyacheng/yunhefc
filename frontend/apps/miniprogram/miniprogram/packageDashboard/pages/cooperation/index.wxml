@@ -159,7 +159,7 @@
         </view>
         <block wx:else>
           <view class="cooperation-chart-panel">
-            <ec-canvas id="top-pairs" canvas-id="cooperation-top-pairs" ec="{{ec}}" class="cooperation-chart {{board.tallChart ? 'cooperation-chart--tall' : ''}}" style="display: block; width: 100%; height: {{board.tallChart ? '900rpx' : '600rpx'}};" />
+            <ec-canvas id="top-pairs" canvas-id="cooperation-top-pairs" ec="{{ec}}" class="cooperation-chart {{board.tallChart ? 'cooperation-chart--tall' : ''}}" />
           </view>
           <view class="cooperation-detail">
             <view class="cooperation-detail__head">

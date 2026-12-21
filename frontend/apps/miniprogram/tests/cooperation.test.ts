@@ -110,6 +110,53 @@ describe('cooperation (miniprogram)', () => {
     expect(option.series[1]!.data[0]!.itemStyle.borderRadius).toEqual([0, 4, 4, 0]);
   });
 
+  it('formats tooltip as rich text without HTML tags', () => {
+    const board = buildCooperationBoard(
+      view({
+        topPairs: [
+          { firstPlayerId: 1, secondPlayerId: 2, total: 3, firstToSecond: 2, secondToFirst: 1 },
+          { firstPlayerId: 1, secondPlayerId: 3, total: 2, firstToSecond: 2, secondToFirst: 0 },
+        ],
+      }),
+    );
+    const option = buildCooperationTopPairsOption(board.topRows) as {
+      tooltip: {
+        renderMode: string;
+        formatter: (params: unknown) => string;
+      };
+      series: Array<{ name: string }>;
+    };
+    const forwardName = option.series[0]!.name;
+    const backwardName = option.series[1]!.name;
+
+    expect(option.tooltip.renderMode).toBe('richText');
+    const format = (dataIndex: number) =>
+      option.tooltip.formatter([
+        { dataIndex, seriesName: forwardName, marker: '{__fwd|}  ' },
+        { dataIndex, seriesName: backwardName, marker: '{__bwd|}  ' },
+      ]);
+
+    // 类目轴自下而上：第 1 名在 dataIndex=1，第 2 名在 dataIndex=0。
+    const topRowText = format(1);
+    expect(topRowText).toBe(
+      [
+        '11 高拉特 ⇄ 24 塔利斯卡',
+        `{__fwd|}  ${forwardName}：2`,
+        `{__bwd|}  ${backwardName}：1`,
+        '总数：3',
+      ].join('\n'),
+    );
+    expect(topRowText).not.toMatch(/<[a-z/]/i);
+    expect(format(0)).toBe(
+      [
+        '11 高拉特 ⇄ 无号',
+        `{__fwd|}  ${forwardName}：2`,
+        `{__bwd|}  ${backwardName}：0`,
+        '总数：2',
+      ].join('\n'),
+    );
+  });
+
   it('rounds the outer bar end for one-way pairs', () => {
     const board = buildCooperationBoard(
       view({

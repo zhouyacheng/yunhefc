@@ -3819,16 +3819,6 @@ a.player-match-row:focus-visible {
 .coop-head p { margin: 4px 0 0; }
 .coop-kpis { display: flex; gap: 20px; color: #64748b; font-size: 12px; }
 .coop-kpis b { font-size: 22px; color: #0f172a; margin-right: 2px; }
-.coop-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 10px 12px; border-radius: 10px; background: #f8fafc; color: #475569; font-size: 12px; }
-.coop-legend__title { font-weight: 600; color: #334155; }
-.coop-legend > span { display: inline-flex; align-items: center; gap: 5px; }
-.coop-legend__zero { margin-left: auto; color: #94a3b8; }
-.coop-swatch { display: inline-block; width: 14px; height: 14px; border-radius: 4px; }
-.coop-swatch--1 { background: #d9ede1; }
-.coop-swatch--2 { background: #bfe0cc; }
-.coop-swatch--3 { background: #68b487; }
-.coop-swatch--4 { background: #0f7a4d; }
-.coop-swatch--self { background: repeating-linear-gradient(135deg, #f8fafc 0 3px, #e2e8f0 3px 6px); }
 .coop-matrix { display: flex; flex-direction: column; gap: 14px; }
 .coop-block-row { display: flex; align-items: stretch; overflow-x: auto; }
 .coop-axis-label { flex: 0 0 34px; display: flex; align-items: center; justify-content: center; border-radius: 8px 0 0 8px; background: #0f7a4d; color: #fff; font-size: 12px; font-weight: 600; writing-mode: vertical-rl; letter-spacing: 0.12em; }
@@ -3858,6 +3848,8 @@ a.player-match-row:focus-visible {
 .coop-grand-total { background: #0f7a4d !important; color: #fff !important; font-weight: 700 !important; }
 .coop-chart-panel { padding: 12px 12px 8px; border: 1px solid #eef2f7; border-radius: 12px; background: #fbfdfc; }
 .coop-chart-legend { margin: 8px 0 0; }
+.coop-detail-head { display: flex; align-items: baseline; justify-content: space-between; color: #334155; font-size: 13px; font-weight: 600; }
+.coop-detail-head .small { font-weight: 400; }
 .coop-dot { display: inline-block; width: 8px; height: 8px; margin-right: 4px; border-radius: 2px; vertical-align: middle; }
 .coop-dot--forward { background: #2a78d6; }
 .coop-dot--backward { background: #eb6834; margin-left: 12px; }

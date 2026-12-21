@@ -62,59 +62,6 @@
   font-weight: 600;
 }
 
-.cooperation-legend {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12rpx 20rpx;
-  padding: 16rpx 20rpx;
-  border-radius: 16rpx;
-  background: #f8fafc;
-  color: #475569;
-  font-size: 22rpx;
-}
-
-.cooperation-legend__title {
-  color: #334155;
-  font-weight: 600;
-}
-
-.cooperation-legend__item {
-  display: flex;
-  align-items: center;
-  gap: 8rpx;
-}
-
-.cooperation-legend__zero {
-  color: #94a3b8;
-}
-
-.cooperation-swatch {
-  width: 24rpx;
-  height: 24rpx;
-  border-radius: 6rpx;
-}
-
-.cooperation-swatch--1 {
-  background: #d9ede1;
-}
-
-.cooperation-swatch--2 {
-  background: #bfe0cc;
-}
-
-.cooperation-swatch--3 {
-  background: #68b487;
-}
-
-.cooperation-swatch--4 {
-  background: #0f7a4d;
-}
-
-.cooperation-swatch--self {
-  background: repeating-linear-gradient(135deg, #f8fafc 0 4rpx, #e2e8f0 4rpx 8rpx);
-}
-
 .cooperation-matrix {
   display: flex;
   flex-direction: column;

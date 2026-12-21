@@ -2,7 +2,7 @@
   <view class="page-head">
     <text class="page-head__eyebrow">COOPERATION</text>
     <view class="page-head__title">相互配合</view>
-    <text class="muted">全部已结束比赛 · 助攻配合矩阵与前 5 名球员</text>
+    <text class="muted">已结束比赛的相互配合统计</text>
   </view>
 
   <view wx:if="{{loading}}" class="state">
@@ -32,26 +32,6 @@
             <text class="cooperation-kpi"><text class="cooperation-kpi__value">{{board.players.length}}</text> 名球员</text>
             <text class="cooperation-kpi"><text class="cooperation-kpi__value">{{board.totalAssists}}</text> 次助攻</text>
           </view>
-        </view>
-
-        <view class="cooperation-legend">
-          <text class="cooperation-legend__title">配合次数</text>
-          <view class="cooperation-legend__item">
-            <view class="cooperation-swatch cooperation-swatch--1"></view><text>1–2</text>
-          </view>
-          <view class="cooperation-legend__item">
-            <view class="cooperation-swatch cooperation-swatch--2"></view><text>3–5</text>
-          </view>
-          <view class="cooperation-legend__item">
-            <view class="cooperation-swatch cooperation-swatch--3"></view><text>6–9</text>
-          </view>
-          <view class="cooperation-legend__item">
-            <view class="cooperation-swatch cooperation-swatch--4"></view><text>10+</text>
-          </view>
-          <view class="cooperation-legend__item">
-            <view class="cooperation-swatch cooperation-swatch--self"></view><text>自身</text>
-          </view>
-          <text class="cooperation-legend__zero">空白=0</text>
         </view>
 
         <view class="cooperation-matrix">
@@ -153,7 +133,6 @@
         <view class="cooperation-card__head">
           <view class="cooperation-card__heading">
             <text class="cooperation-card__title">相互配合前 5 名球员</text>
-            <text class="muted small">双向助攻总数最高的 5 组搭档</text>
           </view>
         </view>
         <view wx:if="{{board.topRows.length === 0}}" class="state">
@@ -165,8 +144,8 @@
           </view>
           <view class="cooperation-detail">
             <view class="cooperation-detail__head">
-              <text>组合明细</text>
-              <text class="muted small">按双向助攻总数降序</text>
+              <text>助攻明细</text>
+              <text class="muted small">默认按双向助攻总数降序</text>
             </view>
             <view class="cooperation-top-table">
               <view class="cooperation-top-row cooperation-top-row--head">

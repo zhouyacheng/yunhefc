@@ -67,6 +67,7 @@ test('C20 相互配合：访客可查看分块矩阵、前 10 表格与条形图
 
   await page.goto('/cooperation');
   await expect(page.getByRole('heading', { level: 1, name: '相互配合' })).toBeVisible();
+  await expect(page.getByText('已结束比赛的相互配合统计，排除进球无助攻数据')).toBeVisible();
   await expect(page.getByRole('heading', { level: 2, name: '相互配合前 10 名球员' })).toBeVisible();
   await expect(page.getByTestId('cooperation-guest-hint')).toContainText(
     '另有 2 次助攻涉及外挂球员，已计入对应球员总计，不在矩阵与前 10 名球员中展示',

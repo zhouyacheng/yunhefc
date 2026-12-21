@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 import type { CooperationView } from '../miniprogram/types/api';
+import { CHART_COLORS } from '../miniprogram/utils/chart-theme';
 import {
   buildCooperationBoard,
   buildCooperationTopPairsOption,
@@ -93,7 +94,12 @@ describe('cooperation (miniprogram)', () => {
     const board = buildCooperationBoard(view());
     const option = buildCooperationTopPairsOption(board.topRows) as {
       yAxis: { data: string[]; axisLabel: { formatter: (value: string, index: number) => string } };
-      series: Array<{ name: string; data: Array<{ value: number; itemStyle: { borderRadius: number | number[] } }>; stack: string }>;
+      series: Array<{
+        name: string;
+        data: Array<{ value: number; itemStyle: { color?: string; borderRadius: number | number[] } }>;
+        itemStyle: { color?: string };
+        stack: string;
+      }>;
     };
 
     expect(option.yAxis.data).toEqual(['11 高拉特 ⇄ 24 塔利斯卡']);
@@ -102,6 +108,10 @@ describe('cooperation (miniprogram)', () => {
       '→ 前者助攻后者',
       '← 后者助攻前者',
     ]);
+    expect(option.series[0]!.itemStyle.color).toBe(CHART_COLORS[0]);
+    expect(option.series[1]!.itemStyle.color).toBe(CHART_COLORS[1]);
+    expect(option.series[0]!.itemStyle.color).toBe(option.series[0]!.data[0]!.itemStyle.color);
+    expect(option.series[1]!.itemStyle.color).toBe(option.series[1]!.data[0]!.itemStyle.color);
     expect(option.series[0]!.stack).toBe('pair');
     expect(option.series[0]!.data.map((item) => item.value)).toEqual([2]);
     expect(option.series[1]!.data.map((item) => item.value)).toEqual([1]);

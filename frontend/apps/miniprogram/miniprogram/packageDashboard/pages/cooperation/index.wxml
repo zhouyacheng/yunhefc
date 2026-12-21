@@ -45,7 +45,7 @@
             <view class="cooperation-fixed">
               <view class="cooperation-axis-label">从</view>
               <view class="cooperation-fixed-cells">
-                <view wx:if="{{chunkIndex === 0}}" class="cooperation-fixed-band">
+                <view wx:if="{{chunkIndex === 0}}" class="cooperation-band cooperation-band--to cooperation-fixed-band">
                   <text>到</text><text class="cooperation-band__hint">进球者</text>
                 </view>
                 <view class="cooperation-corner"></view>
@@ -159,7 +159,7 @@
         </view>
         <block wx:else>
           <view class="cooperation-chart-panel">
-            <ec-canvas id="top-pairs" canvas-id="cooperation-top-pairs" ec="{{ec}}" class="cooperation-chart {{board.topRows.length > 5 ? 'cooperation-chart--tall' : ''}}" />
+            <ec-canvas id="top-pairs" canvas-id="cooperation-top-pairs" ec="{{ec}}" class="cooperation-chart {{board.tallChart ? 'cooperation-chart--tall' : ''}}" />
           </view>
           <view class="cooperation-detail">
             <view class="cooperation-detail__head">

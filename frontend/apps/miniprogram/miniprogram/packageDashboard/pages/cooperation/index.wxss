@@ -89,19 +89,7 @@
 }
 
 .cooperation-fixed-band {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8rpx;
-  height: 52rpx;
-  background: #e8f3ec;
-  color: #0f5132;
-  font-size: 20rpx;
-  font-weight: 600;
   border-right: 1px solid #e2e8f0;
-  box-sizing: border-box;
-  margin-right: -1px;
-  margin-bottom: -1px;
 }
 
 .cooperation-fixed-cells .cooperation-corner,

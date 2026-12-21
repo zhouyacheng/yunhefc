@@ -19,6 +19,8 @@ export interface GuardedLoadSpec<T> {
   errorText: string;
   /** 成功写入后、仍为最新时执行（如重算窗口状态、触发次级加载）。 */
   after?: () => void;
+  /** 成功写入且 loading=false 的 setData 渲染完成后执行（仅当前代次；如初始化画布组件）。 */
+  afterRender?: () => void;
   /** 发请求前等待的前置门禁（如 sessionReady）；门禁后若已被取代则中止，不发多余请求。 */
   ready?: () => Promise<unknown>;
   /** 定制失败写入（404 空态、静默刷新保旧内容并 toast）；返回补丁则原样写入，返回 null 走默认 fallback+error。 */
@@ -74,7 +76,7 @@ function patchOf(
 
 /** 按页面共享代次；每个 key 独立计数，互不影响。 */
 export function createGuardedLoads(
-  setData: (patch: Record<string, unknown>) => void,
+  setData: (patch: Record<string, unknown>, callback?: () => void) => void,
 ): GuardedLoads {
   const generations = new Map<string, number>();
   const ticks: Array<{
@@ -102,6 +104,7 @@ export function createGuardedLoads(
     const errorField = key ? `${key}Error` : 'error';
     generations.set(key, generation);
     setData({ [loadingField]: true, [errorField]: '', ...patchOf(spec.begin) });
+    let rendered: (() => void) | undefined;
     try {
       if (spec.ready) {
         await spec.ready();
@@ -114,6 +117,7 @@ export function createGuardedLoads(
         return;
       }
       setData(spec.map(value));
+      rendered = spec.afterRender;
       spec.after?.();
       if (spec.then) {
         void Promise.resolve(spec.then(value))
@@ -133,7 +137,7 @@ export function createGuardedLoads(
       setData(custom ?? { ...patchOf(spec.fallback), [errorField]: message });
     } finally {
       if (isCurrent(key, generation)) {
-        setData({ [loadingField]: false });
+        setData({ [loadingField]: false }, rendered);
       }
     }
   }

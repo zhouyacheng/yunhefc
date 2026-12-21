@@ -49,7 +49,7 @@
     const guestHintHtml = guestHint ? `<p class="coop-hint">${esc(guestHint)}</p>` : '';
     if (!players.length) {
       host.innerHTML = `<section class="container section">
-        <header class="section-head"><div><h2>相互配合</h2><p class="muted">全部已结束比赛 · 助攻配合矩阵与前 5 名球员</p></div></header>
+        <header class="section-head"><div><h2>相互配合</h2><p class="muted">已结束比赛的相互配合统计</p></div></header>
         ${guestHintHtml}
         <div class="empty-state card"><p class="muted">暂无助攻配合数据</p></div>
       </section>`;
@@ -127,7 +127,7 @@
       <header class="section-head">
         <div>
           <h2>相互配合</h2>
-          <p class="muted">全部已结束比赛 · 助攻配合矩阵与前 5 名球员</p>
+          <p class="muted">已结束比赛的相互配合统计</p>
           <p class="muted small">原型用 CSS 近似图表；Web C20 与小程序 MP22 使用 ECharts。</p>
         </div>
       </header>
@@ -140,20 +140,11 @@
           </div>
           <div class="coop-kpis"><span><b>${players.length}</b> 名球员</span><span><b>${totalAssists}</b> 次助攻</span></div>
         </div>
-        <div class="coop-legend">
-          <span class="coop-legend__title">配合次数</span>
-          <span><i class="coop-swatch coop-swatch--1"></i>1–2</span>
-          <span><i class="coop-swatch coop-swatch--2"></i>3–5</span>
-          <span><i class="coop-swatch coop-swatch--3"></i>6–9</span>
-          <span><i class="coop-swatch coop-swatch--4"></i>10+</span>
-          <span><i class="coop-swatch coop-swatch--self"></i>自身</span>
-          <span class="coop-legend__zero">空白 = 0</span>
-        </div>
         <div class="coop-matrix">${matrixHtml}${totalsRow}</div>
       </div>
       <div class="card coop-section">
-        <div class="section-head coop-head"><div><h2>相互配合前 5 名球员</h2><p class="muted small">双向助攻总数最高的 5 组搭档</p></div></div>
-        ${top5.length ? `<div class="coop-chart-panel">${chartHtml}<p class="muted small coop-chart-legend"><i class="coop-dot coop-dot--forward"></i>→ 前者助攻后者 <i class="coop-dot coop-dot--backward"></i>← 后者助攻前者</p></div>` : ''}
+        <div class="section-head coop-head"><div><h2>相互配合前 5 名球员</h2></div></div>
+        ${top5.length ? `<div class="coop-chart-panel">${chartHtml}<p class="muted small coop-chart-legend"><i class="coop-dot coop-dot--forward"></i>→ 前者助攻后者 <i class="coop-dot coop-dot--backward"></i>← 后者助攻前者</p></div><div class="coop-detail-head"><span>助攻明细</span><span class="muted small">默认按双向助攻总数降序</span></div>` : ''}
         ${topTable}
       </div>
     </section>`;

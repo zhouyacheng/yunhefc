@@ -49,7 +49,7 @@ onMounted(load);
     <header class="page-head">
       <p class="eyebrow">COOPERATION</p>
       <h1>相互配合</h1>
-      <p class="muted">全部已结束比赛 · 助攻配合矩阵与前 5 名球员</p>
+      <p class="muted">已结束比赛的相互配合统计</p>
     </header>
 
     <div v-if="loading" class="state"><Loading size="24">加载中…</Loading></div>
@@ -80,25 +80,6 @@ onMounted(load);
               <span class="cooperation-kpi"><b>{{ board.totalAssists }}</b><span>次助攻</span></span>
             </div>
           </header>
-          <div class="cooperation-heat-legend" data-testid="cooperation-heat-legend">
-            <span class="cooperation-heat-legend__title">配合次数</span>
-            <span class="cooperation-heat-legend__item">
-              <i class="cooperation-swatch cooperation-swatch--1"></i>1–2
-            </span>
-            <span class="cooperation-heat-legend__item">
-              <i class="cooperation-swatch cooperation-swatch--2"></i>3–5
-            </span>
-            <span class="cooperation-heat-legend__item">
-              <i class="cooperation-swatch cooperation-swatch--3"></i>6–9
-            </span>
-            <span class="cooperation-heat-legend__item">
-              <i class="cooperation-swatch cooperation-swatch--4"></i>10+
-            </span>
-            <span class="cooperation-heat-legend__item">
-              <i class="cooperation-swatch cooperation-swatch--self"></i>自身
-            </span>
-            <span class="cooperation-heat-legend__zero">空白 = 0</span>
-          </div>
           <CooperationMatrix
             :row-chunks="board.rowChunks"
             :column-chunks="board.columnChunks"
@@ -110,7 +91,6 @@ onMounted(load);
           <header class="cooperation-section__head">
             <div>
               <h2>相互配合前 5 名球员</h2>
-              <p class="muted small">双向助攻总数最高的 5 组搭档</p>
             </div>
           </header>
           <Empty v-if="board.topRows.length === 0" :description="COOPERATION_TOP_PAIR_EMPTY_TEXT" />
@@ -125,8 +105,8 @@ onMounted(load);
             </div>
             <div class="cooperation-detail">
               <div class="cooperation-detail__head">
-                <span>组合明细</span>
-                <span class="muted small">按双向助攻总数降序</span>
+                <span>助攻明细</span>
+                <span class="muted small">默认按双向助攻总数降序</span>
               </div>
               <div class="cooperation-top-table-wrap">
                 <table class="cooperation-top-table" data-testid="cooperation-top-table">

@@ -70,7 +70,7 @@ com.yunhefc.<domain>/
 - `common`：统一响应、异常、分页、时间、权限注解；禁止业务实体与跨域逻辑。
 - `contracts`：领域事件 DTO、事件类型常量、跨模块只读 port 与事件处理端口（如 `AuditEventSink`/`NotificationEventSink`）；不依赖业务实现。
 - `infra`：共享技术网关（`OutboxService`、`OutboxEventDispatcher`、`OssGateway`、`IdempotencyStore`、`CacheStore` 等），不暴露线程池/RedisTemplate。
-- `query`：跨域只读组合查询；只依赖各域 read port，不写业务表。
+- `query`：跨域只读组合查询；只依赖各域 read port，不写其他业务域表，仅维护自有读模型快照表（`cooperation_stats`，P-244）。
 - `stats`：统计汇总任务、查询与历史排行榜导入基线管理（B19）；汇总与查询只读依赖各域 contracts read port，导入管理仅写自有 `player_stats_import` 并经 `audit.application` 写审计；仅允许 `query` 通过只读接口依赖，其他业务域不得依赖。
 
 ### 3.3 依赖规则
@@ -135,6 +135,7 @@ com.yunhefc.<domain>/
 
 - `@Transactional` 只放在 application 服务的方法上；Controller、Mapper、domain 不放。
 - 查询方法使用 `@Transactional(readOnly = true)`；写方法明确回滚异常类型。
+- 只读组合/聚合读模型（`query`）的快照表写入与缓存刷新不在业务事务内：实时聚合在独立 `@Transactional(readOnly = true)` 服务内完成，单条快照 upsert 在只读事务外执行（单语句自动提交），缓存读写与远端 I/O 同样留在事务外；写入失败按 fail-open 或保留旧快照处理（P-222 看板缓存、P-244 相互配合统计快照）。
 - 默认一个事务只修改一个聚合；跨聚合一致性通过领域事件与 Outbox。四个显式事务例外见 §3；报名生命周期中的考勤清理仅限管理员移除报名（REG-07，P-240），比赛/活动删除编排仅限 MAT-15/ACT-14。
 - Outbox 写入必须与业务写入同一事务；事件发布由 `OutboxRelay` 在事务提交后的独立投递中完成。
 - 不在事务内做远程调用、文件上传、同步事件处理、长时间计算。
@@ -209,7 +210,7 @@ com.yunhefc.<domain>/
 
 ## 14. 日志
 
-- 遵循 `logging-rules.md`：SLF4J 占位符、结构化 `kv`、异常带堆栈、敏感信息脱敏。
+- 遵循 `logging-rules.md`：SLF4J 占位符（`key={}`，生产 ECS 编码器输出结构化日志）、异常带堆栈、敏感信息脱敏。
 - 不直接打印实体、DTO、集合、请求/响应对象；只打印 ID、状态、数量、耗时。
 - 循环与高频路径不逐条 INFO；单条事件分发、Quartz、健康检查不打印 INFO。
 - 日志包含 `requestId`；关键业务节点 INFO，排障细节 DEBUG。

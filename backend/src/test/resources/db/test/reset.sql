@@ -40,6 +40,7 @@ TRUNCATE TABLE fixed_group;
 TRUNCATE TABLE fixed_group_cycle;
 TRUNCATE TABLE player_stats_summary;
 TRUNCATE TABLE player_stats_import;
+TRUNCATE TABLE cooperation_stats;
 TRUNCATE TABLE notification;
 TRUNCATE TABLE audit_log;
 TRUNCATE TABLE outbox_event;

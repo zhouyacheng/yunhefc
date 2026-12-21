@@ -130,7 +130,6 @@ describe('cooperation page wxml', () => {
     expect(wxml.indexOf('board.guestHint')).toBeLessThan(wxml.indexOf('!board.hasData'));
     expect(wxml).toContain('cooperation-corner');
     expect(wxml).toContain('wx:key="pairLabel"');
-    expect(wxml).toContain('cooperation-legend');
     expect(wxml).toContain('cell.heatClass');
     expect(wxml).toContain('cooperation-rank');
   });

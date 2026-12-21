@@ -71,7 +71,7 @@ class FlywayMatchDeadlineIT {
             assertThat(deadlineOf(connection, 9)).isEqualTo("2020-01-01 00:00:00");
             assertThat(lockOf(connection, 9)).isEqualTo("2020-01-01 01:00:00");
 
-            assertThat(schemaVersion(connection)).isEqualTo("43");
+            assertThat(schemaVersion(connection)).isEqualTo("44");
         }
     }
 

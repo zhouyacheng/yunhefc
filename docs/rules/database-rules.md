@@ -54,7 +54,7 @@ description: MySQL 表结构、命名、枚举、伪删除、索引、约束与 
 
 1. 每张业务表必须有表级中文 `COMMENT`；所有字段必须带中文 `COMMENT`；枚举/布尔字段的 COMMENT 同时写明数字与含义。
 2. 枚举编码以 `04.数据库设计.md` §2.4 为唯一事实源；API 返回 code + `*Label`，请求只接受数字 code。
-3. 46 张业务表（含 P-142 内容 4 张，已由 V20 与 `schema.sql` 同步；P-175 投票批 3 张 `vote`/`vote_option`/`vote_selection` 已由 V22 与 `schema.sql` 同步；P-187 赞助批 1 张 `sponsor` 已由 V25 同步；P-191 固定小组批 5 张已由 V28 同步；P-224 公共消息 1 张 `message` 已随 V37 同步）均包含：
+3. 48 张业务表（含 P-142 内容 4 张，已由 V20 与 `schema.sql` 同步；P-175 投票批 3 张 `vote`/`vote_option`/`vote_selection` 已由 V22 与 `schema.sql` 同步；P-187 赞助批 1 张 `sponsor` 已由 V25 同步；P-191 固定小组批 5 张已由 V28 同步；P-224 公共消息 1 张 `message` 已随 V37 同步；P-244 相互配合统计快照 1 张 `cooperation_stats` 已随 V44 同步）均包含：
 
 ```sql
 is_deleted TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '0-未删除;1-伪删除'
@@ -72,7 +72,7 @@ is_deleted TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '0-未删除;1-伪删除'
 1. 高频查询、分页排序、逻辑关联字段建立索引；索引以实际查询与执行计划为依据。
 2. 列表分页优先使用 `(过滤列, 排序列)` 组合索引，并带稳定 tie-breaker。
 3. 唯一约束由唯一索引实现；不要为同一列重复建普通索引。
-4. 业务表当前 96 条 KEY/UNIQUE 定义（P-74 V13 新增 `uk_user_mp_openid`；V14 排行榜仅加列不建索引；V16 活动与账本新增 12 条后为 72；V18 新增 `idx_activity_image_activity` 后为 73；V15（待批准）删除旧 `openid` 后为 79；P-142 内容 4 表新增 7 条后为 80；P-175 投票批 3 表新增 5 条后为 85；P-187 赞助 1 表新增 `idx_sponsor_team_tier_sort` 后为 86；P-191 固定小组 5 表新增 8 条后为 94；P-224 公共消息 1 表新增 2 条后为 96）；复核未发现完全重复或前缀可覆盖项，不重复建可覆盖索引（P-66 新增 `idx_audit_team_operated`）。
+4. 业务表当前 99 条 KEY/UNIQUE 定义（P-74 V13 新增 `uk_user_mp_openid`；V14 排行榜仅加列不建索引；V16 活动与账本新增 12 条后为 72；V18 新增 `idx_activity_image_activity` 后为 73；V15（待批准）删除旧 `openid` 后为 79；P-142 内容 4 表新增 7 条后为 80；P-175 投票批 3 表新增 5 条后为 85；P-187 赞助 1 表新增 `idx_sponsor_team_tier_sort` 后为 86；P-191 固定小组 5 表新增 8 条后为 94；P-224 公共消息 1 表新增 2 条后为 96；P-244 相互配合统计快照 1 表新增 `uk_cooperation_stats_team` 后为 99）；复核未发现完全重复或前缀可覆盖项，不重复建可覆盖索引（P-66 新增 `idx_audit_team_operated`）。
 5. `is_deleted` 作为通用过滤条件，不单独建低选择性索引；查询在现有索引前缀后附加 `is_deleted=0`。
 6. Quartz 官方索引随框架保留，不做业务索引收敛。
 7. 索引变更通过 Flyway 迁移；不在生产环境手工 `CREATE INDEX`。
@@ -98,7 +98,7 @@ is_deleted TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '0-未删除;1-伪删除'
 
 1. 所有 DDL 通过 Flyway 迁移，随应用启动执行；禁止手工改表。
 2. 基线顺序：
-   - `V1__baseline_schema.sql`：27 张业务表（基线；V16 后共 31 张，V18 后共 32 张，V20 后共 36 张，V22 后共 39 张，V25 后共 40 张，V28 后共 45 张，V37 后共 46 张，V40 后共 47 张）；
+   - `V1__baseline_schema.sql`：27 张业务表（基线；V16 后共 31 张，V18 后共 32 张，V20 后共 36 张，V22 后共 39 张，V25 后共 40 张，V28 后共 45 张，V37 后共 46 张，V40 后共 47 张，V44 后共 48 张）；
    - `V2__quartz_schema.sql`：11 张 Quartz 表；
    - `V3__seed_team_roles_permissions_settings.sql`：球队、角色、28 权限、9 项配置（V10 删除其中 6 项分组权重）；
    - `V4__seed_formation_templates.sql`：8 套阵型、64 个槽位；
@@ -141,6 +141,7 @@ is_deleted TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '0-未删除;1-伪删除'
   - `V41__seed_stats_import_permissions.sql`（已实施）：新增权限码 `stats:manage:any` 并授予 ADMIN（PLAYER/GUEST 不授）；无 DDL，权限码 46→47，`role_permission` 71→72，表 47、索引 98 不变；对应 B19 历史排行榜数据管理（STA-04~07）。
   - `V42__clear_disabled_mp_openid.sql`（P-233，已实施）：仅数据回填，清空 `app_user.status=2` 且 `mp_openid IS NOT NULL` 的账号微信绑定（`UPDATE app_user SET mp_openid=NULL WHERE status=2 AND mp_openid IS NOT NULL`）；无 DDL，表 47、索引 98、权限码 47 不变；本地/测试库已验证，生产待发布窗口执行。
   - `V43__player_stats_import_created_by.sql`（P-241，已实施）：`player_stats_import` 在 `imported_at` 后新增可空 `created_by BIGINT UNSIGNED NULL COMMENT '创建人用户ID;存量数据为空'`；存量行保持 NULL（管理端显示「—」），STA-05 新增/同键复活时写入当前管理员，STA-06 不修改创建人；表 47、索引 98、权限码 47 不变；本地 dev 已于 2026-12-20 执行，生产待发布窗口执行。
+  - `V44__cooperation_stats.sql`（P-244，已实施）：新增 `cooperation_stats` 表与 `uk_cooperation_stats_team` 唯一索引（表 47→48、索引 98→99），每队一行 JSON 快照，由 `cooperationStatsJob` 每 5 分钟重算并刷新 Redis 10 分钟缓存；权限码 47、接口 187、需求 217 不变；本地 dev 已于 2026-12-21 执行，生产待发布窗口执行。
 3. 迁移保持小步、向后兼容；采用 expand/contract：先加兼容字段，再切读写，最后清理旧字段。单部署单元不存在新旧版本并行的滚动窗口时，允许在同一迁移完成加列/建表/回填/删列，但必须在 04 §9 记录该例外（如 V18）。
 4. 不做逆向迁移；回滚优先回滚代码，不兼容变更人工修复或从手工 `mysqldump` 恢复（生产无自动备份、无 PITR，P-168）。
 5. 启动健康检查覆盖迁移结果；迁移失败阻断启动。
@@ -185,13 +186,13 @@ is_deleted TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '0-未删除;1-伪删除'
 - [ ] 表名/字段 snake_case、单数、避开保留字
 - [ ] 主键/关联字段类型与命名正确，关联表使用复合主键
 - [ ] 枚举字段为 TINYINT UNSIGNED，COMMENT 含数字映射
-- [ ] 46 张业务表有表级中文 COMMENT；所有字段有中文 COMMENT
-- [ ] 46 张业务表均有 `is_deleted`，查询默认过滤
+- [ ] 48 张业务表有表级中文 COMMENT；所有字段有中文 COMMENT
+- [ ] 48 张业务表均有 `is_deleted`，查询默认过滤
 - [ ] `registration.active` 0/1，`active_unique` 参与唯一键
 - [ ] 业务表 0 物理外键；Quartz 5 框架外键保留
 - [ ] 数据库无 CHECK（永久禁用）；应用层校验清单（04 §8.1）已实现并被测试覆盖
 - [ ] 索引覆盖查询，无重复/可覆盖索引；`is_deleted` 不单独建索引
 - [ ] 时间存 Asia/Shanghai 墙钟、`DATETIME(3)`；业务边界直接在 Asia/Shanghai 推导
 - [ ] 唯一约束、`version` 乐观锁、批量写入正确
-- [ ] Flyway V1–V43 顺序正确、可重复、无环境硬编码（V15 为空号；V22/V23 随投票批实施票 02 创建，已于 2026-11-29 在生产执行；V24 随 P-186 创建，已于 2026-12-06 在生产执行；V25/V26 随 P-187 赞助批实施票创建，已于 2026-12-06 在生产执行；V27 随 P-188 创建，已于 2026-12-06 在生产执行；V28/V29 随 P-191 实施票 02 创建，V30 随 P-194 创建，V31 随 P-195 创建，均已于 2026-12-07 在生产执行；V32 随 P-196 创建，已于 2026-12-08 在生产执行；V33 随 P-197 创建，已于 2026-12-08 在生产执行；V37/V38 随 P-224 创建，已于 2026-12-14 在本地 dev 执行；V39 随 P-229 创建，仅更新列注释，已于 2026-12-15 在生产执行；V40 为排行榜旧系统导入基线表；V41 为历史排行榜数据管理权限种子（无 DDL）；V42 随 P-233 创建，仅清空存量已注销账号 mp_openid（无 DDL，生产待发布窗口执行）；V43 随 P-241 创建，仅给 player_stats_import 加可空 created_by 列，本地 dev 已执行、生产待发布窗口执行）
+- [ ] Flyway V1–V44 顺序正确、可重复、无环境硬编码（V15 为空号；V22/V23 随投票批实施票 02 创建，已于 2026-11-29 在生产执行；V24 随 P-186 创建，已于 2026-12-06 在生产执行；V25/V26 随 P-187 赞助批实施票创建，已于 2026-12-06 在生产执行；V27 随 P-188 创建，已于 2026-12-06 在生产执行；V28/V29 随 P-191 实施票 02 创建，V30 随 P-194 创建，V31 随 P-195 创建，均已于 2026-12-07 在生产执行；V32 随 P-196 创建，已于 2026-12-08 在生产执行；V33 随 P-197 创建，已于 2026-12-08 在生产执行；V37/V38 随 P-224 创建，已于 2026-12-14 在本地 dev 执行；V39 随 P-229 创建，仅更新列注释，已于 2026-12-15 在生产执行；V40 为排行榜旧系统导入基线表；V41 为历史排行榜数据管理权限种子（无 DDL）；V42 随 P-233 创建，仅清空存量已注销账号 mp_openid（无 DDL，生产待发布窗口执行）；V43 随 P-241 创建，仅给 player_stats_import 加可空 created_by 列，本地 dev 已执行、生产待发布窗口执行；V44 随 P-244 创建，新增 cooperation_stats 统计快照表，本地 dev 已于 2026-12-21 执行、生产待发布窗口执行）
 - [ ] 未执行生产 DDL、未手工改表

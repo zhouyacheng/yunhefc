@@ -5,7 +5,7 @@ import static org.assertj.core.groups.Tuple.tuple;
 
 import com.yunhefc.contracts.event.EventStatsSnapshot;
 import com.yunhefc.contracts.player.PlayerSnapshot;
-import com.yunhefc.query.application.CooperationApplicationService.MatrixPlayer;
+import com.yunhefc.query.application.CooperationDataService.MatrixPlayer;
 import com.yunhefc.query.dto.CooperationDtos.CooperationCellView;
 import com.yunhefc.query.dto.CooperationDtos.CooperationPairView;
 import com.yunhefc.query.dto.CooperationDtos.CooperationView;
@@ -16,7 +16,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-class CooperationApplicationServiceTest {
+class CooperationDataServiceTest {
 
     private static final int GOAL = 0;
     private static final int OWN_GOAL = 1;
@@ -24,7 +24,7 @@ class CooperationApplicationServiceTest {
 
     @Test
     void emptyEventsProduceEmptyView() {
-        CooperationView view = CooperationApplicationService.aggregate(List.of(), Map.of());
+        CooperationView view = CooperationDataService.aggregate(List.of(), Map.of());
 
         assertThat(view.players()).isEmpty();
         assertThat(view.cells()).isEmpty();
@@ -48,7 +48,7 @@ class CooperationApplicationServiceTest {
                 new EventStatsSnapshot(101L, SUBSTITUTION, 1L, 2L),
                 new EventStatsSnapshot(102L, GOAL, 1L, null));
 
-        CooperationView view = CooperationApplicationService.aggregate(events, formal);
+        CooperationView view = CooperationDataService.aggregate(events, formal);
 
         assertThat(view.totalAssists()).isEqualTo(4);
         assertThat(view.guestInvolvedAssists()).isZero();
@@ -82,7 +82,7 @@ class CooperationApplicationServiceTest {
                 // 外挂进球外挂助攻：仅计入总计与外挂事件计数。
                 goal(guest, guest));
 
-        CooperationView view = CooperationApplicationService.aggregate(events, formal);
+        CooperationView view = CooperationDataService.aggregate(events, formal);
 
         assertThat(view.totalAssists()).isEqualTo(4);
         assertThat(view.guestInvolvedAssists()).isEqualTo(3);
@@ -103,7 +103,7 @@ class CooperationApplicationServiceTest {
                 goal(guest, 1L),
                 goal(1L, guest));
 
-        CooperationView view = CooperationApplicationService.aggregate(events, formal);
+        CooperationView view = CooperationDataService.aggregate(events, formal);
 
         assertThat(view.players()).hasSize(1);
         assertThat(view.players().getFirst().assists()).isEqualTo(1);
@@ -121,8 +121,8 @@ class CooperationApplicationServiceTest {
                 new PlayerSnapshot(2L, 1L, 2L, "外挂", 30, 0, 2,
                         BigDecimal.ONE, null, null, null, null));
 
-        Map<Long, MatrixPlayer> resolved = CooperationApplicationService.resolveMatrixPlayers(
-                1L, List.of(1L, 2L, 99L), snapshots);
+        Map<Long, MatrixPlayer> resolved = CooperationDataService.resolveMatrixPlayers(
+                List.of(1L, 2L, 99L), snapshots);
 
         assertThat(resolved.keySet()).containsExactlyInAnyOrder(1L, 99L);
         assertThat(resolved.get(1L).name()).isEqualTo("甲");
@@ -133,11 +133,11 @@ class CooperationApplicationServiceTest {
 
     @Test
     void missingProfilePlayerParticipatesInMatrixAsFallbackLabel() {
-        Map<Long, MatrixPlayer> matrixPlayers = CooperationApplicationService.resolveMatrixPlayers(
-                1L, List.of(1L, 99L), List.of(formal(1L, "甲", 10)));
+        Map<Long, MatrixPlayer> matrixPlayers = CooperationDataService.resolveMatrixPlayers(
+                List.of(1L, 99L), List.of(formal(1L, "甲", 10)));
         List<EventStatsSnapshot> events = List.of(goal(99L, 1L), goal(1L, 99L));
 
-        CooperationView view = CooperationApplicationService.aggregate(events, matrixPlayers);
+        CooperationView view = CooperationDataService.aggregate(events, matrixPlayers);
 
         assertThat(view.players())
                 .extracting(p -> p.playerId(), p -> p.name(), p -> p.jersey())
@@ -156,7 +156,7 @@ class CooperationApplicationServiceTest {
         formal.put(1L, matrix(1L, "甲", 10));
         List<EventStatsSnapshot> events = List.of(goal(2L, 1L), goal(3L, 1L));
 
-        CooperationView view = CooperationApplicationService.aggregate(events, formal);
+        CooperationView view = CooperationDataService.aggregate(events, formal);
 
         assertThat(view.players()).extracting(p -> p.playerId()).containsExactly(1L);
         assertThat(view.players().getFirst().assists()).isEqualTo(2);
@@ -181,7 +181,7 @@ class CooperationApplicationServiceTest {
                 goal(5L, 1L),
                 goal(6L, 1L));
 
-        CooperationView view = CooperationApplicationService.aggregate(events, formal);
+        CooperationView view = CooperationDataService.aggregate(events, formal);
 
         assertThat(view.topPairs()).hasSize(5);
         assertThat(view.topPairs())
@@ -207,7 +207,7 @@ class CooperationApplicationServiceTest {
                 goal(3L, 4L), goal(3L, 4L), goal(3L, 4L), goal(3L, 2L),
                 goal(4L, 2L), goal(4L, 1L), goal(4L, 1L), goal(4L, 1L));
 
-        CooperationView view = CooperationApplicationService.aggregate(events, formal);
+        CooperationView view = CooperationDataService.aggregate(events, formal);
 
         assertThat(view.players())
                 .extracting(p -> p.playerId(), p -> p.assists(), p -> p.assistedGoals())
@@ -224,7 +224,7 @@ class CooperationApplicationServiceTest {
                 1L, matrix(1L, " ", 10),
                 2L, matrix(2L, "乙", 7));
 
-        CooperationView view = CooperationApplicationService.aggregate(
+        CooperationView view = CooperationDataService.aggregate(
                 List.of(goal(2L, 1L)), formal);
 
         assertThat(view.players())

@@ -64,14 +64,12 @@ test('C20 相互配合：访客可查看分块矩阵、前 5 表格与条形图'
     '另有 2 次助攻涉及外挂球员，已计入对应球员总计，不在矩阵与前 5 名球员中展示',
   );
 
-  // 14 名球员拆成 11+3 两行块，每行 2 个列块；热力色阶图例与档位。
+  // 14 名球员拆成 11+3 两行块，每行 2 个列块；单元格按配合次数着热力档位。
   await expect(page.getByTestId('cooperation-block-row')).toHaveCount(2);
   await expect(page.getByTestId('cooperation-block')).toHaveCount(4);
   await expect(page.getByTestId('cooperation-grand-total')).toHaveText('223');
   await expect(page.getByTestId('cooperation-row-total').first()).toHaveText('29');
   await expect(page.getByTestId('cooperation-matrix-grid')).toContainText('高拉特');
-  await expect(page.getByTestId('cooperation-heat-legend')).toContainText('配合次数');
-  await expect(page.getByTestId('cooperation-heat-legend')).toContainText('10+');
   await expect(page.locator('.cooperation-cell--heat-3').first()).toBeVisible();
 
   // 前 5 明细表与 ECharts 条形图。

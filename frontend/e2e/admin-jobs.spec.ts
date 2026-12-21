@@ -17,10 +17,11 @@ test('B17：定时任务列表、编辑弹窗与新建提示', async ({ page }) 
   await expect(page.locator('.el-table__row').first()).toContainText('系统');
 
   const rows = page.locator('.el-table__row');
-  await expect(rows).toHaveCount(10);
+  await expect(rows).toHaveCount(11);
   await expect(page.getByText('比赛状态自动流转')).toBeVisible();
   await expect(page.getByText('Outbox 事件分发')).toBeVisible();
   await expect(page.getByText('固定间隔', { exact: true })).toBeVisible();
+  await expect(page.getByText('相互配合统计刷新')).toBeVisible();
 
   const autoCreateRow = rows.filter({ hasText: '自动创建周赛' });
   await autoCreateRow.getByRole('button', { name: '编辑' }).click();

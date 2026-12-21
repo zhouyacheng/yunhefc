@@ -2519,7 +2519,8 @@
       { jobName: 'auditExportJob', title: '审计年度导出', description: '每年将上一自然年审计日志导出到 OSS。', jobClass: 'AuditExportJob', cron: '0 0 0 1 1 ?', enabled: true, last: '—', next: '2027-01-01 00:00' },
       { jobName: 'fixedGroupDraftJob', title: '固定小组草稿生成', description: '每季度前一个月 15 日生成下一自然季度草稿。', jobClass: 'FixedGroupDraftJob', cron: '0 0 0 15 3,6,9,12 ?', enabled: true, last: '—', next: '2027-03-15 00:00' },
       { jobName: 'voteAutoCloseJob', title: '投票截止自动终态', description: '每分钟关闭已到截止时间的投票。', jobClass: 'VoteAutoCloseJob', cron: '0 * * * * ?', enabled: true, last: '2026-12-09 10:20', next: '2026-12-09 10:21' },
-      { jobName: 'matchAutoCreateJob', title: '自动创建周赛', description: '每周一 09:00 创建本周六的队内赛。', jobClass: 'MatchAutoCreateJob', cron: '0 0 9 ? * MON', enabled: true, last: '2026-12-07 09:00', next: '2026-12-14 09:00' }
+      { jobName: 'matchAutoCreateJob', title: '自动创建周赛', description: '每周一 09:00 创建本周六的队内赛。', jobClass: 'MatchAutoCreateJob', cron: '0 0 9 ? * MON', enabled: true, last: '2026-12-07 09:00', next: '2026-12-14 09:00' },
+      { jobName: 'cooperationStatsJob', title: '相互配合统计刷新', description: '每 5 分钟重算相互配合统计并刷新统计表与缓存。', jobClass: 'CooperationStatsJob', cron: '0 0/5 * * * ?', enabled: true, last: '2026-12-21 10:00', next: '2026-12-21 10:05' }
     ];
 
     /* ---------------- 消息中心（P-224） ---------------- */

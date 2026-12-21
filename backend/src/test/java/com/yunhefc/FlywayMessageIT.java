@@ -45,7 +45,7 @@ class FlywayMessageIT {
         assertThat(repeat.migrationsExecuted).as("重复 migrate 应为空转").isZero();
 
         try (Connection connection = connect()) {
-            assertThat(schemaVersion(connection)).isEqualTo("43");
+            assertThat(schemaVersion(connection)).isEqualTo("44");
             assertThat(countOf(connection, """
                     SELECT COUNT(*) FROM flyway_schema_history
                     WHERE success = 1 AND version IN ('37', '38', '39', '40', '41', '42')

@@ -15,9 +15,21 @@ mkdirSync(target, { recursive: true });
 
 const pkgDir = dirname(require.resolve('echarts-for-weixin/package.json'));
 const source = join(pkgDir, 'miniprogram_dist');
-for (const name of ['index.js', 'index.wxss']) {
+for (const name of ['index.js']) {
   cpSync(join(source, name), join(target, name.replace('index', 'ec-canvas')));
 }
+// 自定义组件宿主节点默认可能是行内元素，页面 wxss 给它设的宽高不会生效（画布 size 高度为 0）；
+// 这里显式把宿主与内部 canvas 都设为块级，保证页面样式里的宽高能撑起画布。
+writeFileSync(join(target, 'ec-canvas.wxss'), `:host {
+  display: block;
+}
+
+.ec-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+`);
 // 官方 wxml 首次渲染旧 canvas（data.isUseNewCanvas 初始 false），懒加载 init 时 setData
 // 切到 2d canvas 后立即 selectorQuery，命中的可能仍是旧 canvas（node 为空），
 // getContext 抛错导致图表空白。基础库 ≥2.9.0 直接渲染 2d canvas，避免切换。
@@ -36,8 +48,51 @@ const echartsDataAnchor = 'this.data.echarts';
 if (!ecCanvasSource.includes(attachEventAnchor) || !ecCanvasSource.includes(echartsDataAnchor)) {
   throw new Error('ec-canvas 源结构已变化，构建补丁锚点失配，请检查 echarts-for-weixin 版本');
 }
+// wx:if 分支刚挂载时，组件内 canvas 2d 节点可能尚未就绪（selectorQuery 取不到 node/size），
+// 官方实现直接访问 res[0].node 会抛错导致图表永久空白。这里改为短暂重试后仍失败才放弃。
+const newWayStart = ecCanvasSource.indexOf('    initByNewWay: function initByNewWay(callback) {');
+const newWayEnd = ecCanvasSource.indexOf('    canvasToTempFilePath: function canvasToTempFilePath(opt) {');
+if (newWayStart < 0 || newWayEnd <= newWayStart) {
+  throw new Error('ec-canvas 源结构已变化，initByNewWay 定位失败，请检查 echarts-for-weixin 版本');
+}
+const newWayAnchor = '      // version >= 2.9.0：使用新的方式初始化\n'
+  + '      var query = wx.createSelectorQuery().in(this);\n'
+  + "      query.select('.ec-canvas').fields({ node: true, size: true }).exec(function (res) {\n"
+  + '        var canvasNode = res[0].node;';
+let newWaySource = ecCanvasSource.slice(newWayStart, newWayEnd);
+if (!newWaySource.includes(newWayAnchor)
+  || !newWaySource.endsWith('      });\n    },\n')) {
+  throw new Error('ec-canvas 源结构已变化，initByNewWay 补丁锚点失配，请检查 echarts-for-weixin 版本');
+}
+newWaySource = newWaySource
+  .replace(newWayAnchor,
+    '      // version >= 2.9.0：使用新的方式初始化（画布节点未就绪时短暂重试）\n'
+      + '      var retries = 0;\n'
+      + '      function queryCanvas() {\n'
+      + '        // 组件内查询使用组件自身的 createSelectorQuery，避免基础库对 .in(this) 作用域处理的差异。\n'
+      + '        var query = typeof _this2.createSelectorQuery === \'function\'\n'
+      + '          ? _this2.createSelectorQuery()\n'
+      + '          : wx.createSelectorQuery().in(_this2);\n'
+      + "        query.select('.ec-canvas').fields({ node: true, size: true }).exec(function (res) {\n"
+      + '          var hit = res && res[0];\n'
+      + '          if ((!hit || !hit.node || !hit.width || !hit.height) && retries < 10) {\n'
+      + '            retries += 1;\n'
+      + '            setTimeout(queryCanvas, 50);\n'
+      + '            return;\n'
+      + '          }\n'
+      + '          if (!hit || !hit.node || !hit.width || !hit.height) {\n'
+      + "            console.error('ec-canvas 画布节点未就绪，图表未初始化', JSON.stringify({ found: !!(res && res.length), hasNode: !!(hit && hit.node), width: hit && hit.width, height: hit && hit.height }));\n"
+      + '            return;\n'
+      + '          }\n'
+      + '          var canvasNode = hit.node;')
+  .replaceAll('res[0].width', 'hit.width')
+  .replaceAll('res[0].height', 'hit.height')
+  .replace(/\n      \}\);\n    \},\n$/, '\n        });\n      }\n      queryCanvas();\n    },\n');
+const patchedNewWay = ecCanvasSource.slice(0, newWayStart)
+  + newWaySource
+  + ecCanvasSource.slice(newWayEnd);
 writeFileSync(ecCanvasPath,
-  `const __echarts = require('./echarts').default;\n${ecCanvasSource
+  `const __echarts = require('./echarts').default;\n${patchedNewWay
     .replaceAll(echartsDataAnchor, '__echarts')
     .replaceAll('_this2.data.echarts', '__echarts')
     .replace(

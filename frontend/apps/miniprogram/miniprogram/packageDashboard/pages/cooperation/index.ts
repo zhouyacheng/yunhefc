@@ -15,6 +15,10 @@ interface CooperationPageData {
   ec: { lazyLoad: boolean };
 }
 
+/** 组件刚挂载时 selectComponent 可能取不到，短暂重试后再放弃。 */
+const CHART_INIT_MAX_RETRIES = 5;
+const CHART_INIT_RETRY_DELAY = 50;
+
 Page({
   data: {
     loading: true,
@@ -26,6 +30,7 @@ Page({
   chartOption: null as Record<string, unknown> | null,
   /** 上次绘制时的画布高度档位；null 表示尚未绘制，跨过加高阈值（6 行）时需重建图表。 */
   chartTier: null as boolean | null,
+  chartRetryTimer: null as ReturnType<typeof setTimeout> | null,
   /** 主加载的代次登记表；随页面实例回收（guarded-load module）。 */
   loadRegistry: null as GuardedLoads | null,
 
@@ -45,6 +50,7 @@ Page({
   },
 
   onUnload() {
+    this.clearChartRetry();
     this.guardedLoads().dispose();
   },
 
@@ -53,6 +59,7 @@ Page({
   },
 
   async load(): Promise<void> {
+    this.clearChartRetry();
     await this.guardedLoads().run({
       key: '',
       errorText: '相互配合加载失败，请稍后重试',
@@ -76,7 +83,15 @@ Page({
     void this.load();
   },
 
-  initChart() {
+  clearChartRetry() {
+    if (this.chartRetryTimer !== null) {
+      clearTimeout(this.chartRetryTimer);
+      this.chartRetryTimer = null;
+    }
+  },
+
+  initChart(retry = 0) {
+    this.clearChartRetry();
     const option = this.chartOption;
     const board = this.data.board;
     if (!option || !board || board.topRows.length === 0) {
@@ -84,7 +99,14 @@ Page({
     }
     const component = this.selectComponent('#top-pairs') as unknown as EcCanvasComponent | null;
     if (!component) {
-      console.warn('相互配合图表组件未找到：#top-pairs');
+      if (retry < CHART_INIT_MAX_RETRIES) {
+        this.chartRetryTimer = setTimeout(
+          () => this.initChart(retry + 1),
+          CHART_INIT_RETRY_DELAY,
+        );
+      } else {
+        console.warn('相互配合图表组件未找到：#top-pairs');
+      }
       return;
     }
     const recreate = this.chartTier !== null && this.chartTier !== board.tallChart;

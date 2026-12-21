@@ -662,7 +662,7 @@ test('C01 入口转正：正式球员入口序列追加投票，二期网格仅�
     await page
       .locator('.home-entry')
       .evaluateAll((els) => els.map((el) => el.getAttribute('href'))),
-  ).toEqual(['/activities', '/ledger', '/sponsors', '/votes', '/leaderboards']);
+  ).toEqual(['/activities', '/ledger', '/sponsors', '/votes', '/leaderboards', '/cooperation']);
   // 动态不再作为入口，改为首页最近动态区块（本用例 mock 为空列表时隐藏）。
   await expect(page.locator('.home-entry[href="/posts"]')).toHaveCount(0);
   await expect(page.locator('.home-posts')).toHaveCount(0);

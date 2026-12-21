@@ -37,7 +37,7 @@ export interface CooperationView {
 /** 矩阵分块：每块最多 11 行 × 11 列（复刻截图 11+3 布局）。 */
 export const COOPERATION_BLOCK_SIZE = 11;
 export const COOPERATION_EMPTY_TEXT = '暂无助攻配合数据';
-export const COOPERATION_TOP_PAIR_EMPTY_TEXT = '暂无前 5 组合数据';
+export const COOPERATION_TOP_PAIR_EMPTY_TEXT = '暂无前 10 组合数据';
 
 /** 球员展示名：「球衣号 姓名」，无号码只显姓名。 */
 export function cooperationPlayerLabel(player: Pick<CooperationPlayer, 'name' | 'jersey'>): string {
@@ -50,7 +50,7 @@ export function cooperationGuestHint(guestInvolvedAssists: number): string | nul
   if (guestInvolvedAssists <= 0) {
     return null;
   }
-  return `另有 ${guestInvolvedAssists} 次助攻涉及外挂球员，已计入对应球员总计，不在矩阵与前 5 名球员中展示`;
+  return `另有 ${guestInvolvedAssists} 次助攻涉及外挂球员，已计入对应球员总计，不在矩阵与前 10 名球员中展示`;
 }
 
 /** 矩阵热力档位：0 无配合；1（1–2 次）；2（3–5 次）；3（6–9 次）；4（10+ 次）。 */
@@ -129,7 +129,7 @@ function chunk<T>(items: T[], size: number): T[][] {
 }
 
 /**
- * 将 COOP-01 稀疏响应组装为分块矩阵、总计与前 5 组合视图；玩家顺序沿用接口排序
+ * 将 COOP-01 稀疏响应组装为分块矩阵、总计与前 10 组合视图；玩家顺序沿用接口排序
  * （行总计降序 → 列总计降序 → 球衣号升序 → ID）。
  */
 export function buildCooperationBoard(view: CooperationView): CooperationBoard {

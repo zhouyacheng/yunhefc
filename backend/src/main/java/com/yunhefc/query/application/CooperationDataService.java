@@ -26,13 +26,13 @@ import java.util.Set;
 
 /**
  * 相互配合（助攻）实时聚合：汇总全部已结束未取消比赛中 GOAL 的助攻事件。
- * 矩阵与前 5 只计正式×正式；行/列总计分别计入助攻外挂与被外挂助攻，总计含全部合格事件。
+ * 矩阵与前 10 只计正式×正式；行/列总计分别计入助攻外挂与被外挂助攻，总计含全部合格事件。
  */
 @Service
 @RequiredArgsConstructor
 public class CooperationDataService {
 
-    private static final int TOP_PAIR_LIMIT = 5;
+    private static final int TOP_PAIR_LIMIT = 10;
 
     private final MatchReadPort matchReadPort;
     private final EventStatsReadPort eventStatsReadPort;

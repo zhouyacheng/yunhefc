@@ -3811,7 +3811,7 @@ a.player-match-row:focus-visible {
   width: 100%;
 }
 
-/* P-242 相互配合（助攻）原型 —— 矩阵热力 + 前 5 组合重设计 */
+/* P-242 相互配合（助攻）原型 —— 矩阵热力 + 前 10 组合重设计 */
 .coop-hint { padding: 10px 12px; border-left: 3px solid #d97706; border-radius: 10px; background: #fffbeb; color: #78350f; font-size: 13px; line-height: 1.6; }
 .coop-section { padding: 20px; margin-bottom: 16px; border-radius: 16px; display: flex; flex-direction: column; gap: 16px; }
 .coop-head { margin: 0; }
@@ -3821,7 +3821,7 @@ a.player-match-row:focus-visible {
 .coop-kpis b { font-size: 22px; color: #0f172a; margin-right: 2px; }
 .coop-matrix { display: flex; flex-direction: column; gap: 14px; }
 .coop-block-row { display: flex; align-items: stretch; overflow-x: auto; }
-.coop-axis-label { flex: 0 0 34px; display: flex; align-items: center; justify-content: center; border-radius: 8px 0 0 8px; background: #0f7a4d; color: #fff; font-size: 12px; font-weight: 600; writing-mode: vertical-rl; letter-spacing: 0.12em; }
+.coop-axis-label { position: sticky; left: 0; z-index: 4; flex: 0 0 34px; display: flex; align-items: center; justify-content: center; border-radius: 8px 0 0 8px; background: #0f7a4d; color: #fff; font-size: 12px; font-weight: 600; writing-mode: vertical-rl; letter-spacing: 0.12em; }
 .coop-total-row .coop-axis-label { background: #e8f3ec; color: #0f5132; writing-mode: horizontal-tb; letter-spacing: 0; }
 .coop-block { flex: 0 0 auto; border-collapse: separate; border-spacing: 0; table-layout: fixed; background: #fff; }
 .coop-block th, .coop-block td { height: 32px; padding: 0 6px; border-right: 1px solid #eef2f7; border-bottom: 1px solid #eef2f7; text-align: center; font-size: 13px; white-space: nowrap; box-sizing: border-box; }
@@ -3830,6 +3830,7 @@ a.player-match-row:focus-visible {
 .coop-band--total { background: #f1f5f9; color: #334155; }
 .coop-band__hint { margin-left: 5px; color: #4b7f63; font-size: 10px; font-weight: 400; letter-spacing: 0; }
 .coop-corner { width: 112px; min-width: 112px; background: #f8fafc; border-right-color: #e2e8f0 !important; }
+.coop-block .coop-corner, .coop-block .coop-row-label { position: sticky; left: 34px; z-index: 3; box-shadow: 6px 0 8px -8px rgba(15, 23, 42, 0.3); }
 .coop-jersey { width: 48px; background: #f8fafc; color: #475569; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .coop-jersey--empty { background: #f8fafc; }
 .coop-row-label { width: 112px; min-width: 112px; padding: 0 10px !important; background: #fff; color: #0f172a; font-weight: 500; text-align: left !important; border-right-color: #e2e8f0 !important; }

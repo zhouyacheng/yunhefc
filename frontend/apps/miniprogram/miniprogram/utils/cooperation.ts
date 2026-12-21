@@ -1,4 +1,4 @@
-// 相互配合（助攻）MP22：分块矩阵、前 5 组合与 ECharts 配置（02 §5.21、05 §3.24 COOP-01）。
+// 相互配合（助攻）MP22：分块矩阵、前 10 组合与 ECharts 配置（02 §5.21、05 §3.24 COOP-01）。
 // 小程序不依赖 workspace 包，展示口径与 Web/shared 保持同值。
 import type { CooperationPlayer, CooperationView } from '../types/api';
 import {
@@ -21,7 +21,7 @@ export function cooperationGuestHint(guestInvolvedAssists: number): string | nul
   if (guestInvolvedAssists <= 0) {
     return null;
   }
-  return `另有 ${guestInvolvedAssists} 次助攻涉及外挂球员，已计入对应球员总计，不在矩阵与前 5 名球员中展示`;
+  return `另有 ${guestInvolvedAssists} 次助攻涉及外挂球员，已计入对应球员总计，不在矩阵与前 10 名球员中展示`;
 }
 
 /** 矩阵热力档位：0 无配合；1（1–2 次）；2（3–5 次）；3（6–9 次）；4（10+ 次）。 */
@@ -98,7 +98,7 @@ function chunk<T>(items: T[], size: number): T[][] {
   return chunks;
 }
 
-/** 与 shared buildCooperationBoard 同口径：按接口排序分 11×11 块并汇总前 5 组合。 */
+/** 与 shared buildCooperationBoard 同口径：按接口排序分 11×11 块并汇总前 10 组合。 */
 export function buildCooperationBoard(view: CooperationView): CooperationBoard {
   const players = view.players;
   const playerById = new Map(players.map((player) => [player.playerId, player]));
@@ -167,7 +167,7 @@ export function buildCooperationBoard(view: CooperationView): CooperationBoard {
 }
 
 
-/** 前 5 组合横向堆叠条形图（→ / ←），第 1 名在顶部；堆叠末端直接标注总数。 */
+/** 前 10 组合横向堆叠条形图（→ / ←），第 1 名在顶部；堆叠末端直接标注总数。 */
 export function buildCooperationTopPairsOption(rows: CooperationTopRow[]): Record<string, unknown> {
   const ordered = [...rows].reverse();
   const FORWARD_NAME = '→ 前者助攻后者';

@@ -1,4 +1,4 @@
-/** C20 相互配合前 5 组合横向堆叠条形图（配色沿用球队看板分类色板：蓝/橙）。 */
+/** C20 相互配合前 10 组合横向堆叠条形图（配色沿用球队看板分类色板：蓝/橙）。 */
 import { cooperationPlayerLabel, type CooperationTopRow } from '@yunhefc/shared';
 import type { EChartsCoreOption } from 'echarts/core';
 

@@ -34,7 +34,7 @@ describe('cooperation', () => {
 
     expect(board.hasData).toBe(true);
     expect(board.guestHint).toBe(
-      '另有 1 次助攻涉及外挂球员，已计入对应球员总计，不在矩阵与前 5 名球员中展示',
+      '另有 1 次助攻涉及外挂球员，已计入对应球员总计，不在矩阵与前 10 名球员中展示',
     );
     expect(board.rowChunks).toHaveLength(1);
     const block = board.rowChunks[0]!.blocks[0]!;

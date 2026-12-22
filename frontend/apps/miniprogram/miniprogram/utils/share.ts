@@ -1,11 +1,28 @@
 // 小程序页面分享：右上角「转发给朋友」与「分享到朋友圈」共用。
 // 页面需同时定义 onShareAppMessage 与 onShareTimeline，并在 onLoad 调用 enableShareMenu()
 // 显式开启 shareTimeline 菜单（默认仅 shareAppMessage）；单页模式禁用分享菜单接口，跳过调用。
-import { shareAsset } from './config';
+import { BASE_URL, shareAsset } from './config';
 import { isShareSinglePage } from './single-page';
 
 /** 朋友圈默认封面：站点静态 500×500 品牌 Logo（onShareTimeline 显示比例为 1:1）。 */
 export const SHARE_DEFAULT_IMAGE = shareAsset('logo.png');
+
+/** 动态分享封面比例：5x4（500×400）用于转发给朋友，1x1（500×500）用于朋友圈卡片。 */
+export type ShareCoverRatio = '5x4' | '1x1';
+
+function shareCoverUrl(resource: 'matches' | 'activities', id: number, ratio: ShareCoverRatio): string {
+  return `${BASE_URL}/${resource}/${id}/share-cover?ratio=${ratio}`;
+}
+
+/** 后端生成的比赛分享封面（SHR-01）：含比赛标题、时间、场地、名额与截止信息。 */
+export function matchShareCoverUrl(matchId: number, ratio: ShareCoverRatio): string {
+  return shareCoverUrl('matches', matchId, ratio);
+}
+
+/** 后端生成的活动分享封面（SHR-02）：含活动名、时间、地点、人数与截止信息。 */
+export function activityShareCoverUrl(activityId: number, ratio: ShareCoverRatio): string {
+  return shareCoverUrl('activities', activityId, ratio);
+}
 
 export interface FriendShareContent {
   title: string;
@@ -102,13 +119,16 @@ export interface ShareTarget {
   query: string;
 }
 
-export function friendShareOf(target: ShareTarget, imageUrl?: string): WechatMiniprogram.Page.ICustomShareContent {
-  return shareToFriend({ title: target.title, path: target.path, imageUrl });
+export function friendShareOf(
+  target: ShareTarget,
+  imageUrl?: string | null,
+): WechatMiniprogram.Page.ICustomShareContent {
+  return shareToFriend({ title: target.title, path: target.path, imageUrl: imageUrl ?? undefined });
 }
 
 export function timelineShareOf(
   target: ShareTarget,
-  imageUrl?: string,
+  imageUrl?: string | null,
 ): WechatMiniprogram.Page.ICustomTimelineContent {
-  return shareToTimeline({ title: target.title, query: target.query, imageUrl });
+  return shareToTimeline({ title: target.title, query: target.query, imageUrl: imageUrl ?? undefined });
 }

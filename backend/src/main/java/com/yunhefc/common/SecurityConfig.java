@@ -75,8 +75,10 @@ public class SecurityConfig {
                                 "/api/v1/c/matches",
                                 "/api/v1/c/matches/*",
                                 "/api/v1/c/matches/*/events",
+                                "/api/v1/c/matches/*/share-cover",
                                 "/api/v1/c/activities",
                                 "/api/v1/c/activities/*",
+                                "/api/v1/c/activities/*/share-cover",
                                 "/api/v1/c/home/menus",
                                 "/api/v1/c/app/version",
                                 "/api/v1/c/sponsors").permitAll()

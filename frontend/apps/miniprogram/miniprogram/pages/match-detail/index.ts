@@ -31,8 +31,10 @@ import {
   encodeShareQuery,
   friendShareOf,
   hideTimelineShare,
+  matchShareCoverUrl,
   shareToFriend,
   timelineShareOf,
+  type ShareCoverRatio,
   type ShareTarget,
 } from '../../utils/share';
 import { buildLineupBoard, type LineupBoardView } from '../../utils/lineup-view';
@@ -966,6 +968,14 @@ Page({
     };
   },
 
+  /** 详情分享封面由后端按当前比赛信息生成（SHR-01）；无效比赛返回 null 走兜底。 */
+  shareCoverUrl(ratio: ShareCoverRatio): string | null {
+    if (this.data.notFound || this.data.id <= 0) {
+      return null;
+    }
+    return matchShareCoverUrl(this.data.id, ratio);
+  },
+
   onShareAppMessage(
     options?: WechatMiniprogram.Page.IShareAppMessageOption,
   ): WechatMiniprogram.Page.ICustomShareContent {
@@ -977,11 +987,14 @@ Page({
         imageUrl: this.shareImage(),
       });
     }
-    return friendShareOf(this.detailShare());
+    return friendShareOf(this.detailShare(), this.shareCoverUrl('5x4'));
   },
 
   onShareTimeline(): WechatMiniprogram.Page.ICustomTimelineContent {
-    return timelineShareOf(this.detailShare(), MATCH_TIMELINE_COVER);
+    return timelineShareOf(
+      this.detailShare(),
+      this.shareCoverUrl('1x1') ?? MATCH_TIMELINE_COVER,
+    );
   },
 
   goLogin() {

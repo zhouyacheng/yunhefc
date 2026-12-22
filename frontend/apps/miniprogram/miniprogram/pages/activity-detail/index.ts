@@ -45,10 +45,12 @@ import {
 import { getPermissions, getPlayer, getUser, sessionReady } from '../../utils/session';
 import { SHARE_COVER_HEIGHT, SHARE_COVER_WIDTH, generateShareCover } from '../../utils/share-cover';
 import {
+  activityShareCoverUrl,
   enableShareMenu,
   encodeShareQuery,
   shareToFriend,
   shareToTimeline,
+  type ShareCoverRatio,
 } from '../../utils/share';
 import { isShareSinglePage } from '../../utils/single-page';
 
@@ -177,12 +179,19 @@ Page({
     });
   },
 
+  /** 朋友圈封面由后端按当前活动信息生成（SHR-02）；无效或未加载返回 null 走静态兜底。 */
+  shareCoverUrl(ratio: ShareCoverRatio): string | null {
+    return this.data.activity && this.data.id > 0
+      ? activityShareCoverUrl(this.data.id, ratio)
+      : null;
+  },
+
   onShareTimeline(): WechatMiniprogram.Page.ICustomTimelineContent {
-    // 朋友圈封面无法读取 canvas 临时路径，统一使用 HTTPS 静态 1:1 封面。
+    // 朋友圈封面需 HTTPS 直链，不复用 canvas 临时路径。
     return shareToTimeline({
       title: this.shareTitle(),
       query: encodeShareQuery({ id: this.data.id || undefined }),
-      imageUrl: ACTIVITY_TIMELINE_COVER,
+      imageUrl: this.shareCoverUrl('1x1') ?? ACTIVITY_TIMELINE_COVER,
     });
   },
 

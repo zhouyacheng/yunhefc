@@ -13,6 +13,7 @@ import type {
   AlbumPhotoDeleteResult,
   AlbumPhotoUpload,
   AlbumSummary,
+  AppVersionView,
   Attendance,
   AttendanceRow,
   AuthUser,
@@ -813,6 +814,13 @@ export async function fetchHomeMenus(): Promise<HomeMenuVisibility> {
   } catch {
     return allHomeMenusVisible();
   }
+}
+
+// ---- 小程序最低可用版本（M11，05 §3.12 SET-04） ----
+
+/** SET-04：公开读取最低可用版本，免登录；空字符串表示不限制。 */
+export function fetchAppVersion(): Promise<AppVersionView> {
+  return request<AppVersionView>('GET', '/app/version');
 }
 
 // ---- 公共消息（M22，05 §3.23 MSC-01） ----

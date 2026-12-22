@@ -34,7 +34,8 @@ public final class SettingsPatchDeserializer extends JsonDeserializer<SettingsPa
                 string(node, parser, "signupDeadlineTime"),
                 string(node, parser, "cancelLockTime"),
                 keyedBooleans(node, parser, "dashboardCharts", DashboardChartSettings.KEYS),
-                keyedBooleans(node, parser, "homeMenus", HomeMenuSettings.KEYS));
+                keyedBooleans(node, parser, "homeMenus", HomeMenuSettings.KEYS),
+                string(node, parser, "miniprogramMinVersion"));
     }
 
     private static KeyedBooleanPatch keyedBooleans(JsonNode node, JsonParser parser,

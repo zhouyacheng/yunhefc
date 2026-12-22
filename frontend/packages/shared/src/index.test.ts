@@ -57,12 +57,14 @@ import {
   REGISTRATION_STATUS,
   roleCodeError,
   roleNameError,
+  MINIPROGRAM_MIN_VERSION_ERROR,
   SETTINGS_FIELD_RULES,
   SETTINGS_KEYS,
   SETTINGS_REGISTRATION_KEYS,
   SETTINGS_TIME_KEYS,
   SKILL_LEVELS,
   formatSkill,
+  isValidMiniprogramMinVersion,
   settingsErrors,
   skillAriaLabel,
   skillLevelText,
@@ -608,6 +610,7 @@ describe('system settings', () => {
       cooperation: true,
       fixedGroups: true,
     },
+    miniprogramMinVersion: '',
   };
 
   it('exposes the 3 registration keys', () => {
@@ -667,6 +670,22 @@ describe('system settings', () => {
     expect(settingsErrors({ ...valid, signupDeadlineTime: '21:00', cancelLockTime: '20:00' })).toEqual({
       signupDeadlineTime: '报名截止时刻不能晚于报名锁定时刻',
     });
+  });
+
+  it('validates miniprogram minimum version format', () => {
+    expect(isValidMiniprogramMinVersion('')).toBe(true);
+    expect(isValidMiniprogramMinVersion('1.2.0')).toBe(true);
+    expect(isValidMiniprogramMinVersion('999.0.12')).toBe(true);
+    for (const value of ['1.2', 'v1.2.0', '1.02.0', '1.2.3.4', '1.1000.0', ' 1.2.0']) {
+      expect(isValidMiniprogramMinVersion(value)).toBe(false);
+      expect(settingsErrors({ ...valid, miniprogramMinVersion: value })).toEqual({
+        miniprogramMinVersion: MINIPROGRAM_MIN_VERSION_ERROR,
+      });
+    }
+    expect(settingsErrors({ ...valid, miniprogramMinVersion: '1.2.0' })).toEqual({});
+    expect(toSettingsPayload({ ...valid, miniprogramMinVersion: '1.2.0' }).miniprogramMinVersion).toBe(
+      '1.2.0',
+    );
   });
 });
 

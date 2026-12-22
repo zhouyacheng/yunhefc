@@ -5,6 +5,7 @@ import com.yunhefc.settings.domain.SystemSetting;
 import com.yunhefc.settings.infrastructure.SystemSettingMapper;
 
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
@@ -23,5 +24,9 @@ final class SettingRows {
                 .stream()
                 .collect(Collectors.toMap(SystemSetting::getSettingKey, SystemSetting::getSettingValue,
                         (first, second) -> first));
+    }
+
+    static String loadValue(SystemSettingMapper mapper, Long teamId, String key) {
+        return load(mapper, teamId, List.of(key)).get(key);
     }
 }

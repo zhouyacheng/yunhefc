@@ -7,6 +7,7 @@ import com.yunhefc.common.time.ClockTime;
 import com.yunhefc.contracts.settings.DashboardChartSettings;
 import com.yunhefc.contracts.settings.HomeMenuSettings;
 import com.yunhefc.contracts.settings.MatchDeadlineSettings;
+import com.yunhefc.settings.dto.SettingsDtos.MiniprogramVersionSetting;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -58,14 +59,11 @@ final class SettingValue {
     /** 报名截止/锁定时刻：字段缺失或非法按默认，整体顺序（截止 <= 锁定）非法回落默认。 */
     static MatchDeadlineSettings matchDeadlineTimes(ObjectMapper objectMapper, String raw,
                                                     MatchDeadlineSettings fallback, String context) {
-        JsonNode root = parse(objectMapper, raw, context, node -> node.isObject() ? node : null);
-        if (root == null) {
-            return fallback;
-        }
-        String signup = deadlineTime(root.get("signupDeadlineTime"),
-                fallback.signupDeadlineTime());
-        String lock = deadlineTime(root.get("cancelLockTime"),
-                fallback.cancelLockTime());
+        JsonNode root = parseObject(objectMapper, raw, context);
+        String signup = validText(root, "signupDeadlineTime",
+                value -> ClockTime.parse(value).isPresent(), fallback.signupDeadlineTime());
+        String lock = validText(root, "cancelLockTime",
+                value -> ClockTime.parse(value).isPresent(), fallback.cancelLockTime());
         try {
             return new MatchDeadlineSettings(signup, lock);
         } catch (BusinessException ex) {
@@ -73,19 +71,43 @@ final class SettingValue {
         }
     }
 
-    private static String deadlineTime(JsonNode node, String fallback) {
+    /** 小程序最低版本：缺失、字段非法或格式非法回落空字符串（不限制）。 */
+    static String miniprogramMinVersion(ObjectMapper objectMapper, String raw,
+                                        String fallback, String context) {
+        JsonNode root = parseObject(objectMapper, raw, context);
+        if (root == null) {
+            return fallback;
+        }
+        try {
+            MiniprogramVersionSetting setting =
+                    objectMapper.treeToValue(root, MiniprogramVersionSetting.class);
+            String value = setting == null ? null : setting.minVersion();
+            return MiniprogramVersionRules.isValid(value) ? value : fallback;
+        } catch (Exception ex) {
+            log.debug("系统配置键值类型不合法，使用默认值, {}", context);
+            return fallback;
+        }
+    }
+
+    private static JsonNode parseObject(ObjectMapper objectMapper, String raw, String context) {
+        return parse(objectMapper, raw, context, node -> node.isObject() ? node : null);
+    }
+
+    private static String validText(JsonNode root, String field, Predicate<String> valid,
+                                    String fallback) {
+        JsonNode node = root == null ? null : root.get(field);
         if (node == null || !node.isTextual()) {
             return fallback;
         }
         String value = node.textValue();
-        return ClockTime.parse(value).isPresent() ? value : fallback;
+        return valid.test(value) ? value : fallback;
     }
 
     private static Optional<Map<String, Boolean>> keyedBooleans(ObjectMapper objectMapper, String raw,
                                                                 List<String> keys,
                                                                 Predicate<String> fallbackVisible,
                                                                 String context) {
-        JsonNode root = parse(objectMapper, raw, context, node -> node.isObject() ? node : null);
+        JsonNode root = parseObject(objectMapper, raw, context);
         if (root == null) {
             return Optional.empty();
         }

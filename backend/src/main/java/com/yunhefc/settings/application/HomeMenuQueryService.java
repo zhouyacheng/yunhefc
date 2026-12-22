@@ -8,8 +8,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.List;
-import java.util.Map;
 
 /**
  * C 端公开读取首页功能菜单显隐（SET-03，免登录；05 §3.12）。
@@ -25,9 +23,8 @@ public class HomeMenuQueryService {
     @Transactional(readOnly = true)
     public HomeMenuSettings current() {
         Long teamId = teamReadPort.currentTeamId();
-        Map<String, String> values = SettingRows.load(systemSettingMapper, teamId,
-                List.of(SettingsKeys.HOME_MENUS));
-        return SettingValue.homeMenus(objectMapper, values.get(SettingsKeys.HOME_MENUS),
-                SettingDefaults.HOME_MENUS, "key=" + SettingsKeys.HOME_MENUS);
+        String raw = SettingRows.loadValue(systemSettingMapper, teamId, SettingsKeys.HOME_MENUS);
+        return SettingValue.homeMenus(objectMapper, raw, SettingDefaults.HOME_MENUS,
+                "key=" + SettingsKeys.HOME_MENUS);
     }
 }

@@ -55,6 +55,7 @@ function emptyForm(): SettingsForm {
     cancelLockTime: DEFAULT_CANCEL_LOCK_TIME,
     dashboardCharts: allChartsVisible(),
     homeMenus: allHomeMenusVisible(),
+    miniprogramMinVersion: '',
   };
 }
 
@@ -82,6 +83,7 @@ function applySettings(settings: SystemSettings): void {
   form.cancelLockTime = settings.cancelLockTime ?? DEFAULT_CANCEL_LOCK_TIME;
   form.dashboardCharts = { ...settings.dashboardCharts };
   form.homeMenus = { ...settings.homeMenus };
+  form.miniprogramMinVersion = settings.miniprogramMinVersion ?? '';
   errors.value = {};
   savedSnapshot.value = settingsSnapshot(form);
 }
@@ -178,7 +180,7 @@ onBeforeUnmount(() => {
     <div class="page-head">
       <div>
         <h2>系统设置</h2>
-        <p class="muted">报名默认参数、比赛报名截止/锁定时刻、自动建赛、首页功能菜单与球队看板图表显隐；新建比赛时自动带入，可在比赛里覆盖。</p>
+        <p class="muted">报名默认参数、比赛报名截止/锁定时刻、自动建赛、首页功能菜单、球队看板图表显隐与小程序最低版本；新建比赛时自动带入，可在比赛里覆盖。</p>
       </div>
     </div>
 
@@ -264,6 +266,21 @@ onBeforeUnmount(() => {
         </el-form-item>
         <p class="muted small auto-hint">
           每周一 09:00 创建本周六 16:00–18:00 的「橙队VS兰队」队内赛；该开赛时间已有比赛或补跑时已过开赛时间则跳过。
+        </p>
+      </el-card>
+
+      <el-card header="小程序版本" class="settings-card">
+        <el-form-item label="小程序最低版本" :error="errors.miniprogramMinVersion">
+          <el-input
+            v-model="form.miniprogramMinVersion"
+            placeholder="如 1.2.0，留空表示不限制"
+            maxlength="11"
+            clearable
+            :disabled="!canManage"
+          />
+        </el-form-item>
+        <p class="muted small auto-hint">
+          低于该版本的小程序启动时会提示强制更新；格式为三段版本号（如 1.2.0），留空表示不限制。
         </p>
       </el-card>
 

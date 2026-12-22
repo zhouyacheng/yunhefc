@@ -73,6 +73,12 @@ frontend/apps/miniprogram/
 - `app.json` 声明 `__usePrivacyCheck__: true`；`wx.chooseMedia` 等隐私接口触发授权时由微信官方隐私弹窗兜底，头像与照片仅在用户主动选择时获取。
 - 小程序后台隐私保护指引：现网用「账号设置 → 服务内容声明 → 用户隐私保护指引」，提审用「管理 → 版本管理 → 提交代码审核 → 信息填写页面」；须声明手机号、选中的照片或视频信息与「读取你的剪切板」（复制后台/邀请链接）；「摄像头」不是 `chooseMedia` 的平台必填项，建议补充勾选以与隐私政策一致。
 
+## 版本号管理（P-246）
+
+- 当前版本：线上优先取 `wx.getAccountInfoSync().miniProgram.version`，开发/体验版为空或异常时回退 `utils/version.ts` 的 `APP_VERSION`；`package.json` 与 `APP_VERSION` 均为 `1.0.0`，每次上传发版保持与上传版本号一致。
+- 启动检测：`app.ts` 在非朋友圈单页模式启动时调用 SET-04 `GET /c/app/version`（免登录）读取最低可用版本；当前版本低于最低版本时弹出不可取消的强制更新提示（`showCancel:false`），接口失败或未配置最低版本静默跳过，不阻断启动、不做非强制新版本提示。
+- 最低版本配置：管理端 B09 系统设置「小程序版本 → 小程序最低版本」（`miniprogramMinVersion`，留空表示不限制）。
+
 ## 本地开发
 
 ```bash

@@ -1,10 +1,11 @@
 // 小程序页面分享：右上角「转发给朋友」与「分享到朋友圈」共用。
 // 页面需同时定义 onShareAppMessage 与 onShareTimeline，并在 onLoad 调用 enableShareMenu()
 // 显式开启 shareTimeline 菜单（默认仅 shareAppMessage）；单页模式禁用分享菜单接口，跳过调用。
+import { shareAsset } from './config';
 import { isShareSinglePage } from './single-page';
 
-/** 朋友圈默认封面：包内 500×500 品牌 Logo（onShareTimeline 显示比例为 1:1）。 */
-export const SHARE_DEFAULT_IMAGE = '/assets/logo.png';
+/** 朋友圈默认封面：站点静态 500×500 品牌 Logo（onShareTimeline 显示比例为 1:1）。 */
+export const SHARE_DEFAULT_IMAGE = shareAsset('logo.png');
 
 export interface FriendShareContent {
   title: string;

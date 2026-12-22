@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { SHARE_ASSET_BASE } from '../miniprogram/utils/config';
 import { SHARE_SINGLE_PAGE_SCENE } from '../miniprogram/utils/single-page';
 import {
   SHARE_DEFAULT_IMAGE,
@@ -40,7 +41,9 @@ describe('小程序分享工具', () => {
     ).toEqual({ title: '比赛', path: '/pages/match-detail/index?id=1', imageUrl: '/tmp/c.png' });
   });
 
-  it('分享到朋友圈默认使用品牌 Logo，也允许指定 5:4 封面', () => {
+  it('分享到朋友圈默认使用站点静态品牌 Logo，也允许指定 5:4 封面', () => {
+    expect(SHARE_ASSET_BASE).toMatch(/^https?:\/\/.+\/share$/);
+    expect(SHARE_DEFAULT_IMAGE).toBe(`${SHARE_ASSET_BASE}/logo.png`);
     expect(shareToTimeline({ title: '云河FC' })).toEqual({
       title: '云河FC',
       query: '',

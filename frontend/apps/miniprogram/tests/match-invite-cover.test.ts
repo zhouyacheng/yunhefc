@@ -1,6 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { buildShareCoverData, renderShareCover } from '../miniprogram/utils/match-invite-cover';
+import { SHARE_ASSET_BASE } from '../miniprogram/utils/config';
+import {
+  MATCH_TIMELINE_COVER,
+  SHARE_COVER_FALLBACK,
+  buildShareCoverData,
+  renderShareCover,
+} from '../miniprogram/utils/match-invite-cover';
 import { stubShareCanvas } from './support/share-cover-fakes';
 
 const MATCH_DETAIL = {
@@ -73,5 +79,12 @@ describe('renderShareCover', () => {
         { kind: 'radial', offset: 1, color: 'rgba(22, 163, 74, 0)' },
       ]),
     );
+  });
+});
+
+describe('match share static covers', () => {
+  it('uses site static assets for fallback and timeline covers', () => {
+    expect(SHARE_COVER_FALLBACK).toBe(`${SHARE_ASSET_BASE}/share-match-invite-5x4.png`);
+    expect(MATCH_TIMELINE_COVER).toBe(`${SHARE_ASSET_BASE}/share-match-invite-1x1.png`);
   });
 });

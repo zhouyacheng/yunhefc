@@ -2,11 +2,15 @@
 // 活动分享沿用稳定详情 URL，不引入邀请 token；封面只使用公开活动信息。
 import type { ActivityDetail } from '../types/api';
 import { formatDateWithYear, formatDateTime, formatTimeRange } from './datetime';
+import { shareAsset } from './config';
 import { renderShareCoverFrame, textOr } from './share-cover';
 import { ACTIVITY_COVER_PALETTE } from './share-cover-palette';
 
-/** Canvas 生成失败时的静态 5:4 品牌封面。 */
-export const ACTIVITY_SHARE_COVER_FALLBACK = '/assets/share-activity-invite.png';
+/** Canvas 生成失败时的静态 5:4 活动品牌封面（HTTPS 直链，用于转发给朋友兜底）。 */
+export const ACTIVITY_SHARE_COVER_FALLBACK = shareAsset('share-activity-invite-5x4.png');
+
+/** 活动详情分享到朋友圈的静态 1:1 封面（HTTPS 直链，微信朋友圈卡片为 1:1）。 */
+export const ACTIVITY_TIMELINE_COVER = shareAsset('share-activity-invite-1x1.png');
 
 export interface ActivityShareCoverData {
   title: string;

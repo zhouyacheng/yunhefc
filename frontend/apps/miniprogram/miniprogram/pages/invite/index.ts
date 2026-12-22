@@ -17,8 +17,18 @@ import { ApiError } from '../../utils/request';
 import { getUser, sessionReady } from '../../utils/session';
 import { isPending } from '../../utils/permissions';
 import { seasonMatchText } from '../../utils/presentation';
-import { MATCH_TIMELINE_COVER } from '../../utils/match-invite-cover';
-import { enableShareMenu, encodeShareQuery, shareToFriend, shareToTimeline } from '../../utils/share';
+import {
+  MATCH_TIMELINE_COVER,
+  SHARE_COVER_FALLBACK,
+} from '../../utils/match-invite-cover';
+import {
+  enableShareMenu,
+  encodeShareQuery,
+  matchShareCoverUrl,
+  shareToFriend,
+  shareToTimeline,
+  type ShareCoverRatio,
+} from '../../utils/share';
 
 interface InvalidTicketFields {
   invalidText: string;
@@ -207,10 +217,18 @@ Page({
     return `${this.data.matchView?.title ?? '比赛'} · 比赛邀请`;
   },
 
+  /** 邀请关联比赛的动态封面（SHR-01）；邀请无比赛或未加载返回 null 走站点静态兜底。 */
+  shareCoverUrl(ratio: ShareCoverRatio): string | null {
+    const invite = this.data.invite;
+    const matchId = invite ? matchIdOf(invite) : null;
+    return matchId === null ? null : matchShareCoverUrl(matchId, ratio);
+  },
+
   onShareAppMessage(): WechatMiniprogram.Page.ICustomShareContent {
     return shareToFriend({
       title: this.shareTitle(),
       path: inviteLandingPath(this.data.token),
+      imageUrl: this.shareCoverUrl('5x4') ?? SHARE_COVER_FALLBACK,
     });
   },
 
@@ -218,7 +236,7 @@ Page({
     return shareToTimeline({
       title: this.shareTitle(),
       query: encodeShareQuery({ token: this.data.token }),
-      imageUrl: MATCH_TIMELINE_COVER,
+      imageUrl: this.shareCoverUrl('1x1') ?? MATCH_TIMELINE_COVER,
     });
   },
 });

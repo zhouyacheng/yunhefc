@@ -5,8 +5,15 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { ACTIVITY_TIMELINE_COVER } from '../miniprogram/utils/activity-share-cover';
 import { inviteLandingPath } from '../miniprogram/utils/invite';
-import { MATCH_TIMELINE_COVER } from '../miniprogram/utils/match-invite-cover';
-import { SHARE_DEFAULT_IMAGE } from '../miniprogram/utils/share';
+import {
+  MATCH_TIMELINE_COVER,
+  SHARE_COVER_FALLBACK,
+} from '../miniprogram/utils/match-invite-cover';
+import {
+  SHARE_DEFAULT_IMAGE,
+  activityShareCoverUrl,
+  matchShareCoverUrl,
+} from '../miniprogram/utils/share';
 
 type PageConfig = Record<string, unknown> & { data: Record<string, unknown> };
 
@@ -200,7 +207,7 @@ describe('公开内容页分享', () => {
     });
   });
 
-  it('activity-detail 朋友圈使用 HTTPS 静态 1:1 封面，不复用 canvas 临时路径', () => {
+  it('activity-detail 朋友圈使用后端生成的 1:1 活动封面', () => {
     const page = pageInstance('activity-detail', {
       id: 7,
       activity: { title: '周末聚餐' },
@@ -211,28 +218,55 @@ describe('公开内容页分享', () => {
     expect(page.onShareTimeline?.()).toEqual({
       title: '周末聚餐 · 活动邀请',
       query: 'id=7',
+      imageUrl: activityShareCoverUrl(7, '1x1'),
+    });
+  });
+
+  it('activity-detail 活动未加载时朋友圈回退静态 1:1 封面', () => {
+    const page = pageInstance('activity-detail', { id: 7, activity: null });
+
+    expect(page.onShareTimeline?.()).toEqual({
+      title: '云河FC 活动',
+      query: 'id=7',
       imageUrl: ACTIVITY_TIMELINE_COVER,
     });
   });
 
-  it('invite 朋友圈携带编码后的 token 与比赛邀请 1:1 封面', () => {
+  it('invite 转发与朋友圈携带编码后的 token 与后端比赛封面', () => {
     const page = pageInstance('invite', {
       token: 'a/b',
+      invite: { matchId: 1005 },
       matchView: { title: '周六队内赛' },
     });
 
     expect(page.onShareAppMessage?.()).toEqual({
       title: '周六队内赛 · 比赛邀请',
       path: inviteLandingPath('a/b'),
+      imageUrl: matchShareCoverUrl(1005, '5x4'),
     });
     expect(page.onShareTimeline?.()).toEqual({
       title: '周六队内赛 · 比赛邀请',
       query: 'token=a%2Fb',
+      imageUrl: matchShareCoverUrl(1005, '1x1'),
+    });
+  });
+
+  it('invite 未加载或未关联比赛时转发与朋友圈回退站点静态封面', () => {
+    const page = pageInstance('invite', { token: 'tok', invite: null, matchView: null });
+
+    expect(page.onShareAppMessage?.()).toEqual({
+      title: '比赛 · 比赛邀请',
+      path: inviteLandingPath('tok'),
+      imageUrl: SHARE_COVER_FALLBACK,
+    });
+    expect(page.onShareTimeline?.()).toEqual({
+      title: '比赛 · 比赛邀请',
+      query: 'token=tok',
       imageUrl: MATCH_TIMELINE_COVER,
     });
   });
 
-  it('match-detail 页面内按钮分享邀请，右上角菜单与朋友圈分享比赛详情', () => {
+  it('match-detail 页面内按钮分享邀请，右上角菜单与朋友圈分享比赛详情并带后端封面', () => {
     const page = pageInstance('match-detail', {
       id: 1005,
       detail: { title: '周六队内赛' },
@@ -249,15 +283,17 @@ describe('公开内容页分享', () => {
     expect(page.onShareAppMessage?.({ from: 'menu' })).toEqual({
       title: '周六队内赛 · 云河FC',
       path: '/pages/match-detail/index?id=1005',
+      imageUrl: matchShareCoverUrl(1005, '5x4'),
     });
     expect(page.onShareAppMessage?.()).toEqual({
       title: '周六队内赛 · 云河FC',
       path: '/pages/match-detail/index?id=1005',
+      imageUrl: matchShareCoverUrl(1005, '5x4'),
     });
     expect(page.onShareTimeline?.()).toEqual({
       title: '周六队内赛 · 云河FC',
       query: 'id=1005',
-      imageUrl: MATCH_TIMELINE_COVER,
+      imageUrl: matchShareCoverUrl(1005, '1x1'),
     });
   });
 

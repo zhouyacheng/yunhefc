@@ -1,13 +1,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { SHARE_ASSET_BASE } from '../miniprogram/utils/config';
+import { BASE_URL, SHARE_ASSET_BASE } from '../miniprogram/utils/config';
 import { SHARE_SINGLE_PAGE_SCENE } from '../miniprogram/utils/single-page';
 import {
   SHARE_DEFAULT_IMAGE,
+  activityShareCoverUrl,
   enableShareMenu,
   encodeShareQuery,
   friendShareOf,
   hideTimelineShare,
+  matchShareCoverUrl,
   shareToFriend,
   shareToTimeline,
   timelineShareOf,
@@ -52,6 +54,19 @@ describe('小程序分享工具', () => {
     expect(
       shareToTimeline({ title: '活动', query: 'id=7', imageUrl: '/tmp/activity.png' }),
     ).toEqual({ title: '活动', query: 'id=7', imageUrl: '/tmp/activity.png' });
+  });
+
+  it('动态分享封面地址指向后端封面接口并携带比例', () => {
+    expect(BASE_URL).toMatch(/^https?:\/\/.+\/api\/v1\/c$/);
+    expect(matchShareCoverUrl(1005, '5x4')).toBe(
+      `${BASE_URL}/matches/1005/share-cover?ratio=5x4`,
+    );
+    expect(matchShareCoverUrl(1005, '1x1')).toBe(
+      `${BASE_URL}/matches/1005/share-cover?ratio=1x1`,
+    );
+    expect(activityShareCoverUrl(7, '1x1')).toBe(
+      `${BASE_URL}/activities/7/share-cover?ratio=1x1`,
+    );
   });
 
   it('分享目标统一转为好友与朋友圈内容', () => {

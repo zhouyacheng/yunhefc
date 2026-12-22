@@ -91,6 +91,9 @@
                       wx:for="{{matrixRow.cells}}"
                       wx:key="index"
                       wx:for-item="cell"
+                      data-title="{{cell.title}}"
+                      hover-class="{{cell.title ? 'cooperation-cell--pressed' : 'none'}}"
+                      bindtap="onCellTap"
                     >{{cell.text}}</view>
                   </view>
                 </view>
@@ -194,6 +197,10 @@
             </view>
           </view>
         </block>
+      </view>
+
+      <view wx:if="{{cellTip}}" class="cooperation-tooltip-mask" catchtap="hideCellTip">
+        <view class="cooperation-tooltip">{{cellTip}}</view>
       </view>
     </block>
   </block>

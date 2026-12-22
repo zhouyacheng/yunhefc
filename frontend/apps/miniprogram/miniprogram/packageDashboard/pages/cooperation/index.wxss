@@ -281,6 +281,37 @@
   font-weight: 700;
 }
 
+.cooperation-cell--pressed {
+  opacity: 0.72;
+}
+
+.cooperation-tooltip-mask {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 48rpx;
+  box-sizing: border-box;
+}
+
+.cooperation-tooltip {
+  max-width: 100%;
+  padding: 20rpx 28rpx;
+  border-radius: 16rpx;
+  background: rgba(15, 23, 42, 0.9);
+  color: #ffffff;
+  font-size: 26rpx;
+  line-height: 1.5;
+  text-align: center;
+  word-break: break-all;
+  box-shadow: 0 12rpx 32rpx rgba(15, 23, 42, 0.2);
+}
+
 /* band 在纵向 flex 中，flex-basis 会作用于高度（曾把 52rpx 表头撑成 88rpx），只固定宽度。 */
 .cooperation-total-column .cooperation-band {
   flex: 0 0 auto;

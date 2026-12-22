@@ -16,6 +16,7 @@ defineProps<{
   totalAssists: number;
 }>();
 
+/** 与小程序 utils/cooperation.ts 的 cooperationCellTitle 保持同口径。 */
 function cellTitle(
   rowLabel: string,
   column: CooperationPlayer | undefined,

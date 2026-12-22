@@ -19,6 +19,19 @@ export function cooperationPlayerLabel(player: Pick<CooperationPlayer, 'name' | 
     : `${player.jersey} ${player.name}`;
 }
 
+/** 单元格点击提示文案（与 Web CooperationMatrix.vue cellTitle 同口径）；对角或无配合返回空串。 */
+export function cooperationCellTitle(
+  rowLabel: string,
+  column: CooperationPlayer,
+  count: number,
+  self: boolean,
+): string {
+  if (self || count <= 0) {
+    return '';
+  }
+  return `${rowLabel} 助攻 ${cooperationPlayerLabel(column)} ${count} 次`;
+}
+
 export function cooperationGuestHint(guestInvolvedAssists: number): string | null {
   if (guestInvolvedAssists <= 0) {
     return null;
@@ -51,6 +64,8 @@ export interface CooperationMatrixCellView {
   heat: CooperationHeatLevel;
   /** WXML 类名（WXML 不支持模板字符串拼接）。 */
   heatClass: string;
+  /** 点击提示文案（与 Web title 同口径）；无配合或对角为空字符串。 */
+  title: string;
 }
 
 export interface CooperationMatrixBlock {
@@ -120,24 +135,28 @@ export function buildCooperationBoard(view: CooperationView): CooperationBoard {
       rowPlayers,
       blocks: columnChunks.map(({ columns }) => ({
         columns,
-        rows: rowPlayers.map((rowPlayer) => ({
-          key: rowPlayer.playerId,
-          player: rowPlayer,
-          label: cooperationPlayerLabel(rowPlayer),
-          cells: columns.map((column) => {
-            const self = rowPlayer.playerId === column.playerId;
-            const count = self
-              ? 0
-              : (counts.get(rowPlayer.playerId)?.get(column.playerId) ?? 0);
-            const heat = self ? 0 : cooperationHeatLevel(count);
-            return {
-              self,
-              text: count > 0 ? String(count) : '',
-              heat,
-              heatClass: heat > 0 ? `cooperation-cell--heat-${heat}` : '',
-            };
-          }),
-        })),
+        rows: rowPlayers.map((rowPlayer) => {
+          const label = cooperationPlayerLabel(rowPlayer);
+          return {
+            key: rowPlayer.playerId,
+            player: rowPlayer,
+            label,
+            cells: columns.map((column) => {
+              const self = rowPlayer.playerId === column.playerId;
+              const count = self
+                ? 0
+                : (counts.get(rowPlayer.playerId)?.get(column.playerId) ?? 0);
+              const heat = self ? 0 : cooperationHeatLevel(count);
+              return {
+                self,
+                text: count > 0 ? String(count) : '',
+                heat,
+                heatClass: heat > 0 ? `cooperation-cell--heat-${heat}` : '',
+                title: cooperationCellTitle(label, column, count, self),
+              };
+            }),
+          };
+        }),
       })),
     }),
   );

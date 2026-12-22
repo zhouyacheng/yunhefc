@@ -1,6 +1,8 @@
 import { currentShanghaiMonth } from '../../utils/datetime';
 import { filterDrawerHandlers } from '../../utils/filter-drawer';
 import { listMatches } from '../../utils/api-client';
+import { enableShareMenu, staticPageShare } from '../../utils/share';
+import { PAGE_PATHS } from '../../utils/routes';
 import {
   TIME_FILTER_MAX,
   TIME_FILTER_MIN,
@@ -55,6 +57,7 @@ function cancelAutoApply(): void {
 
 Page({
   ...filterDrawerHandlers,
+  ...staticPageShare('赛程 · 云河FC', PAGE_PATHS.schedule),
 
   data: {
     feed: emptyPagedFeedState<MatchCardView>('') as PagedFeedState<MatchCardView>,
@@ -75,6 +78,7 @@ Page({
   },
 
   onLoad() {
+    enableShareMenu();
     unloading = false;
     const filters = emptyScheduleFilters();
     const form = toScheduleForm(filters);

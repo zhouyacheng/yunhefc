@@ -43,6 +43,13 @@ import {
 } from '../../utils/permissions';
 import { getPermissions, getPlayer, getUser, sessionReady } from '../../utils/session';
 import { SHARE_COVER_HEIGHT, SHARE_COVER_WIDTH, generateShareCover } from '../../utils/share-cover';
+import {
+  enableShareMenu,
+  encodeShareQuery,
+  shareToFriend,
+  shareToTimeline,
+} from '../../utils/share';
+import { isShareSinglePage } from '../../utils/single-page';
 
 /** 报名队列行：在 ACT-05 返回字段上补展示文案。 */
 interface ActivitySignupRowView extends ActivitySignup {
@@ -112,6 +119,7 @@ Page({
     shareCoverPath: ACTIVITY_SHARE_COVER_FALLBACK,
     shareCoverReady: false,
     shareCoverStyle: `width:${SHARE_COVER_WIDTH}px;height:${SHARE_COVER_HEIGHT}px;`,
+    singlePage: false,
   },
 
   /** 页面全部 loader（详情、报名队列、分享封面）共用的代次登记表；懒创建。 */
@@ -125,12 +133,14 @@ Page({
   },
 
   onLoad(options: Record<string, string | undefined>) {
+    enableShareMenu();
+    const singlePage = isShareSinglePage();
     const id = Number(options.id);
     if (!id || id < 1) {
-      this.setData({ loading: false, error: '活动不存在' });
+      this.setData({ loading: false, error: '活动不存在', singlePage });
       return;
     }
-    this.setData({ id });
+    this.setData({ id, singlePage });
     void this.load(false);
   },
 
@@ -147,15 +157,31 @@ Page({
     hasLoaded = false;
   },
 
-  onShareAppMessage(): WechatMiniprogram.Page.ICustomShareContent {
+  shareTitle(): string {
     const activity = this.data.activity;
-    return {
-      title: activity ? `${activity.title} · 活动邀请` : '云河FC 活动',
+    return activity ? `${activity.title} · 活动邀请` : '云河FC 活动';
+  },
+
+  shareImage(): string {
+    return this.data.shareCoverReady
+      ? this.data.shareCoverPath
+      : ACTIVITY_SHARE_COVER_FALLBACK;
+  },
+
+  onShareAppMessage(): WechatMiniprogram.Page.ICustomShareContent {
+    return shareToFriend({
+      title: this.shareTitle(),
       path: `/pages/activity-detail/index?id=${this.data.id}`,
-      imageUrl: this.data.shareCoverReady
-        ? this.data.shareCoverPath
-        : ACTIVITY_SHARE_COVER_FALLBACK,
-    };
+      imageUrl: this.shareImage(),
+    });
+  },
+
+  onShareTimeline(): WechatMiniprogram.Page.ICustomTimelineContent {
+    return shareToTimeline({
+      title: this.shareTitle(),
+      query: encodeShareQuery({ id: this.data.id || undefined }),
+      imageUrl: this.shareImage(),
+    });
   },
 
   async load(silent: boolean) {

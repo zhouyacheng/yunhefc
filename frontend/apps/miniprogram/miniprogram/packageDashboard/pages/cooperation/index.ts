@@ -6,6 +6,8 @@ import {
   type CooperationBoard,
 } from '../../../utils/cooperation';
 import { createGuardedLoads, type GuardedLoads } from '../../../utils/guarded-load';
+import { enableShareMenu, staticPageShare } from '../../../utils/share';
+import { PAGE_PATHS } from '../../../utils/routes';
 import { renderEcChart, type EcCanvasComponent } from '../../utils/ec-canvas';
 
 interface CooperationPageData {
@@ -24,6 +26,8 @@ const CHART_INIT_RETRY_DELAY = 50;
 const CELL_TIP_DURATION = 2000;
 
 Page({
+  ...staticPageShare('相互配合 · 云河FC', PAGE_PATHS.cooperation),
+
   data: {
     loading: true,
     error: '',
@@ -48,7 +52,7 @@ Page({
   },
 
   onLoad() {
-    wx.hideShareMenu();
+    enableShareMenu();
   },
 
   onShow() {

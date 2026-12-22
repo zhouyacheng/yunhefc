@@ -30,6 +30,8 @@ import {
 } from '../../utils/permissions';
 import { signup } from '../../utils/registration-writes';
 import { getPermissions, getPlayer, getUser, sessionReady } from '../../utils/session';
+import { enableShareMenu, staticPageShare } from '../../utils/share';
+import { PAGE_PATHS } from '../../utils/routes';
 
 let heroDetail: MatchDetail | null = null;
 let hasLoaded = false;
@@ -45,6 +47,8 @@ interface QuickEntryView {
 }
 
 Page({
+  ...staticPageShare('云河FC', PAGE_PATHS.home),
+
   data: {
     loading: true,
     error: '',
@@ -75,6 +79,7 @@ Page({
   },
 
   onLoad() {
+    enableShareMenu();
     // CTA 截止随时间漂移：30 秒同步一次，由 show/hide/dispose 统一管生命周期。
     this.guardedLoads().every(30_000, () => this.syncCta());
     // 公共消息公告条：多条每 5 秒轮播；单条或空态由 rotateNotice 自行跳过。

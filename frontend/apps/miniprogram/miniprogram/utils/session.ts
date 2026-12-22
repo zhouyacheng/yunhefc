@@ -11,6 +11,7 @@ import {
 import { hasAgreedToAgreements } from './agreement';
 import { hasPermission as hasGrantedPermission } from './permissions';
 import { resetAuth, setCsrf, setUnauthorizedHandler } from './request';
+import { isShareSinglePage } from './single-page';
 
 let currentUser: AuthUser | null = null;
 let currentPlayer: PlayerView | null = null;
@@ -63,7 +64,8 @@ function agreementGate(): boolean {
 
 /** 启动探测与等待共用：先校验同意，再 restore，未登录再静默 wx.login；并发只执行一次，永不 reject。 */
 export function sessionReady(): Promise<AuthUser | null> {
-  if (silentLoginSuppressed) {
+  // 朋友圈单页模式无登录态且 wx.login 不可用，直接按匿名处理。
+  if (isShareSinglePage() || silentLoginSuppressed) {
     return Promise.resolve(null);
   }
   if (!sessionPromise) {

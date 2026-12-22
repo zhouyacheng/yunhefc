@@ -1,8 +1,12 @@
 import { listSponsors } from '../../utils/api-client';
+import { enableShareMenu, staticPageShare } from '../../utils/share';
+import { PAGE_PATHS } from '../../utils/routes';
 import { toSponsorGroups, type SponsorGroupView } from '../../utils/sponsor';
 
-/** MP18 公开赞助墙（02 §5.8、05 §3.20 SPA-01）：免登录、纯展示、无分享入口。 */
+/** MP18 公开赞助墙（02 §5.8、05 §3.20 SPA-01）：免登录、纯展示，支持转发与朋友圈分享。 */
 Page({
+  ...staticPageShare('赞助商 · 云河FC', PAGE_PATHS.sponsor),
+
   data: {
     loading: true,
     error: '',
@@ -10,7 +14,7 @@ Page({
   },
 
   onLoad() {
-    wx.hideShareMenu();
+    enableShareMenu();
     void this.load(false);
   },
 

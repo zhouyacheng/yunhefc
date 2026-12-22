@@ -16,6 +16,7 @@ import { buildGroupingBoard, type GroupingBoardView } from '../../utils/grouping
 import { createGuardedLoads, type GuardedLoads } from '../../utils/guarded-load';
 import { inviteLandingPath, type InvitePayload } from '../../utils/invite';
 import { confirmDialog } from '../../utils/confirm';
+import { matchDetailUrl, PAGE_PATHS } from '../../utils/routes';
 import { eventDeleteAllowed } from '../../utils/event-form';
 import { createEventEditGate, deriveMatchDetailState } from '../../utils/match-detail-state';
 import {
@@ -24,6 +25,15 @@ import {
   renderShareCover,
 } from '../../utils/match-invite-cover';
 import { SHARE_COVER_HEIGHT, SHARE_COVER_WIDTH, generateShareCover } from '../../utils/share-cover';
+import {
+  enableShareMenu,
+  encodeShareQuery,
+  friendShareOf,
+  hideTimelineShare,
+  shareToFriend,
+  timelineShareOf,
+  type ShareTarget,
+} from '../../utils/share';
 import { buildLineupBoard, type LineupBoardView } from '../../utils/lineup-view';
 import {
   buildEventRows,
@@ -253,16 +263,16 @@ Page({
   },
 
   onLoad(query: Record<string, string | undefined>) {
+    enableShareMenu();
     const id = Number(query.id || 0);
     this.setData({ id });
     // 30 秒窗口状态同步；生命周期（onShow/onHide/onUnload）由 guarded-load 统一管。
     this.guardedLoads().every(30_000, () => this.syncWindowState());
     if (!id) {
+      hideTimelineShare();
       this.setData({ loading: false, notFound: true });
       return;
     }
-    // 只保留页内「分享比赛」入口，不开放右上角转发菜单。
-    wx.hideShareMenu();
     void this.load(false);
   },
 
@@ -408,6 +418,7 @@ Page({
         'statusCode' in error &&
         (error as { statusCode: number }).statusCode === 404
       ) {
+        hideTimelineShare();
         this.setData({
           loading: false,
           notFound: true,
@@ -934,13 +945,42 @@ Page({
     });
   },
 
-  onShareAppMessage(): WechatMiniprogram.Page.ICustomShareContent {
-    // 页面已隐藏右上角菜单，分享按钮只在创建邀请后出现；无 token 时落到失效页，不分享比赛详情。
+  matchTitle(): string {
+    return this.data.detail?.title ?? '比赛';
+  },
+
+  shareImage(): string {
+    return this.data.shareCoverReady ? this.data.shareCoverPath : SHARE_COVER_FALLBACK;
+  },
+
+  detailShare(): ShareTarget {
+    const title = `${this.matchTitle()} · 云河FC`;
+    if (this.data.notFound || this.data.id <= 0) {
+      return { title, path: PAGE_PATHS.home, query: '' };
+    }
     return {
-      title: `${this.data.detail?.title ?? '比赛'} · 比赛邀请`,
-      path: inviteLandingPath(this.data.inviteCreated?.token ?? ''),
-      imageUrl: this.data.shareCoverReady ? this.data.shareCoverPath : SHARE_COVER_FALLBACK,
+      title,
+      path: matchDetailUrl(this.data.id),
+      query: encodeShareQuery({ id: this.data.id }),
     };
+  },
+
+  onShareAppMessage(
+    options?: WechatMiniprogram.Page.IShareAppMessageOption,
+  ): WechatMiniprogram.Page.ICustomShareContent {
+    // 页面内「分享比赛」按钮仍分享比赛邀请；右上角转发菜单分享比赛详情页本身。
+    if (options?.from === 'button') {
+      return shareToFriend({
+        title: `${this.matchTitle()} · 比赛邀请`,
+        path: inviteLandingPath(this.data.inviteCreated?.token ?? ''),
+        imageUrl: this.shareImage(),
+      });
+    }
+    return friendShareOf(this.detailShare());
+  },
+
+  onShareTimeline(): WechatMiniprogram.Page.ICustomTimelineContent {
+    return timelineShareOf(this.detailShare(), SHARE_COVER_FALLBACK);
   },
 
   goLogin() {

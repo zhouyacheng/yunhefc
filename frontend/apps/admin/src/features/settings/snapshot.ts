@@ -14,5 +14,6 @@ export function settingsSnapshot(form: SettingsForm): string {
     autoCreateMatch: form.autoCreateMatch,
     dashboardCharts: DASHBOARD_CHART_KEYS.map((key) => form.dashboardCharts[key]),
     homeMenus: HOME_MENU_KEYS.map((key) => form.homeMenus[key]),
+    miniprogramMinVersion: form.miniprogramMinVersion,
   });
 }

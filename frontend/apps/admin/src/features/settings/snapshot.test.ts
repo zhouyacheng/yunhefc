@@ -26,6 +26,7 @@ function baseForm(): SettingsForm {
     cancelLockTime: '20:01',
     dashboardCharts,
     homeMenus,
+    miniprogramMinVersion: '',
   };
 }
 
@@ -48,6 +49,7 @@ describe('settingsSnapshot', () => {
     expect(settingsSnapshot({ ...baseForm(), signupDeadlineTime: '19:00' })).not.toBe(base);
     expect(settingsSnapshot({ ...baseForm(), cancelLockTime: '20:30' })).not.toBe(base);
     expect(settingsSnapshot({ ...baseForm(), autoCreateMatch: false })).not.toBe(base);
+    expect(settingsSnapshot({ ...baseForm(), miniprogramMinVersion: '1.2.0' })).not.toBe(base);
   });
 
   it('修改任一菜单与图表开关改变快照', () => {

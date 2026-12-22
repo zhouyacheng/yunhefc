@@ -14,6 +14,7 @@ final class SettingDefaults {
     static final boolean AUTO_CREATE_MATCH = true;
     static final DashboardChartSettings DASHBOARD_CHARTS = DashboardChartSettings.ALL_VISIBLE;
     static final HomeMenuSettings HOME_MENUS = HomeMenuSettings.ALL_VISIBLE;
+    static final String MINIPROGRAM_MIN_VERSION = "";
 
     private SettingDefaults() {
     }

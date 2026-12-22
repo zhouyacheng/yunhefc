@@ -10,6 +10,7 @@ import com.yunhefc.contracts.security.AuthPrincipal;
 import com.yunhefc.contracts.settings.DashboardChartSettings;
 import com.yunhefc.contracts.settings.HomeMenuSettings;
 import com.yunhefc.contracts.settings.MatchDeadlineSettings;
+import com.yunhefc.settings.dto.SettingsDtos.MiniprogramVersionSetting;
 import com.yunhefc.settings.dto.SettingsDtos.SettingsPatch;
 import com.yunhefc.settings.dto.SettingsDtos.SettingsView;
 import com.yunhefc.settings.infrastructure.SystemSettingMapper;
@@ -33,10 +34,12 @@ public class SettingsApplicationService {
     private static final String MATCH_DEADLINE_TIMES_KEY = SettingsKeys.MATCH_DEADLINE_TIMES;
     private static final String DASHBOARD_CHARTS_KEY = SettingsKeys.DASHBOARD_CHARTS;
     private static final String HOME_MENUS_KEY = SettingsKeys.HOME_MENUS;
+    private static final String MINIPROGRAM_VERSION_KEY = SettingsKeys.MINIPROGRAM_VERSION;
 
     private static final List<String> KEYS = List.of(
             MAX_PLAYERS_KEY, MAX_GUESTS_KEY, MAX_WAITLIST_KEY, AUTO_CREATE_MATCH_KEY,
-            MATCH_DEADLINE_TIMES_KEY, DASHBOARD_CHARTS_KEY, HOME_MENUS_KEY);
+            MATCH_DEADLINE_TIMES_KEY, DASHBOARD_CHARTS_KEY, HOME_MENUS_KEY,
+            MINIPROGRAM_VERSION_KEY);
 
     private final SystemSettingMapper systemSettingMapper;
     private final ObjectMapper objectMapper;
@@ -71,6 +74,12 @@ public class SettingsApplicationService {
         systemSettingMapper.upsertBatch(actor.teamId(),
                 Map.of(HOME_MENUS_KEY, json(after.homeMenus())),
                 SettingsKeys.TYPE_JSON, actor.userId(), now);
+        if (patch.miniprogramMinVersion() != null) {
+            systemSettingMapper.upsertBatch(actor.teamId(),
+                    Map.of(MINIPROGRAM_VERSION_KEY,
+                            json(new MiniprogramVersionSetting(after.miniprogramMinVersion()))),
+                    SettingsKeys.TYPE_JSON, actor.userId(), now);
+        }
         // 审计与配置写入同一事务；before/after 均为合并后的完整配置。
         auditRecorder.recordCurrent("SETTINGS_UPDATE", "SETTINGS", actor.teamId(), before, after);
         return after;
@@ -95,7 +104,10 @@ public class SettingsApplicationService {
                 SettingValue.dashboardCharts(objectMapper, values.get(DASHBOARD_CHARTS_KEY),
                         SettingDefaults.DASHBOARD_CHARTS, "key=" + DASHBOARD_CHARTS_KEY),
                 SettingValue.homeMenus(objectMapper, values.get(HOME_MENUS_KEY),
-                        SettingDefaults.HOME_MENUS, "key=" + HOME_MENUS_KEY));
+                        SettingDefaults.HOME_MENUS, "key=" + HOME_MENUS_KEY),
+                SettingValue.miniprogramMinVersion(objectMapper,
+                        values.get(MINIPROGRAM_VERSION_KEY),
+                        SettingDefaults.MINIPROGRAM_MIN_VERSION, "key=" + MINIPROGRAM_VERSION_KEY));
     }
 
     private SettingsView merge(SettingsView before, SettingsPatch patch) {
@@ -115,7 +127,9 @@ public class SettingsApplicationService {
                 patch.homeMenus() == null
                         ? before.homeMenus()
                         : new HomeMenuSettings(
-                                patch.homeMenus().merge(before.homeMenus().values())));
+                                patch.homeMenus().merge(before.homeMenus().values())),
+                patch.miniprogramMinVersion() == null
+                        ? before.miniprogramMinVersion() : patch.miniprogramMinVersion());
     }
 
     private void validate(SettingsView settings) {
@@ -123,6 +137,10 @@ public class SettingsApplicationService {
         requireRange(settings.maxGuests(), 0, 99, "外挂默认上限");
         requireRange(settings.maxWaitlist(), 0, 99, "候补默认上限");
         new MatchDeadlineSettings(settings.signupDeadlineTime(), settings.cancelLockTime());
+        if (!MiniprogramVersionRules.isValid(settings.miniprogramMinVersion())) {
+            throw new BusinessException(ErrorCode.VALIDATION_FAILED,
+                    "小程序最低版本必须为 x.y.z 格式（如 1.2.0），留空表示不限制");
+        }
     }
 
     private void requireRange(int value, int min, int max, String label) {

@@ -921,6 +921,11 @@ export interface HomeMenusResponse {
   homeMenus: HomeMenuVisibility;
 }
 
+/** 小程序最低可用版本 SET-04（05 §3.12）；空字符串表示不限制。 */
+export interface AppVersionView {
+  minVersion: string;
+}
+
 /** 相互配合（助攻）COOP-01（02 §5.21）。 */
 export interface CooperationPlayer {
   playerId: number;

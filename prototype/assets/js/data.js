@@ -689,6 +689,7 @@
     autoCreateMatch: true,
     signupDeadlineTime: '20:00',
     cancelLockTime: '20:01',
+    miniprogramMinVersion: '',
     dashboardCharts: {
       positions: true,
       goals: true,

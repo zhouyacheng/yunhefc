@@ -4,6 +4,8 @@
   const $$ = (selector, root) => Array.from((root || document).querySelectorAll(selector));
   const esc = Y.escapeHtml;
   const SYSTEM_CREATED_BY = 0;
+  // 与后端 SET-02 / frontend/packages/shared/src/settings.ts 同口径（原型独立脚本，无法直接引用 TS 常量）。
+  const MINIPROGRAM_VERSION_PATTERN = /^(0|[1-9]\d{0,2})\.(0|[1-9]\d{0,2})\.(0|[1-9]\d{0,2})$/;
 
   document.addEventListener('DOMContentLoaded', () => {
     if (document.body.dataset.page !== 'admin') return;
@@ -2400,7 +2402,7 @@
       const menuLabels = { activities: '活动', ledger: '账本', posts: '动态', sponsors: '赞助', votes: '投票', dashboard: '看板', leaderboards: '排行榜', cooperation: '相互配合', fixedGroups: '固定小组' };
       const menuRow = (key) => `<label style="display:flex;align-items:center;gap:8px"><input type="checkbox" data-menu="${key}" ${menus[key] !== false ? 'checked' : ''}> ${menuLabels[key]}</label>`;
       host.innerHTML = `<div class="admin-section-head">
-        <div><h1>系统设置</h1><p class="muted">报名默认参数、比赛报名截止/锁定时刻、自动建赛、首页功能菜单与球队看板图表显隐；新建比赛时自动带入，可在比赛里覆盖。</p></div>
+        <div><h1>系统设置</h1><p class="muted">报名默认参数、比赛报名截止/锁定时刻、自动建赛、首页功能菜单、球队看板图表显隐与小程序最低版本；新建比赛时自动带入，可在比赛里覆盖。</p></div>
       </div>
       <p class="muted small" data-settings-dirty style="display:none;background:#fff7e6;border:1px solid #f0c36d;color:#8a5a00;padding:8px 12px;border-radius:6px;margin:0 0 12px">系统设置已修改，尚未保存</p>
       <section class="admin-form-card" style="max-width:760px">
@@ -2417,6 +2419,11 @@
         <p class="muted small" style="margin-top:6px">默认 20:00 / 20:01，报名截止不得晚于锁定；单场比赛可在编辑中单独覆盖。</p>
         <label style="display:flex;align-items:center;gap:8px;margin-top:14px"><input type="checkbox" data-switch="autoCreateMatch" ${settings.autoCreateMatch !== false ? 'checked' : ''}> 每周一 09:00 自动创建本周六 16:00–18:00 的橙队VS兰队队内赛</label>
         <p class="muted small" style="margin-top:6px">该开赛时间已有比赛或补跑时已过开赛时间则跳过。</p>
+        <p class="muted small" style="margin-top:14px">小程序版本</p>
+        <div class="admin-form-row" style="margin-top:8px">
+          <label>小程序最低版本<input class="input" type="text" data-setting-text="miniprogramMinVersion" maxlength="11" placeholder="如 1.2.0，留空表示不限制" value="${settings.miniprogramMinVersion || ''}"></label>
+        </div>
+        <p class="muted small" style="margin-top:6px">低于该版本的小程序启动时会提示强制更新；格式为三段版本号（如 1.2.0），留空表示不限制。</p>
         <p class="muted small" style="margin-top:14px">首页功能菜单（控制 Web 用户端与小程序首页入口的展示/隐藏；「动态」开关控制首页最近动态区块；小程序不提供投票入口，该开关仅影响 Web；隐藏仅影响首页展示，不改变页面直达与接口权限）</p>
         <div class="admin-form-row" style="margin-top:8px">
           ${menuRow('activities')}
@@ -2444,6 +2451,7 @@
         numbers: $$('[data-setting]', host).map((input) => input.value),
         autoCreateMatch: $('[data-switch="autoCreateMatch"]', host).checked,
         clocks: $$('[data-setting-clock]', host).map((input) => input.value),
+        miniprogramMinVersion: $('[data-setting-text="miniprogramMinVersion"]', host).value,
         charts: $$('[data-chart]', host).map((input) => input.checked),
         menus: $$('[data-menu]', host).map((input) => input.checked)
       });
@@ -2488,6 +2496,11 @@
           Y.toast('报名截止时刻不能晚于报名锁定时刻');
           return;
         }
+        const miniprogramMinVersion = $('[data-setting-text="miniprogramMinVersion"]', host).value;
+        if (miniprogramMinVersion && !MINIPROGRAM_VERSION_PATTERN.test(miniprogramMinVersion)) {
+          Y.toast('小程序最低版本必须为 x.y.z 格式（如 1.2.0），留空表示不限制');
+          return;
+        }
         const dashboardCharts = {};
         $$('[data-chart]', host).forEach((input) => {
           dashboardCharts[input.dataset.chart] = input.checked;
@@ -2498,10 +2511,10 @@
         });
         const hidden = Object.keys(dashboardCharts).filter((key) => !dashboardCharts[key]);
         const hiddenMenus = Object.keys(homeMenus).filter((key) => !homeMenus[key]);
-        Y.state.settings = { ...Y.state.settings, ...next, autoCreateMatch, signupDeadlineTime, cancelLockTime, dashboardCharts, homeMenus };
+        Y.state.settings = { ...Y.state.settings, ...next, autoCreateMatch, signupDeadlineTime, cancelLockTime, miniprogramMinVersion, dashboardCharts, homeMenus };
         Y.save();
         Y.addAudit(Y.currentUser().name, '修改系统设置',
-          `报名 ${next.maxPlayers}/${next.maxGuests}/候补 ${next.maxWaitlist}；报名截止/锁定 ${signupDeadlineTime}/${cancelLockTime}；自动建赛${autoCreateMatch ? '开启' : '关闭'}；首页菜单${hiddenMenus.length ? '隐藏 ' + hiddenMenus.map((key) => menuLabels[key]).join('、') : '全部展示'}；看板图表${hidden.length ? '隐藏 ' + hidden.map((key) => chartLabels[key]).join('、') : '全部展示'}`);
+          `报名 ${next.maxPlayers}/${next.maxGuests}/候补 ${next.maxWaitlist}；报名截止/锁定 ${signupDeadlineTime}/${cancelLockTime}；自动建赛${autoCreateMatch ? '开启' : '关闭'}；小程序最低版本${miniprogramMinVersion || '不限制'}；首页菜单${hiddenMenus.length ? '隐藏 ' + hiddenMenus.map((key) => menuLabels[key]).join('、') : '全部展示'}；看板图表${hidden.length ? '隐藏 ' + hidden.map((key) => chartLabels[key]).join('、') : '全部展示'}`);
         Y.toast('设置已保存');
         settingsBaseline = settingsSnapshotOf();
         syncSettingsDirty();

@@ -14,6 +14,8 @@ export interface SystemSettings {
   cancelLockTime: string;
   dashboardCharts: DashboardChartVisibility;
   homeMenus: HomeMenuVisibility;
+  /** 小程序最低可用版本（x.y.z）；空字符串表示不限制。 */
+  miniprogramMinVersion: string;
 }
 
 export const DEFAULT_SIGNUP_DEADLINE_TIME = '20:00';
@@ -42,9 +44,12 @@ export interface SettingsForm {
   cancelLockTime: string;
   dashboardCharts: DashboardChartVisibility;
   homeMenus: HomeMenuVisibility;
+  miniprogramMinVersion: string;
 }
 
-export type SettingsErrors = Partial<Record<SettingsKey | SettingsTimeKey, string>>;
+export type SettingsErrors = Partial<
+  Record<SettingsKey | SettingsTimeKey | 'miniprogramMinVersion', string>
+>;
 
 export interface SettingsFieldRule {
   /** 页面展示用标签（与原型一致）。 */
@@ -85,6 +90,7 @@ export function toSettingsPayload(form: SettingsForm): SystemSettings {
     cancelLockTime: form.cancelLockTime,
     dashboardCharts: { ...form.dashboardCharts },
     homeMenus: { ...form.homeMenus },
+    miniprogramMinVersion: form.miniprogramMinVersion,
   };
 }
 
@@ -93,6 +99,16 @@ function isPresent(value: number | null | undefined): value is number {
 }
 
 const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+/** 三段 0–999 非负整数、无前导零（如 1.2.0）；与后端 `MiniprogramVersionRules`、小程序 `utils/version.ts` 同口径。 */
+const MINIPROGRAM_VERSION_PATTERN = /^(0|[1-9]\d{0,2})\.(0|[1-9]\d{0,2})\.(0|[1-9]\d{0,2})$/;
+
+export const MINIPROGRAM_MIN_VERSION_ERROR =
+  '小程序最低版本必须为 x.y.z 格式（如 1.2.0），留空表示不限制';
+
+export function isValidMiniprogramMinVersion(value: string | null | undefined): value is string {
+  return typeof value === 'string' && (value === '' || MINIPROGRAM_VERSION_PATTERN.test(value));
+}
 
 export function isValidSettingsTime(value: string | null | undefined): value is string {
   return typeof value === 'string' && TIME_PATTERN.test(value);
@@ -104,6 +120,7 @@ export interface SettingsValidationInput {
   maxWaitlist?: number | null;
   signupDeadlineTime?: string | null;
   cancelLockTime?: string | null;
+  miniprogramMinVersion: string;
 }
 
 /** 与 SET-02 的 40001 校验同口径：字段范围逐项校验，并校验时刻格式与先后顺序。 */
@@ -133,6 +150,9 @@ export function settingsErrors(input: SettingsValidationInput): SettingsErrors {
     if (signup > lock) {
       errors.signupDeadlineTime = '报名截止时刻不能晚于报名锁定时刻';
     }
+  }
+  if (!isValidMiniprogramMinVersion(input.miniprogramMinVersion)) {
+    errors.miniprogramMinVersion = MINIPROGRAM_MIN_VERSION_ERROR;
   }
   return errors;
 }

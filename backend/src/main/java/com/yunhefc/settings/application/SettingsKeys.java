@@ -12,6 +12,7 @@ final class SettingsKeys {
     static final String MATCH_DEADLINE_TIMES = "match.deadlineTimes";
     static final String DASHBOARD_CHARTS = "dashboard.chartVisibility";
     static final String HOME_MENUS = "home.menuVisibility";
+    static final String MINIPROGRAM_VERSION = "miniprogram.version";
 
     static final String TYPE_NUMBER = "NUMBER";
     static final String TYPE_BOOLEAN = "BOOLEAN";

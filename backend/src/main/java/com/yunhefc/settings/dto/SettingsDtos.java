@@ -21,7 +21,8 @@ public final class SettingsDtos {
             String signupDeadlineTime,
             String cancelLockTime,
             DashboardChartSettings dashboardCharts,
-            HomeMenuSettings homeMenus) {
+            HomeMenuSettings homeMenus,
+            String miniprogramMinVersion) {
     }
 
     /**
@@ -36,7 +37,8 @@ public final class SettingsDtos {
             String signupDeadlineTime,
             String cancelLockTime,
             KeyedBooleanPatch dashboardCharts,
-            KeyedBooleanPatch homeMenus) {
+            KeyedBooleanPatch homeMenus,
+            String miniprogramMinVersion) {
     }
 
     /**
@@ -62,5 +64,12 @@ public final class SettingsDtos {
     }
 
     public record HomeMenusResponse(HomeMenuSettings homeMenus) {
+    }
+
+    public record AppVersionResponse(String minVersion) {
+    }
+
+    /** system_setting 键 miniprogram.version 的 JSON 结构。 */
+    public record MiniprogramVersionSetting(String minVersion) {
     }
 }

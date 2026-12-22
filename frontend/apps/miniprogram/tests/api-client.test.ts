@@ -26,6 +26,7 @@ import {
   createMatchEvent,
   createMatchInvite,
   fetchActivity,
+  fetchAppVersion,
   fetchInvite,
   fetchFullRoster,
   fetchLeaderboards,
@@ -462,5 +463,13 @@ describe('passwordLogin', () => {
       { phone: '13900000000', password: 'abc12345' },
       { skipSessionResetOn401: true },
     );
+  });
+});
+
+describe('fetchAppVersion', () => {
+  it('reads the public minimum version endpoint', async () => {
+    mocks.request.mockResolvedValue({ minVersion: '1.2.0' });
+    await expect(fetchAppVersion()).resolves.toEqual({ minVersion: '1.2.0' });
+    expect(mocks.request).toHaveBeenLastCalledWith('GET', '/app/version');
   });
 });

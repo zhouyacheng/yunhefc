@@ -358,7 +358,8 @@ class SettingsIT extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.data.settings.homeMenus.dashboard").value(true))
                 .andExpect(jsonPath("$.data.settings.homeMenus.leaderboards").value(true))
                 .andExpect(jsonPath("$.data.settings.homeMenus.cooperation").value(true))
-                .andExpect(jsonPath("$.data.settings.homeMenus.fixedGroups").value(true));
+                .andExpect(jsonPath("$.data.settings.homeMenus.fixedGroups").value(true))
+                .andExpect(jsonPath("$.data.settings.miniprogramMinVersion").value(""));
 
         patchSettings(admin,
                 "{\"settings\":{\"homeMenus\":{\"ledger\":false,\"fixedGroups\":false}}}",
@@ -394,6 +395,74 @@ class SettingsIT extends IntegrationTestSupport {
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.code").value(40001));
         }
+    }
+
+    @Test
+    void patchesMiniprogramMinVersionAndServesItPublicly() throws Exception {
+        Cookie admin = adminLogin("13900003018");
+
+        mockMvc.perform(get("/api/v1/c/app/version"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(0))
+                .andExpect(jsonPath("$.data.minVersion").value(""));
+
+        patchSettings(admin, "{\"settings\":{\"miniprogramMinVersion\":\"1.2.0\"}}",
+                UUID.randomUUID().toString())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.settings.miniprogramMinVersion").value("1.2.0"));
+
+        assertThat(jdbc.queryForObject("""
+                SELECT value_type FROM system_setting
+                WHERE team_id = 1 AND setting_key = 'miniprogram.version'
+                """, String.class)).isEqualTo("JSON");
+        assertThat(jdbc.queryForObject("""
+                SELECT JSON_UNQUOTE(JSON_EXTRACT(setting_value, '$.minVersion'))
+                FROM system_setting
+                WHERE team_id = 1 AND setting_key = 'miniprogram.version'
+                """, String.class)).isEqualTo("1.2.0");
+
+        mockMvc.perform(get("/api/v1/c/app/version"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.minVersion").value("1.2.0"));
+
+        patchSettings(admin, "{\"settings\":{\"miniprogramMinVersion\":null}}",
+                UUID.randomUUID().toString())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.settings.miniprogramMinVersion").value("1.2.0"));
+
+        patchSettings(admin, "{\"settings\":{\"miniprogramMinVersion\":\"\"}}",
+                UUID.randomUUID().toString())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.settings.miniprogramMinVersion").value(""));
+
+        for (String body : List.of(
+                "{\"settings\":{\"miniprogramMinVersion\":\"1.2\"}}",
+                "{\"settings\":{\"miniprogramMinVersion\":\"v1.2.0\"}}",
+                "{\"settings\":{\"miniprogramMinVersion\":\"1.02.0\"}}",
+                "{\"settings\":{\"miniprogramMinVersion\":\"1.2.3.4\"}}",
+                "{\"settings\":{\"miniprogramMinVersion\":\"1.1000.0\"}}",
+                "{\"settings\":{\"miniprogramMinVersion\":1}}",
+                "{\"settings\":{\"miniprogramMinVersion\":true}}")) {
+            patchSettings(admin, body, UUID.randomUUID().toString())
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value(40001));
+        }
+    }
+
+    @Test
+    void fallsBackToEmptyMiniprogramMinVersionWhenStoredValueIsInvalid() throws Exception {
+        Cookie admin = adminLogin("13900003019");
+        jdbc.update("""
+                INSERT INTO system_setting (team_id, setting_key, setting_value, value_type)
+                VALUES (1, 'miniprogram.version', JSON_OBJECT('minVersion', 'bad'), 'JSON')
+                """);
+
+        mockMvc.perform(get("/api/v1/b/settings").cookie(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.settings.miniprogramMinVersion").value(""));
+        mockMvc.perform(get("/api/v1/c/app/version"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.minVersion").value(""));
     }
 
     @Test
@@ -457,8 +526,8 @@ class SettingsIT extends IntegrationTestSupport {
                 WHERE event_type = 'AUDIT_RECORDED'
                   AND JSON_UNQUOTE(JSON_EXTRACT(payload_json, '$.action')) = 'SETTINGS_UPDATE'
                 """, Long.class)).isEqualTo(1L);
-        assertThat(snapshotLength("beforeJson")).isEqualTo(8);
-        assertThat(snapshotLength("afterJson")).isEqualTo(8);
+        assertThat(snapshotLength("beforeJson")).isEqualTo(9);
+        assertThat(snapshotLength("afterJson")).isEqualTo(9);
         assertThat(jdbc.queryForObject("""
                 SELECT JSON_TYPE(JSON_EXTRACT(
                     JSON_UNQUOTE(JSON_EXTRACT(payload_json, '$.afterJson')), '$.dashboardCharts'))
@@ -549,7 +618,8 @@ class SettingsIT extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.data.settings.homeMenus.dashboard").value(true))
                 .andExpect(jsonPath("$.data.settings.homeMenus.leaderboards").value(true))
                 .andExpect(jsonPath("$.data.settings.homeMenus.cooperation").value(true))
-                .andExpect(jsonPath("$.data.settings.homeMenus.fixedGroups").value(true));
+                .andExpect(jsonPath("$.data.settings.homeMenus.fixedGroups").value(true))
+                .andExpect(jsonPath("$.data.settings.miniprogramMinVersion").value(""));
     }
 
     private ResultActions patchSettings(Cookie actor, String body, String idempotencyKey) throws Exception {

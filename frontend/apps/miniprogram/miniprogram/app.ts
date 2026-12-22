@@ -1,6 +1,7 @@
 import { refreshUnreadBadge } from './utils/notifications';
 import { sessionReady } from './utils/session';
 import { isShareSinglePage } from './utils/single-page';
+import { checkMinVersion } from './utils/version-check';
 
 const BADGE_INTERVAL_MS = 60_000;
 
@@ -34,6 +35,8 @@ App({
     // 启动先静默探测会话；未登录则静默 wx.login。
     // 未绑定时只保留 bindTicket，不强制跳转手机绑定页，公开内容仍可匿名浏览。
     void sessionReady().then(() => refreshUnreadBadge());
+    // 最低可用版本检测（免登录公开接口）；低于最低版本时弹强制更新提示。
+    void checkMinVersion();
     startBadgePolling();
   },
 

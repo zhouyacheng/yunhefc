@@ -13,11 +13,15 @@ interface CooperationPageData {
   error: string;
   board: CooperationBoard | null;
   ec: { lazyLoad: boolean };
+  /** 单元格点击提示文案；空串表示不展示。 */
+  cellTip: string;
 }
 
 /** 组件刚挂载时 selectComponent 可能取不到，短暂重试后再放弃。 */
 const CHART_INIT_MAX_RETRIES = 5;
 const CHART_INIT_RETRY_DELAY = 50;
+/** 单元格提示展示时长（毫秒）。 */
+const CELL_TIP_DURATION = 2000;
 
 Page({
   data: {
@@ -25,12 +29,14 @@ Page({
     error: '',
     board: null,
     ec: { lazyLoad: true },
+    cellTip: '',
   } as CooperationPageData,
 
   chartOption: null as Record<string, unknown> | null,
   /** 上次绘制时的画布高度档位；null 表示尚未绘制，跨过加高阈值（6 行）时需重建图表。 */
   chartTier: null as boolean | null,
   chartRetryTimer: null as ReturnType<typeof setTimeout> | null,
+  cellTipTimer: null as ReturnType<typeof setTimeout> | null,
   /** 主加载的代次登记表；随页面实例回收（guarded-load module）。 */
   loadRegistry: null as GuardedLoads | null,
 
@@ -51,6 +57,7 @@ Page({
 
   onUnload() {
     this.clearChartRetry();
+    this.clearCellTip();
     this.guardedLoads().dispose();
   },
 
@@ -81,6 +88,31 @@ Page({
 
   retry() {
     void this.load();
+  },
+
+  /** 矩阵单元格点击展示「A 助攻 B N 次」（小程序无原生 title 提示，用自定义浮层避免 toast 截断）。 */
+  onCellTap(event: WechatMiniprogram.BaseEvent) {
+    const title = (event.currentTarget.dataset as { title?: string }).title;
+    if (!title) {
+      return;
+    }
+    this.clearCellTip();
+    this.setData({ cellTip: title });
+    this.cellTipTimer = setTimeout(() => this.hideCellTip(), CELL_TIP_DURATION);
+  },
+
+  hideCellTip() {
+    this.clearCellTip();
+    if (this.data.cellTip) {
+      this.setData({ cellTip: '' });
+    }
+  },
+
+  clearCellTip() {
+    if (this.cellTipTimer !== null) {
+      clearTimeout(this.cellTipTimer);
+      this.cellTipTimer = null;
+    }
   },
 
   clearChartRetry() {

@@ -1,17 +1,20 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import type { CooperationView } from '../miniprogram/types/api';
 import { CHART_COLORS } from '../miniprogram/utils/chart-theme';
 import {
   buildCooperationBoard,
   buildCooperationTopPairsOption,
+  cooperationCellTitle,
   cooperationGuestHint,
   cooperationHeatLevel,
   cooperationPlayerLabel,
 } from '../miniprogram/utils/cooperation';
+
+const pageMocks = vi.hoisted(() => ({ fetchCooperation: vi.fn() }));
 
 function player(id: number, name: string, jersey: number | null, assists = 0, assisted = 0) {
   return { playerId: id, name, jersey, assists, assistedGoals: assisted };
@@ -46,6 +49,9 @@ describe('cooperation (miniprogram)', () => {
     expect(block.rows[0]!.cells.map((cell) => cell.text)).toEqual(['', '2', '']);
     expect(block.rows[0]!.cells.map((cell) => cell.heat)).toEqual([0, 1, 0]);
     expect(block.rows[0]!.cells[1]!.heatClass).toBe('cooperation-cell--heat-1');
+    expect(block.rows[0]!.cells[1]!.title).toBe('11 高拉特 助攻 24 塔利斯卡 2 次');
+    expect(block.rows[0]!.cells[0]!.title).toBe('');
+    expect(block.rows[0]!.cells[2]!.title).toBe('');
     expect(block.rows[0]!.cells[0]!.self).toBe(true);
     expect(block.rows[2]!.label).toBe('无号');
     expect(board.columnChunks[0]!.totals).toEqual([1, 2, 0]);
@@ -192,6 +198,15 @@ describe('cooperation (miniprogram)', () => {
     expect(cooperationPlayerLabel({ name: '梅方', jersey: null })).toBe('梅方');
     expect(cooperationGuestHint(0)).toBeNull();
   });
+
+  it('builds cell title only for non-self pairs with count', () => {
+    const column = player(2, '塔利斯卡', 24);
+    expect(cooperationCellTitle('11 高拉特', column, 2, false)).toBe(
+      '11 高拉特 助攻 24 塔利斯卡 2 次',
+    );
+    expect(cooperationCellTitle('11 高拉特', column, 0, false)).toBe('');
+    expect(cooperationCellTitle('11 高拉特', column, 2, true)).toBe('');
+  });
 });
 
 
@@ -209,6 +224,12 @@ describe('cooperation page wxml', () => {
     expect(wxml).toContain('cooperation-corner');
     expect(wxml).toContain('wx:key="pairLabel"');
     expect(wxml).toContain('cell.heatClass');
+    expect(wxml).toContain('data-title="{{cell.title}}"');
+    expect(wxml).toContain('bindtap="onCellTap"');
+    expect(wxml).toContain('hover-class="{{cell.title ? \'cooperation-cell--pressed\' : \'none\'}}"');
+    expect(wxml).toContain('cooperation-tooltip-mask');
+    expect(wxml).toContain('catchtap="hideCellTip"');
+    expect(wxml).toContain('{{cellTip}}');
     expect(wxml).toContain('cooperation-rank');
     expect(wxml).toContain('已结束比赛的相互配合统计，排除进球无助攻数据');
     expect(wxml).toContain('相互配合前 10 名球员');
@@ -238,5 +259,91 @@ describe('cooperation page chart init', () => {
     expect(page).toContain('CHART_INIT_MAX_RETRIES');
     expect(page).toContain('clearChartRetry');
     expect(page).toContain('this.initChart(retry + 1)');
+  });
+
+  it('矩阵单元格点击展示自定义浮层并在超时或卸载时清理', () => {
+    expect(page).toContain('onCellTap');
+    expect(page).toContain('cellTip');
+  });
+});
+
+describe('cooperation page cell tip interaction', () => {
+  interface TestPage {
+    data: { cellTip: string; loading: boolean; error: string; board: null; ec: unknown };
+    cellTipTimer: ReturnType<typeof setTimeout> | null;
+    loadRegistry: unknown;
+    onCellTap(event: unknown): void;
+    hideCellTip(): void;
+    onUnload(): void;
+    setData(patch: Record<string, unknown>): void;
+  }
+
+  let pageConfig: Record<string, unknown>;
+
+  beforeAll(async () => {
+    vi.doMock('../miniprogram/utils/api-client', async (importOriginal) => ({
+      ...(await importOriginal<Record<string, unknown>>()),
+      fetchCooperation: pageMocks.fetchCooperation,
+    }));
+    vi.stubGlobal('Page', (config: Record<string, unknown>) => {
+      pageConfig = config;
+    });
+    await import('../miniprogram/packageDashboard/pages/cooperation/index');
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  function pageInstance(): TestPage {
+    const page = Object.create(pageConfig) as TestPage;
+    page.data = { ...(pageConfig.data as TestPage['data']) };
+    page.loadRegistry = null;
+    page.setData = (patch) => Object.assign(page.data, patch);
+    return page;
+  }
+
+  function tap(title: string): unknown {
+    return { currentTarget: { dataset: { title } } };
+  }
+
+  it('点击有配合单元格展示提示并在 2 秒后自动隐藏', () => {
+    vi.useFakeTimers();
+    const page = pageInstance();
+
+    page.onCellTap(tap('11 高拉特 助攻 24 塔利斯卡 2 次'));
+    expect(page.data.cellTip).toBe('11 高拉特 助攻 24 塔利斯卡 2 次');
+
+    vi.advanceTimersByTime(1999);
+    expect(page.data.cellTip).toBe('11 高拉特 助攻 24 塔利斯卡 2 次');
+    vi.advanceTimersByTime(1);
+    expect(page.data.cellTip).toBe('');
+    expect(page.cellTipTimer).toBeNull();
+  });
+
+  it('空文案不展示提示，重复点击重置计时，遮罩点击与卸载清理提示', () => {
+    vi.useFakeTimers();
+    const page = pageInstance();
+
+    page.onCellTap(tap(''));
+    expect(page.data.cellTip).toBe('');
+    expect(page.cellTipTimer).toBeNull();
+
+    page.onCellTap(tap('第一次'));
+    vi.advanceTimersByTime(1500);
+    page.onCellTap(tap('第二次'));
+    vi.advanceTimersByTime(1500);
+    expect(page.data.cellTip).toBe('第二次');
+    vi.advanceTimersByTime(500);
+    expect(page.data.cellTip).toBe('');
+
+    page.onCellTap(tap('待清理'));
+    page.hideCellTip();
+    expect(page.data.cellTip).toBe('');
+    expect(vi.getTimerCount()).toBe(0);
+
+    page.onCellTap(tap('待卸载'));
+    page.onUnload();
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

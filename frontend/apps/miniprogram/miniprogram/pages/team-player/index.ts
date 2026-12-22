@@ -5,12 +5,21 @@ import { avatarInitial, avatarSrc } from '../../utils/avatar';
 import { createGuardedLoads, type GuardedLoads } from '../../utils/guarded-load';
 import {
   buildPlayerMatchRows,
+  playerMatchesUrl,
   type PlayerMatchRowView,
 } from '../../utils/player-matches';
-import { matchDetailUrl } from '../../utils/routes';
+import { matchDetailUrl, PAGE_PATHS } from '../../utils/routes';
 import { positionText } from '../../utils/presentation';
 import { positiveId, seasonYear } from '../../utils/query';
 import { currentSeason, fetchSeasonOptions, mergeSeasonOptions } from '../../utils/season';
+import {
+  enableShareMenu,
+  encodeShareQuery,
+  friendShareOf,
+  hideTimelineShare,
+  timelineShareOf,
+  type ShareTarget,
+} from '../../utils/share';
 import { starParts, type SkillStarMark } from '../../utils/skill';
 import type { PlayerMatchesView } from '../../types/api';
 
@@ -53,8 +62,10 @@ Page({
   },
 
   onLoad(query: PageQuery) {
+    enableShareMenu();
     const playerId = positiveId(query.playerId);
     if (playerId === null) {
+      hideTimelineShare();
       this.setData({ playerId: 0, loading: false, notFound: true });
       return;
     }
@@ -74,6 +85,38 @@ Page({
 
   onUnload() {
     this.guardedLoads().dispose();
+  },
+
+  shareTitle(): string {
+    const name = this.data.view?.player.name;
+    return name ? `${name} · 球员数据` : '球员数据 · 云河FC';
+  },
+
+  shareSeason(): string {
+    return this.data.seasons[this.data.seasonIndex] || currentSeason();
+  },
+
+  shareQuery(): string {
+    return encodeShareQuery({ playerId: this.data.playerId, season: this.shareSeason() });
+  },
+
+  shareTarget(): ShareTarget {
+    if (this.data.notFound || this.data.playerId <= 0) {
+      return { title: '球队 · 云河FC', path: PAGE_PATHS.team, query: '' };
+    }
+    return {
+      title: this.shareTitle(),
+      path: playerMatchesUrl(this.data.playerId, this.shareSeason()),
+      query: this.shareQuery(),
+    };
+  },
+
+  onShareAppMessage(): WechatMiniprogram.Page.ICustomShareContent {
+    return friendShareOf(this.shareTarget());
+  },
+
+  onShareTimeline(): WechatMiniprogram.Page.ICustomTimelineContent {
+    return timelineShareOf(this.shareTarget());
   },
 
   async load() {
@@ -121,6 +164,7 @@ Page({
       },
       fail: (error) => {
         if (error instanceof ApiError && error.code === NOT_FOUND) {
+          hideTimelineShare();
           return {
             view: null,
             rows: [],

@@ -27,13 +27,13 @@
             hover-class="detail-share--pressed"
           >{{photoBusy ? '打开中…' : '照片'}}</view>
           <button
-            wx:if="{{shareCoverReady}}"
+            wx:if="{{shareCoverReady && !singlePage}}"
             class="detail-share"
             size="mini"
             open-type="share"
             hover-class="detail-share--pressed"
           >分享活动</button>
-          <view wx:else class="detail-share detail-share--busy">准备中…</view>
+          <view wx:elif="{{!singlePage}}" class="detail-share detail-share--busy">准备中…</view>
         </view>
       </view>
 

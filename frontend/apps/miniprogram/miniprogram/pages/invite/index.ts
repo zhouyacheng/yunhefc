@@ -17,6 +17,8 @@ import { ApiError } from '../../utils/request';
 import { getUser, sessionReady } from '../../utils/session';
 import { isPending } from '../../utils/permissions';
 import { seasonMatchText } from '../../utils/presentation';
+import { SHARE_COVER_FALLBACK } from '../../utils/match-invite-cover';
+import { enableShareMenu, encodeShareQuery, shareToFriend, shareToTimeline } from '../../utils/share';
 
 interface InvalidTicketFields {
   invalidText: string;
@@ -90,6 +92,7 @@ Page({
   },
 
   onLoad(query: Record<string, string | undefined>) {
+    enableShareMenu();
     const token = inviteLandingTokenFromQuery(query);
     if (!token) {
       this.setData({ loading: false, ...notFoundPayload() });
@@ -200,10 +203,22 @@ Page({
     }
   },
 
+  shareTitle(): string {
+    return `${this.data.matchView?.title ?? '比赛'} · 比赛邀请`;
+  },
+
   onShareAppMessage(): WechatMiniprogram.Page.ICustomShareContent {
-    return {
-      title: `${this.data.matchView?.title ?? '比赛'} · 比赛邀请`,
+    return shareToFriend({
+      title: this.shareTitle(),
       path: inviteLandingPath(this.data.token),
-    };
+    });
+  },
+
+  onShareTimeline(): WechatMiniprogram.Page.ICustomTimelineContent {
+    return shareToTimeline({
+      title: this.shareTitle(),
+      query: encodeShareQuery({ token: this.data.token }),
+      imageUrl: SHARE_COVER_FALLBACK,
+    });
   },
 });

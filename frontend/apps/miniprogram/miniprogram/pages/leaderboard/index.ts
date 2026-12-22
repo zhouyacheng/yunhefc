@@ -8,7 +8,15 @@ import {
 } from '../../utils/leaderboard-view';
 import { createGuardedLoads, type GuardedLoads } from '../../utils/guarded-load';
 import { playerMatchesUrl } from '../../utils/player-matches';
+import { leaderboardUrl } from '../../utils/routes';
 import { currentSeason, mergeSeasonOptions } from '../../utils/season';
+import {
+  enableShareMenu,
+  encodeShareQuery,
+  friendShareOf,
+  timelineShareOf,
+  type ShareTarget,
+} from '../../utils/share';
 
 interface PickerEvent {
   detail: { value: string };
@@ -52,8 +60,30 @@ Page({
   },
 
   onLoad(query: Record<string, string | undefined>) {
+    enableShareMenu();
     const raw = query?.season;
     this.initialSeason = typeof raw === 'string' && /^\d{4}$/.test(raw) ? raw : currentSeason();
+  },
+
+  shareSeason(): string {
+    return this.data.windowKey || this.initialSeason || '';
+  },
+
+  shareTarget(): ShareTarget {
+    const season = this.shareSeason();
+    return {
+      title: season ? `排行榜 · ${season} 赛季` : '排行榜 · 云河FC',
+      path: leaderboardUrl(season || undefined),
+      query: encodeShareQuery({ season: season || undefined }),
+    };
+  },
+
+  onShareAppMessage(): WechatMiniprogram.Page.ICustomShareContent {
+    return friendShareOf(this.shareTarget());
+  },
+
+  onShareTimeline(): WechatMiniprogram.Page.ICustomTimelineContent {
+    return timelineShareOf(this.shareTarget());
   },
 
   onShow() {

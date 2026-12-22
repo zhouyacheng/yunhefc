@@ -36,7 +36,6 @@ beforeEach(() => {
   mocks.listSponsors.mockReset();
   mocks.showToast.mockReset();
   vi.stubGlobal('wx', {
-    hideShareMenu: vi.fn(),
     stopPullDownRefresh: vi.fn(),
     showToast: mocks.showToast,
   });

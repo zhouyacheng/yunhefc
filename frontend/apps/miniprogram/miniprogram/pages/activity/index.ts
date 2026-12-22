@@ -16,6 +16,8 @@ import { buildActivityCard, type ActivityCardView } from '../../utils/activity-v
 import { currentShanghaiMonth } from '../../utils/datetime';
 import { filterDrawerHandlers } from '../../utils/filter-drawer';
 import { subscribe } from '../../utils/invalidation';
+import { enableShareMenu, staticPageShare } from '../../utils/share';
+import { PAGE_PATHS } from '../../utils/routes';
 import {
   TIME_FILTER_MAX,
   TIME_FILTER_MIN,
@@ -48,6 +50,7 @@ function emptyTextOf(scope: ActivityFilters['scope']): string {
 
 Page({
   ...filterDrawerHandlers,
+  ...staticPageShare('活动 · 云河FC', PAGE_PATHS.activity),
 
   data: {
     feed: emptyPagedFeedState<ActivityCardView>(
@@ -74,6 +77,7 @@ Page({
   },
 
   onLoad() {
+    enableShareMenu();
     unloading = false;
     feed = createPagedFeed<ActivityCardView>({
       pageSize: PAGE_SIZE,

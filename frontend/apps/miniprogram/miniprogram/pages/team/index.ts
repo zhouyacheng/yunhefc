@@ -2,6 +2,8 @@ import { fetchTeamStats, listTeamPlayers } from '../../utils/api-client';
 import { createGuardedLoads, type GuardedLoads } from '../../utils/guarded-load';
 import { playerMatchesUrl } from '../../utils/player-matches';
 import { currentSeason, fetchSeasonOptions } from '../../utils/season';
+import { enableShareMenu, staticPageShare } from '../../utils/share';
+import { PAGE_PATHS } from '../../utils/routes';
 import { buildTeamGroups, type TeamGroupView } from '../../utils/team-view';
 
 interface PickerEvent {
@@ -9,6 +11,8 @@ interface PickerEvent {
 }
 
 Page({
+  ...staticPageShare('球队 · 云河FC', PAGE_PATHS.team),
+
   data: {
     seasons: [] as string[],
     seasonIndex: 0,
@@ -25,6 +29,10 @@ Page({
       this.loadRegistry = createGuardedLoads((patch) => this.setData(patch));
     }
     return this.loadRegistry;
+  },
+
+  onLoad() {
+    enableShareMenu();
   },
 
   onShow() {

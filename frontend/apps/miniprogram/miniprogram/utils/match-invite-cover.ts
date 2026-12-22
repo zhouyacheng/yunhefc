@@ -2,11 +2,15 @@
 // 微信分享缩略图只取发起页截图或显式 imageUrl；这里用 canvas 生成，避免分享比赛详情截图。
 import type { InviteCreated, MatchDetail } from '../types/api';
 import { formatDateWithYear, formatDateTime, formatTimeRange } from './datetime';
+import { shareAsset } from './config';
 import { renderShareCoverFrame, textOr } from './share-cover';
 import { MATCH_COVER_PALETTE } from './share-cover-palette';
 
-/** Canvas 生成失败时的静态 5:4 品牌封面。 */
-export const SHARE_COVER_FALLBACK = '/assets/share-match-invite.png';
+/** Canvas 生成失败时的静态 5:4 比赛品牌封面（HTTPS 直链，用于转发给朋友兜底）。 */
+export const SHARE_COVER_FALLBACK = shareAsset('share-match-invite-5x4.png');
+
+/** 比赛相关页面分享到朋友圈的静态 1:1 封面（HTTPS 直链，微信朋友圈卡片为 1:1）。 */
+export const MATCH_TIMELINE_COVER = shareAsset('share-match-invite-1x1.png');
 
 export interface ShareCoverData {
   title: string;

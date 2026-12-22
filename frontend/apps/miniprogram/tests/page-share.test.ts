@@ -3,9 +3,9 @@ import { fileURLToPath } from 'node:url';
 
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { ACTIVITY_SHARE_COVER_FALLBACK } from '../miniprogram/utils/activity-share-cover';
+import { ACTIVITY_TIMELINE_COVER } from '../miniprogram/utils/activity-share-cover';
 import { inviteLandingPath } from '../miniprogram/utils/invite';
-import { SHARE_COVER_FALLBACK } from '../miniprogram/utils/match-invite-cover';
+import { MATCH_TIMELINE_COVER } from '../miniprogram/utils/match-invite-cover';
 import { SHARE_DEFAULT_IMAGE } from '../miniprogram/utils/share';
 
 type PageConfig = Record<string, unknown> & { data: Record<string, unknown> };
@@ -200,7 +200,7 @@ describe('公开内容页分享', () => {
     });
   });
 
-  it('activity-detail 朋友圈复用现有 5:4 封面', () => {
+  it('activity-detail 朋友圈使用 HTTPS 静态 1:1 封面，不复用 canvas 临时路径', () => {
     const page = pageInstance('activity-detail', {
       id: 7,
       activity: { title: '周末聚餐' },
@@ -211,23 +211,11 @@ describe('公开内容页分享', () => {
     expect(page.onShareTimeline?.()).toEqual({
       title: '周末聚餐 · 活动邀请',
       query: 'id=7',
-      imageUrl: '/tmp/activity-cover.png',
-    });
-
-    const fallback = pageInstance('activity-detail', {
-      id: 7,
-      activity: { title: '周末聚餐' },
-      shareCoverPath: ACTIVITY_SHARE_COVER_FALLBACK,
-      shareCoverReady: false,
-    });
-    expect(fallback.onShareTimeline?.()).toEqual({
-      title: '周末聚餐 · 活动邀请',
-      query: 'id=7',
-      imageUrl: ACTIVITY_SHARE_COVER_FALLBACK,
+      imageUrl: ACTIVITY_TIMELINE_COVER,
     });
   });
 
-  it('invite 朋友圈携带编码后的 token 与比赛邀请封面', () => {
+  it('invite 朋友圈携带编码后的 token 与比赛邀请 1:1 封面', () => {
     const page = pageInstance('invite', {
       token: 'a/b',
       matchView: { title: '周六队内赛' },
@@ -240,7 +228,7 @@ describe('公开内容页分享', () => {
     expect(page.onShareTimeline?.()).toEqual({
       title: '周六队内赛 · 比赛邀请',
       query: 'token=a%2Fb',
-      imageUrl: SHARE_COVER_FALLBACK,
+      imageUrl: MATCH_TIMELINE_COVER,
     });
   });
 
@@ -269,7 +257,7 @@ describe('公开内容页分享', () => {
     expect(page.onShareTimeline?.()).toEqual({
       title: '周六队内赛 · 云河FC',
       query: 'id=1005',
-      imageUrl: SHARE_COVER_FALLBACK,
+      imageUrl: MATCH_TIMELINE_COVER,
     });
   });
 
@@ -288,7 +276,7 @@ describe('公开内容页分享', () => {
     expect(page.onShareTimeline?.()).toEqual({
       title: '比赛 · 云河FC',
       query: '',
-      imageUrl: SHARE_COVER_FALLBACK,
+      imageUrl: MATCH_TIMELINE_COVER,
     });
   });
 
@@ -308,7 +296,7 @@ describe('公开内容页分享', () => {
     expect(page.onShareTimeline?.()).toEqual({
       title: '比赛 · 云河FC',
       query: '',
-      imageUrl: SHARE_COVER_FALLBACK,
+      imageUrl: MATCH_TIMELINE_COVER,
     });
   });
 

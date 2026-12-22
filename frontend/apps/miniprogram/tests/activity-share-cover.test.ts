@@ -2,9 +2,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   ACTIVITY_SHARE_COVER_FALLBACK,
+  ACTIVITY_TIMELINE_COVER,
   buildActivityShareCoverData,
   renderActivityShareCover,
 } from '../miniprogram/utils/activity-share-cover';
+import { SHARE_ASSET_BASE } from '../miniprogram/utils/config';
 import { generateShareCover } from '../miniprogram/utils/share-cover';
 import { stubShareCanvas } from './support/share-cover-fakes';
 
@@ -85,8 +87,9 @@ describe('buildActivityShareCoverData', () => {
     expect(data.hintText).toBe('查看活动详情');
   });
 
-  it('keeps the static fallback cover path', () => {
-    expect(ACTIVITY_SHARE_COVER_FALLBACK).toBe('/assets/share-activity-invite.png');
+  it('keeps the static fallback and timeline cover paths', () => {
+    expect(ACTIVITY_SHARE_COVER_FALLBACK).toBe(`${SHARE_ASSET_BASE}/share-activity-invite-5x4.png`);
+    expect(ACTIVITY_TIMELINE_COVER).toBe(`${SHARE_ASSET_BASE}/share-activity-invite-1x1.png`);
   });
 });
 

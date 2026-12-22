@@ -17,7 +17,7 @@ import { ApiError } from '../../utils/request';
 import { getUser, sessionReady } from '../../utils/session';
 import { isPending } from '../../utils/permissions';
 import { seasonMatchText } from '../../utils/presentation';
-import { SHARE_COVER_FALLBACK } from '../../utils/match-invite-cover';
+import { MATCH_TIMELINE_COVER } from '../../utils/match-invite-cover';
 import { enableShareMenu, encodeShareQuery, shareToFriend, shareToTimeline } from '../../utils/share';
 
 interface InvalidTicketFields {
@@ -218,7 +218,7 @@ Page({
     return shareToTimeline({
       title: this.shareTitle(),
       query: encodeShareQuery({ token: this.data.token }),
-      imageUrl: SHARE_COVER_FALLBACK,
+      imageUrl: MATCH_TIMELINE_COVER,
     });
   },
 });

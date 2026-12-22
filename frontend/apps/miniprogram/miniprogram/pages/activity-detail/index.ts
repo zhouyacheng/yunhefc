@@ -9,6 +9,7 @@ import {
 import { activityStatusOptions, type ActivityStatusOption } from '../../utils/activity-status';
 import {
   ACTIVITY_SHARE_COVER_FALLBACK,
+  ACTIVITY_TIMELINE_COVER,
   buildActivityShareCoverData,
   renderActivityShareCover,
 } from '../../utils/activity-share-cover';
@@ -177,10 +178,11 @@ Page({
   },
 
   onShareTimeline(): WechatMiniprogram.Page.ICustomTimelineContent {
+    // 朋友圈封面无法读取 canvas 临时路径，统一使用 HTTPS 静态 1:1 封面。
     return shareToTimeline({
       title: this.shareTitle(),
       query: encodeShareQuery({ id: this.data.id || undefined }),
-      imageUrl: this.shareImage(),
+      imageUrl: ACTIVITY_TIMELINE_COVER,
     });
   },
 
@@ -265,7 +267,7 @@ Page({
     };
   },
 
-  /** 按当前活动生成 5:4 分享封面；失败回退包内静态品牌图，分享按钮随后恢复可用；代次守卫丢弃旧图。 */
+  /** 按当前活动生成 5:4 分享封面；失败回退站点静态 HTTPS 品牌图，分享按钮随后恢复可用；代次守卫丢弃旧图。 */
   async prepareShareCover(): Promise<void> {
     const activity = this.data.activity;
     if (!activity) {

@@ -20,6 +20,7 @@ import { matchDetailUrl, PAGE_PATHS } from '../../utils/routes';
 import { eventDeleteAllowed } from '../../utils/event-form';
 import { createEventEditGate, deriveMatchDetailState } from '../../utils/match-detail-state';
 import {
+  MATCH_TIMELINE_COVER,
   SHARE_COVER_FALLBACK,
   buildShareCoverData,
   renderShareCover,
@@ -924,7 +925,7 @@ Page({
     }
   },
 
-  /** 按当前比赛生成 5:4 分享封面；失败回退包内静态品牌图，分享按钮随后恢复可用。 */
+  /** 按当前比赛生成 5:4 分享封面；失败回退站点静态 HTTPS 品牌图，分享按钮随后恢复可用。 */
   async prepareShareCover(created: InviteCreated): Promise<void> {
     const detail = this.data.detail;
     if (!detail) {
@@ -980,7 +981,7 @@ Page({
   },
 
   onShareTimeline(): WechatMiniprogram.Page.ICustomTimelineContent {
-    return timelineShareOf(this.detailShare(), SHARE_COVER_FALLBACK);
+    return timelineShareOf(this.detailShare(), MATCH_TIMELINE_COVER);
   },
 
   goLogin() {

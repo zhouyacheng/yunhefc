@@ -1,6 +1,7 @@
 package com.yunhefc;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -30,6 +31,7 @@ import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -38,6 +40,13 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
 class ActivityPublicIT extends ActivityITSupport {
+
+    private static final String SHARE_AUDIT_FILTER = """
+            FROM outbox_event
+            WHERE event_type = 'AUDIT_RECORDED'
+              AND JSON_UNQUOTE(JSON_EXTRACT(payload_json, '$.action')) = ?
+              AND JSON_EXTRACT(payload_json, '$.targetId') = ?
+            """;
 
     @Autowired
     private RedisLock redisLock;
@@ -743,6 +752,144 @@ class ActivityPublicIT extends ActivityITSupport {
         assertThat(jdbc.queryForObject(
                 "SELECT COUNT(*) FROM activity_signup WHERE activity_id = ? AND status = 0",
                 Integer.class, activityId)).isEqualTo(1);
+    }
+
+    @Test
+    void shareRecordsAuditForLoggedInUser() throws Exception {
+        Long activityId = insertActivity("分享聚餐", futureAt(30, 18), 0, 10, futureAt(30, 17), 1);
+        createPlayerUser("13900002501", "分享球员", 860, 1);
+        Long userId = userId("13900002501");
+        Cookie player = cLogin("13900002501", "Passw0rd!");
+
+        mockMvc.perform(post("/api/v1/c/activities/" + activityId + "/share")
+                        .cookie(player).with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.shared").value(true));
+
+        Map<String, Object> audit = latestShareAudit(activityId);
+        assertThat(((Number) audit.get("actor_user_id")).longValue()).isEqualTo(userId);
+        assertThat(audit.get("actor_name")).isEqualTo("分享球员");
+        assertThat(audit.get("target_type")).isEqualTo(ActivityApplicationService.AUDIT_TARGET_ACTIVITY);
+        assertThat(((Number) audit.get("target_id")).longValue()).isEqualTo(activityId);
+        assertThat(audit.get("before_type")).isEqualTo("NULL");
+        assertThat(audit.get("after_title")).isEqualTo("分享聚餐");
+        assertThat(((Number) audit.get("after_type")).intValue()).isZero();
+        assertThat(((Number) audit.get("after_status")).intValue()).isZero();
+        assertThat(ShanghaiTime.parseLenient((String) audit.get("operate_at")))
+                .isBetween(ShanghaiTime.now().minusMinutes(5), ShanghaiTime.now());
+
+        // 任意活动状态均可分享；每次分享逐条记录，不幂等去重。
+        jdbc.update("UPDATE team_activity SET status = 2 WHERE id = ?", activityId);
+        mockMvc.perform(post("/api/v1/c/activities/" + activityId + "/share")
+                        .cookie(player).with(csrf()))
+                .andExpect(status().isOk());
+        jdbc.update("UPDATE team_activity SET status = 3 WHERE id = ?", activityId);
+        mockMvc.perform(post("/api/v1/c/activities/" + activityId + "/share")
+                        .cookie(player).with(csrf()))
+                .andExpect(status().isOk());
+        assertThat(shareAuditCount(activityId)).isEqualTo(3);
+    }
+
+    @Test
+    void shareRequiresLoginAndRejectsPendingOrMissingActivity() throws Exception {
+        Long activityId = insertActivity("分享校验", futureAt(30, 18), 0, 10, futureAt(30, 17), 1);
+        Long otherTeamActivityId = insertActivity("他队分享", futureAt(30, 18), 0, 10,
+                futureAt(30, 17), 2);
+
+        mockMvc.perform(post("/api/v1/c/activities/" + activityId + "/share").with(csrf()))
+                .andExpect(status().isUnauthorized());
+
+        jdbc.update("INSERT INTO app_user (phone, status) VALUES (?, 0)", "13900002502");
+        jdbc.update("INSERT INTO user_role (user_id, role_id) VALUES (?, ?)",
+                userId("13900002502"), roleId("GUEST"));
+        Cookie pending = cLogin("13900002502", "Passw0rd!");
+        mockMvc.perform(post("/api/v1/c/activities/" + activityId + "/share")
+                        .cookie(pending).with(csrf()))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(40303));
+
+        // 服务层兜底：待审核主体绕过过滤器时仍按 40303 拒绝，不误报账号已注销。
+        AuthPrincipal pendingPrincipal = new AuthPrincipal(userId("13900002502"), "13900002502", 0, 1L,
+                "待审核", Set.of("GUEST"), Set.of());
+        assertShareRejectsAs(pendingPrincipal, activityId, ErrorCode.ACCOUNT_PENDING);
+
+        createPlayerUser("13900002503", "分享校验员", 861, 1);
+        Cookie player = cLogin("13900002503", "Passw0rd!");
+        mockMvc.perform(post("/api/v1/c/activities/" + activityId + "/share").cookie(player))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/api/v1/c/activities/" + otherTeamActivityId + "/share")
+                        .cookie(player).with(csrf()))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value(40401));
+        mockMvc.perform(post("/api/v1/c/activities/999999/share")
+                        .cookie(player).with(csrf()))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value(40401));
+
+        jdbc.update("UPDATE team_activity SET is_deleted = 1 WHERE id = ?", activityId);
+        mockMvc.perform(post("/api/v1/c/activities/" + activityId + "/share")
+                        .cookie(player).with(csrf()))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value(40401));
+
+        assertThat(shareAuditCount(activityId)).isZero();
+        assertThat(shareAuditCount(otherTeamActivityId)).isZero();
+    }
+
+    @Test
+    void shareRejectsDisabledAccount() throws Exception {
+        Long activityId = insertActivity("注销分享", futureAt(30, 18), 0, 10, futureAt(30, 17), 1);
+        createPlayerUser("13900002504", "注销分享员", 862, 1);
+        Long playerUserId = userId("13900002504");
+        Cookie player = cLogin("13900002504", "Passw0rd!");
+        jdbc.update("UPDATE app_user SET status = 2 WHERE phone = ?", "13900002504");
+
+        // 会话过滤器已拒绝已注销账号（40101），不会进入接口。
+        mockMvc.perform(post("/api/v1/c/activities/" + activityId + "/share")
+                        .cookie(player).with(csrf()))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value(40101));
+        assertThat(shareAuditCount(activityId)).isZero();
+
+        // 服务层兜底：即使竞争窗口内已加载的 DISABLED 主体到达应用服务也拒绝写审计。
+        AuthPrincipal disabled = new AuthPrincipal(playerUserId, "13900002504", 2, 1L, "注销分享员",
+                Set.of("PLAYER"), Set.of());
+        assertShareRejectsAs(disabled, activityId, ErrorCode.ACCOUNT_DISABLED);
+        assertThat(shareAuditCount(activityId)).isZero();
+    }
+
+    private void assertShareRejectsAs(AuthPrincipal principal, Long activityId, ErrorCode expected) {
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(principal, null, List.of()));
+        try {
+            assertThatThrownBy(() -> activityService.share(activityId))
+                    .isInstanceOf(BusinessException.class)
+                    .extracting(ex -> ((BusinessException) ex).errorCode())
+                    .isEqualTo(expected);
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+    }
+
+    private Map<String, Object> latestShareAudit(Long activityId) {
+        String select = """
+                SELECT CAST(JSON_EXTRACT(payload_json, '$.actorUserId') AS SIGNED) AS actor_user_id,
+                       JSON_UNQUOTE(JSON_EXTRACT(payload_json, '$.actorName')) AS actor_name,
+                       JSON_UNQUOTE(JSON_EXTRACT(payload_json, '$.targetType')) AS target_type,
+                       CAST(JSON_EXTRACT(payload_json, '$.targetId') AS SIGNED) AS target_id,
+                       JSON_TYPE(JSON_EXTRACT(payload_json, '$.beforeJson')) AS before_type,
+                       JSON_UNQUOTE(JSON_EXTRACT(JSON_UNQUOTE(JSON_EXTRACT(payload_json, '$.afterJson')), '$.title')) AS after_title,
+                       CAST(JSON_EXTRACT(JSON_UNQUOTE(JSON_EXTRACT(payload_json, '$.afterJson')), '$.type') AS SIGNED) AS after_type,
+                       CAST(JSON_EXTRACT(JSON_UNQUOTE(JSON_EXTRACT(payload_json, '$.afterJson')), '$.status') AS SIGNED) AS after_status,
+                       JSON_UNQUOTE(JSON_EXTRACT(payload_json, '$.operateAt')) AS operate_at
+                """;
+        return jdbc.queryForMap(select + SHARE_AUDIT_FILTER + "ORDER BY id DESC LIMIT 1\n",
+                ActivityApplicationService.AUDIT_ACTION_SHARE, activityId);
+    }
+
+    private int shareAuditCount(Long activityId) {
+        return jdbc.queryForObject("SELECT COUNT(*) " + SHARE_AUDIT_FILTER,
+                Integer.class, ActivityApplicationService.AUDIT_ACTION_SHARE, activityId);
     }
 
     private static UsernamePasswordAuthenticationToken authenticated(Long userId) {

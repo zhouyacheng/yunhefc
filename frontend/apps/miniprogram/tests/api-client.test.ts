@@ -52,6 +52,7 @@ import {
   markNotificationRead,
   miniLogin,
   passwordLogin,
+  recordActivityShare,
   saveMyPlayer,
   sendBindSmsCode,
   signupActivity,
@@ -361,6 +362,13 @@ describe('activity client', () => {
     const cancel = mocks.request.mock.calls[1] ?? [];
     expect(`${cancel[0]} ${cancel[1]}`).toBe('DELETE /activities/5/signups/me');
     expect(cancel[3]?.idempotencyKey).toMatch(/^mp-/);
+  });
+
+  it('records activity share without an idempotency key', async () => {
+    mocks.request.mockResolvedValue({ shared: true });
+    await expect(recordActivityShare(5)).resolves.toEqual({ shared: true });
+    expect(mocks.ensureCsrf).toHaveBeenCalled();
+    expect(mocks.request).toHaveBeenLastCalledWith('POST', '/activities/5/share', undefined);
   });
 });
 

@@ -288,6 +288,9 @@ public final class ActivityDtos {
     public record ActivityCancelResult(boolean cancelled) {
     }
 
+    public record ActivityShareResult(boolean shared) {
+    }
+
     public record ActivitySignupRemoveResult(boolean removed) {
     }
 

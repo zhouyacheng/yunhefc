@@ -5,6 +5,7 @@ import com.yunhefc.activity.application.ActivityApplicationService;
 import com.yunhefc.activity.dto.ActivityDtos.ActivityAdmin;
 import com.yunhefc.activity.dto.ActivityDtos.ActivityCancelResult;
 import com.yunhefc.activity.dto.ActivityDtos.ActivityQuery;
+import com.yunhefc.activity.dto.ActivityDtos.ActivityShareResult;
 import com.yunhefc.activity.dto.ActivityDtos.ActivitySignupRequest;
 import com.yunhefc.activity.dto.ActivityDtos.ActivitySignupResponse;
 import com.yunhefc.activity.dto.ActivityDtos.ActivitySignupView;
@@ -77,6 +78,11 @@ public class ActivityController {
             @RequestParam(defaultValue = "1") long page,
             @RequestParam(defaultValue = "10") long pageSize) {
         return ApiResponse.ok(activityService.roster(id, page, pageSize));
+    }
+
+    @PostMapping("/{id}/share")
+    public ApiResponse<ActivityShareResult> share(@PathVariable Long id) {
+        return ApiResponse.ok(activityService.share(id));
     }
 
     @PostMapping("/{id}/status")

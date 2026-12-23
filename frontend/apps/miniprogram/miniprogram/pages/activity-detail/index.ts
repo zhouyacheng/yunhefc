@@ -4,9 +4,11 @@ import {
   changeActivityStatus,
   fetchActivity,
   listActivitySignups,
+  recordActivityShare,
   signupActivity,
 } from '../../utils/api-client';
 import { activityStatusOptions, type ActivityStatusOption } from '../../utils/activity-status';
+import { ACCOUNT_STATUS_PENDING, isActiveAccount } from '../../utils/account-status';
 import {
   ACTIVITY_SHARE_COVER_FALLBACK,
   ACTIVITY_TIMELINE_COVER,
@@ -171,7 +173,17 @@ Page({
       : ACTIVITY_SHARE_COVER_FALLBACK;
   },
 
+  /** ACT-16 活动分享留痕：仅已登录 ACTIVE 用户上报，失败静默不影响分享（P-249）。 */
+  reportShare() {
+    const user = getUser();
+    if (isShareSinglePage() || !isActiveAccount(user) || this.data.id < 1) {
+      return;
+    }
+    void recordActivityShare(this.data.id).catch(() => undefined);
+  },
+
   onShareAppMessage(): WechatMiniprogram.Page.ICustomShareContent {
+    this.reportShare();
     return shareToFriend({
       title: this.shareTitle(),
       path: `/pages/activity-detail/index?id=${this.data.id}`,
@@ -187,6 +199,7 @@ Page({
   },
 
   onShareTimeline(): WechatMiniprogram.Page.ICustomTimelineContent {
+    this.reportShare();
     // 朋友圈封面需 HTTPS 直链，不复用 canvas 临时路径。
     return shareToTimeline({
       title: this.shareTitle(),
@@ -233,7 +246,7 @@ Page({
     const now = Date.now();
     const user = getUser();
     const authenticated = !!user;
-    const pending = user?.status === 0;
+    const pending = user?.status === ACCOUNT_STATUS_PENDING;
     const mySignup = activity.mySignup && activity.mySignup.status === 0 ? activity.mySignup : null;
     const action = activityAction(activity, now);
     const canSignupPerm = authenticated && hasPermission(getPermissions(), ACTIVITY_SIGNUP_OWN);

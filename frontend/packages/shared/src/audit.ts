@@ -56,6 +56,7 @@ export const AUDIT_ACTION_TEXT: Readonly<Record<string, string>> = {
   ACTIVITY_SIGNUP_ADD: '补录活动报名',
   ACTIVITY_SIGNUP_REMOVE: '移除活动报名',
   ACTIVITY_DELETE: '删除活动',
+  ACTIVITY_SHARE: '分享活动',
   REGISTRATION_ADD: '补录报名',
   REGISTRATION_REMOVE: '移除报名',
   ATTENDANCE_MARK: '标记考勤',

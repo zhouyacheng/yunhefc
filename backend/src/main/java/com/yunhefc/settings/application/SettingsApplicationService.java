@@ -7,9 +7,12 @@ import com.yunhefc.common.error.BusinessException;
 import com.yunhefc.common.error.ErrorCode;
 import com.yunhefc.common.security.CurrentUser;
 import com.yunhefc.contracts.security.AuthPrincipal;
+import com.yunhefc.contracts.settings.AutoCreateMatchTemplate;
+import com.yunhefc.contracts.settings.AutoCreateMatchType;
 import com.yunhefc.contracts.settings.DashboardChartSettings;
 import com.yunhefc.contracts.settings.HomeMenuSettings;
 import com.yunhefc.contracts.settings.MatchDeadlineSettings;
+import com.yunhefc.settings.dto.SettingsDtos.AutoCreateMatchTemplatePatch;
 import com.yunhefc.settings.dto.SettingsDtos.MiniprogramVersionSetting;
 import com.yunhefc.settings.dto.SettingsDtos.SettingsPatch;
 import com.yunhefc.settings.dto.SettingsDtos.SettingsView;
@@ -31,6 +34,7 @@ public class SettingsApplicationService {
     private static final String MAX_GUESTS_KEY = SettingsKeys.MAX_GUESTS;
     private static final String MAX_WAITLIST_KEY = SettingsKeys.MAX_WAITLIST;
     private static final String AUTO_CREATE_MATCH_KEY = SettingsKeys.AUTO_CREATE_MATCH;
+    private static final String AUTO_CREATE_TEMPLATE_KEY = SettingsKeys.AUTO_CREATE_TEMPLATE;
     private static final String MATCH_DEADLINE_TIMES_KEY = SettingsKeys.MATCH_DEADLINE_TIMES;
     private static final String DASHBOARD_CHARTS_KEY = SettingsKeys.DASHBOARD_CHARTS;
     private static final String HOME_MENUS_KEY = SettingsKeys.HOME_MENUS;
@@ -38,8 +42,8 @@ public class SettingsApplicationService {
 
     private static final List<String> KEYS = List.of(
             MAX_PLAYERS_KEY, MAX_GUESTS_KEY, MAX_WAITLIST_KEY, AUTO_CREATE_MATCH_KEY,
-            MATCH_DEADLINE_TIMES_KEY, DASHBOARD_CHARTS_KEY, HOME_MENUS_KEY,
-            MINIPROGRAM_VERSION_KEY);
+            AUTO_CREATE_TEMPLATE_KEY, MATCH_DEADLINE_TIMES_KEY, DASHBOARD_CHARTS_KEY,
+            HOME_MENUS_KEY, MINIPROGRAM_VERSION_KEY);
 
     private final SystemSettingMapper systemSettingMapper;
     private final ObjectMapper objectMapper;
@@ -62,6 +66,11 @@ public class SettingsApplicationService {
         systemSettingMapper.upsertBatch(actor.teamId(),
                 Map.of(AUTO_CREATE_MATCH_KEY, Boolean.toString(after.autoCreateMatch())),
                 SettingsKeys.TYPE_BOOLEAN, actor.userId(), now);
+        if (patch.autoCreateMatchTemplate() != null) {
+            systemSettingMapper.upsertBatch(actor.teamId(),
+                    Map.of(AUTO_CREATE_TEMPLATE_KEY, json(after.autoCreateTemplate())),
+                    SettingsKeys.TYPE_JSON, actor.userId(), now);
+        }
         if (patch.signupDeadlineTime() != null || patch.cancelLockTime() != null) {
             systemSettingMapper.upsertBatch(actor.teamId(),
                     Map.of(MATCH_DEADLINE_TIMES_KEY, json(new MatchDeadlineSettings(
@@ -90,6 +99,9 @@ public class SettingsApplicationService {
         MatchDeadlineSettings deadlineTimes = SettingValue.matchDeadlineTimes(objectMapper,
                 values.get(MATCH_DEADLINE_TIMES_KEY), MatchDeadlineSettings.DEFAULT,
                 "key=" + MATCH_DEADLINE_TIMES_KEY);
+        AutoCreateMatchTemplate template = SettingValue.autoCreateMatchTemplate(objectMapper,
+                values.get(AUTO_CREATE_TEMPLATE_KEY), SettingDefaults.AUTO_CREATE_MATCH_TEMPLATE,
+                "key=" + AUTO_CREATE_TEMPLATE_KEY);
         return new SettingsView(
                 SettingValue.integer(objectMapper, values.get(MAX_PLAYERS_KEY),
                         SettingDefaults.MAX_PLAYERS, "key=" + MAX_PLAYERS_KEY),
@@ -99,6 +111,8 @@ public class SettingsApplicationService {
                         SettingDefaults.MAX_WAITLIST, "key=" + MAX_WAITLIST_KEY),
                 SettingValue.bool(objectMapper, values.get(AUTO_CREATE_MATCH_KEY),
                         SettingDefaults.AUTO_CREATE_MATCH, "key=" + AUTO_CREATE_MATCH_KEY),
+                template,
+                template.type().label(),
                 deadlineTimes.signupDeadlineTime(),
                 deadlineTimes.cancelLockTime(),
                 SettingValue.dashboardCharts(objectMapper, values.get(DASHBOARD_CHARTS_KEY),
@@ -111,11 +125,15 @@ public class SettingsApplicationService {
     }
 
     private SettingsView merge(SettingsView before, SettingsPatch patch) {
+        AutoCreateMatchTemplate template = mergeTemplate(before.autoCreateTemplate(),
+                patch.autoCreateMatchTemplate());
         return new SettingsView(
                 patch.maxPlayers() == null ? before.maxPlayers() : patch.maxPlayers(),
                 patch.maxGuests() == null ? before.maxGuests() : patch.maxGuests(),
                 patch.maxWaitlist() == null ? before.maxWaitlist() : patch.maxWaitlist(),
                 patch.autoCreateMatch() == null ? before.autoCreateMatch() : patch.autoCreateMatch(),
+                template,
+                template.type().label(),
                 patch.signupDeadlineTime() == null
                         ? before.signupDeadlineTime() : patch.signupDeadlineTime(),
                 patch.cancelLockTime() == null
@@ -132,6 +150,24 @@ public class SettingsApplicationService {
                         ? before.miniprogramMinVersion() : patch.miniprogramMinVersion());
     }
 
+    /** 自动建赛模板子集合并；显式 null 保留原值，文本去空白与校验由构造器完成。 */
+    private AutoCreateMatchTemplate mergeTemplate(AutoCreateMatchTemplate before,
+                                                  AutoCreateMatchTemplatePatch patch) {
+        if (patch == null) {
+            return before;
+        }
+        return new AutoCreateMatchTemplate(
+                patch.title() == null ? before.title() : patch.title(),
+                patch.venue() == null ? before.venue() : patch.venue(),
+                patch.homeTeam() == null ? before.homeTeam() : patch.homeTeam(),
+                patch.awayTeam() == null ? before.awayTeam() : patch.awayTeam(),
+                patch.format() == null ? before.format() : patch.format(),
+                patch.type() == null ? before.type() : type(patch.type()),
+                patch.includeGuests() == null ? before.includeGuests() : patch.includeGuests(),
+                patch.scoreHome() == null ? before.scoreHome() : patch.scoreHome(),
+                patch.scoreAway() == null ? before.scoreAway() : patch.scoreAway());
+    }
+
     private void validate(SettingsView settings) {
         requireRange(settings.maxPlayers(), 1, 99, "报名默认人数");
         requireRange(settings.maxGuests(), 0, 99, "外挂默认上限");
@@ -140,6 +176,15 @@ public class SettingsApplicationService {
         if (!MiniprogramVersionRules.isValid(settings.miniprogramMinVersion())) {
             throw new BusinessException(ErrorCode.VALIDATION_FAILED,
                     "小程序最低版本必须为 x.y.z 格式（如 1.2.0），留空表示不限制");
+        }
+    }
+
+    private AutoCreateMatchType type(int code) {
+        try {
+            return AutoCreateMatchType.of(code);
+        } catch (IllegalArgumentException ex) {
+            throw new BusinessException(ErrorCode.VALIDATION_FAILED,
+                    "自动建赛比赛类型仅支持队内赛或训练赛", ex);
         }
     }
 

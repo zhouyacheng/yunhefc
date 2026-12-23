@@ -5,8 +5,10 @@ import com.fasterxml.jackson.databind.DeserializationContext;
 import com.fasterxml.jackson.databind.JsonDeserializer;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.exc.MismatchedInputException;
+import com.yunhefc.contracts.settings.AutoCreateMatchTemplate;
 import com.yunhefc.contracts.settings.DashboardChartSettings;
 import com.yunhefc.contracts.settings.HomeMenuSettings;
+import com.yunhefc.settings.dto.SettingsDtos.AutoCreateMatchTemplatePatch;
 import com.yunhefc.settings.dto.SettingsDtos.KeyedBooleanPatch;
 import com.yunhefc.settings.dto.SettingsDtos.SettingsPatch;
 
@@ -16,7 +18,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 3 项报名配置只接受 JSON 整数，自动建赛开关与图表显隐只接受 JSON 布尔；其余标量一律 40001。
+ * 整数配置只接受 JSON 整数，布尔开关与图表/菜单显隐只接受 JSON 布尔，文本配置只接受 JSON 字符串；其余一律 40001。
  */
 public final class SettingsPatchDeserializer extends JsonDeserializer<SettingsPatch> {
 
@@ -31,11 +33,33 @@ public final class SettingsPatchDeserializer extends JsonDeserializer<SettingsPa
                 integer(node, parser, "maxGuests"),
                 integer(node, parser, "maxWaitlist"),
                 bool(node, parser, "autoCreateMatch"),
+                templatePatch(node, parser),
                 string(node, parser, "signupDeadlineTime"),
                 string(node, parser, "cancelLockTime"),
                 keyedBooleans(node, parser, "dashboardCharts", DashboardChartSettings.KEYS),
                 keyedBooleans(node, parser, "homeMenus", HomeMenuSettings.KEYS),
                 string(node, parser, "miniprogramMinVersion"));
+    }
+
+    /** 自动建赛模板 9 个字段均为可选；全部未传或显式为 null 时返回 null。 */
+    private static AutoCreateMatchTemplatePatch templatePatch(JsonNode node, JsonParser parser)
+            throws MismatchedInputException {
+        String title = string(node, parser, AutoCreateMatchTemplate.TITLE_FIELD);
+        String venue = string(node, parser, AutoCreateMatchTemplate.VENUE_FIELD);
+        String homeTeam = string(node, parser, AutoCreateMatchTemplate.HOME_TEAM_FIELD);
+        String awayTeam = string(node, parser, AutoCreateMatchTemplate.AWAY_TEAM_FIELD);
+        String format = string(node, parser, AutoCreateMatchTemplate.FORMAT_FIELD);
+        Integer type = integer(node, parser, AutoCreateMatchTemplate.TYPE_FIELD);
+        Boolean includeGuests = bool(node, parser, AutoCreateMatchTemplate.INCLUDE_GUESTS_FIELD);
+        Integer scoreHome = integer(node, parser, AutoCreateMatchTemplate.SCORE_HOME_FIELD);
+        Integer scoreAway = integer(node, parser, AutoCreateMatchTemplate.SCORE_AWAY_FIELD);
+        if (title == null && venue == null && homeTeam == null && awayTeam == null
+                && format == null && type == null && includeGuests == null
+                && scoreHome == null && scoreAway == null) {
+            return null;
+        }
+        return new AutoCreateMatchTemplatePatch(title, venue, homeTeam, awayTeam, format,
+                type, includeGuests, scoreHome, scoreAway);
     }
 
     private static KeyedBooleanPatch keyedBooleans(JsonNode node, JsonParser parser,

@@ -8,9 +8,16 @@ import type {
   SystemSettings,
 } from '@yunhefc/shared';
 import {
+  AUTO_CREATE_MATCH_SCORE_MAX,
+  AUTO_CREATE_MATCH_SCORE_MIN,
+  AUTO_CREATE_MATCH_TEMPLATE_LABELS,
+  AUTO_CREATE_MATCH_TEXT_KEYS,
+  AUTO_CREATE_MATCH_TEXT_LIMITS,
+  AUTO_CREATE_MATCH_TYPE_OPTIONS,
   DASHBOARD_CHART_KEYS,
   DASHBOARD_CHART_LABELS,
   DEFAULT_CANCEL_LOCK_TIME,
+  DEFAULT_AUTO_CREATE_MATCH_TEMPLATE,
   DEFAULT_SIGNUP_DEADLINE_TIME,
   HOME_MENU_KEYS,
   HOME_MENU_LABELS,
@@ -19,6 +26,7 @@ import {
   SETTINGS_REGISTRATION_KEYS,
   SETTINGS_TIME_LABELS,
   allHomeMenusVisible,
+  autoCreateMatchTemplateOf,
   settingsErrors,
   toSettingsPayload,
 } from '@yunhefc/shared';
@@ -51,6 +59,7 @@ function emptyForm(): SettingsForm {
     maxGuests: null,
     maxWaitlist: null,
     autoCreateMatch: true,
+    ...DEFAULT_AUTO_CREATE_MATCH_TEMPLATE,
     signupDeadlineTime: DEFAULT_SIGNUP_DEADLINE_TIME,
     cancelLockTime: DEFAULT_CANCEL_LOCK_TIME,
     dashboardCharts: allChartsVisible(),
@@ -79,6 +88,7 @@ function applySettings(settings: SystemSettings): void {
     form[key] = settings[key];
   }
   form.autoCreateMatch = settings.autoCreateMatch;
+  Object.assign(form, autoCreateMatchTemplateOf(settings));
   form.signupDeadlineTime = settings.signupDeadlineTime ?? DEFAULT_SIGNUP_DEADLINE_TIME;
   form.cancelLockTime = settings.cancelLockTime ?? DEFAULT_CANCEL_LOCK_TIME;
   form.dashboardCharts = { ...settings.dashboardCharts };
@@ -180,7 +190,7 @@ onBeforeUnmount(() => {
     <div class="page-head">
       <div>
         <h2>系统设置</h2>
-        <p class="muted">报名默认参数、比赛报名截止/锁定时刻、自动建赛、首页功能菜单、球队看板图表显隐与小程序最低版本；新建比赛时自动带入，可在比赛里覆盖。</p>
+        <p class="muted">报名默认参数、比赛报名截止/锁定时刻、自动建赛与模板字段、首页功能菜单、球队看板图表显隐与小程序最低版本；报名默认值在新建比赛时自动带入，可在比赛里覆盖。</p>
       </div>
     </div>
 
@@ -264,8 +274,56 @@ onBeforeUnmount(() => {
         <el-form-item label="每周一自动创建周六比赛">
           <el-switch v-model="form.autoCreateMatch" :disabled="!canManage" />
         </el-form-item>
+        <el-form-item label="比赛类型" :error="errors.autoCreateMatchType">
+          <el-select v-model="form.autoCreateMatchType" :disabled="!canManage">
+            <el-option
+              v-for="option in AUTO_CREATE_MATCH_TYPE_OPTIONS"
+              :key="option.value"
+              :label="option.label"
+              :value="option.value"
+            />
+          </el-select>
+        </el-form-item>
+        <el-form-item
+          v-for="key in AUTO_CREATE_MATCH_TEXT_KEYS"
+          :key="key"
+          :label="AUTO_CREATE_MATCH_TEMPLATE_LABELS[key]"
+          :error="errors[key]"
+        >
+          <el-input
+            v-model="form[key]"
+            :maxlength="AUTO_CREATE_MATCH_TEXT_LIMITS[key]"
+            show-word-limit
+            :disabled="!canManage"
+          />
+        </el-form-item>
+        <el-form-item label="含外挂">
+          <el-switch v-model="form.autoCreateMatchIncludeGuests" :disabled="!canManage" />
+        </el-form-item>
+        <el-form-item label="主队比分" :error="errors.autoCreateMatchScoreHome">
+          <el-input-number
+            v-model="form.autoCreateMatchScoreHome"
+            :min="AUTO_CREATE_MATCH_SCORE_MIN"
+            :max="AUTO_CREATE_MATCH_SCORE_MAX"
+            :precision="0"
+            :step="1"
+            :disabled="!canManage"
+            controls-position="right"
+          />
+        </el-form-item>
+        <el-form-item label="客队比分" :error="errors.autoCreateMatchScoreAway">
+          <el-input-number
+            v-model="form.autoCreateMatchScoreAway"
+            :min="AUTO_CREATE_MATCH_SCORE_MIN"
+            :max="AUTO_CREATE_MATCH_SCORE_MAX"
+            :precision="0"
+            :step="1"
+            :disabled="!canManage"
+            controls-position="right"
+          />
+        </el-form-item>
         <p class="muted small auto-hint">
-          每周一 09:00 创建本周六 16:00–18:00 的「橙队VS兰队」队内赛；该开赛时间已有比赛或补跑时已过开赛时间则跳过。
+          每周一 09:00 创建本周六 16:00–18:00 的比赛，字段取以上配置（赛季取周六年份、报名默认值取本页配置）；该开赛时间已有比赛或补跑时已过开赛时间则跳过；修改只影响之后自动创建的比赛，不回改已创建比赛。
         </p>
       </el-card>
 

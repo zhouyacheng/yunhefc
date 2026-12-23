@@ -8,6 +8,19 @@ export interface SystemSettings {
   maxWaitlist: number;
   /** 每周一自动创建本周六的队内赛；缺失时后端按 true 返回。 */
   autoCreateMatch: boolean;
+  /** 自动建赛字段模板；缺失或非法字段按默认值返回。 */
+  autoCreateMatchTitle: string;
+  autoCreateMatchVenue: string;
+  autoCreateMatchHomeTeam: string;
+  autoCreateMatchAwayTeam: string;
+  autoCreateMatchFormat: string;
+  /** 自动建赛比赛类型，仅支持 1-队内赛 / 2-训练赛。 */
+  autoCreateMatchType: number;
+  /** 自动建赛比赛类型标签（只读派生）。 */
+  autoCreateMatchTypeLabel: string;
+  autoCreateMatchIncludeGuests: boolean;
+  autoCreateMatchScoreHome: number;
+  autoCreateMatchScoreAway: number;
   /** 比赛报名截止时刻（开赛前一天 HH:mm）；缺失或非法时后端按 20:00 返回。 */
   signupDeadlineTime: string;
   /** 比赛报名锁定时刻（开赛前一天 HH:mm）；缺失或非法时后端按 20:01 返回。 */
@@ -40,6 +53,15 @@ export interface SettingsForm {
   maxGuests: number | null;
   maxWaitlist: number | null;
   autoCreateMatch: boolean;
+  autoCreateMatchTitle: string;
+  autoCreateMatchVenue: string;
+  autoCreateMatchHomeTeam: string;
+  autoCreateMatchAwayTeam: string;
+  autoCreateMatchFormat: string;
+  autoCreateMatchType: number;
+  autoCreateMatchIncludeGuests: boolean;
+  autoCreateMatchScoreHome: number | null;
+  autoCreateMatchScoreAway: number | null;
   signupDeadlineTime: string;
   cancelLockTime: string;
   dashboardCharts: DashboardChartVisibility;
@@ -47,9 +69,105 @@ export interface SettingsForm {
   miniprogramMinVersion: string;
 }
 
+export type AutoCreateMatchTemplateKey =
+  | 'autoCreateMatchTitle'
+  | 'autoCreateMatchVenue'
+  | 'autoCreateMatchHomeTeam'
+  | 'autoCreateMatchAwayTeam'
+  | 'autoCreateMatchFormat'
+  | 'autoCreateMatchType'
+  | 'autoCreateMatchScoreHome'
+  | 'autoCreateMatchScoreAway';
+
 export type SettingsErrors = Partial<
-  Record<SettingsKey | SettingsTimeKey | 'miniprogramMinVersion', string>
+  Record<SettingsKey | SettingsTimeKey | AutoCreateMatchTemplateKey | 'miniprogramMinVersion', string>
 >;
+
+export const AUTO_CREATE_MATCH_TEMPLATE_LABELS: Record<AutoCreateMatchTemplateKey, string> = {
+  autoCreateMatchTitle: '比赛名称',
+  autoCreateMatchVenue: '场地',
+  autoCreateMatchHomeTeam: '主队名称',
+  autoCreateMatchAwayTeam: '客队名称',
+  autoCreateMatchFormat: '赛制',
+  autoCreateMatchType: '比赛类型',
+  autoCreateMatchScoreHome: '主队比分',
+  autoCreateMatchScoreAway: '客队比分',
+};
+
+/** 文本长度上限与后端 `AutoCreateMatchTemplate` 及 `team_match` 列长度一致。 */
+export const AUTO_CREATE_MATCH_TEXT_LIMITS = {
+  autoCreateMatchTitle: 128,
+  autoCreateMatchVenue: 128,
+  autoCreateMatchHomeTeam: 64,
+  autoCreateMatchAwayTeam: 64,
+  autoCreateMatchFormat: 16,
+} as const;
+
+export type AutoCreateMatchTextKey = keyof typeof AUTO_CREATE_MATCH_TEXT_LIMITS;
+
+export const AUTO_CREATE_MATCH_TEXT_KEYS = [
+  'autoCreateMatchTitle',
+  'autoCreateMatchVenue',
+  'autoCreateMatchHomeTeam',
+  'autoCreateMatchAwayTeam',
+  'autoCreateMatchFormat',
+] as const satisfies readonly AutoCreateMatchTextKey[];
+
+export const AUTO_CREATE_MATCH_SCORE_KEYS = [
+  'autoCreateMatchScoreHome',
+  'autoCreateMatchScoreAway',
+] as const;
+
+export const AUTO_CREATE_MATCH_TYPE_OPTIONS = [
+  { value: 1, label: '队内赛' },
+  { value: 2, label: '训练赛' },
+] as const;
+
+export type AutoCreateMatchTemplateForm = Pick<
+  SettingsForm,
+  | 'autoCreateMatchTitle'
+  | 'autoCreateMatchVenue'
+  | 'autoCreateMatchHomeTeam'
+  | 'autoCreateMatchAwayTeam'
+  | 'autoCreateMatchFormat'
+  | 'autoCreateMatchType'
+  | 'autoCreateMatchIncludeGuests'
+  | 'autoCreateMatchScoreHome'
+  | 'autoCreateMatchScoreAway'
+>;
+
+/** 从设置响应提取模板字段，供表单回填；字段清单只维护在此处。 */
+export function autoCreateMatchTemplateOf(settings: SystemSettings): AutoCreateMatchTemplateForm {
+  return {
+    autoCreateMatchTitle: settings.autoCreateMatchTitle,
+    autoCreateMatchVenue: settings.autoCreateMatchVenue,
+    autoCreateMatchHomeTeam: settings.autoCreateMatchHomeTeam,
+    autoCreateMatchAwayTeam: settings.autoCreateMatchAwayTeam,
+    autoCreateMatchFormat: settings.autoCreateMatchFormat,
+    autoCreateMatchType: settings.autoCreateMatchType,
+    autoCreateMatchIncludeGuests: settings.autoCreateMatchIncludeGuests,
+    autoCreateMatchScoreHome: settings.autoCreateMatchScoreHome,
+    autoCreateMatchScoreAway: settings.autoCreateMatchScoreAway,
+  };
+}
+
+/** 与后端 `AutoCreateMatchTemplate.DEFAULT` 同口径。 */
+export const DEFAULT_AUTO_CREATE_MATCH_TEMPLATE = {
+  autoCreateMatchTitle: '橙队VS兰队',
+  autoCreateMatchVenue: '聚龙足球场',
+  autoCreateMatchHomeTeam: '橙队',
+  autoCreateMatchAwayTeam: '兰队',
+  autoCreateMatchFormat: '8人制',
+  autoCreateMatchType: 1,
+  autoCreateMatchIncludeGuests: true,
+  autoCreateMatchScoreHome: 0,
+  autoCreateMatchScoreAway: 0,
+} as const;
+
+export const AUTO_CREATE_MATCH_TYPE_ERROR = '自动建赛比赛类型仅支持队内赛或训练赛';
+
+export const AUTO_CREATE_MATCH_SCORE_MIN = 0;
+export const AUTO_CREATE_MATCH_SCORE_MAX = 255;
 
 export interface SettingsFieldRule {
   /** 页面展示用标签（与原型一致）。 */
@@ -73,8 +191,11 @@ export const SETTINGS_REGISTRATION_KEYS = [
   'maxWaitlist',
 ] as const satisfies readonly SettingsKey[];
 
+/** SET-02 请求体不包含只读派生字段 `autoCreateMatchTypeLabel`。 */
+export type SettingsPayload = Omit<SystemSettings, 'autoCreateMatchTypeLabel'>;
+
 /** 校验通过后把表单转成 SET-02 的完整请求体。 */
-export function toSettingsPayload(form: SettingsForm): SystemSettings {
+export function toSettingsPayload(form: SettingsForm): SettingsPayload {
   const integer = (value: number | null): number => {
     if (value === null) {
       throw new Error('settings form must be validated before building payload');
@@ -86,6 +207,15 @@ export function toSettingsPayload(form: SettingsForm): SystemSettings {
     maxGuests: integer(form.maxGuests),
     maxWaitlist: integer(form.maxWaitlist),
     autoCreateMatch: form.autoCreateMatch,
+    autoCreateMatchTitle: form.autoCreateMatchTitle,
+    autoCreateMatchVenue: form.autoCreateMatchVenue,
+    autoCreateMatchHomeTeam: form.autoCreateMatchHomeTeam,
+    autoCreateMatchAwayTeam: form.autoCreateMatchAwayTeam,
+    autoCreateMatchFormat: form.autoCreateMatchFormat,
+    autoCreateMatchType: form.autoCreateMatchType,
+    autoCreateMatchIncludeGuests: form.autoCreateMatchIncludeGuests,
+    autoCreateMatchScoreHome: integer(form.autoCreateMatchScoreHome),
+    autoCreateMatchScoreAway: integer(form.autoCreateMatchScoreAway),
     signupDeadlineTime: form.signupDeadlineTime,
     cancelLockTime: form.cancelLockTime,
     dashboardCharts: { ...form.dashboardCharts },
@@ -118,6 +248,14 @@ export interface SettingsValidationInput {
   maxPlayers?: number | null;
   maxGuests?: number | null;
   maxWaitlist?: number | null;
+  autoCreateMatchTitle: string;
+  autoCreateMatchVenue: string;
+  autoCreateMatchHomeTeam: string;
+  autoCreateMatchAwayTeam: string;
+  autoCreateMatchFormat: string;
+  autoCreateMatchType: number;
+  autoCreateMatchScoreHome?: number | null;
+  autoCreateMatchScoreAway?: number | null;
   signupDeadlineTime?: string | null;
   cancelLockTime?: string | null;
   miniprogramMinVersion: string;
@@ -149,6 +287,30 @@ export function settingsErrors(input: SettingsValidationInput): SettingsErrors {
     const lock = input.cancelLockTime ?? '';
     if (signup > lock) {
       errors.signupDeadlineTime = '报名截止时刻不能晚于报名锁定时刻';
+    }
+  }
+  for (const key of AUTO_CREATE_MATCH_TEXT_KEYS) {
+    const value = input[key].trim();
+    const label = AUTO_CREATE_MATCH_TEMPLATE_LABELS[key];
+    if (value.length === 0) {
+      errors[key] = `${label}不能为空`;
+    } else if (value.length > AUTO_CREATE_MATCH_TEXT_LIMITS[key]) {
+      errors[key] = `${label}不能超过 ${AUTO_CREATE_MATCH_TEXT_LIMITS[key]} 个字符`;
+    }
+  }
+  if (input.autoCreateMatchType !== 1 && input.autoCreateMatchType !== 2) {
+    errors.autoCreateMatchType = AUTO_CREATE_MATCH_TYPE_ERROR;
+  }
+  for (const key of AUTO_CREATE_MATCH_SCORE_KEYS) {
+    const value = input[key];
+    const label = AUTO_CREATE_MATCH_TEMPLATE_LABELS[key];
+    if (
+      !isPresent(value) ||
+      !Number.isInteger(value) ||
+      value < AUTO_CREATE_MATCH_SCORE_MIN ||
+      value > AUTO_CREATE_MATCH_SCORE_MAX
+    ) {
+      errors[key] = `${label}必须在 ${AUTO_CREATE_MATCH_SCORE_MIN}-${AUTO_CREATE_MATCH_SCORE_MAX} 之间`;
     }
   }
   if (!isValidMiniprogramMinVersion(input.miniprogramMinVersion)) {

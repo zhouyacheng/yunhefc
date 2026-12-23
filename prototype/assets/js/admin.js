@@ -2395,6 +2395,18 @@
 
     function renderSettings(host) {
       const settings = Y.state.settings;
+      const templateDefaults = {
+        autoCreateMatchTitle: '橙队VS兰队',
+        autoCreateMatchVenue: '聚龙足球场',
+        autoCreateMatchHomeTeam: '橙队',
+        autoCreateMatchAwayTeam: '兰队',
+        autoCreateMatchFormat: '8人制',
+        autoCreateMatchType: 1,
+        autoCreateMatchIncludeGuests: true,
+        autoCreateMatchScoreHome: 0,
+        autoCreateMatchScoreAway: 0
+      };
+      const templateSetting = (key) => settings[key] ?? templateDefaults[key];
       const charts = settings.dashboardCharts || {};
       const chartLabels = { positions: '位置分布', goals: '赛季进球 / 助攻', monthlyGoals: '月度进球 / 助攻', registrations: '每场报名人数', regions: '地区分布', ledger: '每月账本收支' };
       const chartRow = (key) => `<label style="display:flex;align-items:center;gap:8px"><input type="checkbox" data-chart="${key}" ${charts[key] !== false ? 'checked' : ''}> ${chartLabels[key]}</label>`;
@@ -2402,7 +2414,7 @@
       const menuLabels = { activities: '活动', ledger: '账本', posts: '动态', sponsors: '赞助', votes: '投票', dashboard: '看板', leaderboards: '排行榜', cooperation: '相互配合', fixedGroups: '固定小组' };
       const menuRow = (key) => `<label style="display:flex;align-items:center;gap:8px"><input type="checkbox" data-menu="${key}" ${menus[key] !== false ? 'checked' : ''}> ${menuLabels[key]}</label>`;
       host.innerHTML = `<div class="admin-section-head">
-        <div><h1>系统设置</h1><p class="muted">报名默认参数、比赛报名截止/锁定时刻、自动建赛、首页功能菜单、球队看板图表显隐与小程序最低版本；新建比赛时自动带入，可在比赛里覆盖。</p></div>
+        <div><h1>系统设置</h1><p class="muted">报名默认参数、比赛报名截止/锁定时刻、自动建赛与模板字段、首页功能菜单、球队看板图表显隐与小程序最低版本；报名默认值在新建比赛时自动带入，可在比赛里覆盖。</p></div>
       </div>
       <p class="muted small" data-settings-dirty style="display:none;background:#fff7e6;border:1px solid #f0c36d;color:#8a5a00;padding:8px 12px;border-radius:6px;margin:0 0 12px">系统设置已修改，尚未保存</p>
       <section class="admin-form-card" style="max-width:760px">
@@ -2417,8 +2429,26 @@
           <label>报名锁定时刻（开赛前一天）<input class="input" type="time" data-setting-clock="cancelLockTime" value="${settings.cancelLockTime || '20:01'}"></label>
         </div>
         <p class="muted small" style="margin-top:6px">默认 20:00 / 20:01，报名截止不得晚于锁定；单场比赛可在编辑中单独覆盖。</p>
-        <label style="display:flex;align-items:center;gap:8px;margin-top:14px"><input type="checkbox" data-switch="autoCreateMatch" ${settings.autoCreateMatch !== false ? 'checked' : ''}> 每周一 09:00 自动创建本周六 16:00–18:00 的橙队VS兰队队内赛</label>
-        <p class="muted small" style="margin-top:6px">该开赛时间已有比赛或补跑时已过开赛时间则跳过。</p>
+        <label style="display:flex;align-items:center;gap:8px;margin-top:14px"><input type="checkbox" data-switch="autoCreateMatch" ${settings.autoCreateMatch !== false ? 'checked' : ''}> 每周一 09:00 自动创建本周六 16:00–18:00 的比赛</label>
+        <div class="admin-form-row" style="margin-top:10px">
+          <label>比赛类型<select class="input" data-auto-template="autoCreateMatchType">
+            <option value="1" ${templateSetting('autoCreateMatchType') === 2 ? '' : 'selected'}>队内赛</option>
+            <option value="2" ${templateSetting('autoCreateMatchType') === 2 ? 'selected' : ''}>训练赛</option>
+          </select></label>
+          <label>比赛名称<input class="input" type="text" maxlength="128" data-auto-text="autoCreateMatchTitle" value="${esc(templateSetting('autoCreateMatchTitle') || '')}"></label>
+          <label>场地<input class="input" type="text" maxlength="128" data-auto-text="autoCreateMatchVenue" value="${esc(templateSetting('autoCreateMatchVenue') || '')}"></label>
+        </div>
+        <div class="admin-form-row" style="margin-top:10px">
+          <label>主队名称<input class="input" type="text" maxlength="64" data-auto-text="autoCreateMatchHomeTeam" value="${esc(templateSetting('autoCreateMatchHomeTeam') || '')}"></label>
+          <label>客队名称<input class="input" type="text" maxlength="64" data-auto-text="autoCreateMatchAwayTeam" value="${esc(templateSetting('autoCreateMatchAwayTeam') || '')}"></label>
+          <label>赛制<input class="input" type="text" maxlength="16" data-auto-text="autoCreateMatchFormat" value="${esc(templateSetting('autoCreateMatchFormat') || '')}"></label>
+        </div>
+        <div class="admin-form-row" style="margin-top:10px">
+          <label style="display:flex;align-items:center;gap:8px"><input type="checkbox" data-auto-switch="autoCreateMatchIncludeGuests" ${templateSetting('autoCreateMatchIncludeGuests') !== false ? 'checked' : ''}> 含外挂</label>
+          <label>主队比分<input class="input" type="number" min="0" max="255" data-auto-number="autoCreateMatchScoreHome" value="${templateSetting('autoCreateMatchScoreHome')}"></label>
+          <label>客队比分<input class="input" type="number" min="0" max="255" data-auto-number="autoCreateMatchScoreAway" value="${templateSetting('autoCreateMatchScoreAway')}"></label>
+        </div>
+        <p class="muted small" style="margin-top:6px">字段取以上配置（赛季取周六年份、报名默认值取本页配置）；该开赛时间已有比赛或补跑时已过开赛时间则跳过；修改只影响之后自动创建的比赛。</p>
         <p class="muted small" style="margin-top:14px">小程序版本</p>
         <div class="admin-form-row" style="margin-top:8px">
           <label>小程序最低版本<input class="input" type="text" data-setting-text="miniprogramMinVersion" maxlength="11" placeholder="如 1.2.0，留空表示不限制" value="${settings.miniprogramMinVersion || ''}"></label>
@@ -2450,6 +2480,10 @@
       const settingsSnapshotOf = () => JSON.stringify({
         numbers: $$('[data-setting]', host).map((input) => input.value),
         autoCreateMatch: $('[data-switch="autoCreateMatch"]', host).checked,
+        autoCreateTemplate: $$('[data-auto-template]', host).map((input) => input.value),
+        autoCreateTexts: $$('[data-auto-text]', host).map((input) => input.value),
+        autoCreateGuests: $('[data-auto-switch="autoCreateMatchIncludeGuests"]', host).checked,
+        autoCreateScores: $$('[data-auto-number]', host).map((input) => input.value),
         clocks: $$('[data-setting-clock]', host).map((input) => input.value),
         miniprogramMinVersion: $('[data-setting-text="miniprogramMinVersion"]', host).value,
         charts: $$('[data-chart]', host).map((input) => input.checked),
@@ -2485,6 +2519,51 @@
           return;
         }
         const autoCreateMatch = !!$('[data-switch="autoCreateMatch"]', host).checked;
+        const autoCreateTemplate = {};
+        const autoTextRules = {
+          autoCreateMatchTitle: { label: '比赛名称', max: 128 },
+          autoCreateMatchVenue: { label: '场地', max: 128 },
+          autoCreateMatchHomeTeam: { label: '主队名称', max: 64 },
+          autoCreateMatchAwayTeam: { label: '客队名称', max: 64 },
+          autoCreateMatchFormat: { label: '赛制', max: 16 }
+        };
+        let autoTextError = '';
+        for (const input of $$('[data-auto-text]', host)) {
+          const key = input.dataset.autoText;
+          const rule = autoTextRules[key];
+          const value = input.value.trim();
+          if (!value) {
+            autoTextError = `${rule.label}不能为空`;
+            break;
+          }
+          if (value.length > rule.max) {
+            autoTextError = `${rule.label}不能超过 ${rule.max} 个字符`;
+            break;
+          }
+          autoCreateTemplate[key] = value;
+        }
+        if (autoTextError) {
+          Y.toast(autoTextError);
+          return;
+        }
+        const autoCreateMatchType = Number($('[data-auto-template="autoCreateMatchType"]', host).value);
+        if (autoCreateMatchType !== 1 && autoCreateMatchType !== 2) {
+          Y.toast('自动建赛比赛类型仅支持队内赛或训练赛');
+          return;
+        }
+        const autoCreateMatchIncludeGuests = !!$('[data-auto-switch="autoCreateMatchIncludeGuests"]', host).checked;
+        const scoreLabels = { autoCreateMatchScoreHome: '主队比分', autoCreateMatchScoreAway: '客队比分' };
+        for (const key of Object.keys(scoreLabels)) {
+          const raw = $(`[data-auto-number="${key}"]`, host).value.trim();
+          const value = Number(raw);
+          if (raw === '' || !Number.isInteger(value) || value < 0 || value > 255) {
+            Y.toast(`${scoreLabels[key]}必须在 0-255 之间`);
+            return;
+          }
+          autoCreateTemplate[key] = value;
+        }
+        autoCreateTemplate.autoCreateMatchType = autoCreateMatchType;
+        autoCreateTemplate.autoCreateMatchIncludeGuests = autoCreateMatchIncludeGuests;
         const signupDeadlineTime = $('[data-setting-clock="signupDeadlineTime"]', host).value;
         const cancelLockTime = $('[data-setting-clock="cancelLockTime"]', host).value;
         const timePattern = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -2511,10 +2590,10 @@
         });
         const hidden = Object.keys(dashboardCharts).filter((key) => !dashboardCharts[key]);
         const hiddenMenus = Object.keys(homeMenus).filter((key) => !homeMenus[key]);
-        Y.state.settings = { ...Y.state.settings, ...next, autoCreateMatch, signupDeadlineTime, cancelLockTime, miniprogramMinVersion, dashboardCharts, homeMenus };
+        Y.state.settings = { ...Y.state.settings, ...next, autoCreateMatch, ...autoCreateTemplate, signupDeadlineTime, cancelLockTime, miniprogramMinVersion, dashboardCharts, homeMenus };
         Y.save();
         Y.addAudit(Y.currentUser().name, '修改系统设置',
-          `报名 ${next.maxPlayers}/${next.maxGuests}/候补 ${next.maxWaitlist}；报名截止/锁定 ${signupDeadlineTime}/${cancelLockTime}；自动建赛${autoCreateMatch ? '开启' : '关闭'}；小程序最低版本${miniprogramMinVersion || '不限制'}；首页菜单${hiddenMenus.length ? '隐藏 ' + hiddenMenus.map((key) => menuLabels[key]).join('、') : '全部展示'}；看板图表${hidden.length ? '隐藏 ' + hidden.map((key) => chartLabels[key]).join('、') : '全部展示'}`);
+          `报名 ${next.maxPlayers}/${next.maxGuests}/候补 ${next.maxWaitlist}；报名截止/锁定 ${signupDeadlineTime}/${cancelLockTime}；自动建赛${autoCreateMatch ? '开启' : '关闭'}（${autoCreateTemplate.autoCreateMatchType === 2 ? '训练赛' : '队内赛'} ${autoCreateTemplate.autoCreateMatchTitle}）；小程序最低版本${miniprogramMinVersion || '不限制'}；首页菜单${hiddenMenus.length ? '隐藏 ' + hiddenMenus.map((key) => menuLabels[key]).join('、') : '全部展示'}；看板图表${hidden.length ? '隐藏 ' + hidden.map((key) => chartLabels[key]).join('、') : '全部展示'}`);
         Y.toast('设置已保存');
         settingsBaseline = settingsSnapshotOf();
         syncSettingsDirty();

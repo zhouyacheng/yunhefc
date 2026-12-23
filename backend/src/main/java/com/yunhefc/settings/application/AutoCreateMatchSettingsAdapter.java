@@ -3,6 +3,7 @@ package com.yunhefc.settings.application;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.yunhefc.contracts.settings.AutoCreateMatchSettingsPort;
+import com.yunhefc.contracts.settings.AutoCreateMatchTemplate;
 import com.yunhefc.settings.domain.SystemSetting;
 import com.yunhefc.settings.infrastructure.SystemSettingMapper;
 import lombok.RequiredArgsConstructor;
@@ -25,5 +26,12 @@ public class AutoCreateMatchSettingsAdapter implements AutoCreateMatchSettingsPo
         }
         return SettingValue.bool(objectMapper, setting.getSettingValue(),
                 SettingDefaults.AUTO_CREATE_MATCH, "teamId=" + teamId);
+    }
+
+    @Override
+    public AutoCreateMatchTemplate loadTemplate(Long teamId) {
+        String raw = SettingRows.loadValue(systemSettingMapper, teamId, SettingsKeys.AUTO_CREATE_TEMPLATE);
+        return SettingValue.autoCreateMatchTemplate(objectMapper, raw,
+                SettingDefaults.AUTO_CREATE_MATCH_TEMPLATE, "teamId=" + teamId);
     }
 }

@@ -22,6 +22,15 @@ function baseForm(): SettingsForm {
     maxGuests: 5,
     maxWaitlist: 8,
     autoCreateMatch: true,
+    autoCreateMatchTitle: '橙队VS兰队',
+    autoCreateMatchVenue: '聚龙足球场',
+    autoCreateMatchHomeTeam: '橙队',
+    autoCreateMatchAwayTeam: '兰队',
+    autoCreateMatchFormat: '8人制',
+    autoCreateMatchType: 1,
+    autoCreateMatchIncludeGuests: true,
+    autoCreateMatchScoreHome: 0,
+    autoCreateMatchScoreAway: 0,
     signupDeadlineTime: '20:00',
     cancelLockTime: '20:01',
     dashboardCharts,
@@ -44,12 +53,17 @@ describe('settingsSnapshot', () => {
     }
   });
 
-  it('修改时刻与自动建赛开关改变快照', () => {
+  it('修改自动建赛模板与时刻改变快照', () => {
     const base = settingsSnapshot(baseForm());
     expect(settingsSnapshot({ ...baseForm(), signupDeadlineTime: '19:00' })).not.toBe(base);
     expect(settingsSnapshot({ ...baseForm(), cancelLockTime: '20:30' })).not.toBe(base);
     expect(settingsSnapshot({ ...baseForm(), autoCreateMatch: false })).not.toBe(base);
     expect(settingsSnapshot({ ...baseForm(), miniprogramMinVersion: '1.2.0' })).not.toBe(base);
+    expect(settingsSnapshot({ ...baseForm(), autoCreateMatchTitle: '新名称' })).not.toBe(base);
+    expect(settingsSnapshot({ ...baseForm(), autoCreateMatchType: 2 })).not.toBe(base);
+    expect(settingsSnapshot({ ...baseForm(), autoCreateMatchIncludeGuests: false })).not.toBe(base);
+    expect(settingsSnapshot({ ...baseForm(), autoCreateMatchScoreHome: 1 })).not.toBe(base);
+    expect(settingsSnapshot({ ...baseForm(), autoCreateMatchScoreAway: 1 })).not.toBe(base);
   });
 
   it('修改任一菜单与图表开关改变快照', () => {

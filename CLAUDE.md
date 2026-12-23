@@ -124,14 +124,14 @@ deploy/            Docker Compose、Nginx、Dockerfile、RUNBOOK
 
 ## Agent skills
 
-### Issue tracker
+### 问题跟踪
 
-Issues and specs live as local markdown under `.scratch/<feature>/`. See `docs/agents/issue-tracker.md`.
+Issue 与规格说明以本地 Markdown 形式存放在 `.scratch/<feature>/`。详见 `docs/agents/issue-tracker.md`。
 
-### Triage labels
+### 分诊标签
 
-Five canonical roles, label strings equal to their names (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`). See `docs/agents/triage-labels.md`.
+五个规范角色，标签字符串与角色名相同（`needs-triage`、`needs-info`、`ready-for-agent`、`ready-for-human`、`wontfix`）。详见 `docs/agents/triage-labels.md`。
 
-### Domain docs
+### 领域文档
 
-Single-context: `CONTEXT.md` at the repo root plus `docs/adr/`. See `docs/agents/domain.md`.
+单上下文：仓库根目录的 `CONTEXT.md` 加上 `docs/adr/`。详见 `docs/agents/domain.md`。

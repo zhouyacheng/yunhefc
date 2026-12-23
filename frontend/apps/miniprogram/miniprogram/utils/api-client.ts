@@ -513,6 +513,11 @@ export function cancelActivitySignup(id: number): Promise<{ cancelled: boolean }
   return highRiskWrite<{ cancelled: boolean }>('DELETE', `/activities/${id}/signups/me`);
 }
 
+/** ACT-16 活动分享留痕；仅已登录用户调用，每次触发写一条审计（P-249）。 */
+export function recordActivityShare(id: number): Promise<{ shared: boolean }> {
+  return plainWrite<{ shared: boolean }>('POST', `/activities/${id}/share`);
+}
+
 export interface ActivityStatusUpdate {
   status: ActivityStatus;
   version: number;

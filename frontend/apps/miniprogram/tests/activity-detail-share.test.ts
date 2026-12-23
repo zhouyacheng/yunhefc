@@ -3,7 +3,11 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { ACTIVITY_SHARE_COVER_FALLBACK } from '../miniprogram/utils/activity-share-cover';
 import type { GuardedLoads } from '../miniprogram/utils/guarded-load';
 
-const mocks = vi.hoisted(() => ({ generate: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  generate: vi.fn(),
+  getUser: vi.fn<() => unknown>(() => null),
+  recordActivityShare: vi.fn(),
+}));
 
 vi.mock('../miniprogram/utils/share-cover', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../miniprogram/utils/share-cover')>();
@@ -13,10 +17,15 @@ vi.mock('../miniprogram/utils/share-cover', async (importOriginal) => {
 const sessionReady = vi.hoisted(() => vi.fn(async () => null));
 vi.mock('../miniprogram/utils/session', () => ({
   sessionReady,
-  getUser: vi.fn(() => null),
+  getUser: mocks.getUser,
   getPlayer: vi.fn(() => null),
   getPermissions: vi.fn(() => []),
 }));
+
+vi.mock('../miniprogram/utils/api-client', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../miniprogram/utils/api-client')>();
+  return { ...actual, recordActivityShare: mocks.recordActivityShare };
+});
 
 const BASE_ACTIVITY = {
   id: 1,
@@ -31,19 +40,24 @@ const BASE_ACTIVITY = {
   signupOpen: true,
 };
 
-interface TestPage {
+interface PageMethods {
+  guardedLoads(): GuardedLoads;
+  prepareShareCover(): Promise<void>;
+  shareTitle(): string;
+  shareImage(): string;
+  shareCoverUrl(ratio: '5x4' | '1x1'): string | null;
+  reportShare(): void;
+  onShareAppMessage(): unknown;
+  onShareTimeline(): unknown;
+}
+
+interface TestPage extends PageMethods {
   data: Record<string, unknown>;
   loadRegistry: GuardedLoads | null;
   setData(patch: Record<string, unknown>): void;
-  guardedLoads(): GuardedLoads;
-  prepareShareCover(): Promise<void>;
 }
 
-let pageConfig!: {
-  data: Record<string, unknown>;
-  guardedLoads: (this: TestPage) => GuardedLoads;
-  prepareShareCover: (this: TestPage) => Promise<void>;
-};
+let pageConfig!: PageMethods & { data: Record<string, unknown> };
 
 beforeAll(async () => {
   vi.stubGlobal('Page', (config: typeof pageConfig) => {
@@ -58,23 +72,23 @@ afterAll(() => {
 
 beforeEach(() => {
   mocks.generate.mockReset();
+  mocks.getUser.mockReset();
+  mocks.getUser.mockReturnValue(null);
+  mocks.recordActivityShare.mockReset();
 });
 
 function makePage(overrides: Record<string, unknown> = {}): TestPage {
-  const page: TestPage = {
-    data: {
-      ...pageConfig.data,
-      activity: BASE_ACTIVITY,
-      shareCoverPath: ACTIVITY_SHARE_COVER_FALLBACK,
-      shareCoverReady: false,
-      ...overrides,
-    },
-    loadRegistry: null,
-    setData(patch) {
-      Object.assign(this.data, patch);
-    },
-    guardedLoads: pageConfig.guardedLoads,
-    prepareShareCover: pageConfig.prepareShareCover,
+  const page = Object.create(pageConfig) as TestPage;
+  page.data = {
+    ...pageConfig.data,
+    activity: BASE_ACTIVITY,
+    shareCoverPath: ACTIVITY_SHARE_COVER_FALLBACK,
+    shareCoverReady: false,
+    ...overrides,
+  };
+  page.loadRegistry = null;
+  page.setData = (patch) => {
+    Object.assign(page.data, patch);
   };
   return page;
 }
@@ -148,5 +162,74 @@ describe('MP11 share cover state', () => {
 
     expect(page.data.shareCoverPath).toBe(ACTIVITY_SHARE_COVER_FALLBACK);
     expect(page.data.shareCoverReady).toBe(true);
+  });
+});
+
+describe('MP11 share audit', () => {
+  it('reports friend share when logged in', () => {
+    mocks.getUser.mockReturnValue({ id: 7, status: 1 });
+    mocks.recordActivityShare.mockResolvedValue({ shared: true });
+    const page = makePage({ id: 7 });
+
+    page.onShareAppMessage();
+
+    expect(mocks.recordActivityShare).toHaveBeenCalledWith(7);
+  });
+
+  it('reports timeline share when logged in', () => {
+    mocks.getUser.mockReturnValue({ id: 7, status: 1 });
+    mocks.recordActivityShare.mockResolvedValue({ shared: true });
+    const page = makePage({ id: 7 });
+
+    page.onShareTimeline();
+
+    expect(mocks.recordActivityShare).toHaveBeenCalledWith(7);
+  });
+
+  it('skips audit for anonymous shares', () => {
+    const page = makePage({ id: 7 });
+
+    page.onShareAppMessage();
+    page.onShareTimeline();
+
+    expect(mocks.recordActivityShare).not.toHaveBeenCalled();
+  });
+
+  it('skips audit for pending accounts', () => {
+    mocks.getUser.mockReturnValue({ id: 7, status: 0 });
+    const page = makePage({ id: 7 });
+
+    page.onShareAppMessage();
+    page.onShareTimeline();
+
+    expect(mocks.recordActivityShare).not.toHaveBeenCalled();
+  });
+
+  it('keeps share content when reporting fails', async () => {
+    mocks.getUser.mockReturnValue({ id: 7, status: 1 });
+    mocks.recordActivityShare.mockRejectedValue(new Error('network'));
+    const page = makePage({ id: 7 });
+
+    expect(page.onShareAppMessage()).toMatchObject({
+      title: '周末聚餐 · 活动邀请',
+      path: '/pages/activity-detail/index?id=7',
+    });
+    await Promise.resolve();
+    expect(mocks.recordActivityShare).toHaveBeenCalledWith(7);
+  });
+
+  it('skips audit in timeline single-page mode even with cached user', () => {
+    mocks.getUser.mockReturnValue({ id: 7, status: 1 });
+    vi.stubGlobal('wx', { getEnterOptionsSync: () => ({ scene: 1154 }) });
+    try {
+      const page = makePage({ id: 7 });
+
+      page.onShareAppMessage();
+      page.onShareTimeline();
+
+      expect(mocks.recordActivityShare).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

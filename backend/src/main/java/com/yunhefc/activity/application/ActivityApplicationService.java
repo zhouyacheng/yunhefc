@@ -10,6 +10,7 @@ import com.yunhefc.activity.domain.SignupStatus;
 import com.yunhefc.activity.domain.TeamActivity;
 import com.yunhefc.activity.dto.ActivityDtos.ActivityCancelResult;
 import com.yunhefc.activity.dto.ActivityDtos.ActivityQuery;
+import com.yunhefc.activity.dto.ActivityDtos.ActivityShareResult;
 import com.yunhefc.activity.dto.ActivityDtos.ActivitySignupRequest;
 import com.yunhefc.activity.dto.ActivityDtos.ActivitySignupResponse;
 import com.yunhefc.activity.dto.ActivityDtos.ActivitySignupView;
@@ -18,6 +19,7 @@ import com.yunhefc.activity.infrastructure.ActivityImageRepository;
 import com.yunhefc.activity.infrastructure.ActivitySignupCountRow;
 import com.yunhefc.activity.infrastructure.ActivitySignupMapper;
 import com.yunhefc.activity.infrastructure.TeamActivityMapper;
+import com.yunhefc.audit.application.AuditRecorder;
 import com.yunhefc.common.api.PageResponse;
 import com.yunhefc.common.error.BusinessException;
 import com.yunhefc.common.error.ErrorCode;
@@ -29,6 +31,8 @@ import com.yunhefc.contracts.player.PlayerReadPort;
 import com.yunhefc.contracts.player.PlayerSnapshot;
 import com.yunhefc.contracts.security.AuthPrincipal;
 import com.yunhefc.contracts.security.UserAccountReadPort;
+import com.yunhefc.contracts.security.UserAccountSnapshot;
+import com.yunhefc.contracts.security.UserAccountStatusCodes;
 import com.yunhefc.contracts.team.TeamReadPort;
 import com.yunhefc.infra.storage.ImageUrlSigner;
 import lombok.RequiredArgsConstructor;
@@ -53,6 +57,8 @@ import java.util.stream.Collectors;
 public class ActivityApplicationService {
 
     private static final Logger log = LoggerFactory.getLogger(ActivityApplicationService.class);
+    public static final String AUDIT_ACTION_SHARE = "ACTIVITY_SHARE";
+    public static final String AUDIT_TARGET_ACTIVITY = "ACTIVITY";
 
     private final TeamActivityMapper teamActivityMapper;
     private final ActivitySignupMapper activitySignupMapper;
@@ -65,6 +71,7 @@ public class ActivityApplicationService {
     private final ActivitySignupLock signupLock;
     private final ActivitySignupWriter signupWriter;
     private final PlayerAccountEligibility playerEligibility;
+    private final AuditRecorder auditRecorder;
 
     @Transactional(readOnly = true)
     public PageResponse<ActivitySummary> list(ActivityQuery query) {
@@ -207,6 +214,23 @@ public class ActivityApplicationService {
     }
 
     /**
+     * 活动分享留痕（P-249）：仅已登录用户可调用，每次触发写一条审计，不幂等去重。
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public ActivityShareResult share(Long activityId) {
+        AuthPrincipal principal = CurrentUser.principal();
+        requireActiveAccountReadOnly(principal.userId());
+        TeamActivity activity = findActivity(principal.teamId(), activityId);
+        if (activity == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "活动不存在");
+        }
+        auditRecorder.recordCurrent(AUDIT_ACTION_SHARE, AUDIT_TARGET_ACTIVITY, activity.getId(), null,
+                ActivityAuditSnapshot.share(activity));
+        log.info("activity shared, activityId={}, userId={}", activity.getId(), principal.userId());
+        return new ActivityShareResult(true);
+    }
+
+    /**
      * 仅正式球员可报名；外挂（GUEST）不可报名，与比赛报名口径刻意不同。
      * 管理员资格由权限码与 V17 授权决定，不按角色码硬编码。
      */
@@ -223,8 +247,30 @@ public class ActivityApplicationService {
         boolean active = userAccountReadPort.lockActiveForRegistration(principal.userId())
                 .orElse(false);
         if (!active) {
-            throw new BusinessException(ErrorCode.ACCOUNT_DISABLED, "账号不可用");
+            throw accountDisabled();
         }
+    }
+
+    /**
+     * 只读校验账号状态：待审核按待审核错误码拒绝，其余非 ACTIVE 按账号已注销拒绝。
+     */
+    private void requireActiveAccountReadOnly(Long userId) {
+        UserAccountSnapshot account = userAccountReadPort.find(userId)
+                .orElseThrow(ActivityApplicationService::accountDisabled);
+        if (account.status() != null && account.status() == UserAccountStatusCodes.PENDING) {
+            throw new BusinessException(ErrorCode.ACCOUNT_PENDING);
+        }
+        if (!isActiveStatus(account.status())) {
+            throw accountDisabled();
+        }
+    }
+
+    private static boolean isActiveStatus(Integer status) {
+        return status != null && status == UserAccountStatusCodes.ACTIVE;
+    }
+
+    private static BusinessException accountDisabled() {
+        return new BusinessException(ErrorCode.ACCOUNT_DISABLED, "账号不可用");
     }
 
     private TeamActivity findActivity(Long teamId, Long activityId) {

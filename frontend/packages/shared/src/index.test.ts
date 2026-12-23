@@ -768,8 +768,8 @@ describe('match deadline validation', () => {
 });
 
 describe('audit labels', () => {
-  it('maps all 75 actions and 21 target types', () => {
-    expect(Object.keys(AUDIT_ACTION_TEXT)).toHaveLength(75);
+  it('maps all 76 actions and 21 target types', () => {
+    expect(Object.keys(AUDIT_ACTION_TEXT)).toHaveLength(76);
     expect(Object.keys(AUDIT_TARGET_TYPE_TEXT)).toHaveLength(21);
     expect(auditActionText('SETTINGS_UPDATE')).toBe('修改系统设置');
     expect(auditActionText('USER_RESTORE')).toBe('恢复用户');
@@ -781,6 +781,7 @@ describe('audit labels', () => {
     expect(auditActionText('REGISTRATION_ADD')).toBe('补录报名');
     expect(auditActionText('ATTENDANCE_TEMP_REMOVE')).toBe('移除临时到场');
     expect(auditActionText('ACTIVITY_DELETE')).toBe('删除活动');
+    expect(auditActionText('ACTIVITY_SHARE')).toBe('分享活动');
     expect(auditActionText('LEDGER_CREATE')).toBe('创建账本流水');
     expect(auditActionText('VOTE_CREATE')).toBe('创建投票');
     expect(auditActionText('VOTE_DEADLINE')).toBe('修改投票截止时间');

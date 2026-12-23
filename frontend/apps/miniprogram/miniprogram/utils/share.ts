@@ -5,7 +5,7 @@ import { BASE_URL, shareAsset } from './config';
 import { isShareSinglePage } from './single-page';
 
 /** 朋友圈默认封面：站点静态 500×500 品牌 Logo（onShareTimeline 显示比例为 1:1）。 */
-export const SHARE_DEFAULT_IMAGE = shareAsset('logo.png');
+export const SHARE_DEFAULT_IMAGE = shareAsset('logo-1x1.png');
 
 /** 动态分享封面比例：5x4（500×400）用于转发给朋友，1x1（500×500）用于朋友圈卡片。 */
 export type ShareCoverRatio = '5x4' | '1x1';

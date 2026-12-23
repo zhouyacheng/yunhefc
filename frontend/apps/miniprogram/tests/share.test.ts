@@ -45,7 +45,7 @@ describe('小程序分享工具', () => {
 
   it('分享到朋友圈默认使用站点静态品牌 Logo，也允许指定 5:4 封面', () => {
     expect(SHARE_ASSET_BASE).toMatch(/^https?:\/\/.+\/share$/);
-    expect(SHARE_DEFAULT_IMAGE).toBe(`${SHARE_ASSET_BASE}/logo.png`);
+    expect(SHARE_DEFAULT_IMAGE).toBe(`${SHARE_ASSET_BASE}/logo-1x1.png`);
     expect(shareToTimeline({ title: '云河FC' })).toEqual({
       title: '云河FC',
       query: '',

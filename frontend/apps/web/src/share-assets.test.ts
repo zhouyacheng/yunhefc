@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 
 /** 小程序朋友圈/分享兜底封面依赖这些站点静态资源，缺失会导致生产封面 404。 */
 const SHARE_ASSETS = [
-  'logo.png',
+  'logo-1x1.png',
   'share-match-invite-5x4.png',
   'share-match-invite-1x1.png',
   'share-activity-invite-5x4.png',

@@ -3,6 +3,11 @@ import { describe, expect, it } from 'vitest';
 import type { PermissionView, SystemSettings } from './index';
 import {
   ATTENDANCE_SOURCE_TEXT,
+  AUTO_CREATE_MATCH_SCORE_KEYS,
+  AUTO_CREATE_MATCH_TEMPLATE_LABELS,
+  AUTO_CREATE_MATCH_TEXT_KEYS,
+  AUTO_CREATE_MATCH_TEXT_LIMITS,
+  AUTO_CREATE_MATCH_TYPE_ERROR,
   ATTENDANCE_STATUS_TEXT,
   attendanceSourceText,
   AUDIT_ACTION_TEXT,
@@ -589,6 +594,16 @@ describe('system settings', () => {
     maxGuests: 4,
     maxWaitlist: 2,
     autoCreateMatch: true,
+    autoCreateMatchTitle: '橙队VS兰队',
+    autoCreateMatchVenue: '聚龙足球场',
+    autoCreateMatchHomeTeam: '橙队',
+    autoCreateMatchAwayTeam: '兰队',
+    autoCreateMatchFormat: '8人制',
+    autoCreateMatchType: 1,
+    autoCreateMatchTypeLabel: 'INTERNAL',
+    autoCreateMatchIncludeGuests: true,
+    autoCreateMatchScoreHome: 0,
+    autoCreateMatchScoreAway: 0,
     signupDeadlineTime: '20:00',
     cancelLockTime: '20:01',
     dashboardCharts: {
@@ -646,10 +661,12 @@ describe('system settings', () => {
     });
   });
 
-  it('turns a validated form into the full SET-02 payload', () => {
-    expect(toSettingsPayload(valid)).toEqual(valid);
-    expect(toSettingsPayload({ ...valid, autoCreateMatch: false })).toEqual({
-      ...valid,
+  it('turns a validated form into the full SET-02 payload without read-only label', () => {
+    const { autoCreateMatchTypeLabel: _label, ...payload } = valid;
+    expect(toSettingsPayload(valid)).toStrictEqual(payload);
+    expect(toSettingsPayload(valid)).not.toHaveProperty('autoCreateMatchTypeLabel');
+    expect(toSettingsPayload({ ...valid, autoCreateMatch: false })).toStrictEqual({
+      ...payload,
       autoCreateMatch: false,
     });
   });
@@ -670,6 +687,37 @@ describe('system settings', () => {
     expect(settingsErrors({ ...valid, signupDeadlineTime: '21:00', cancelLockTime: '20:00' })).toEqual({
       signupDeadlineTime: '报名截止时刻不能晚于报名锁定时刻',
     });
+  });
+
+  it('validates auto create match template fields', () => {
+    expect(settingsErrors(valid)).toEqual({});
+
+    for (const key of AUTO_CREATE_MATCH_TEXT_KEYS) {
+      const label = AUTO_CREATE_MATCH_TEMPLATE_LABELS[key];
+      expect(settingsErrors({ ...valid, [key]: '   ' })).toEqual({ [key]: `${label}不能为空` });
+      const max = AUTO_CREATE_MATCH_TEXT_LIMITS[key];
+      expect(settingsErrors({ ...valid, [key]: '名'.repeat(max) })).toEqual({});
+      expect(settingsErrors({ ...valid, [key]: '名'.repeat(max + 1) })).toEqual({
+        [key]: `${label}不能超过 ${max} 个字符`,
+      });
+    }
+
+    expect(settingsErrors({ ...valid, autoCreateMatchType: 2 })).toEqual({});
+    for (const type of [0, 3, 1.5]) {
+      expect(settingsErrors({ ...valid, autoCreateMatchType: type })).toEqual({
+        autoCreateMatchType: AUTO_CREATE_MATCH_TYPE_ERROR,
+      });
+    }
+
+    for (const key of AUTO_CREATE_MATCH_SCORE_KEYS) {
+      const label = AUTO_CREATE_MATCH_TEMPLATE_LABELS[key];
+      const rangeError = `${label}必须在 0-255 之间`;
+      expect(settingsErrors({ ...valid, [key]: 255 })).toEqual({});
+      expect(settingsErrors({ ...valid, [key]: -1 })).toEqual({ [key]: rangeError });
+      expect(settingsErrors({ ...valid, [key]: 256 })).toEqual({ [key]: rangeError });
+      expect(settingsErrors({ ...valid, [key]: 1.5 })).toEqual({ [key]: rangeError });
+      expect(settingsErrors({ ...valid, [key]: null })).toEqual({ [key]: rangeError });
+    }
   });
 
   it('validates miniprogram minimum version format', () => {

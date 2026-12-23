@@ -9,6 +9,7 @@ final class SettingsKeys {
     static final String MAX_GUESTS = "registration.maxGuests";
     static final String MAX_WAITLIST = "registration.maxWaitlist";
     static final String AUTO_CREATE_MATCH = "match.autoCreateEnabled";
+    static final String AUTO_CREATE_TEMPLATE = "match.autoCreateTemplate";
     static final String MATCH_DEADLINE_TIMES = "match.deadlineTimes";
     static final String DASHBOARD_CHARTS = "dashboard.chartVisibility";
     static final String HOME_MENUS = "home.menuVisibility";

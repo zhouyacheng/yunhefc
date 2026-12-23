@@ -94,6 +94,42 @@ class MatchAutoCreateIT extends IntegrationTestSupport {
     }
 
     @Test
+    void usesCurrentSystemSettingTemplate() {
+        jdbc.update("""
+                INSERT INTO system_setting (team_id, setting_key, setting_value, value_type)
+                VALUES (1, 'match.autoCreateTemplate',
+                        JSON_OBJECT('autoCreateMatchTitle', '周六训练赛',
+                                'autoCreateMatchVenue', '新球场',
+                                'autoCreateMatchHomeTeam', '红队',
+                                'autoCreateMatchAwayTeam', '蓝队',
+                                'autoCreateMatchFormat', '11人制',
+                                'autoCreateMatchType', 2,
+                                'autoCreateMatchIncludeGuests', FALSE,
+                                'autoCreateMatchScoreHome', 2,
+                                'autoCreateMatchScoreAway', 3), 'JSON')
+                """);
+        LocalDate saturday = futureSaturday();
+
+        assertThat(autoCreationService.createForWeek(mondayOf(saturday))).isTrue();
+
+        Map<String, Object> row = jdbc.queryForMap("""
+                SELECT title, type, format, venue, home_team_name, away_team_name,
+                       include_guests, score_home, score_away
+                FROM team_match
+                WHERE team_id = 1 AND start_at = ? AND is_deleted = 0
+                """, saturday.atTime(16, 0));
+        assertThat(row.get("title")).isEqualTo("周六训练赛");
+        assertThat(((Number) row.get("type")).intValue()).isEqualTo(2);
+        assertThat(row.get("format")).isEqualTo("11人制");
+        assertThat(row.get("venue")).isEqualTo("新球场");
+        assertThat(row.get("home_team_name")).isEqualTo("红队");
+        assertThat(row.get("away_team_name")).isEqualTo("蓝队");
+        assertThat(row.get("include_guests")).isEqualTo(false);
+        assertThat(((Number) row.get("score_home")).intValue()).isEqualTo(2);
+        assertThat(((Number) row.get("score_away")).intValue()).isEqualTo(3);
+    }
+
+    @Test
     void usesCurrentSystemSettingDeadlineTimes() {
         jdbc.update("""
                 INSERT INTO system_setting (team_id, setting_key, setting_value, value_type)

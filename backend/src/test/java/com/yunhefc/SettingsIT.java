@@ -192,6 +192,102 @@ class SettingsIT extends IntegrationTestSupport {
     }
 
     @Test
+    void patchesAutoCreateMatchTemplateAndMergesSubset() throws Exception {
+        Cookie admin = adminLogin("13900003020");
+
+        patchSettings(admin, """
+                {"settings":{"autoCreateMatchTitle":" 周末切磋 ","autoCreateMatchType":2,
+                "autoCreateMatchIncludeGuests":false,"autoCreateMatchScoreHome":2}}
+                """, UUID.randomUUID().toString())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.settings.autoCreateMatchTitle").value("周末切磋"))
+                .andExpect(jsonPath("$.data.settings.autoCreateMatchVenue").value("聚龙足球场"))
+                .andExpect(jsonPath("$.data.settings.autoCreateMatchHomeTeam").value("橙队"))
+                .andExpect(jsonPath("$.data.settings.autoCreateMatchAwayTeam").value("兰队"))
+                .andExpect(jsonPath("$.data.settings.autoCreateMatchFormat").value("8人制"))
+                .andExpect(jsonPath("$.data.settings.autoCreateMatchType").value(2))
+                .andExpect(jsonPath("$.data.settings.autoCreateMatchTypeLabel").value("TRAINING"))
+                .andExpect(jsonPath("$.data.settings.autoCreateMatchIncludeGuests").value(false))
+                .andExpect(jsonPath("$.data.settings.autoCreateMatchScoreHome").value(2))
+                .andExpect(jsonPath("$.data.settings.autoCreateMatchScoreAway").value(0));
+
+        patchSettings(admin, "{\"settings\":{\"autoCreateMatchScoreAway\":3}}",
+                UUID.randomUUID().toString())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.settings.autoCreateMatchTitle").value("周末切磋"))
+                .andExpect(jsonPath("$.data.settings.autoCreateMatchScoreHome").value(2))
+                .andExpect(jsonPath("$.data.settings.autoCreateMatchScoreAway").value(3));
+
+        assertThat(jdbc.queryForObject("""
+                SELECT value_type FROM system_setting
+                WHERE team_id = 1 AND setting_key = 'match.autoCreateTemplate'
+                """, String.class)).isEqualTo("JSON");
+        assertThat(jdbc.queryForObject("""
+                SELECT JSON_UNQUOTE(JSON_EXTRACT(setting_value, '$.autoCreateMatchTitle'))
+                FROM system_setting
+                WHERE team_id = 1 AND setting_key = 'match.autoCreateTemplate'
+                """, String.class)).isEqualTo("周末切磋");
+        assertThat(jdbc.queryForObject("""
+                SELECT JSON_TYPE(JSON_EXTRACT(setting_value, '$.autoCreateMatchIncludeGuests'))
+                FROM system_setting
+                WHERE team_id = 1 AND setting_key = 'match.autoCreateTemplate'
+                """, String.class)).isEqualTo("BOOLEAN");
+        assertThat(jdbc.queryForObject("""
+                SELECT JSON_TYPE(JSON_EXTRACT(setting_value, '$.autoCreateMatchType'))
+                FROM system_setting
+                WHERE team_id = 1 AND setting_key = 'match.autoCreateTemplate'
+                """, String.class)).isEqualTo("INTEGER");
+
+        patchSettings(admin, "{\"settings\":{\"autoCreateMatchTitle\":null}}",
+                UUID.randomUUID().toString())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.settings.autoCreateMatchTitle").value("周末切磋"));
+
+        for (String body : List.of(
+                "{\"settings\":{\"autoCreateMatchTitle\":\"  \"}}",
+                "{\"settings\":{\"autoCreateMatchTitle\":\"" + "名".repeat(129) + "\"}}",
+                "{\"settings\":{\"autoCreateMatchVenue\":\"\"}}",
+                "{\"settings\":{\"autoCreateMatchHomeTeam\":\"" + "队".repeat(65) + "\"}}",
+                "{\"settings\":{\"autoCreateMatchAwayTeam\":\"\"}}",
+                "{\"settings\":{\"autoCreateMatchFormat\":\"" + "制".repeat(17) + "\"}}",
+                "{\"settings\":{\"autoCreateMatchType\":0}}",
+                "{\"settings\":{\"autoCreateMatchType\":3}}",
+                "{\"settings\":{\"autoCreateMatchScoreHome\":-1}}",
+                "{\"settings\":{\"autoCreateMatchScoreAway\":256}}",
+                "{\"settings\":{\"autoCreateMatchTitle\":1}}",
+                "{\"settings\":{\"autoCreateMatchType\":\"1\"}}",
+                "{\"settings\":{\"autoCreateMatchIncludeGuests\":\"true\"}}",
+                "{\"settings\":{\"autoCreateMatchScoreHome\":1.5}}")) {
+            patchSettings(admin, body, UUID.randomUUID().toString())
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value(40001));
+        }
+    }
+
+    @Test
+    void fallsBackPerFieldWhenStoredAutoCreateTemplateIsInvalid() throws Exception {
+        Cookie admin = adminLogin("13900003021");
+        jdbc.update("""
+                INSERT INTO system_setting (team_id, setting_key, setting_value, value_type)
+                VALUES (1, 'match.autoCreateTemplate',
+                        JSON_OBJECT('autoCreateMatchTitle', '  ', 'autoCreateMatchVenue', '新球场',
+                                'autoCreateMatchType', 0, 'autoCreateMatchIncludeGuests', 'bad',
+                                'autoCreateMatchScoreHome', 300, 'autoCreateMatchScoreAway', 4), 'JSON')
+                """);
+
+        mockMvc.perform(get("/api/v1/b/settings").cookie(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.settings.autoCreateMatchTitle").value("橙队VS兰队"))
+                .andExpect(jsonPath("$.data.settings.autoCreateMatchVenue").value("新球场"))
+                .andExpect(jsonPath("$.data.settings.autoCreateMatchHomeTeam").value("橙队"))
+                .andExpect(jsonPath("$.data.settings.autoCreateMatchType").value(1))
+                .andExpect(jsonPath("$.data.settings.autoCreateMatchTypeLabel").value("INTERNAL"))
+                .andExpect(jsonPath("$.data.settings.autoCreateMatchIncludeGuests").value(true))
+                .andExpect(jsonPath("$.data.settings.autoCreateMatchScoreHome").value(0))
+                .andExpect(jsonPath("$.data.settings.autoCreateMatchScoreAway").value(4));
+    }
+
+    @Test
     void patchesDashboardChartVisibilityAndMergesSubset() throws Exception {
         Cookie admin = adminLogin("13900003013");
 
@@ -526,8 +622,8 @@ class SettingsIT extends IntegrationTestSupport {
                 WHERE event_type = 'AUDIT_RECORDED'
                   AND JSON_UNQUOTE(JSON_EXTRACT(payload_json, '$.action')) = 'SETTINGS_UPDATE'
                 """, Long.class)).isEqualTo(1L);
-        assertThat(snapshotLength("beforeJson")).isEqualTo(9);
-        assertThat(snapshotLength("afterJson")).isEqualTo(9);
+        assertThat(snapshotLength("beforeJson")).isEqualTo(19);
+        assertThat(snapshotLength("afterJson")).isEqualTo(19);
         assertThat(jdbc.queryForObject("""
                 SELECT JSON_TYPE(JSON_EXTRACT(
                     JSON_UNQUOTE(JSON_EXTRACT(payload_json, '$.afterJson')), '$.dashboardCharts'))
@@ -542,7 +638,7 @@ class SettingsIT extends IntegrationTestSupport {
                 FROM outbox_event
                 WHERE event_type = 'AUDIT_RECORDED'
                   AND JSON_UNQUOTE(JSON_EXTRACT(payload_json, '$.action')) = 'SETTINGS_UPDATE'
-                """, String.class)).contains("autoCreateMatch");
+                """, String.class)).contains("autoCreateMatch", "autoCreateMatchTitle");
     }
 
     @Test

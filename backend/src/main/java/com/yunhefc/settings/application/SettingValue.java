@@ -4,6 +4,8 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.yunhefc.common.error.BusinessException;
 import com.yunhefc.common.time.ClockTime;
+import com.yunhefc.contracts.settings.AutoCreateMatchTemplate;
+import com.yunhefc.contracts.settings.AutoCreateMatchType;
 import com.yunhefc.contracts.settings.DashboardChartSettings;
 import com.yunhefc.contracts.settings.HomeMenuSettings;
 import com.yunhefc.contracts.settings.MatchDeadlineSettings;
@@ -71,6 +73,34 @@ final class SettingValue {
         }
     }
 
+    /** 自动建赛模板：缺失或非法字段按字段级回退默认，非法字段记 debug 日志。 */
+    static AutoCreateMatchTemplate autoCreateMatchTemplate(ObjectMapper objectMapper, String raw,
+                                                          AutoCreateMatchTemplate fallback,
+                                                          String context) {
+        JsonNode root = parseObject(objectMapper, raw, context);
+        if (root == null) {
+            return fallback;
+        }
+        return new AutoCreateMatchTemplate(
+                templateText(root, AutoCreateMatchTemplate.TITLE_FIELD,
+                        AutoCreateMatchTemplate.TITLE_MAX_LENGTH, fallback.title(), context),
+                templateText(root, AutoCreateMatchTemplate.VENUE_FIELD,
+                        AutoCreateMatchTemplate.VENUE_MAX_LENGTH, fallback.venue(), context),
+                templateText(root, AutoCreateMatchTemplate.HOME_TEAM_FIELD,
+                        AutoCreateMatchTemplate.TEAM_MAX_LENGTH, fallback.homeTeam(), context),
+                templateText(root, AutoCreateMatchTemplate.AWAY_TEAM_FIELD,
+                        AutoCreateMatchTemplate.TEAM_MAX_LENGTH, fallback.awayTeam(), context),
+                templateText(root, AutoCreateMatchTemplate.FORMAT_FIELD,
+                        AutoCreateMatchTemplate.FORMAT_MAX_LENGTH, fallback.format(), context),
+                templateType(root, fallback.type(), context),
+                templateBoolean(root, AutoCreateMatchTemplate.INCLUDE_GUESTS_FIELD,
+                        fallback.includeGuests(), context),
+                templateInt(root, AutoCreateMatchTemplate.SCORE_HOME_FIELD, 0,
+                        AutoCreateMatchTemplate.MAX_SCORE, fallback.scoreHome(), context),
+                templateInt(root, AutoCreateMatchTemplate.SCORE_AWAY_FIELD, 0,
+                        AutoCreateMatchTemplate.MAX_SCORE, fallback.scoreAway(), context));
+    }
+
     /** 小程序最低版本：缺失、字段非法或格式非法回落空字符串（不限制）。 */
     static String miniprogramMinVersion(ObjectMapper objectMapper, String raw,
                                         String fallback, String context) {
@@ -101,6 +131,59 @@ final class SettingValue {
         }
         String value = node.textValue();
         return valid.test(value) ? value : fallback;
+    }
+
+    private static String templateText(JsonNode root, String field, int maxLength,
+                                       String fallback, String context) {
+        return templateField(root, field, context, fallback, node -> {
+            if (!node.isTextual()) {
+                return null;
+            }
+            String stripped = node.textValue().strip();
+            return !stripped.isEmpty() && stripped.length() <= maxLength ? stripped : null;
+        });
+    }
+
+    private static AutoCreateMatchType templateType(JsonNode root, AutoCreateMatchType fallback,
+                                                    String context) {
+        return templateField(root, AutoCreateMatchTemplate.TYPE_FIELD, context, fallback, node -> {
+            if (!node.isIntegralNumber() || !node.canConvertToInt()) {
+                return null;
+            }
+            try {
+                return AutoCreateMatchType.of(node.intValue());
+            } catch (IllegalArgumentException ignored) {
+                return null;
+            }
+        });
+    }
+
+    private static boolean templateBoolean(JsonNode root, String field, boolean fallback,
+                                           String context) {
+        return templateField(root, field, context, fallback,
+                node -> node.isBoolean() ? node.booleanValue() : null);
+    }
+
+    private static int templateInt(JsonNode root, String field, int min, int max, int fallback,
+                                   String context) {
+        return templateField(root, field, context, fallback, node -> {
+            if (!node.isIntegralNumber() || !node.canConvertToInt()) {
+                return null;
+            }
+            int value = node.intValue();
+            return value >= min && value <= max ? value : null;
+        });
+    }
+
+    private static <T> T templateField(JsonNode root, String field, String context, T fallback,
+                                       Function<JsonNode, T> reader) {
+        JsonNode node = root.get(field);
+        T value = node == null ? null : reader.apply(node);
+        if (value == null) {
+            log.debug("系统配置字段缺失或非法，使用默认值, context={} field={}", context, field);
+            return fallback;
+        }
+        return value;
     }
 
     private static Optional<Map<String, Boolean>> keyedBooleans(ObjectMapper objectMapper, String raw,

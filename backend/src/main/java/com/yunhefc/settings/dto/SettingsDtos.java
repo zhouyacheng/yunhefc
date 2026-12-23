@@ -1,6 +1,8 @@
 package com.yunhefc.settings.dto;
 
+import com.fasterxml.jackson.annotation.JsonUnwrapped;
 import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
+import com.yunhefc.contracts.settings.AutoCreateMatchTemplate;
 import com.yunhefc.contracts.settings.DashboardChartSettings;
 import com.yunhefc.contracts.settings.HomeMenuSettings;
 import jakarta.validation.constraints.NotNull;
@@ -13,11 +15,17 @@ public final class SettingsDtos {
     private SettingsDtos() {
     }
 
+    /**
+     * `autoCreateTemplate` 通过 `@JsonUnwrapped` 平铺为 9 个 `autoCreateMatch*` 响应字段，
+     * 字段名定义在 `AutoCreateMatchTemplate`；`autoCreateMatchTypeLabel` 为只读派生字段。
+     */
     public record SettingsView(
             int maxPlayers,
             int maxGuests,
             int maxWaitlist,
             boolean autoCreateMatch,
+            @JsonUnwrapped AutoCreateMatchTemplate autoCreateTemplate,
+            String autoCreateMatchTypeLabel,
             String signupDeadlineTime,
             String cancelLockTime,
             DashboardChartSettings dashboardCharts,
@@ -34,11 +42,25 @@ public final class SettingsDtos {
             Integer maxGuests,
             Integer maxWaitlist,
             Boolean autoCreateMatch,
+            AutoCreateMatchTemplatePatch autoCreateMatchTemplate,
             String signupDeadlineTime,
             String cancelLockTime,
             KeyedBooleanPatch dashboardCharts,
             KeyedBooleanPatch homeMenus,
             String miniprogramMinVersion) {
+    }
+
+    /** 自动建赛模板子集补丁；各字段 null 表示未传、保留原值。 */
+    public record AutoCreateMatchTemplatePatch(
+            String title,
+            String venue,
+            String homeTeam,
+            String awayTeam,
+            String format,
+            Integer type,
+            Boolean includeGuests,
+            Integer scoreHome,
+            Integer scoreAway) {
     }
 
     /**

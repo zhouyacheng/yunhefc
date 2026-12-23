@@ -3,8 +3,8 @@ package com.yunhefc.match.application;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.yunhefc.common.time.ShanghaiTime;
 import com.yunhefc.contracts.settings.AutoCreateMatchSettingsPort;
+import com.yunhefc.contracts.settings.AutoCreateMatchTemplate;
 import com.yunhefc.contracts.team.TeamReadPort;
-import com.yunhefc.match.domain.MatchType;
 import com.yunhefc.match.domain.TeamMatch;
 import com.yunhefc.match.dto.MatchDtos.MatchCreateRequest;
 import com.yunhefc.match.infrastructure.TeamMatchMapper;
@@ -19,21 +19,15 @@ import java.time.LocalDateTime;
 import java.time.temporal.TemporalAdjusters;
 
 /**
- * 每周自动创建本周六的队内赛。
+ * 每周自动创建本周六的比赛（类型取系统设置模板，仅支持队内赛/训练赛）。
  *
- * <p>开关缺失时默认开启；目标开赛时间已有未删除比赛、或补跑时已过开赛时间，均跳过。
+ * <p>开关缺失时默认开启；字段模板取系统设置（缺失或非法按默认模板）；目标开赛时间已有未删除比赛、或补跑时已过开赛时间，均跳过。
  */
 @Service
 @RequiredArgsConstructor
 public class MatchAutoCreationApplicationService {
 
     private static final Logger log = LoggerFactory.getLogger(MatchAutoCreationApplicationService.class);
-
-    private static final String TITLE = "橙队VS兰队";
-    private static final String VENUE = "聚龙足球场";
-    private static final String HOME_TEAM = "橙队";
-    private static final String AWAY_TEAM = "兰队";
-    private static final String FORMAT = "8人制";
 
     private final TeamReadPort teamReadPort;
     private final AutoCreateMatchSettingsPort settingsPort;
@@ -63,19 +57,20 @@ public class MatchAutoCreationApplicationService {
             log.debug("match already exists at {}, skip auto creation", startAt);
             return false;
         }
+        AutoCreateMatchTemplate template = settingsPort.loadTemplate(teamId);
         MatchCreateRequest request = MatchCreateRequest.builder()
-                .title(TITLE)
-                .type(MatchType.INTERNAL.code())
+                .title(template.title())
+                .type(template.type().code())
                 .startAt(startAt)
                 .endAt(endAt)
-                .venue(VENUE)
-                .homeTeamName(HOME_TEAM)
-                .awayTeamName(AWAY_TEAM)
-                .format(FORMAT)
+                .venue(template.venue())
+                .homeTeamName(template.homeTeam())
+                .awayTeamName(template.awayTeam())
+                .format(template.format())
                 .season(String.valueOf(saturday.getYear()))
-                .includeGuests(true)
-                .scoreHome(0)
-                .scoreAway(0)
+                .includeGuests(template.includeGuests())
+                .scoreHome(template.scoreHome())
+                .scoreAway(template.scoreAway())
                 .build();
         matchAdminApplicationService.createScheduled(teamId, request);
         log.info("auto match created, teamId={}, startAt={}, season={}",

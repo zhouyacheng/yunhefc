@@ -10,6 +10,7 @@ import { errorMessage } from '../../utils/api-errors';
 import { cancel, confirmCancel } from '../../utils/registration-writes';
 import { createGuardedLoads, type GuardedLoads } from '../../utils/guarded-load';
 import { clearUnreadBadge, refreshUnreadBadge } from '../../utils/notifications';
+import { currentAppVersion } from '../../utils/version';
 import { createPagedFeed, emptyPagedFeedState, type PagedFeed } from '../../utils/paged-feed';
 import { invalidate, subscribe } from '../../utils/invalidation';
 import {
@@ -62,6 +63,7 @@ Page({
     cancelBusyId: 0,
     actionError: '',
     actionMessage: '',
+    appVersion: currentAppVersion(),
   },
 
   /** 两个 feed 的释放登记表；随页面实例回收。 */

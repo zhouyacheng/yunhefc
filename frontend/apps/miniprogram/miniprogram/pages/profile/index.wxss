@@ -257,3 +257,11 @@
   font-size: 28rpx;
   border-bottom: 1rpx dashed var(--yh-line);
 }
+
+.version-footer {
+  display: block;
+  margin-top: 24rpx;
+  color: var(--yh-muted);
+  font-size: 24rpx;
+  text-align: center;
+}

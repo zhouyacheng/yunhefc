@@ -1,4 +1,4 @@
-import type { Player } from '@yunhefc/shared';
+import type { InviteActivitySummary, Player } from '@yunhefc/shared';
 
 /** INV-01 team：TeamRef，后端可能返回 null。 */
 export interface InviteTeamRef {
@@ -42,6 +42,8 @@ export interface InviteLandingView {
   team: InviteTeamRef | null;
   matchId: number | null;
   match: InviteMatchSummary | null;
+  activityId: number | null;
+  activity: InviteActivitySummary | null;
   inviter: InviteInviter | null;
   expiresAt: string;
   maxUses: number | null;

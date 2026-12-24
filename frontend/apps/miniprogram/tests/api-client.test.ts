@@ -24,6 +24,7 @@ import {
   changeMatchStatus,
   checkInMatch,
   createMatchEvent,
+  createActivityInvite,
   createMatchInvite,
   fetchActivity,
   fetchAppVersion,
@@ -409,6 +410,16 @@ describe('invite client', () => {
     await acceptInvite('abc/def');
     expect(mocks.ensureCsrf).toHaveBeenCalledTimes(1);
     expect(mocks.request).toHaveBeenLastCalledWith('POST', '/invites/abc%2Fdef/accept', undefined);
+  });
+
+  it('keys activity invite creation without a use limit', async () => {
+    mocks.request.mockResolvedValue({ inviteUrl: 'https://x/invite/t', token: 't' });
+    await createActivityInvite(9, { expiresInDays: 14 });
+
+    expect(mocks.ensureCsrf).toHaveBeenCalledTimes(1);
+    const call = mocks.request.mock.calls[0];
+    expect(call?.slice(0, 3)).toEqual(['POST', '/activities/9/invites', { expiresInDays: 14 }]);
+    expect(call?.[3]?.idempotencyKey).toMatch(/^mp-/);
   });
 
   it('keys match invite creation with a fresh idempotency key', async () => {

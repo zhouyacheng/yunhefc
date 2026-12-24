@@ -11,7 +11,7 @@
   <view wx:elif="{{notFound || (invite && !usable)}}" class="invite-ticket">
     <view class="invite-ticket__hero">
       <view class="invite-ticket__top">
-        <text class="invite-ticket__kind invite-ticket__kind--{{notFound ? 'muted' : (isMatchInvite ? 'external' : 'internal')}}">{{notFound ? '邀请' : (isMatchInvite ? '比赛邀请' : '入队邀请')}}</text>
+        <text class="invite-ticket__kind invite-ticket__kind--{{notFound ? 'muted' : (isMatchInvite ? 'external' : (isActivityInvite ? 'activity' : 'internal'))}}">{{notFound ? '邀请' : (isMatchInvite ? '比赛邀请' : (isActivityInvite ? '活动邀请' : '入队邀请'))}}</text>
       </view>
       <text class="invite-ticket__title">{{invalidTitle}}</text>
       <text wx:if="{{invalidWhen}}" class="invite-ticket__when">{{invalidWhen}}</text>
@@ -28,7 +28,7 @@
   </view>
 
   <block wx:elif="{{invite}}">
-    <view wx:if="{{!isMatchInvite}}" class="card invite-card">
+    <view wx:if="{{!isMatchInvite && !isActivityInvite}}" class="card invite-card">
       <view class="invite-card__head">
         <text class="invite-card__title">{{invite.team ? invite.team.name : '云河FC'}}</text>
         <text class="invite-tag">入队邀请</text>
@@ -37,6 +37,39 @@
       <view class="invite-actions">
         <view class="btn btn--primary" bindtap="goHome" hover-class="btn--pressed">返回首页</view>
       </view>
+    </view>
+
+    <view wx:elif="{{isActivityInvite}}" class="card invite-card">
+      <view class="invite-card__head">
+        <text class="invite-card__title">{{activityView ? activityView.title : '活动'}}</text>
+        <text class="invite-tag">活动邀请</text>
+      </view>
+
+      <block wx:if="{{activityView}}">
+        <view class="invite-card__hero">
+          <text class="invite-hero__date">📅 {{activityView.dateText}}</text>
+          <text class="invite-hero__time">🕐 {{activityView.timeRangeText}}</text>
+        </view>
+
+        <view class="invite-facts">
+          <view wx:for="{{activityView.facts}}" wx:key="label" class="invite-fact">
+            <text class="invite-fact__label">{{item.icon}} {{item.label}}</text>
+            <text class="invite-fact__value">{{item.value}}</text>
+          </view>
+        </view>
+
+        <view wx:if="{{activityView.hintText}}" class="invite-hint">⚠ {{activityView.hintText}}</view>
+
+        <view class="invite-actions">
+          <view class="btn btn--primary" bindtap="goActivity" hover-class="btn--pressed">查看活动</view>
+        </view>
+      </block>
+      <block wx:else>
+        <text class="muted">活动信息暂不可用</text>
+        <view class="invite-actions">
+          <view class="btn btn--primary" bindtap="goHome" hover-class="btn--pressed">返回首页</view>
+        </view>
+      </block>
     </view>
 
     <view wx:else class="card invite-card">

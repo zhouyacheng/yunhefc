@@ -209,6 +209,14 @@ export function createMatchInvite(matchId: number, payload: InvitePayload): Prom
   return highRiskWrite<InviteCreated>('POST', `/matches/${matchId}/invites`, payload);
 }
 
+/** INV-07 创建活动邀请；token 只返回一次。 */
+export function createActivityInvite(
+  activityId: number,
+  payload: InvitePayload,
+): Promise<InviteCreated> {
+  return highRiskWrite<InviteCreated>('POST', `/activities/${activityId}/invites`, payload);
+}
+
 // ---- 比赛 ----
 
 export interface MatchListQuery {

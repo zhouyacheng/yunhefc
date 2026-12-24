@@ -3735,6 +3735,11 @@ a.player-match-row:focus-visible {
   background: #e0e7ff;
 }
 
+.invalid-ticket__kind--activity {
+  color: #92400e;
+  background: #fef3c7;
+}
+
 .invalid-ticket__kind--muted {
   color: #64748b;
   background: #f1f5f9;

@@ -7,7 +7,12 @@ import {
   resolveWriteConflict,
 } from '@yunhefc/api-client';
 import { ACTIVITY_MANAGE_ANY, ACTIVITY_VIEW_ANY, hasPermission } from '@yunhefc/permissions';
-import type { ActivityDetail, ActivitySignup, ActivityStatus, Page } from '@yunhefc/shared';
+import type {
+  ActivityDetail,
+  ActivitySignup,
+  ActivityStatus,
+  Page,
+} from '@yunhefc/shared';
 import { formatDateTime, formatDayTimeRange } from '@yunhefc/shared';
 import {
   Button,
@@ -48,6 +53,9 @@ import {
   activityStatusChoice,
   activityStatusOptions,
 } from '../features/activity/status-options';
+import InviteDialog from '../features/invite/InviteDialog.vue';
+import type { InvitePayload } from '../features/invite/invite';
+import { useInviteDialog } from '../features/invite/use-invite-dialog';
 import { toBrowserPath } from '../router';
 import { useSessionStore } from '../stores/session';
 import { hasSessionHint } from '../stores/session-hint';
@@ -87,6 +95,17 @@ const cancelDialogOpen = ref(false);
 const cancelReason = ref('');
 const cancelError = ref('');
 const cancelSubmitting = ref(false);
+
+const {
+  open: inviteOpen,
+  submitting: inviteSubmitting,
+  result: inviteResult,
+  error: inviteError,
+  openDialog: openInviteDialog,
+  closeDialog: closeInvite,
+  submit: submitInvitePayload,
+  copy: copyInvite,
+} = useInviteDialog('创建分享链接失败，请稍后重试');
 
 const pending = computed(() => isPending(session.user?.status ?? -1));
 const canChangeStatus = computed(
@@ -466,38 +485,26 @@ async function submitCancelStatus(): Promise<void> {
   }
 }
 
-async function copyText(text: string): Promise<boolean> {
-  try {
-    if (navigator.clipboard?.writeText) {
-      await navigator.clipboard.writeText(text);
-      return true;
-    }
-  } catch {
-    // 回退到 execCommand。
+function openShare(): void {
+  if (!activity.value) {
+    return;
   }
-  try {
-    const textarea = document.createElement('textarea');
-    textarea.value = text;
-    textarea.style.position = 'fixed';
-    textarea.style.opacity = '0';
-    document.body.appendChild(textarea);
-    textarea.select();
-    const copied = document.execCommand('copy');
-    document.body.removeChild(textarea);
-    return copied;
-  } catch {
-    return false;
+  if (!session.isAuthenticated) {
+    void router.push(loginTarget.value);
+    return;
   }
+  if (pending.value) {
+    showToast('账号待审核，暂不可分享活动');
+    return;
+  }
+  openInviteDialog();
 }
 
-async function copyLink(): Promise<void> {
-  const url = new URL(`/activities/${activityId}`, window.location.origin).toString();
-  const copied = await copyText(url);
-  if (copied) {
-    showToast('链接已复制');
-  } else {
-    actionError.value = '复制失败，请手动复制链接';
+function submitShare(payload: InvitePayload): void {
+  if (!activity.value) {
+    return;
   }
+  void submitInvitePayload(`/activities/${activityId}/invites`, payload);
 }
 
 onMounted(() => {
@@ -565,7 +572,15 @@ onBeforeUnmount(() => {
               {{ option.label }}
             </option>
           </select>
-          <Button size="small" plain type="primary" @click="copyLink">复制链接</Button>
+          <Button
+            size="small"
+            plain
+            type="primary"
+            data-testid="activity-share"
+            @click="openShare"
+          >
+            分享活动
+          </Button>
         </div>
 
         <p v-if="statusActionError" class="action-error" data-testid="activity-status-error">
@@ -835,6 +850,18 @@ onBeforeUnmount(() => {
         </Button>
       </div>
     </Popup>
+
+    <InviteDialog
+      :show="inviteOpen"
+      :submitting="inviteSubmitting"
+      :result="inviteResult"
+      :error="inviteError"
+      title="分享活动"
+      :show-max-uses="false"
+      @update:show="closeInvite"
+      @submit="submitShare"
+      @copy="copyInvite"
+    />
   </section>
 </template>
 

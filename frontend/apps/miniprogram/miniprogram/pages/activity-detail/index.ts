@@ -1,7 +1,13 @@
-import type { ActivityDetail, ActivitySignup, ActivityStatus, Page } from '../../types/api';
+import type {
+  ActivityDetail,
+  ActivitySignup,
+  ActivityStatus,
+  Page,
+} from '../../types/api';
 import {
   cancelActivitySignup,
   changeActivityStatus,
+  createActivityInvite,
   fetchActivity,
   listActivitySignups,
   recordActivityShare,
@@ -36,6 +42,13 @@ import {
   type ActivityStatusTone,
 } from '../../utils/activity-view';
 import { formatDayStartTime } from '../../utils/datetime';
+import { inviteLandingPath } from '../../utils/invite';
+import {
+  closeInviteSheet,
+  initialInviteShareData,
+  openInviteSheet,
+  submitInviteSheet,
+} from '../../utils/invite-share';
 import { createGuardedLoads, type GuardedLoads } from '../../utils/guarded-load';
 import { invalidate } from '../../utils/invalidation';
 import {
@@ -125,6 +138,7 @@ Page({
     shareCoverReady: false,
     shareCoverStyle: `width:${SHARE_COVER_WIDTH}px;height:${SHARE_COVER_HEIGHT}px;`,
     singlePage: false,
+    ...initialInviteShareData(),
   },
 
   /** 页面全部 loader（详情、报名队列、分享封面）共用的代次登记表；懒创建。 */
@@ -182,8 +196,48 @@ Page({
     void recordActivityShare(this.data.id).catch(() => undefined);
   },
 
-  onShareAppMessage(): WechatMiniprogram.Page.ICustomShareContent {
+  /** 「分享活动」按钮：未登录先登录；待审核不可创建邀请。 */
+  openShare() {
+    if (this.data.singlePage) {
+      return;
+    }
+    if (!this.data.authenticated) {
+      this.goLogin();
+      return;
+    }
+    if (this.data.pending) {
+      wx.showToast({ title: '账号待审核，暂不可分享活动', icon: 'none' });
+      return;
+    }
+    openInviteSheet(this);
+  },
+
+  closeInvite() {
+    closeInviteSheet(this);
+  },
+
+  /** INV-07 创建活动邀请；token 只返回一次，保存在页面内供微信分享使用。 */
+  async submitInvite(event: WechatMiniprogram.CustomEvent) {
+    await submitInviteSheet(
+      this,
+      event,
+      (payload) => createActivityInvite(this.data.id, payload),
+      '创建分享链接失败，请稍后重试',
+    );
+  },
+
+  onShareAppMessage(
+    options?: WechatMiniprogram.Page.IShareAppMessageOption,
+  ): WechatMiniprogram.Page.ICustomShareContent {
     this.reportShare();
+    // 页面内「分享活动」面板分享活动邀请卡片；右上角转发菜单分享活动详情页本身。
+    if (options?.from === 'button') {
+      return shareToFriend({
+        title: this.shareTitle(),
+        path: inviteLandingPath(this.data.inviteCreated?.token ?? ''),
+        imageUrl: this.shareImage(),
+      });
+    }
     return shareToFriend({
       title: this.shareTitle(),
       path: `/pages/activity-detail/index?id=${this.data.id}`,

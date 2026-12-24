@@ -6,7 +6,8 @@ import com.yunhefc.common.enums.CodedEnum;
 public enum InviteType implements CodedEnum {
 
     TEAM(0),
-    MATCH(1);
+    MATCH(1),
+    ACTIVITY(2);
 
     @EnumValue
     private final int code;
@@ -23,6 +24,10 @@ public enum InviteType implements CodedEnum {
     @Override
     public String label() {
         return name();
+    }
+
+    public boolean isActivity() {
+        return this == ACTIVITY;
     }
 
     public static InviteType of(int code) {

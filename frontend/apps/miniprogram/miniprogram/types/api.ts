@@ -88,6 +88,22 @@ export interface InviteInviter {
   name: string;
 }
 
+/** INV-01 活动邀请关联活动摘要；活动软删除后仍返回展示摘要。 */
+export interface InviteActivitySummary {
+  id: number;
+  title: string;
+  type: ActivityType;
+  typeLabel?: string;
+  startAt: string;
+  endAt: string | null;
+  signupDeadline: string;
+  capacity: number;
+  signupCount: number;
+  location: string;
+  status: ActivityStatus;
+  statusLabel?: string;
+}
+
 /** INV-01 邀请落地；列表不返回 token。 */
 export interface InviteLanding {
   id: number;
@@ -96,6 +112,8 @@ export interface InviteLanding {
   team: InviteTeamRef | null;
   matchId: number | null;
   match: InviteMatchSummary | null;
+  activityId: number | null;
+  activity: InviteActivitySummary | null;
   inviter: InviteInviter | null;
   expiresAt: string;
   maxUses: number | null;

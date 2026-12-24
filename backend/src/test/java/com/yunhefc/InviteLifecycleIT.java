@@ -140,7 +140,7 @@ class InviteLifecycleIT extends IntegrationTestSupport {
     void inviteListRejectsInvalidTypeOrStatus() throws Exception {
         Cookie admin = adminLogin("13900000261");
 
-        mockMvc.perform(get("/api/v1/b/invites").cookie(admin).param("type", "2"))
+        mockMvc.perform(get("/api/v1/b/invites").cookie(admin).param("type", "3"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value(40001));
         mockMvc.perform(get("/api/v1/b/invites").cookie(admin).param("type", "-1"))

@@ -15,7 +15,7 @@ import java.util.List;
 public interface InviteLinkMapper extends BaseMapper<InviteLink> {
 
     @Select("""
-            SELECT id, team_id, type, token_hash, match_id, inviter_user_id, expires_at,
+            SELECT id, team_id, type, token_hash, match_id, activity_id, inviter_user_id, expires_at,
                    max_uses, used_count, status, revoked_at, created_at, updated_at, is_deleted
             FROM invite_link
             WHERE token_hash = #{tokenHash} AND is_deleted = 0
@@ -24,7 +24,7 @@ public interface InviteLinkMapper extends BaseMapper<InviteLink> {
     InviteLink findByTokenHash(@Param("tokenHash") String tokenHash);
 
     @Select("""
-            SELECT id, team_id, type, token_hash, match_id, inviter_user_id, expires_at,
+            SELECT id, team_id, type, token_hash, match_id, activity_id, inviter_user_id, expires_at,
                    max_uses, used_count, status, revoked_at, created_at, updated_at, is_deleted
             FROM invite_link
             WHERE token_hash = #{tokenHash} AND is_deleted = 0
@@ -34,7 +34,7 @@ public interface InviteLinkMapper extends BaseMapper<InviteLink> {
     InviteLink findByTokenHashForUpdate(@Param("tokenHash") String tokenHash);
 
     @Select("""
-            SELECT id, team_id, type, token_hash, match_id, inviter_user_id, expires_at,
+            SELECT id, team_id, type, token_hash, match_id, activity_id, inviter_user_id, expires_at,
                    max_uses, used_count, status, revoked_at, created_at, updated_at, is_deleted
             FROM invite_link
             WHERE id = #{id} AND is_deleted = 0
@@ -68,6 +68,16 @@ public interface InviteLinkMapper extends BaseMapper<InviteLink> {
     int revokeActiveForMatch(@Param("teamId") Long teamId,
                              @Param("matchId") Long matchId,
                              @Param("now") LocalDateTime now);
+
+    @Update("""
+            UPDATE invite_link
+            SET status = 1, revoked_at = #{now}
+            WHERE team_id = #{teamId} AND activity_id = #{activityId}
+              AND status = 0 AND is_deleted = 0
+            """)
+    int revokeActiveForActivity(@Param("teamId") Long teamId,
+                                @Param("activityId") Long activityId,
+                                @Param("now") LocalDateTime now);
 
     @Select("""
             SELECT id, team_id

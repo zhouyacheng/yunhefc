@@ -124,9 +124,10 @@ CREATE TABLE role_permission (
 CREATE TABLE invite_link (
   id               BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键ID',
   team_id          BIGINT UNSIGNED NOT NULL COMMENT '球队ID',
-  type             TINYINT UNSIGNED NOT NULL COMMENT '0-入队;1-比赛',
+  type             TINYINT UNSIGNED NOT NULL COMMENT '0-入队;1-比赛;2-活动',
   token_hash       CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL COMMENT '邀请token哈希',
   match_id         BIGINT UNSIGNED NULL COMMENT '比赛ID',
+  activity_id      BIGINT UNSIGNED NULL COMMENT '活动邀请关联活动ID',
   inviter_user_id  BIGINT UNSIGNED NOT NULL COMMENT '邀请人用户ID',
   expires_at       DATETIME(3)     NOT NULL COMMENT '过期时间',
   max_uses         INT UNSIGNED    NULL COMMENT '最大使用次数',
@@ -139,7 +140,8 @@ CREATE TABLE invite_link (
   PRIMARY KEY (id),
   UNIQUE KEY uk_invite_token_hash (token_hash),
   KEY idx_invite_team_status (team_id, status, expires_at),
-  KEY idx_invite_match (match_id)
+  KEY idx_invite_match (match_id),
+  KEY idx_invite_activity (activity_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='邀请链接';
 
 CREATE TABLE invite_use (

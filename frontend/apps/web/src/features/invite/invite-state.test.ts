@@ -2,11 +2,15 @@ import { describe, expect, it } from 'vitest';
 
 import {
   type InviteLandingState,
+  activityIdOf,
+  buildInviteActivityView,
   inviteInvalidText,
   inviteLandingState,
   matchInviteHint,
   remainingUsesText,
 } from './invite-state';
+import type { InviteActivitySummary } from '@yunhefc/shared';
+
 import type { InviteLandingView } from './types';
 
 function view(overrides: Partial<InviteLandingView> = {}): InviteLandingView {
@@ -17,6 +21,8 @@ function view(overrides: Partial<InviteLandingView> = {}): InviteLandingView {
     team: { id: 1, name: '云河FC', shortName: '云河FC' },
     matchId: null,
     match: null,
+    activityId: null,
+    activity: null,
     inviter: { id: 1002, name: '测试后卫01' },
     expiresAt: '2026-11-19T00:00:00Z',
     maxUses: null,
@@ -58,6 +64,67 @@ describe('invite landing state', () => {
   it('always treats a match invite as a match, even for members', () => {
     expect(state(view({ type: 1 }), false)).toBe('match');
     expect(state(view({ type: 1 }), true)).toBe('match');
+  });
+
+  it('treats a usable activity invite as an activity, even for members', () => {
+    expect(state(view({ type: 2 }), false)).toBe('activity');
+    expect(state(view({ type: 2 }), true)).toBe('activity');
+    expect(state(view({ type: 2, status: 2, exhausted: false }))).toBe('invalid');
+  });
+});
+
+describe('activity invite view', () => {
+  const activity: InviteActivitySummary = {
+    id: 9,
+    title: '周末聚餐',
+    type: 0,
+    typeLabel: 'DINNER',
+    startAt: '2026-11-28T18:00:00+08:00',
+    endAt: '2026-11-28T21:00:00+08:00',
+    signupDeadline: '2026-11-27T20:00:00+08:00',
+    capacity: 50,
+    signupCount: 12,
+    location: '聚龙足球场',
+    status: 0,
+    statusLabel: 'SIGNUP_OPEN',
+  };
+
+  it('builds the activity facts and expiry', () => {
+    const result = buildInviteActivityView(
+      view({ type: 2, activity }),
+      Date.parse('2026-11-26T12:00:00+08:00'),
+    );
+    expect(result?.title).toBe('周末聚餐');
+    expect(result?.dateText).toBe('2026/11/28 周六');
+    expect(result?.timeRangeText).toBe('18:00–21:00');
+    expect(result?.hintText).toBe('');
+    expect(result?.facts).toEqual([
+      { icon: '🎉', label: '活动类型', value: '聚餐' },
+      { icon: '⏰', label: '报名截止', value: '2026/11/27 20:00' },
+      { icon: '📍', label: '地点', value: '聚龙足球场' },
+      { icon: '🎫', label: '人数', value: '12 / 50' },
+      { icon: '🤝', label: '邀请人', value: '测试后卫01' },
+      { icon: '⏳', label: '有效期至', value: '2026/11/19 08:00' },
+    ]);
+  });
+
+  it('returns null when the activity is missing', () => {
+    expect(buildInviteActivityView(view({ type: 2, activity: null }))).toBeNull();
+  });
+
+  it('derives closed/full hints and activity id like the miniprogram', () => {
+    const closed = buildInviteActivityView(
+      view({ type: 2, activity: { ...activity, status: 1 } }),
+      Date.parse('2026-11-26T12:00:00+08:00'),
+    );
+    expect(closed?.hintText).toBe('报名已截止');
+    const full = buildInviteActivityView(
+      view({ type: 2, activity: { ...activity, signupCount: 50 } }),
+      Date.parse('2026-11-26T12:00:00+08:00'),
+    );
+    expect(full?.hintText).toBe('名额已满，查看活动详情');
+    expect(activityIdOf(view({ type: 2, activityId: null, activity }))).toBe(9);
+    expect(activityIdOf(view({ type: 2, activityId: 9, activity: null }))).toBe(9);
   });
 });
 

@@ -5,18 +5,23 @@ import { Button, Popup } from 'vant';
 import { ref, watch } from 'vue';
 
 import { DEFAULT_INVITE_DAYS, inviteFormError, invitePayload } from './invite';
-import type { MatchInvitePayload } from './invite';
+import type { InvitePayload } from './invite';
 
-const props = defineProps<{
-  show: boolean;
-  submitting: boolean;
-  result: InviteCreated | null;
-  error: string;
-}>();
+const props = withDefaults(
+  defineProps<{
+    show: boolean;
+    submitting: boolean;
+    result: InviteCreated | null;
+    error: string;
+    title?: string;
+    showMaxUses?: boolean;
+  }>(),
+  { title: '邀请队友', showMaxUses: true },
+);
 
 const emit = defineEmits<{
   'update:show': [value: boolean];
-  submit: [payload: MatchInvitePayload];
+  submit: [payload: InvitePayload];
   copy: [url: string];
 }>();
 
@@ -67,13 +72,14 @@ function submit(): void {
   if (props.submitting) {
     return;
   }
-  const message = inviteFormError({ expiresInDays: days.value, maxUses: maxUses.value });
+  const maxUsesInput = props.showMaxUses ? maxUses.value : null;
+  const message = inviteFormError({ expiresInDays: days.value, maxUses: maxUsesInput });
   if (message) {
     formError.value = message;
     return;
   }
   formError.value = '';
-  emit('submit', invitePayload({ expiresInDays: days.value, maxUses: maxUses.value }));
+  emit('submit', invitePayload({ expiresInDays: days.value, maxUses: maxUsesInput }));
 }
 
 function copy(): void {
@@ -101,7 +107,7 @@ function selectAll(event: Event): void {
   >
     <div class="invite-dialog">
       <div class="card-head">
-        <h2>邀请队友</h2>
+        <h2>{{ title }}</h2>
         <button type="button" class="invite-close" data-testid="invite-close" @click="close">
           关闭
         </button>
@@ -137,7 +143,7 @@ function selectAll(event: Event): void {
             aria-label="有效期天数"
           />
         </label>
-        <label class="invite-field">
+        <label v-if="showMaxUses" class="invite-field">
           <span>使用次数</span>
           <input
             v-model="maxUses"
@@ -149,7 +155,9 @@ function selectAll(event: Event): void {
             aria-label="使用次数上限"
           />
         </label>
-        <p class="muted small">默认 7 天有效；次数留空表示不限。链接创建后只展示一次。</p>
+        <p class="muted small">
+          {{ showMaxUses ? '默认 7 天有效；次数留空表示不限。链接创建后只展示一次。' : '默认 7 天有效。链接创建后只展示一次。' }}
+        </p>
         <p v-if="formError" class="invite-error" data-testid="invite-form-error">{{ formError }}</p>
         <p v-if="error" class="invite-error" data-testid="invite-error">{{ error }}</p>
         <Button

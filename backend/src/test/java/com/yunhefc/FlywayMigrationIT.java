@@ -48,7 +48,7 @@ class FlywayMigrationIT {
 
     @Test
     void migratesEmptyDatabaseAndSeedsReferenceData() {
-        assertThat(count("SELECT COUNT(*) FROM flyway_schema_history WHERE success = 1")).isEqualTo(43);
+        assertThat(count("SELECT COUNT(*) FROM flyway_schema_history WHERE success = 1")).isEqualTo(44);
         assertThat(count("""
                 SELECT COUNT(*) FROM team
                 WHERE id = 1 AND ABS(TIMESTAMPDIFF(MINUTE, created_at, NOW())) <= 5
@@ -96,6 +96,17 @@ class FlywayMigrationIT {
                   AND column_comment <> ''
                 """)).isEqualTo(4);
         assertThat(count("""
+                SELECT COUNT(*) FROM information_schema.columns
+                WHERE table_schema = DATABASE() AND table_name = 'invite_link'
+                  AND column_name = 'activity_id' AND column_type = 'bigint unsigned'
+                  AND is_nullable = 'YES' AND column_comment <> ''
+                """)).isEqualTo(1);
+        assertThat(count("""
+                SELECT COUNT(*) FROM information_schema.statistics
+                WHERE table_schema = DATABASE() AND table_name = 'invite_link'
+                  AND index_name = 'idx_invite_activity' AND non_unique = 1
+                """)).isEqualTo(1);
+        assertThat(count("""
                 SELECT COUNT(*) FROM information_schema.table_constraints
                 WHERE constraint_schema = DATABASE()
                   AND constraint_type = 'FOREIGN KEY'
@@ -111,7 +122,7 @@ class FlywayMigrationIT {
                   AND index_name <> 'PRIMARY'
                   AND table_name <> 'flyway_schema_history'
                   AND table_name NOT LIKE 'QRTZ\\_%'
-                """)).isEqualTo(99);
+                """)).isEqualTo(100);
 
         assertThat(count("""
                 SELECT COUNT(*) FROM information_schema.tables

@@ -4,7 +4,8 @@ import com.yunhefc.auth.application.AuthService;
 import com.yunhefc.auth.application.InviteService;
 import com.yunhefc.auth.dto.AuthDtos.InviteCreateRequest;
 import com.yunhefc.auth.dto.AuthDtos.InviteCreatedView;
-import com.yunhefc.auth.dto.AuthDtos.MatchInviteCreatedView;
+import com.yunhefc.auth.dto.AuthDtos.ActivityInviteCreateRequest;
+import com.yunhefc.auth.dto.AuthDtos.InviteTokenCreatedView;
 import com.yunhefc.auth.dto.AuthDtos.InviteView;
 import com.yunhefc.auth.dto.AuthDtos.MatchInviteCreateRequest;
 import com.yunhefc.common.api.ApiResponse;
@@ -52,11 +53,22 @@ public class InviteController {
     @PostMapping("/c/matches/{id}/invites")
     @PreAuthorize("hasAuthority('invite:create:match')")
     @Idempotent("INV-03")
-    public ApiResponse<MatchInviteCreatedView> createMatchInvite(@PathVariable Long id,
+    public ApiResponse<InviteTokenCreatedView> createMatchInvite(@PathVariable Long id,
                                                                  @Valid @RequestBody MatchInviteCreateRequest request) {
-        MatchInviteCreatedView invite = inviteService.createMatchInvite(
+        InviteTokenCreatedView invite = inviteService.createMatchInvite(
                 CurrentUser.principal().userId(), id, request.expiresInDays(), request.maxUses());
         return ApiResponse.ok(invite);
+    }
+
+    @PostMapping("/c/activities/{id}/invites")
+    @Idempotent("INV-07")
+    public ApiResponse<InviteTokenCreatedView> createActivityInvite(
+            @PathVariable Long id,
+            @Valid @RequestBody ActivityInviteCreateRequest request) {
+        return ApiResponse.ok(inviteService.createActivityInvite(
+                CurrentUser.principal().userId(),
+                CurrentUser.principal().teamId(),
+                id, request.expiresInDays()));
     }
 
     @GetMapping("/b/invites")

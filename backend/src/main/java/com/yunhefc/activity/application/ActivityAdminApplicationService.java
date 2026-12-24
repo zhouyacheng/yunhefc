@@ -27,6 +27,7 @@ import com.yunhefc.activity.infrastructure.ActivitySignupCountRow;
 import com.yunhefc.activity.infrastructure.ActivitySignupMapper;
 import com.yunhefc.activity.infrastructure.TeamActivityMapper;
 import com.yunhefc.audit.application.AuditRecorder;
+import com.yunhefc.auth.application.InviteService;
 import com.yunhefc.content.application.ContentAlbumApplicationService;
 import com.yunhefc.common.api.PageResponse;
 import com.yunhefc.common.error.BusinessException;
@@ -92,6 +93,7 @@ public class ActivityAdminApplicationService {
     private final LedgerApplicationService ledgerApplicationService;
     private final ContentAlbumApplicationService contentAlbumApplicationService;
     private final PlayerReadPort playerReadPort;
+    private final InviteService inviteService;
 
     @Transactional(readOnly = true)
     public PageResponse<ActivityAdmin> list(ActivityAdminQuery query) {
@@ -260,7 +262,7 @@ public class ActivityAdminApplicationService {
     }
 
     /**
-     * ACT-14：任意状态伪删除；同事务清理报名与图片，清空账本与相册关联；不发通知，写审计。
+     * ACT-14：任意状态伪删除；同事务清理报名与图片，清空账本与相册关联，撤销有效活动邀请；不发通知，写审计。
      */
     @Transactional
     public ActivityDeletionResult delete(Long activityId, ActivityDeleteRequest request) {
@@ -286,6 +288,7 @@ public class ActivityAdminApplicationService {
         objectRemoval.deleteAfterCommit(imageKeys);
         ledgerApplicationService.detachActivity(principal.teamId(), activityId);
         contentAlbumApplicationService.detachActivity(principal.teamId(), activityId);
+        inviteService.revokeForActivity(principal.teamId(), activityId);
 
         auditRecorder.recordCurrent("ACTIVITY_DELETE", "ACTIVITY", activityId,
                 before, ActivityAuditSnapshot.deleted(activity, imageKeys));

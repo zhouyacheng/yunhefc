@@ -755,6 +755,149 @@ class ActivityPublicIT extends ActivityITSupport {
     }
 
     @Test
+    void activityInviteCreatesExpiringTokenAndResolvesPublicly() throws Exception {
+        Long activityId = insertActivity("邀请聚餐", futureAt(30, 18), 0, 10, futureAt(30, 17), 1);
+        createPlayerUser("13900002511", "活动邀请员", 863, 1);
+        Cookie player = cLogin("13900002511", "Passw0rd!");
+
+        MvcResult created = mockMvc.perform(post("/api/v1/c/activities/" + activityId + "/invites")
+                        .cookie(player).with(csrf())
+                        .header("Idempotency-Key", idemKey())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"expiresInDays\":7}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.inviteUrl").value(
+                        org.hamcrest.Matchers.matchesPattern(".*/invite/[0-9a-f]{32}$")))
+                .andExpect(jsonPath("$.data.token").isNotEmpty())
+                .andExpect(jsonPath("$.data.expiresAt").isNotEmpty())
+                .andReturn();
+        String token = JsonPath.read(created.getResponse().getContentAsString(), "$.data.token");
+        Map<String, Object> row = jdbc.queryForMap("""
+                SELECT type, activity_id, inviter_user_id, max_uses, used_count
+                FROM invite_link WHERE token_hash = SHA2(?, 256)
+                """, token);
+        assertThat(((Number) row.get("type")).intValue()).isEqualTo(2);
+        assertThat(((Number) row.get("activity_id")).longValue()).isEqualTo(activityId);
+        assertThat(((Number) row.get("inviter_user_id")).longValue())
+                .isEqualTo(userId("13900002511"));
+        assertThat(row.get("max_uses")).isNull();
+        assertThat(((Number) row.get("used_count")).intValue()).isZero();
+
+        mockMvc.perform(get("/api/v1/c/invites/" + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.type").value(2))
+                .andExpect(jsonPath("$.data.activityId").value(activityId))
+                .andExpect(jsonPath("$.data.maxUses").value((Object) null))
+                .andExpect(jsonPath("$.data.usedCount").value(0))
+                .andExpect(jsonPath("$.data.status").value(0))
+                .andExpect(jsonPath("$.data.exhausted").value(false))
+                .andExpect(jsonPath("$.data.inviter.name").value("活动邀请员"))
+                .andExpect(jsonPath("$.data.activity.id").value(activityId))
+                .andExpect(jsonPath("$.data.activity.title").value("邀请聚餐"))
+                .andExpect(jsonPath("$.data.activity.typeLabel").value("DINNER"))
+                .andExpect(jsonPath("$.data.activity.capacity").value(10))
+                .andExpect(jsonPath("$.data.activity.signupCount").value(0))
+                .andExpect(jsonPath("$.data.activity.statusLabel").value("SIGNUP_OPEN"));
+
+        // 活动邀请无需接受（含无球员档案账号），也不可作为注册邀请使用。
+        mockMvc.perform(post("/api/v1/c/invites/" + token + "/accept").cookie(player).with(csrf()))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value(40910));
+        insertUser("13900002515", "GUEST");
+        Cookie noPlayer = cLogin("13900002515", "Passw0rd!");
+        mockMvc.perform(post("/api/v1/c/invites/" + token + "/accept").cookie(noPlayer).with(csrf()))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value(40910));
+        mockMvc.perform(post("/api/v1/c/auth/register")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"phone":"13900002516","code":"123456","password":"Passw0rd!",
+                                 "name":"注册校验","position":2,"inviteToken":"%s"}
+                                """.formatted(token)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value(40910));
+
+        // 过期后按 expires_at 即时判定为已过期。
+        jdbc.update("UPDATE invite_link SET expires_at = DATE_SUB(NOW(3), INTERVAL 1 DAY) "
+                + "WHERE token_hash = SHA2(?, 256)", token);
+        mockMvc.perform(get("/api/v1/c/invites/" + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value(2));
+    }
+
+    @Test
+    void activityInviteValidatesInputAccountAndActivity() throws Exception {
+        Long activityId = insertActivity("邀请校验", futureAt(30, 18), 0, 10, futureAt(30, 17), 1);
+        Long otherTeamActivityId = insertActivity("他队邀请校验", futureAt(30, 18), 0, 10,
+                futureAt(30, 17), 2);
+        createPlayerUser("13900002512", "活动邀请校验员", 864, 1);
+        Cookie player = cLogin("13900002512", "Passw0rd!");
+
+        mockMvc.perform(post("/api/v1/c/activities/" + activityId + "/invites")
+                        .with(csrf())
+                        .header("Idempotency-Key", idemKey())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"expiresInDays\":7}"))
+                .andExpect(status().isUnauthorized());
+
+        for (String body : List.of("{\"expiresInDays\":0}", "{\"expiresInDays\":31}")) {
+            mockMvc.perform(post("/api/v1/c/activities/" + activityId + "/invites")
+                            .cookie(player).with(csrf())
+                            .header("Idempotency-Key", idemKey())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(body))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value(40001));
+        }
+
+        jdbc.update("INSERT INTO app_user (phone, status) VALUES (?, 0)", "13900002513");
+        jdbc.update("INSERT INTO user_role (user_id, role_id) VALUES (?, ?)",
+                userId("13900002513"), roleId("GUEST"));
+        Cookie pending = cLogin("13900002513", "Passw0rd!");
+        mockMvc.perform(post("/api/v1/c/activities/" + activityId + "/invites")
+                        .cookie(pending).with(csrf())
+                        .header("Idempotency-Key", idemKey())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"expiresInDays\":7}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(40303));
+
+        mockMvc.perform(post("/api/v1/c/activities/" + otherTeamActivityId + "/invites")
+                        .cookie(player).with(csrf())
+                        .header("Idempotency-Key", idemKey())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"expiresInDays\":7}"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value(40401));
+        mockMvc.perform(post("/api/v1/c/activities/999999/invites")
+                        .cookie(player).with(csrf())
+                        .header("Idempotency-Key", idemKey())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"expiresInDays\":7}"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value(40401));
+        jdbc.update("UPDATE team_activity SET is_deleted = 1 WHERE id = ?", activityId);
+        mockMvc.perform(post("/api/v1/c/activities/" + activityId + "/invites")
+                        .cookie(player).with(csrf())
+                        .header("Idempotency-Key", idemKey())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"expiresInDays\":7}"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value(40401));
+
+        // B11 创建不支持活动邀请（INV-05 type=2）。
+        Cookie admin = bAdminLogin("13900002517");
+        mockMvc.perform(post("/api/v1/b/invites")
+                        .cookie(admin).with(csrf())
+                        .header("Idempotency-Key", idemKey())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"type\":2}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(40001));
+    }
+
+    @Test
     void shareRecordsAuditForLoggedInUser() throws Exception {
         Long activityId = insertActivity("分享聚餐", futureAt(30, 18), 0, 10, futureAt(30, 17), 1);
         createPlayerUser("13900002501", "分享球员", 860, 1);

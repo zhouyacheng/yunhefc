@@ -26,14 +26,12 @@
             bindtap="openPhotos"
             hover-class="detail-share--pressed"
           >{{photoBusy ? '打开中…' : '照片'}}</view>
-          <button
-            wx:if="{{shareCoverReady && !singlePage}}"
+          <view
+            wx:if="{{!singlePage}}"
             class="detail-share"
-            size="mini"
-            open-type="share"
+            bindtap="openShare"
             hover-class="detail-share--pressed"
-          >分享活动</button>
-          <view wx:elif="{{!singlePage}}" class="detail-share detail-share--busy">准备中…</view>
+          >分享活动</view>
         </view>
       </view>
 
@@ -262,6 +260,18 @@
     bind:close="closeStatus"
     bind:change="onStatusChange"
     bind:cancel="onStatusCancel"
+  />
+
+  <invite-sheet
+    show="{{inviteOpen}}"
+    busy="{{inviteBusy}}"
+    created="{{inviteCreated}}"
+    share-ready="{{shareCoverReady}}"
+    error="{{inviteError}}"
+    title="分享活动"
+    show-max-uses="{{false}}"
+    bind:close="closeInvite"
+    bind:submit="submitInvite"
   />
 
   <canvas

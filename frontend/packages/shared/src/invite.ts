@@ -1,6 +1,9 @@
 import type { Invite } from './auth';
 import { seasonMatchText } from './match';
 
+/** invite_link.type：0-入队；1-比赛；2-活动。 */
+export const INVITE_TYPE = { TEAM: 0, MATCH: 1, ACTIVITY: 2 } as const;
+
 /** INV-03/INV-05 响应；token 只在 INV-03 创建比赛邀请时一次性返回。 */
 export interface InviteCreated {
   inviteUrl: string;
@@ -18,10 +21,13 @@ export interface InviteStatusMeta {
 type InviteDisplayStatus = 'active' | 'revoked' | 'expired' | 'exhausted';
 
 export function inviteTypeText(type: number | null | undefined): string {
-  if (type === 0) {
+  if (type === INVITE_TYPE.TEAM) {
     return '入队邀请';
   }
-  return type === 1 ? '比赛邀请' : '—';
+  if (type === INVITE_TYPE.MATCH) {
+    return '比赛邀请';
+  }
+  return type === INVITE_TYPE.ACTIVITY ? '活动邀请' : '—';
 }
 
 /** 撤销 > 过期 > 用尽 > 有效；过期按当前时间重算，避免列表停留期间显示失真。 */
@@ -79,4 +85,14 @@ export function inviteMatchLabel(invite: Pick<Invite, 'match'>): string {
   }
   const ordinal = match.season ? seasonMatchText(match) : '';
   return `${ordinal}${match.title}`;
+}
+
+/** 关联内容展示：比赛显示赛程场次 + 标题，活动显示活动标题；均缺失显示「—」。 */
+export function inviteTargetLabel(
+  invite: Pick<Invite, 'type' | 'match' | 'activity'>,
+): string {
+  if (invite.type === INVITE_TYPE.ACTIVITY) {
+    return invite.activity?.title || '—';
+  }
+  return invite.type === INVITE_TYPE.MATCH ? inviteMatchLabel(invite) : '—';
 }

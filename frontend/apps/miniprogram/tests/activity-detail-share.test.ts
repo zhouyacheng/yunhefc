@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   generate: vi.fn(),
   getUser: vi.fn<() => unknown>(() => null),
   recordActivityShare: vi.fn(),
+  createActivityInvite: vi.fn(),
 }));
 
 vi.mock('../miniprogram/utils/share-cover', async (importOriginal) => {
@@ -24,7 +25,11 @@ vi.mock('../miniprogram/utils/session', () => ({
 
 vi.mock('../miniprogram/utils/api-client', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../miniprogram/utils/api-client')>();
-  return { ...actual, recordActivityShare: mocks.recordActivityShare };
+  return {
+    ...actual,
+    recordActivityShare: mocks.recordActivityShare,
+    createActivityInvite: mocks.createActivityInvite,
+  };
 });
 
 const BASE_ACTIVITY = {
@@ -47,7 +52,10 @@ interface PageMethods {
   shareImage(): string;
   shareCoverUrl(ratio: '5x4' | '1x1'): string | null;
   reportShare(): void;
-  onShareAppMessage(): unknown;
+  openShare(): void;
+  closeInvite(): void;
+  submitInvite(event: { detail: unknown }): Promise<void>;
+  onShareAppMessage(options?: { from?: string }): unknown;
   onShareTimeline(): unknown;
 }
 
@@ -75,6 +83,7 @@ beforeEach(() => {
   mocks.getUser.mockReset();
   mocks.getUser.mockReturnValue(null);
   mocks.recordActivityShare.mockReset();
+  mocks.createActivityInvite.mockReset();
 });
 
 function makePage(overrides: Record<string, unknown> = {}): TestPage {
@@ -231,5 +240,58 @@ describe('MP11 share audit', () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+});
+
+describe('MP11 活动邀请分享', () => {
+  it('opens the invite sheet only for authenticated active users', () => {
+    const login = vi.fn();
+    vi.stubGlobal('wx', { navigateTo: login, showToast: vi.fn() });
+    try {
+      const anonymous = makePage({ authenticated: false, pending: false });
+      anonymous.openShare();
+      expect(anonymous.data.inviteOpen).toBe(false);
+      expect(login).toHaveBeenCalledWith({ url: '/pages/login/index' });
+
+      const pending = makePage({ authenticated: true, pending: true });
+      pending.openShare();
+      expect(pending.data.inviteOpen).toBe(false);
+
+      const active = makePage({ authenticated: true, pending: false });
+      active.openShare();
+      expect(active.data.inviteOpen).toBe(true);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('creates an expiring activity invite and shares it from the sheet button', async () => {
+    mocks.createActivityInvite.mockResolvedValue({
+      inviteUrl: 'https://example.com/invite/abc',
+      token: 'abc',
+      expiresAt: '2026-12-31T20:00:00+08:00',
+    });
+    const page = makePage({ id: 7, authenticated: true, pending: false });
+    await page.submitInvite({ detail: { expiresInDays: 14 } });
+
+    expect(mocks.createActivityInvite).toHaveBeenCalledWith(7, { expiresInDays: 14 });
+    expect((page.data.inviteCreated as { token: string }).token).toBe('abc');
+    expect(page.onShareAppMessage({ from: 'button' })).toMatchObject({
+      title: '周末聚餐 · 活动邀请',
+      path: '/pages/invite/index?token=abc',
+    });
+    expect(page.onShareAppMessage({ from: 'menu' })).toMatchObject({
+      path: '/pages/activity-detail/index?id=7',
+    });
+  });
+
+  it('keeps the sheet open with an error when invite creation fails', async () => {
+    mocks.createActivityInvite.mockRejectedValue(new Error('network'));
+    const page = makePage({ id: 7, authenticated: true, pending: false });
+    await page.submitInvite({ detail: { expiresInDays: 7 } });
+
+    expect(page.data.inviteCreated).toBeNull();
+    expect(page.data.inviteError).toBeTruthy();
+    expect(page.data.inviteBusy).toBe(false);
   });
 });

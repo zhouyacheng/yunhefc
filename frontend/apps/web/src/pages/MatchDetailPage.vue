@@ -89,8 +89,9 @@ import { usePhotoEntry } from '../features/content/usePhotoEntry';
 import EventCard from '../features/match-detail/EventCard.vue';
 import { eventDeleteAllowed, eventEditAllowed } from '../features/match-detail/event-edit';
 import { groupingFillRows, groupingSideRefs } from '../features/match-detail/grouping';
-import InviteDialog from '../features/match-detail/InviteDialog.vue';
-import { type MatchInvitePayload } from '../features/match-detail/invite';
+import InviteDialog from '../features/invite/InviteDialog.vue';
+import { type InvitePayload } from '../features/invite/invite';
+import { useInviteDialog } from '../features/invite/use-invite-dialog';
 import { cancelState, promotionText, signupState } from '../features/match-detail/registration';
 import RosterList from '../features/match-detail/RosterList.vue';
 import {
@@ -148,10 +149,16 @@ const rosterDiffText = ref('');
 const signingUp = ref(false);
 const cancelling = ref(false);
 
-const inviteOpen = ref(false);
-const inviteSubmitting = ref(false);
-const inviteResult = ref<InviteCreated | null>(null);
-const inviteError = ref('');
+const {
+  open: inviteOpen,
+  submitting: inviteSubmitting,
+  result: inviteResult,
+  error: inviteError,
+  openDialog: openInvite,
+  closeDialog: closeInvite,
+  submit: submitInvitePayload,
+  copy: copyInvite,
+} = useInviteDialog();
 
 const statusBusy = ref(false);
 const statusActionError = ref('');
@@ -851,68 +858,8 @@ function rosterPlayerName(playerId: number): string | null {
   return entries.find((entry) => entry.row.player.id === playerId)?.row.player.name ?? null;
 }
 
-async function copyText(text: string): Promise<boolean> {
-  try {
-    if (navigator.clipboard?.writeText) {
-      await navigator.clipboard.writeText(text);
-      return true;
-    }
-  } catch {
-    // 回退到 execCommand。
-  }
-  try {
-    const textarea = document.createElement('textarea');
-    textarea.value = text;
-    textarea.style.position = 'fixed';
-    textarea.style.opacity = '0';
-    document.body.appendChild(textarea);
-    textarea.select();
-    const copied = document.execCommand('copy');
-    document.body.removeChild(textarea);
-    return copied;
-  } catch {
-    return false;
-  }
-}
-
-function openInvite(): void {
-  inviteResult.value = null;
-  inviteError.value = '';
-  inviteOpen.value = true;
-}
-
-function closeInvite(value: boolean): void {
-  // 创建请求在途时关闭会丢失只返回一次的 inviteUrl。
-  if (inviteSubmitting.value) {
-    return;
-  }
-  inviteOpen.value = value;
-  if (!value) {
-    inviteResult.value = null;
-    inviteError.value = '';
-  }
-}
-
-async function submitInvite(payload: MatchInvitePayload): Promise<void> {
-  if (inviteSubmitting.value) {
-    return;
-  }
-  inviteSubmitting.value = true;
-  inviteError.value = '';
-  try {
-    inviteResult.value = await api.post<InviteCreated>(`/matches/${matchId}/invites`, payload, {
-      idempotencyKey: newIdempotencyKey(),
-    });
-  } catch (caught) {
-    inviteError.value = isApiError(caught) ? caught.message : '创建邀请失败，请稍后重试';
-  } finally {
-    inviteSubmitting.value = false;
-  }
-}
-
-async function copyInvite(url: string): Promise<void> {
-  const copied = await copyText(url);
-  inviteError.value = copied ? '' : '复制失败，请手动选中链接复制';
+function submitInvite(payload: InvitePayload): void {
+  void submitInvitePayload(`/matches/${matchId}/invites`, payload);
 }
 
 function openStatusDialog(mode: StatusDialogMode): void {

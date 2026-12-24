@@ -15,6 +15,12 @@ import { openRelatedAlbum } from '../../utils/content-entry';
 import { buildGroupingBoard, type GroupingBoardView } from '../../utils/grouping-view';
 import { createGuardedLoads, type GuardedLoads } from '../../utils/guarded-load';
 import { inviteLandingPath, type InvitePayload } from '../../utils/invite';
+import {
+  closeInviteSheet,
+  initialInviteShareData,
+  openInviteSheet,
+  submitInviteSheet,
+} from '../../utils/invite-share';
 import { confirmDialog } from '../../utils/confirm';
 import { matchDetailUrl, PAGE_PATHS } from '../../utils/routes';
 import { eventDeleteAllowed } from '../../utils/event-form';
@@ -197,10 +203,7 @@ Page({
     canViewContent: false,
     photoBusy: false,
     canInvite: false,
-    inviteOpen: false,
-    inviteBusy: false,
-    inviteCreated: null as InviteCreated | null,
-    inviteError: '',
+    ...initialInviteShareData(),
     shareCoverPath: SHARE_COVER_FALLBACK,
     shareCoverReady: true,
     shareCoverStyle: `width:${SHARE_COVER_WIDTH}px;height:${SHARE_COVER_HEIGHT}px;`,
@@ -886,7 +889,7 @@ Page({
     if (!this.data.canInvite) {
       return;
     }
-    this.setData({ inviteOpen: true, inviteError: '' });
+    openInviteSheet(this);
   },
 
   /** MP04 头部「照片」：有相册按比赛过滤进入 MP14，无相册自动建默认相册后进入详情。 */
@@ -906,25 +909,21 @@ Page({
   },
 
   closeInvite() {
-    this.setData({ inviteOpen: false, inviteError: '' });
+    closeInviteSheet(this);
   },
 
   /** 创建比赛邀请；token 只返回一次，保存在页面内供微信分享使用。 */
   async submitInvite(event: WechatMiniprogram.CustomEvent): Promise<void> {
-    if (this.data.inviteBusy) {
-      return;
-    }
-    const payload = event.detail as InvitePayload;
-    this.setData({ inviteBusy: true, inviteError: '' });
-    try {
-      const created = await createMatchInvite(this.data.id, payload);
-      this.setData({ inviteCreated: created, shareCoverReady: false });
-      void this.prepareShareCover(created);
-    } catch (error) {
-      this.setData({ inviteError: errorMessage(error, '创建邀请失败，请稍后重试') });
-    } finally {
-      this.setData({ inviteBusy: false });
-    }
+    await submitInviteSheet(
+      this,
+      event,
+      (payload) => createMatchInvite(this.data.id, payload),
+      '创建邀请失败，请稍后重试',
+      (created) => {
+        this.setData({ shareCoverReady: false });
+        void this.prepareShareCover(created);
+      },
+    );
   },
 
   /** 按当前比赛生成 5:4 分享封面；失败回退站点静态 HTTPS 品牌图，分享按钮随后恢复可用。 */

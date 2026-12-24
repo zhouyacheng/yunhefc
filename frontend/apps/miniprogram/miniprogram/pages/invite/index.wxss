@@ -178,6 +178,11 @@
   background: var(--yh-indigo-soft);
 }
 
+.invite-ticket__kind--activity {
+  color: var(--yh-amber-ink);
+  background: var(--yh-amber-soft);
+}
+
 .invite-ticket__kind--muted {
   color: var(--yh-muted);
   background: var(--yh-slate-soft);

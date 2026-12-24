@@ -1,9 +1,9 @@
-export interface MatchInviteForm {
+export interface InviteForm {
   expiresInDays: number | string | null;
   maxUses: number | string | null;
 }
 
-export interface MatchInvitePayload {
+export interface InvitePayload {
   expiresInDays: number;
   maxUses?: number;
 }
@@ -27,7 +27,7 @@ function parseNumber(value: number | string | null | undefined): ParsedNumber {
 }
 
 /** INV-03 表单校验：有效期 1–30 天（空默认 7），次数留空不限。 */
-export function inviteFormError(form: MatchInviteForm): string | null {
+export function inviteFormError(form: InviteForm): string | null {
   const days = parseNumber(form.expiresInDays);
   if (!days.empty && (days.value === null || days.value < 1 || days.value > 30)) {
     return '有效期必须为 1–30 天';
@@ -40,10 +40,10 @@ export function inviteFormError(form: MatchInviteForm): string | null {
 }
 
 /** 提交体：空有效期取默认 7，空次数不发送。 */
-export function invitePayload(form: MatchInviteForm): MatchInvitePayload {
+export function invitePayload(form: InviteForm): InvitePayload {
   const days = parseNumber(form.expiresInDays);
   const maxUses = parseNumber(form.maxUses);
-  const payload: MatchInvitePayload = {
+  const payload: InvitePayload = {
     expiresInDays:
       !days.empty && days.value !== null && days.value >= 1 && days.value <= 30
         ? days.value

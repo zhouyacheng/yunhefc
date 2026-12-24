@@ -22,6 +22,7 @@ public class InviteLink {
     private InviteType type;
     private String tokenHash;
     private Long matchId;
+    private Long activityId;
     private Long inviterUserId;
     private LocalDateTime expiresAt;
     private Integer maxUses;

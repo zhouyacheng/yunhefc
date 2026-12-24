@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import type { InviteLanding, MatchDetail } from '../miniprogram/types/api';
 import {
   DEFAULT_INVITE_DAYS,
+  buildInviteActivityView,
+  activityIdOf,
   buildInviteMatchView,
   inviteBindPath,
   inviteFormError,
@@ -14,6 +16,7 @@ import {
   inviteTokenFromQuery,
   isInviteUsable,
   matchIdOf,
+  inviteTypeText,
   matchInviteHint,
   remainingUsesText,
 } from '../miniprogram/utils/invite';
@@ -27,6 +30,8 @@ function invite(patch: Partial<InviteLanding> = {}): InviteLanding {
     typeLabel: 'MATCH',
     team: { id: 1, name: '云河FC', shortName: '云河' },
     matchId: 9,
+    activityId: null,
+    activity: null,
     match: {
       id: 9,
       title: '报名满员联调赛',
@@ -223,5 +228,54 @@ describe('buildInviteMatchView', () => {
       NOW,
     );
     expect(view.hintText).toBe('报名已截止');
+  });
+});
+
+describe('activity invite', () => {
+  const activity = {
+    id: 12,
+    title: '周末聚餐',
+    type: 0 as const,
+    typeLabel: 'DINNER',
+    startAt: '2026-11-28T18:00:00+08:00',
+    endAt: '2026-11-28T21:00:00+08:00',
+    signupDeadline: '2026-11-27T20:00:00+08:00',
+    capacity: 50,
+    signupCount: 12,
+    location: '聚龙足球场',
+    status: 0 as const,
+    statusLabel: 'SIGNUP_OPEN',
+  };
+
+  it('reads the activity id and labels', () => {
+    expect(inviteTypeText(2)).toBe('活动邀请');
+    expect(inviteTypeText(1)).toBe('比赛邀请');
+    expect(activityIdOf(invite({ type: 2, matchId: null, match: null }))).toBeNull();
+    expect(
+      activityIdOf(invite({ type: 2, matchId: null, match: null, activityId: 12, activity })),
+    ).toBe(12);
+    expect(
+      activityIdOf(
+        invite({ type: 2, matchId: null, match: null, activityId: null, activity }),
+      ),
+    ).toBe(12);
+  });
+
+  it('builds the activity facts and hint', () => {
+    const view = buildInviteActivityView(
+      invite({ type: 2, matchId: null, match: null, activityId: 12, activity }),
+      Date.parse('2026-11-26T12:00:00+08:00'),
+    );
+    expect(view?.title).toBe('周末聚餐');
+    expect(view?.facts.map((row) => [row.label, row.value])).toEqual([
+      ['活动类型', '聚餐'],
+      ['报名截止', '2026/11/27 20:00'],
+      ['地点', '聚龙足球场'],
+      ['人数', '12 / 50'],
+      ['邀请人', '测试门将01'],
+      ['有效期至', '2026/12/03 14:37'],
+    ]);
+    expect(view?.hintText).toBe('');
+    expect(buildInviteActivityView(invite({ type: 2, activity: null }))).toBeNull();
   });
 });

@@ -39,6 +39,12 @@ class ActivityDeleteIT extends ActivityITSupport {
                 INSERT INTO content_album (team_id, title, activity_id, created_by)
                 VALUES (1, '活动相册', ?, ?)
                 """, activityId, userId("13900009101"));
+        jdbc.update("""
+                INSERT INTO invite_link (team_id, type, token_hash, activity_id, inviter_user_id,
+                                         expires_at, max_uses, used_count, status)
+                VALUES (1, 2, SHA2('DEL-ACTIVITY-INVITE', 256), ?, ?,
+                        DATE_ADD(NOW(3), INTERVAL 1 DAY), NULL, 0, 0)
+                """, activityId, userId("13900009101"));
 
         mockMvc.perform(delete("/api/v1/b/activities/" + activityId)
                         .cookie(admin)
@@ -60,6 +66,21 @@ class ActivityDeleteIT extends ActivityITSupport {
         assertThat(count("SELECT COUNT(*) FROM team_ledger_entry WHERE id = ? AND activity_id IS NULL",
                 ledgerId)).isEqualTo(1);
         assertThat(count("SELECT COUNT(*) FROM content_album WHERE activity_id = ?", activityId)).isZero();
+        assertThat(count("SELECT COUNT(*) FROM invite_link WHERE activity_id = ? AND status = 1",
+                activityId)).isEqualTo(1);
+
+        // 活动软删除后，INV-01 失效票根仍保留活动展示信息（P-250）。
+        mockMvc.perform(get("/api/v1/c/invites/DEL-ACTIVITY-INVITE"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.type").value(2))
+                .andExpect(jsonPath("$.data.status").value(1))
+                .andExpect(jsonPath("$.data.activity.title").value("待删除活动"))
+                .andExpect(jsonPath("$.data.activity.location").value("队内餐厅"));
+        // B11 列表对已删除活动显示「—」，不返回活动摘要。
+        mockMvc.perform(get("/api/v1/b/invites").cookie(admin).param("type", "2"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items[0].activityId").value(activityId))
+                .andExpect(jsonPath("$.data.items[0].activity").value((Object) null));
         assertThat(count("""
                 SELECT COUNT(*) FROM outbox_event
                 WHERE event_type = 'AUDIT_RECORDED' AND aggregate_id = ?

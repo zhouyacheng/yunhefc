@@ -17,6 +17,8 @@ import logoUrl from '../assets/logo.png';
 import {
   INVITE_TYPE,
   type InviteLandingState,
+  activityIdOf,
+  buildInviteActivityView,
   inviteInvalidText,
   inviteLandingState,
   matchInviteHint,
@@ -52,6 +54,10 @@ const state = computed<InviteLandingState>(() =>
 );
 const invalidText = computed(() => inviteInvalidText(invite.value));
 const isMatchInvite = computed(() => invite.value?.type === INVITE_TYPE.MATCH);
+const isActivityInvite = computed(() => invite.value?.type === INVITE_TYPE.ACTIVITY);
+const activityView = computed(() =>
+  invite.value ? buildInviteActivityView(invite.value) : null,
+);
 const matchTitle = computed(() => invite.value?.match?.title ?? matchDetail.value?.title ?? '比赛');
 const matchStartAt = computed(
   () => invite.value?.match?.startAt ?? matchDetail.value?.startAt ?? undefined,
@@ -65,6 +71,17 @@ const invalidTicket = computed(() => {
   if (!view) {
     return { title: '', when: '', season: '', where: '', meta: '' };
   }
+  const meta = `邀请人 ${view.inviter?.name ?? '未知'} · 有效期至 ${formatDateTime(view.expiresAt)}`;
+  if (isActivityInvite.value) {
+    const activity = activityView.value;
+    return {
+      title: activity?.title ?? '活动',
+      when: activity ? `${activity.dateText} ${activity.timeRangeText}` : '',
+      season: activity?.typeText ?? '',
+      where: activity?.location ?? '',
+      meta,
+    };
+  }
   const match = isMatchInvite.value;
   return {
     title: match ? matchTitle.value : (view.team?.name ?? '云河FC'),
@@ -74,7 +91,7 @@ const invalidTicket = computed(() => {
         : '',
     season: match ? seasonMatchText(view.match) || seasonMatchText(matchDetail.value) : '',
     where: match ? matchVenue.value : '',
-    meta: `邀请人 ${view.inviter?.name ?? '未知'} · 有效期至 ${formatDateTime(view.expiresAt)}`,
+    meta,
   };
 });
 const matchHintText = computed(() => {
@@ -200,6 +217,15 @@ function goHome(): void {
   void router.push('/');
 }
 
+function goActivity(): void {
+  const target = invite.value ? activityIdOf(invite.value) : null;
+  if (target) {
+    void router.push(`/activities/${target}`);
+    return;
+  }
+  void router.push('/');
+}
+
 watch(token, () => void load(), { immediate: true });
 </script>
 
@@ -230,7 +256,13 @@ watch(token, () => void load(), { immediate: true });
             <div class="invalid-ticket__top">
               <Tag
                 class="match-type-tag"
-                :class="isMatchInvite ? 'match-type-tag--external' : 'match-type-tag--internal'"
+                :class="
+                  isMatchInvite
+                    ? 'match-type-tag--external'
+                    : isActivityInvite
+                      ? 'match-type-tag--activity'
+                      : 'match-type-tag--internal'
+                "
               >
                 {{ inviteTypeText(invite.type) }}
               </Tag>
@@ -307,6 +339,50 @@ watch(token, () => void load(), { immediate: true });
               <Button block @click="goRegister">注册</Button>
             </template>
           </div>
+        </div>
+
+        <div v-else-if="state === 'activity'" class="card" data-testid="invite-activity">
+          <template v-if="activityView">
+            <div class="card-head">
+              <h2>{{ activityView.title }}</h2>
+              <Tag class="status-tag status-tag--type">{{ inviteTypeText(invite.type) }}</Tag>
+            </div>
+            <div class="invite-hero">
+              <p class="invite-hero__date">📅 {{ activityView.dateText }}</p>
+              <p class="invite-hero__time">🕐 {{ activityView.timeRangeText }}</p>
+            </div>
+            <div class="invite-facts" data-testid="invite-facts">
+              <div
+                v-for="fact in activityView.facts"
+                :key="fact.label"
+                class="invite-fact"
+              >
+                <span>{{ fact.icon }} {{ fact.label }}</span>
+                <strong>{{ fact.value }}</strong>
+              </div>
+            </div>
+            <p v-if="activityView.hintText" class="invite-hint">⚠ {{ activityView.hintText }}</p>
+            <div class="invite-actions">
+              <Button
+                type="primary"
+                block
+                data-testid="activity-invite-go"
+                @click="goActivity"
+              >
+                查看活动
+              </Button>
+            </div>
+          </template>
+          <template v-else>
+            <div class="card-head">
+              <h2>活动</h2>
+              <Tag class="status-tag status-tag--type">{{ inviteTypeText(invite.type) }}</Tag>
+            </div>
+            <p class="muted">活动信息暂不可用</p>
+            <div class="invite-actions">
+              <Button type="primary" block @click="goHome">返回首页</Button>
+            </div>
+          </template>
         </div>
 
         <div v-else class="card" data-testid="invite-match">

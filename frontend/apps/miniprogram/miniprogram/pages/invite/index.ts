@@ -4,6 +4,8 @@ import { acceptInvite, fetchInvite, fetchMatchDetail } from '../../utils/api-cli
 import { formatDateTimeWithYear } from '../../utils/datetime';
 import {
   INVITE_TYPE,
+  activityIdOf,
+  buildInviteActivityView,
   buildInviteMatchView,
   inviteInvalidText,
   inviteLandingPath,
@@ -11,6 +13,7 @@ import {
   inviteLoginPath,
   isInviteUsable,
   matchIdOf,
+  type InviteActivityView,
   type InviteMatchView,
 } from '../../utils/invite';
 import { ApiError } from '../../utils/request';
@@ -18,10 +21,15 @@ import { getUser, sessionReady } from '../../utils/session';
 import { isPending } from '../../utils/permissions';
 import { seasonMatchText } from '../../utils/presentation';
 import {
+  ACTIVITY_SHARE_COVER_FALLBACK,
+  ACTIVITY_TIMELINE_COVER,
+} from '../../utils/activity-share-cover';
+import {
   MATCH_TIMELINE_COVER,
   SHARE_COVER_FALLBACK,
 } from '../../utils/match-invite-cover';
 import {
+  activityShareCoverUrl,
   enableShareMenu,
   encodeShareQuery,
   matchShareCoverUrl,
@@ -39,11 +47,19 @@ interface InvalidTicketFields {
   invalidMeta: string;
 }
 
-function notFoundPayload(): InvalidTicketFields & { notFound: true; invite: null; matchView: null } {
+function notFoundPayload(): InvalidTicketFields & {
+  notFound: true;
+  invite: null;
+  matchView: null;
+  activityView: null;
+  isActivityInvite: false;
+} {
   return {
     notFound: true,
     invite: null,
     matchView: null,
+    activityView: null,
+    isActivityInvite: false,
     invalidText: inviteInvalidText(null),
     invalidTitle: '云河FC',
     invalidWhen: '这条邀请不存在或已被删除',
@@ -57,23 +73,41 @@ function notFoundPayload(): InvalidTicketFields & { notFound: true; invite: null
 function invalidTicketFields(
   invite: InviteLanding,
   detail: MatchDetail | null,
-): InvalidTicketFields & { matchView: InviteMatchView | null } {
+): InvalidTicketFields & {
+  matchView: InviteMatchView | null;
+  activityView: InviteActivityView | null;
+  isActivityInvite: boolean;
+} {
   const isMatchInvite = invite.type === INVITE_TYPE.MATCH;
+  const isActivityInvite = invite.type === INVITE_TYPE.ACTIVITY;
   const matchView = isMatchInvite ? buildInviteMatchView(invite, detail) : null;
+  const activityView = isActivityInvite ? buildInviteActivityView(invite) : null;
   const startAt = invite.match?.startAt ?? detail?.startAt;
   return {
     matchView,
+    activityView,
+    isActivityInvite,
     invalidText: inviteInvalidText(invite),
     invalidTitle: isMatchInvite
       ? (matchView?.title ?? invite.match?.title ?? '比赛')
-      : (invite.team?.name ?? '云河FC'),
+      : isActivityInvite
+        ? (activityView?.title ?? '活动')
+        : (invite.team?.name ?? '云河FC'),
     invalidWhen: isMatchInvite && startAt && matchView
       ? `${matchView.dateText} ${matchView.timeRangeText}`
-      : '',
+      : isActivityInvite && activityView
+        ? `${activityView.dateText} ${activityView.timeRangeText}`
+        : '',
     invalidSeason: isMatchInvite
       ? (seasonMatchText(invite.match) || seasonMatchText(detail))
-      : '',
-    invalidWhere: isMatchInvite ? (invite.match?.venue ?? detail?.venue ?? '待定') : '',
+      : isActivityInvite
+        ? (activityView?.typeText ?? '')
+        : '',
+    invalidWhere: isMatchInvite
+      ? (invite.match?.venue ?? detail?.venue ?? '待定')
+      : isActivityInvite
+        ? (activityView?.location ?? '')
+        : '',
     invalidMeta: `邀请人 ${invite.inviter?.name ?? '未知'} · 有效期至 ${formatDateTimeWithYear(invite.expiresAt)}`,
   };
 }
@@ -87,6 +121,8 @@ Page({
     invite: null as InviteLanding | null,
     matchView: null as InviteMatchView | null,
     isMatchInvite: false,
+    isActivityInvite: false,
+    activityView: null as InviteActivityView | null,
     usable: false,
     invalidText: '',
     invalidTitle: '云河FC',
@@ -177,6 +213,16 @@ Page({
     void wx.switchTab({ url: '/pages/home/index' });
   },
 
+  goActivity() {
+    const invite = this.data.invite;
+    const activityId = invite ? activityIdOf(invite) : null;
+    if (activityId === null) {
+      this.goHome();
+      return;
+    }
+    void wx.navigateTo({ url: `/pages/activity-detail/index?id=${activityId}` });
+  },
+
   /** 比赛邀请不自动报名；接受后进入 MP04，由报名卡决定报名或候补。 */
   async accept(): Promise<void> {
     if (this.data.accepting) {
@@ -214,29 +260,43 @@ Page({
   },
 
   shareTitle(): string {
+    if (this.data.isActivityInvite) {
+      return `${this.data.activityView?.title ?? '活动'} · 活动邀请`;
+    }
     return `${this.data.matchView?.title ?? '比赛'} · 比赛邀请`;
   },
 
-  /** 邀请关联比赛的动态封面（SHR-01）；邀请无比赛或未加载返回 null 走站点静态兜底。 */
+  /** 邀请关联比赛/活动的动态封面（SHR-01/SHR-02）；未加载返回 null 走站点静态兜底。 */
   shareCoverUrl(ratio: ShareCoverRatio): string | null {
     const invite = this.data.invite;
-    const matchId = invite ? matchIdOf(invite) : null;
+    if (!invite) {
+      return null;
+    }
+    if (this.data.isActivityInvite) {
+      const activityId = activityIdOf(invite);
+      return activityId === null ? null : activityShareCoverUrl(activityId, ratio);
+    }
+    const matchId = matchIdOf(invite);
     return matchId === null ? null : matchShareCoverUrl(matchId, ratio);
   },
 
   onShareAppMessage(): WechatMiniprogram.Page.ICustomShareContent {
+    const fallback = this.data.isActivityInvite
+      ? ACTIVITY_SHARE_COVER_FALLBACK
+      : SHARE_COVER_FALLBACK;
     return shareToFriend({
       title: this.shareTitle(),
       path: inviteLandingPath(this.data.token),
-      imageUrl: this.shareCoverUrl('5x4') ?? SHARE_COVER_FALLBACK,
+      imageUrl: this.shareCoverUrl('5x4') ?? fallback,
     });
   },
 
   onShareTimeline(): WechatMiniprogram.Page.ICustomTimelineContent {
+    const fallback = this.data.isActivityInvite ? ACTIVITY_TIMELINE_COVER : MATCH_TIMELINE_COVER;
     return shareToTimeline({
       title: this.shareTitle(),
       query: encodeShareQuery({ token: this.data.token }),
-      imageUrl: this.shareCoverUrl('1x1') ?? MATCH_TIMELINE_COVER,
+      imageUrl: this.shareCoverUrl('1x1') ?? fallback,
     });
   },
 });

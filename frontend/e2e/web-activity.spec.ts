@@ -369,6 +369,16 @@ test('C12 活动详情：报名（含家属）与取消全流程', async ({ page
     },
   );
 
+  await page.route(
+    (url) => url.pathname === '/api/v1/c/activities/9001/invites',
+    (route) =>
+      fulfill(route, {
+        inviteUrl: 'https://example.com/invite/act123',
+        token: 'act123',
+        expiresAt: '2099-12-31T20:00:00+08:00',
+      }),
+  );
+
   await page.goto('/activities/9001');
 
   await expect(page.getByRole('heading', { name: '赛季收官聚餐' })).toBeVisible();
@@ -408,8 +418,37 @@ test('C12 活动详情：报名（含家属）与取消全流程', async ({ page
   await expect(signupRows).toHaveCount(2);
   expect(deleteCalls).toBe(1);
 
-  await page.getByRole('button', { name: '复制链接' }).click();
-  await expect(page.getByText('链接已复制')).toBeVisible();
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: {
+        writeText: async (text: string) => {
+          (window as unknown as { __copied?: string }).__copied = text;
+        },
+      },
+    });
+  });
+  const inviteResponse = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === '/api/v1/c/activities/9001/invites' &&
+      response.request().method() === 'POST',
+  );
+  await page.getByTestId('activity-share').click();
+  await expect(page.getByRole('heading', { name: '分享活动' })).toBeVisible();
+  await expect(page.getByTestId('invite-days')).toHaveValue('7');
+  await expect(page.getByTestId('invite-max-uses')).toHaveCount(0);
+  await page.getByTestId('invite-submit').click();
+  const invite = await inviteResponse;
+  expect(invite.request().headers()['idempotency-key']).toBeTruthy();
+  expect(invite.request().postDataJSON()).toEqual({ expiresInDays: 7 });
+  const inviteBody = (await invite.json()) as { data: { inviteUrl: string } };
+  await expect(page.getByTestId('invite-link')).toHaveValue(inviteBody.data.inviteUrl);
+  await page.getByTestId('invite-copy').click();
+  expect(await page.evaluate(() => (window as unknown as { __copied?: string }).__copied)).toBe(
+    inviteBody.data.inviteUrl,
+  );
+  await page.getByTestId('invite-close').click();
+  await expect(page.getByTestId('invite-link')).toHaveCount(0);
 
   expect(errors).toEqual([]);
 });

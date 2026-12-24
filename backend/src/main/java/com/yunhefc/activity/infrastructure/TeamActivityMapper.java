@@ -6,6 +6,9 @@ import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 
+import java.util.Collection;
+import java.util.List;
+
 @Mapper
 public interface TeamActivityMapper extends BaseMapper<TeamActivity> {
 
@@ -36,4 +39,50 @@ public interface TeamActivityMapper extends BaseMapper<TeamActivity> {
             FOR SHARE
             """)
     TeamActivity selectByIdForShare(@Param("id") Long id, @Param("teamId") Long teamId);
+
+    /**
+     * 含伪删除活动的展示读取：活动删除后邀请失效票根仍需保留活动标题、时间、类型与地点。
+     */
+    default List<TeamActivity> selectByIdsIncludingDeleted(Long teamId, Collection<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return List.of();
+        }
+        return selectByIdsIncludingDeletedRows(teamId, ids);
+    }
+
+    @Select("""
+            <script>
+            SELECT id, team_id, title, type, start_at, end_at, signup_deadline, capacity,
+                   family_allowed, cost_per_person, location, description, status,
+                   cancel_reason, version, created_by, created_at, updated_at, is_deleted
+            FROM team_activity
+            WHERE team_id = #{teamId} AND id IN
+            <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+            </script>
+            """)
+    List<TeamActivity> selectByIdsIncludingDeletedRows(@Param("teamId") Long teamId,
+                                                       @Param("ids") Collection<Long> ids);
+
+    /**
+     * 仅未删除活动的批量展示读取（管理端列表）。
+     */
+    default List<TeamActivity> selectActiveByIds(Long teamId, Collection<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return List.of();
+        }
+        return selectActiveByIdsRows(teamId, ids);
+    }
+
+    @Select("""
+            <script>
+            SELECT id, team_id, title, type, start_at, end_at, signup_deadline, capacity,
+                   family_allowed, cost_per_person, location, description, status,
+                   cancel_reason, version, created_by, created_at, updated_at, is_deleted
+            FROM team_activity
+            WHERE team_id = #{teamId} AND is_deleted = 0 AND id IN
+            <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+            </script>
+            """)
+    List<TeamActivity> selectActiveByIdsRows(@Param("teamId") Long teamId,
+                                             @Param("ids") Collection<Long> ids);
 }

@@ -36,7 +36,7 @@
   - `registration.active` 为 0/1（1-有效；0-无效）；`active_unique` 承担唯一键。
   - 业务表 0 物理外键；Quartz 11 表、5 个框架外键为官方例外。
   - **永不使用 `CHECK`**：数据库永久禁用任何 `CHECK`/`chk_` 约束；枚举、范围与跨字段规则全部由应用层强校验（04 §8.1）。
-  - 伪删除不释放唯一键；现有 99 条业务索引保留（P-74 V13 新增 `uk_user_mp_openid`，P-92 V16 新增 12 条，V18 新增 `idx_activity_image_activity`，V15 删除旧 `openid` 唯一键后为 79；V20 内容 4 表新增 7 条后为 80；V22 投票 3 表新增 5 条后为 85；P-187 赞助 1 表新增 `idx_sponsor_team_tier_sort` 后为 86；P-191 固定小组 5 表新增 8 条后为 94；P-224 公共消息 1 表新增 2 条后为 96，V37 已实施；P-244 相互配合统计快照 1 表新增 `uk_cooperation_stats_team` 后为 99，V44 已实施），不重复建可覆盖索引。
+  - 伪删除不释放唯一键；现有 100 条业务索引保留（P-74 V13 新增 `uk_user_mp_openid`，P-92 V16 新增 12 条，V18 新增 `idx_activity_image_activity`，V15 删除旧 `openid` 唯一键后为 79；V20 内容 4 表新增 7 条后为 80；V22 投票 3 表新增 5 条后为 85；P-187 赞助 1 表新增 `idx_sponsor_team_tier_sort` 后为 86；P-191 固定小组 5 表新增 8 条后为 94；P-224 公共消息 1 表新增 2 条后为 96，V37 已实施；P-244 相互配合统计快照 1 表新增 `uk_cooperation_stats_team` 后为 99，V44 已实施；P-250 V45 新增 `idx_invite_activity` 后为 100，本地 dev 已于 2026-12-24 执行，待生产执行），不重复建可覆盖索引。
 - **API 约定**：
   - 路径 `/api/v1/c/**`（C 端）、`/api/v1/b/**`（B 端）；统一 envelope，成功 `code=0`。
   - HTTP 状态码表达类别；body 返回 `code/message/data/requestId`。
@@ -101,11 +101,11 @@ deploy/            Docker Compose、Nginx、Dockerfile、RUNBOOK
 
 ## 6. 验证清单
 
-- `grep -c '^CREATE TABLE' scripts/sql/schema.sql` = 48；业务索引 = 99；业务外键 = 0；`CHECK` = 0。
+- `grep -c '^CREATE TABLE' scripts/sql/schema.sql` = 48；业务索引 = 100；业务外键 = 0；`CHECK` = 0。
 - `quartz.sql` = 11 表、5 框架外键。
 - 基础设施术语收口：`grep -rn 'RDS PITR\|阿里云 RDS\|yunhefc_migrator\|yunhefc_app' docs/ deploy/ scripts/ CLAUDE.md` 仅允许出现在 cutover、历史记录或「已被 P-168 取代」注记中。
 - 受版本控制文件不含明文口令：`DB_PASSWORD`/`MYSQL_ROOT_PASSWORD` 只写服务器 `.env`（600），示例一律用 `__CHANGE_ME__` 或占位符。
-- 05 = 191 接口、47 权限码；需求 = 221 ID（121 MVP + 1 二期 + 1 不做（NOTIFY-04，P-173）+ 10 排行榜批次 + 23 活动与账本批次 + 12 内容批次 + 12 投票批次 + 10 赞助批次 + 11 固定小组批次 + 2 球员个人比赛数据批次 + 8 球队看板批次 + 6 消息中心批次 + 2 相互配合批次 + 1 分享封面 + 1 自动建赛模板）。
+- 05 = 192 接口、47 权限码；需求 = 222 ID（121 MVP + 1 二期 + 1 不做（NOTIFY-04，P-173）+ 10 排行榜批次 + 23 活动与账本批次 + 12 内容批次 + 12 投票批次 + 10 赞助批次 + 11 固定小组批次 + 2 球员个人比赛数据批次 + 8 球队看板批次 + 6 消息中心批次 + 2 相互配合批次 + 1 分享封面 + 1 自动建赛模板 + 1 活动分享有效期）。
 - Markdown 表格列数检查通过；15 个原型 JS `node --check` 通过；Playwright 冒烟无 console error。
 - DB 改动：04 与 `schema.sql` 逐表核对字段/类型/默认/约束/表注释/字段注释。
 - 后端建立后：`mvn test` 通过；空库 Flyway 迁移幂等；接口契约与 05 一致。

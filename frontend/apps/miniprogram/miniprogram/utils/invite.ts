@@ -1,12 +1,13 @@
 // 比赛邀请：创建表单、落地页状态与信息行。
-// 与 Web `features/invite/invite-state.ts`、`features/match-detail/invite.ts` 同口径；
+// 与 Web `features/invite/invite-state.ts`、`features/invite/invite.ts` 同口径；
 // 小程序没有打包链路、不引共享包，按本地移植处理，改动需两处同步（由 tests/invite.test.ts 锁定）。
 import type { InviteLanding, MatchDetail } from '../types/api';
+import { ACTIVITY_STATUS, ACTIVITY_TYPE_TEXT } from './activity-view';
 import { formatDateWithYear, formatDateTimeWithYear, formatTimeRange } from './datetime';
 import { seasonMatchText } from './presentation';
 
-/** invite_link.type：0-入队；1-比赛。 */
-export const INVITE_TYPE = { TEAM: 0, MATCH: 1 } as const;
+/** invite_link.type：0-入队；1-比赛；2-活动。 */
+export const INVITE_TYPE = { TEAM: 0, MATCH: 1, ACTIVITY: 2 } as const;
 /** invite_link.status：0-有效；1-已撤销；2-已过期。 */
 export const INVITE_STATUS = { ACTIVE: 0, REVOKED: 1, EXPIRED: 2 } as const;
 
@@ -84,6 +85,21 @@ export function isInviteUsable(invite: InviteLanding): boolean {
 /** 比赛 ID 可能在 `matchId` 或嵌套的 `match.id`；两处读取统一走这里。 */
 export function matchIdOf(invite: InviteLanding): number | null {
   return invite.matchId ?? invite.match?.id ?? null;
+}
+
+/** 活动 ID 可能在 `activityId` 或嵌套的 `activity.id`；两处读取统一走这里。 */
+export function activityIdOf(invite: InviteLanding): number | null {
+  return invite.activityId ?? invite.activity?.id ?? null;
+}
+
+export function inviteTypeText(type: number | null | undefined): string {
+  if (type === INVITE_TYPE.TEAM) {
+    return '入队邀请';
+  }
+  if (type === INVITE_TYPE.MATCH) {
+    return '比赛邀请';
+  }
+  return type === INVITE_TYPE.ACTIVITY ? '活动邀请' : '—';
 }
 
 function queryValue(query: Record<string, string | undefined>, key: string): string {
@@ -217,5 +233,60 @@ export function buildInviteMatchView(
         : hint === 'full'
           ? '名额已满，接受后可进入比赛查看候补'
           : '',
+  };
+}
+
+export interface InviteActivityView {
+  title: string;
+  dateText: string;
+  timeRangeText: string;
+  typeText: string;
+  location: string;
+  facts: InviteFactRow[];
+  hintText: string;
+}
+
+/** 活动邀请落地：按活动摘要与有效期生成信息行；活动缺失返回 null。 */
+export function buildInviteActivityView(
+  invite: InviteLanding,
+  now: number = Date.now(),
+): InviteActivityView | null {
+  const activity = invite.activity;
+  if (!activity) {
+    return null;
+  }
+  const typeText = ACTIVITY_TYPE_TEXT[activity.type] ?? '—';
+  const deadline = Date.parse(activity.signupDeadline);
+  const closed =
+    activity.status === ACTIVITY_STATUS.SIGNUP_CLOSED ||
+    activity.status === ACTIVITY_STATUS.FINISHED ||
+    activity.status === ACTIVITY_STATUS.CANCELLED ||
+    (Number.isFinite(deadline) && deadline <= now);
+  const full = activity.capacity > 0 && activity.signupCount >= activity.capacity;
+  const hintText =
+    activity.status === ACTIVITY_STATUS.CANCELLED
+      ? '活动已取消'
+      : activity.status === ACTIVITY_STATUS.FINISHED
+        ? '活动已结束'
+        : closed
+          ? '报名已截止'
+          : full
+            ? '名额已满，查看活动详情'
+            : '';
+  return {
+    title: activity.title || '活动',
+    dateText: formatDateWithYear(activity.startAt),
+    timeRangeText: formatTimeRange(activity.startAt, activity.endAt) || '—',
+    typeText,
+    location: activity.location || '待定',
+    facts: [
+      fact('🎉', '活动类型', typeText),
+      fact('⏰', '报名截止', formatDateTimeWithYear(activity.signupDeadline)),
+      fact('📍', '地点', activity.location || '待定'),
+      fact('🎫', '人数', `${activity.signupCount} / ${activity.capacity}`),
+      fact('🤝', '邀请人', invite.inviter?.name ?? '未知'),
+      fact('⏳', '有效期至', formatDateTimeWithYear(invite.expiresAt)),
+    ],
+    hintText,
   };
 }

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { Invite } from './auth';
 import {
   inviteMatchLabel,
+  inviteTargetLabel,
   inviteQuotaText,
   inviteStatusMeta,
   inviteTypeText,
@@ -43,6 +44,7 @@ describe('invite display helpers', () => {
   it('maps invite types to Chinese text', () => {
     expect(inviteTypeText(0)).toBe('入队邀请');
     expect(inviteTypeText(1)).toBe('比赛邀请');
+    expect(inviteTypeText(2)).toBe('活动邀请');
     expect(inviteTypeText(undefined)).toBe('—');
   });
 
@@ -117,5 +119,37 @@ describe('invite display helpers', () => {
         expiresAt: '2026-11-13T12:00:00Z',
       }),
     ).toBe('—');
+  });
+});
+
+
+describe('invite target label', () => {
+  it('uses the activity title for activity invites', () => {
+    expect(
+      inviteTargetLabel({
+        type: 2,
+        match: null,
+        activity: {
+          id: 9,
+          title: '周末聚餐',
+          type: 0,
+          startAt: '2026-11-28T18:00:00+08:00',
+          endAt: null,
+          signupDeadline: '2026-11-27T20:00:00+08:00',
+          capacity: 50,
+          signupCount: 12,
+          location: '聚龙足球场',
+          status: 0,
+        },
+      }),
+    ).toBe('周末聚餐');
+    expect(inviteTargetLabel({ type: 2, match: null, activity: null })).toBe('—');
+  });
+
+  it('keeps match labels and team placeholders', () => {
+    expect(inviteTargetLabel({ type: 1, match: matchFixture(), activity: null })).toBe(
+      '2026赛季第52场（累计209场）橙队VS兰队',
+    );
+    expect(inviteTargetLabel({ type: 0, match: null, activity: null })).toBe('—');
   });
 });

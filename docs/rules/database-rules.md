@@ -72,7 +72,7 @@ is_deleted TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '0-未删除;1-伪删除'
 1. 高频查询、分页排序、逻辑关联字段建立索引；索引以实际查询与执行计划为依据。
 2. 列表分页优先使用 `(过滤列, 排序列)` 组合索引，并带稳定 tie-breaker。
 3. 唯一约束由唯一索引实现；不要为同一列重复建普通索引。
-4. 业务表当前 99 条 KEY/UNIQUE 定义（P-74 V13 新增 `uk_user_mp_openid`；V14 排行榜仅加列不建索引；V16 活动与账本新增 12 条后为 72；V18 新增 `idx_activity_image_activity` 后为 73；V15（待批准）删除旧 `openid` 后为 79；P-142 内容 4 表新增 7 条后为 80；P-175 投票批 3 表新增 5 条后为 85；P-187 赞助 1 表新增 `idx_sponsor_team_tier_sort` 后为 86；P-191 固定小组 5 表新增 8 条后为 94；P-224 公共消息 1 表新增 2 条后为 96；P-244 相互配合统计快照 1 表新增 `uk_cooperation_stats_team` 后为 99）；复核未发现完全重复或前缀可覆盖项，不重复建可覆盖索引（P-66 新增 `idx_audit_team_operated`）。
+4. 业务表当前 100 条 KEY/UNIQUE 定义（P-74 V13 新增 `uk_user_mp_openid`；V14 排行榜仅加列不建索引；V16 活动与账本新增 12 条后为 72；V18 新增 `idx_activity_image_activity` 后为 73；V15（待批准）删除旧 `openid` 后为 79；P-142 内容 4 表新增 7 条后为 80；P-175 投票批 3 表新增 5 条后为 85；P-187 赞助 1 表新增 `idx_sponsor_team_tier_sort` 后为 86；P-191 固定小组 5 表新增 8 条后为 94；P-224 公共消息 1 表新增 2 条后为 96；P-244 相互配合统计快照 1 表新增 `uk_cooperation_stats_team` 后为 99；P-250 V45 邀请新增 `idx_invite_activity` 后为 100）；复核未发现完全重复或前缀可覆盖项，不重复建可覆盖索引（P-66 新增 `idx_audit_team_operated`）。
 5. `is_deleted` 作为通用过滤条件，不单独建低选择性索引；查询在现有索引前缀后附加 `is_deleted=0`。
 6. Quartz 官方索引随框架保留，不做业务索引收敛。
 7. 索引变更通过 Flyway 迁移；不在生产环境手工 `CREATE INDEX`。
@@ -142,6 +142,7 @@ is_deleted TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '0-未删除;1-伪删除'
   - `V42__clear_disabled_mp_openid.sql`（P-233，已实施）：仅数据回填，清空 `app_user.status=2` 且 `mp_openid IS NOT NULL` 的账号微信绑定（`UPDATE app_user SET mp_openid=NULL WHERE status=2 AND mp_openid IS NOT NULL`）；无 DDL，表 47、索引 98、权限码 47 不变；本地/测试库已验证，生产已于 2026-12-21 随 V44 同步执行。
   - `V43__player_stats_import_created_by.sql`（P-241，已实施）：`player_stats_import` 在 `imported_at` 后新增可空 `created_by BIGINT UNSIGNED NULL COMMENT '创建人用户ID;存量数据为空'`；存量行保持 NULL（管理端显示「—」），STA-05 新增/同键复活时写入当前管理员，STA-06 不修改创建人；表 47、索引 98、权限码 47 不变；本地 dev 已于 2026-12-20 执行，生产已于 2026-12-21 随 V44 同步执行。
   - `V44__cooperation_stats.sql`（P-244，已实施）：新增 `cooperation_stats` 表与 `uk_cooperation_stats_team` 唯一索引（表 47→48、索引 98→99），每队一行 JSON 快照，由 `cooperationStatsJob` 每 5 分钟重算并刷新 Redis 10 分钟缓存；权限码 47、接口 187、需求 217 不变；本地 dev 与生产均已于 2026-12-21 执行。
+  - `V45__activity_invite.sql`（P-250，本地 dev 已于 2026-12-24 执行，待生产按发版流程执行）：`invite_link` 新增 `activity_id BIGINT UNSIGNED NULL COMMENT '活动邀请关联活动ID'` 与 `idx_invite_activity (activity_id)`，`type` 注释扩为 `0-入队;1-比赛;2-活动`（表 48、索引 99→100）；`schema.sql` 已同步；权限码 47、接口 191→192、需求 221→222。
 3. 迁移保持小步、向后兼容；采用 expand/contract：先加兼容字段，再切读写，最后清理旧字段。单部署单元不存在新旧版本并行的滚动窗口时，允许在同一迁移完成加列/建表/回填/删列，但必须在 04 §9 记录该例外（如 V18）。
 4. 不做逆向迁移；回滚优先回滚代码，不兼容变更人工修复或从手工 `mysqldump` 恢复（生产无自动备份、无 PITR，P-168）。
 5. 启动健康检查覆盖迁移结果；迁移失败阻断启动。
@@ -194,5 +195,5 @@ is_deleted TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '0-未删除;1-伪删除'
 - [ ] 索引覆盖查询，无重复/可覆盖索引；`is_deleted` 不单独建索引
 - [ ] 时间存 Asia/Shanghai 墙钟、`DATETIME(3)`；业务边界直接在 Asia/Shanghai 推导
 - [ ] 唯一约束、`version` 乐观锁、批量写入正确
-- [ ] Flyway V1–V44 顺序正确、可重复、无环境硬编码（V15 为空号；V22/V23 随投票批实施票 02 创建，已于 2026-11-29 在生产执行；V24 随 P-186 创建，已于 2026-12-06 在生产执行；V25/V26 随 P-187 赞助批实施票创建，已于 2026-12-06 在生产执行；V27 随 P-188 创建，已于 2026-12-06 在生产执行；V28/V29 随 P-191 实施票 02 创建，V30 随 P-194 创建，V31 随 P-195 创建，均已于 2026-12-07 在生产执行；V32 随 P-196 创建，已于 2026-12-08 在生产执行；V33 随 P-197 创建，已于 2026-12-08 在生产执行；V37/V38 随 P-224 创建，已于 2026-12-14 在本地 dev 执行；V39 随 P-229 创建，仅更新列注释，已于 2026-12-15 在生产执行；V40 为排行榜旧系统导入基线表；V41 为历史排行榜数据管理权限种子（无 DDL）；V42 随 P-233 创建，仅清空存量已注销账号 mp_openid（无 DDL，生产已于 2026-12-21 随 V44 同步执行）；V43 随 P-241 创建，仅给 player_stats_import 加可空 created_by 列，本地 dev 已执行，生产已于 2026-12-21 随 V44 同步执行；V44 随 P-244 创建，新增 cooperation_stats 统计快照表，本地 dev 与生产均已于 2026-12-21 执行）
+- [ ] Flyway V1–V45 顺序正确、可重复、无环境硬编码（V15 为空号；V22/V23 随投票批实施票 02 创建，已于 2026-11-29 在生产执行；V24 随 P-186 创建，已于 2026-12-06 在生产执行；V25/V26 随 P-187 赞助批实施票创建，已于 2026-12-06 在生产执行；V27 随 P-188 创建，已于 2026-12-06 在生产执行；V28/V29 随 P-191 实施票 02 创建，V30 随 P-194 创建，V31 随 P-195 创建，均已于 2026-12-07 在生产执行；V32 随 P-196 创建，已于 2026-12-08 在生产执行；V33 随 P-197 创建，已于 2026-12-08 在生产执行；V37/V38 随 P-224 创建，已于 2026-12-14 在本地 dev 执行；V39 随 P-229 创建，仅更新列注释，已于 2026-12-15 在生产执行；V40 为排行榜旧系统导入基线表；V41 为历史排行榜数据管理权限种子（无 DDL）；V42 随 P-233 创建，仅清空存量已注销账号 mp_openid（无 DDL，生产已于 2026-12-21 随 V44 同步执行）；V43 随 P-241 创建，仅给 player_stats_import 加可空 created_by 列，本地 dev 已执行，生产已于 2026-12-21 随 V44 同步执行；V44 随 P-244 创建，新增 cooperation_stats 统计快照表，本地 dev 与生产均已于 2026-12-21 执行；V45 随 P-250 创建，invite_link 新增 activity_id 与 idx_invite_activity，本地 dev 已于 2026-12-24 执行，待生产执行）
 - [ ] 未执行生产 DDL、未手工改表

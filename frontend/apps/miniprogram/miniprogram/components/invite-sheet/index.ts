@@ -24,6 +24,9 @@ Component({
     /** 动态封面是否已生成；未就绪时禁用原生分享按钮。 */
     shareReady: { type: Boolean, value: true },
     error: { type: String, value: '' },
+    title: { type: String, value: '分享比赛' },
+    /** 活动邀请只设有效期，不展示使用次数。 */
+    showMaxUses: { type: Boolean, value: true },
   },
 
   data: {
@@ -71,7 +74,7 @@ Component({
       }
       const form: InviteForm = {
         expiresInDays: this.data.days,
-        maxUses: this.data.maxUses,
+        maxUses: this.data.showMaxUses ? this.data.maxUses : null,
       };
       const message = inviteFormError(form);
       if (message) {

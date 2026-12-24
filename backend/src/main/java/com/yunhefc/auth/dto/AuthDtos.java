@@ -1,5 +1,8 @@
 package com.yunhefc.auth.dto;
 
+import com.yunhefc.contracts.activity.ActivityInviteSnapshot;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -123,7 +126,35 @@ public final class AuthDtos {
     public record MatchInviteCreateRequest(Integer expiresInDays, Integer maxUses) {
     }
 
+    public record ActivityInviteCreateRequest(
+            @Min(1) @Max(30) Integer expiresInDays) {
+    }
+
     public record TeamView(Long id, String name, String shortName) {
+    }
+
+    /** 活动邀请关联活动摘要（API DTO）；仅 INV-01 在活动软删除后仍返回展示摘要供失效票根使用。 */
+    public record InviteActivitySummary(
+            Long id,
+            String title,
+            Integer type,
+            String typeLabel,
+            LocalDateTime startAt,
+            LocalDateTime endAt,
+            LocalDateTime signupDeadline,
+            int capacity,
+            int signupCount,
+            String location,
+            Integer status,
+            String statusLabel) {
+
+        public static InviteActivitySummary from(ActivityInviteSnapshot activity) {
+            return new InviteActivitySummary(
+                    activity.id(), activity.title(), activity.type(), activity.typeLabel(),
+                    activity.startAt(), activity.endAt(), activity.signupDeadline(),
+                    activity.capacity(), activity.signupCount(), activity.location(),
+                    activity.status(), activity.statusLabel());
+        }
     }
 
     /** 邀请关联比赛的摘要子集，与 match 域 MatchSummary 区分，避免同名类型漂移。 */
@@ -148,6 +179,8 @@ public final class AuthDtos {
             TeamView team,
             Long matchId,
             InviteMatchSummary match,
+            Long activityId,
+            InviteActivitySummary activity,
             UserSummary inviter,
             LocalDateTime expiresAt,
             Integer maxUses,
@@ -163,9 +196,9 @@ public final class AuthDtos {
     }
 
     /**
-     * INV-03 专用：token 供小程序拼接分享路径，与 inviteUrl 同源，只返回一次。
+     * INV-03/INV-07 专用：token 供小程序拼接分享路径，与 inviteUrl 同源，只返回一次。
      * 与 InviteCreatedView 仅差 token；INV-05 不应向 B 端暴露 token，故独立。命名沿用 AuthDtos 的 *View 约定。
      */
-    public record MatchInviteCreatedView(String inviteUrl, String token, LocalDateTime expiresAt) {
+    public record InviteTokenCreatedView(String inviteUrl, String token, LocalDateTime expiresAt) {
     }
 }

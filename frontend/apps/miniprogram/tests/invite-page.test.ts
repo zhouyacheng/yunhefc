@@ -31,6 +31,7 @@ interface TestPage {
   onLoad: (query: Record<string, string | undefined>) => void;
   load: () => Promise<void>;
   accept: () => Promise<void>;
+  goActivity: () => void;
 }
 
 let pageConfig!: Record<string, unknown> & { data: Record<string, unknown> };
@@ -42,6 +43,8 @@ function expiredMatchInvite(patch: Partial<InviteLanding> = {}): InviteLanding {
     typeLabel: 'MATCH',
     team: { id: 1, name: '云河FC', shortName: '云河FC' },
     matchId: 1005,
+    activityId: null,
+    activity: null,
     match: {
       id: 1005,
       title: '周六队内赛',
@@ -131,5 +134,68 @@ describe('MP13 比赛邀请失效', () => {
     expect(page.data.invalidWhen).toBe('这条邀请不存在或已被删除');
     expect(page.data.invalidSeason).toBe('');
     expect(page.data.invalidMeta).toBe('');
+  });
+});
+
+describe('MP13 活动邀请', () => {
+  function activityInvite(patch: Partial<InviteLanding> = {}): InviteLanding {
+    return expiredMatchInvite({
+      type: 2,
+      typeLabel: 'ACTIVITY',
+      matchId: null,
+      match: null,
+      activityId: 9001,
+      activity: {
+        id: 9001,
+        title: '赛季收官聚餐',
+        type: 0,
+        typeLabel: 'DINNER',
+        startAt: '2026-12-06T18:30:00+08:00',
+        endAt: '2026-12-06T21:00:00+08:00',
+        signupDeadline: '2026-12-04T20:00:00+08:00',
+        capacity: 20,
+        signupCount: 12,
+        location: '老地方火锅',
+        status: 0,
+        statusLabel: 'SIGNUP_OPEN',
+      },
+      ...patch,
+    });
+  }
+
+  it('展示活动信息并跳转活动详情', async () => {
+    mocks.fetchInvite.mockResolvedValue(
+      activityInvite({ status: 0, statusLabel: 'ACTIVE', expiresAt: '2099-12-13T20:00:00+08:00' }),
+    );
+    const navigateTo = vi.fn();
+    vi.stubGlobal('wx', { navigateTo });
+    try {
+      const page = pageInstance();
+      page.onLoad({ token: 'ACTIVE-ACTIVITY' });
+      await page.load();
+
+      expect(page.data.isActivityInvite).toBe(true);
+      expect(page.data.usable).toBe(true);
+      expect((page.data.activityView as { title: string }).title).toBe('赛季收官聚餐');
+      page.goActivity();
+      expect(navigateTo).toHaveBeenCalledWith({ url: '/pages/activity-detail/index?id=9001' });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('过期活动邀请展示失效票根', async () => {
+    mocks.fetchInvite.mockResolvedValue(activityInvite({ status: 2, statusLabel: 'EXPIRED' }));
+
+    const page = pageInstance();
+    page.onLoad({ token: 'EXPIRED-ACTIVITY' });
+    await page.load();
+
+    expect(page.data.usable).toBe(false);
+    expect(page.data.invalidText).toBe('该邀请已过期');
+    expect(page.data.invalidTitle).toBe('赛季收官聚餐');
+    expect(page.data.invalidWhen).toContain('2026/12/06 周日');
+    expect(page.data.invalidSeason).toBe('聚餐');
+    expect(page.data.invalidWhere).toBe('老地方火锅');
   });
 });

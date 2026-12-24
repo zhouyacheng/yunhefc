@@ -330,6 +330,11 @@ textarea {
   background: var(--yh-green-soft);
 }
 
+.match-type-tag--activity.van-tag {
+  color: var(--yh-amber-ink);
+  background: var(--yh-amber-soft);
+}
+
 .match-type-tag--training.van-tag {
   color: var(--yh-blue-ink);
   background: var(--yh-blue-soft);

@@ -1163,6 +1163,7 @@ render();
     if (!host) return;
     const token = new URLSearchParams(location.search).get('token') || '';
     const invite = (Y.state.invites || []).find((item) => item.token === token);
+    const activityTypeLabels = { DINNER: '聚餐', ANNUAL_MEETING: '年会', OTHER: '其他' };
     const revoked = Boolean(invite && invite.status === 'REVOKED');
     const expired = Boolean(
       invite
@@ -1175,7 +1176,9 @@ render();
     const invalid = !invite || invite.status !== 'ACTIVE' || expired || exhausted;
     if (invalid) {
       const isMatch = Boolean(invite && invite.type === 'MATCH');
+      const isActivity = Boolean(invite && invite.type === 'ACTIVITY');
       const match = isMatch && invite.matchId ? Y.matchById(invite.matchId) : null;
+      const activity = isActivity ? invite.activity : null;
       const reason = expired
         ? '该邀请已过期'
         : revoked
@@ -1183,14 +1186,18 @@ render();
           : exhausted
             ? '该邀请的使用次数已用完'
             : '该邀请已失效';
-      const title = isMatch && match ? match.title : '云河FC';
-      const kind = isMatch ? '比赛邀请' : (invite && invite.type === 'TEAM' ? '入队邀请' : '邀请');
-      const kindTone = isMatch ? 'external' : (invite && invite.type === 'TEAM' ? 'internal' : 'muted');
-      const when = isMatch && match
-        ? `${Y.formatMatchDay(match.start)} ${Y.formatTime(match.start)}–${Y.formatTime(match.end)}`
-        : '';
-      const season = isMatch && match ? (Y.matchOrdinalLabel(match) || '') : '';
-      const where = isMatch && match ? esc(match.venue) : '';
+      const title = isActivity && activity ? activity.title : (isMatch && match ? match.title : '云河FC');
+      const kind = isActivity ? '活动邀请' : (isMatch ? '比赛邀请' : (invite && invite.type === 'TEAM' ? '入队邀请' : '邀请'));
+      const kindTone = isActivity ? 'activity' : (isMatch ? 'external' : (invite && invite.type === 'TEAM' ? 'internal' : 'muted'));
+      const when = isActivity && activity
+        ? `${Y.formatMatchDay(activity.startAt)} ${Y.formatTime(activity.startAt)}–${Y.formatTime(activity.endAt)}`
+        : (isMatch && match
+          ? `${Y.formatMatchDay(match.start)} ${Y.formatTime(match.start)}–${Y.formatTime(match.end)}`
+          : '');
+      const season = isActivity && activity
+        ? (activityTypeLabels[activity.type] || '')
+        : (isMatch && match ? (Y.matchOrdinalLabel(match) || '') : '');
+      const where = isActivity && activity ? esc(activity.location) : (isMatch && match ? esc(match.venue) : '');
       const meta = invite
         ? `邀请人 ${esc(invite.inviter || '未知')} · 有效期至 ${Y.formatDateTime(invite.expiresAt)}`
         : '';
@@ -1216,38 +1223,60 @@ render();
     }
     const user = Y.currentUser();
     const match = invite.matchId ? Y.matchById(invite.matchId) : null;
+    const isActivity = invite.type === 'ACTIVITY';
+    const activity = isActivity ? invite.activity : null;
     const isMember = user.id && user.type === 'PLAYER' && user.status === 'ACTIVE';
     const action = invite.type === 'TEAM'
       ? (isMember
         ? '<a class="btn btn-primary" href="index.html">已是成员，返回首页</a>'
         : `<button class="btn btn-primary" data-accept-invite${user.id ? '' : ' data-need-login'}>${user.id ? '接受邀请' : '登录后接受邀请'}</button>`)
-      : (match
-        ? `<a class="btn btn-primary" href="match.html?id=${match.id}">查看比赛并报名</a>`
-        : '<span class="muted">关联比赛不存在</span>');
+      : (isActivity
+        ? (activity
+          ? `<a class="btn btn-primary" href="activity.html?id=${invite.activityId}">查看活动</a>`
+          : '<span class="muted">活动信息暂不可用</span>')
+        : (match
+          ? `<a class="btn btn-primary" href="match.html?id=${match.id}">查看比赛并报名</a>`
+          : '<span class="muted">关联比赛不存在</span>'));
     host.innerHTML = `<section class="container section invite-landing">
       <div class="card">
-        <span class="badge badge-type">${invite.type === 'TEAM' ? '入队邀请' : '比赛邀请'}</span>
-        <h1>${invite.type === 'TEAM' ? '加入云河FC' : '云河FC 比赛邀请'}</h1>
+        <span class="badge badge-type">${invite.type === 'TEAM' ? '入队邀请' : (isActivity ? '活动邀请' : '比赛邀请')}</span>
+        <h1>${invite.type === 'TEAM' ? '加入云河FC' : (isActivity ? '云河FC 活动邀请' : '云河FC 比赛邀请')}</h1>
         ${invite.type === 'TEAM'
           ? `<p class="muted">邀请人：${esc(invite.inviter || '—')} · 有效期至 ${Y.formatDateTime(invite.expiresAt)}</p>
             <p>接受后将直接加入球队（免审核）。已有账号也可使用此链接完成入队。</p>`
-          : (match
-            ? `<p>${esc(match.title)}</p>
-              <div class="invite-hero">
-                <p class="invite-hero__date">📅 ${Y.formatMatchDay(match.start)}</p>
-                <p class="invite-hero__time">🕐 ${Y.formatTime(match.start)}–${Y.formatTime(match.end)}</p>
-              </div>
-              <div class="invite-facts">
-                <div class="invite-fact"><span>⏰ 报名截止</span><strong>${Y.formatDateTime(match.signupDeadline)}</strong></div>
-                <div class="invite-fact"><span>🔒 报名锁定</span><strong>${Y.formatDateTime(match.cancelLock)}</strong></div>
-                <div class="invite-fact"><span>⚽ 赛季场次</span><strong>${Y.matchOrdinalLabel(match) || '—'}</strong></div>
-                <div class="invite-fact"><span>📍 场地</span><strong>${esc(match.venue)}</strong></div>
-                <div class="invite-fact"><span>🎫 名额</span><strong>${Y.confirmed(match, 'PLAYER').length} / ${Number(match.capacity) || 0}</strong></div>
-                <div class="invite-fact"><span>🤝 邀请人</span><strong>${esc(invite.inviter || '—')}</strong></div>
-                <div class="invite-fact"><span>⏳ 有效期至</span><strong>${Y.formatDateTime(invite.expiresAt)}</strong></div>
-              </div>
-              <p class="muted">比赛邀请只引导报名，不改变账号状态。</p>`
-            : '')}
+          : (isActivity
+            ? (activity
+              ? `<p>${esc(activity.title)}</p>
+                <div class="invite-hero">
+                  <p class="invite-hero__date">📅 ${Y.formatDateTime(activity.startAt)}</p>
+                  <p class="invite-hero__time">🕐 ${Y.formatTime(activity.startAt)}–${Y.formatTime(activity.endAt)}</p>
+                </div>
+                <div class="invite-facts">
+                  <div class="invite-fact"><span>🎉 活动类型</span><strong>${activityTypeLabels[activity.type] || '—'}</strong></div>
+                  <div class="invite-fact"><span>⏰ 报名截止</span><strong>${Y.formatDateTime(activity.signupDeadline)}</strong></div>
+                  <div class="invite-fact"><span>📍 地点</span><strong>${esc(activity.location)}</strong></div>
+                  <div class="invite-fact"><span>🎫 人数</span><strong>${Number(activity.signupCount) || 0} / ${Number(activity.capacity) || 0}</strong></div>
+                  <div class="invite-fact"><span>🤝 邀请人</span><strong>${esc(invite.inviter || '—')}</strong></div>
+                  <div class="invite-fact"><span>⏳ 有效期至</span><strong>${Y.formatDateTime(invite.expiresAt)}</strong></div>
+                </div>`
+              : '')
+            : (match
+              ? `<p>${esc(match.title)}</p>
+                <div class="invite-hero">
+                  <p class="invite-hero__date">📅 ${Y.formatMatchDay(match.start)}</p>
+                  <p class="invite-hero__time">🕐 ${Y.formatTime(match.start)}–${Y.formatTime(match.end)}</p>
+                </div>
+                <div class="invite-facts">
+                  <div class="invite-fact"><span>⏰ 报名截止</span><strong>${Y.formatDateTime(match.signupDeadline)}</strong></div>
+                  <div class="invite-fact"><span>🔒 报名锁定</span><strong>${Y.formatDateTime(match.cancelLock)}</strong></div>
+                  <div class="invite-fact"><span>⚽ 赛季场次</span><strong>${Y.matchOrdinalLabel(match) || '—'}</strong></div>
+                  <div class="invite-fact"><span>📍 场地</span><strong>${esc(match.venue)}</strong></div>
+                  <div class="invite-fact"><span>🎫 名额</span><strong>${Y.confirmed(match, 'PLAYER').length} / ${Number(match.capacity) || 0}</strong></div>
+                  <div class="invite-fact"><span>🤝 邀请人</span><strong>${esc(invite.inviter || '—')}</strong></div>
+                  <div class="invite-fact"><span>⏳ 有效期至</span><strong>${Y.formatDateTime(invite.expiresAt)}</strong></div>
+                </div>
+                <p class="muted">比赛邀请只引导报名，不改变账号状态。</p>`
+              : ''))}
         <div class="hero-actions">${action}</div>
       </div>
     </section>`;
@@ -1827,9 +1856,53 @@ render();
       });
       $$('[data-share-activity]', host).forEach((button) => {
         button.addEventListener('click', () => {
-          const url = `${location.origin}${location.pathname}?id=${button.dataset.shareActivity}`;
-          if (navigator.clipboard) navigator.clipboard.writeText(url).then(() => Y.toast('活动链接已复制'), () => Y.toast(url));
-          else Y.toast(url);
+          const item = activities.find((entry) => String(entry.id) === button.dataset.shareActivity);
+          if (!item) return;
+          const modal = Y.openModal('分享活动', `<form id="activity-share-form" class="form-grid">
+            <label class="full">有效期（天）<input class="input" type="number" name="days" min="1" max="30" value="7" required></label>
+            <p class="muted small full">默认 7 天有效。链接创建后只展示一次。</p>
+          </form>`, '<button class="btn btn-primary" id="activity-share-submit">创建邀请</button><button class="btn btn-ghost" data-close-modal>取消</button>');
+          modal.querySelector('#activity-share-submit').addEventListener('click', async () => {
+            const form = modal.querySelector('#activity-share-form');
+            if (!form.reportValidity()) return;
+            const days = Number(new FormData(form).get('days'));
+            if (!Number.isInteger(days) || days < 1 || days > 30) { Y.toast('有效期必须为 1–30 天'); return; }
+            const user = Y.currentUser();
+            if (!user.id) { Y.toast('请先登录后分享活动'); Y.closeModal(); return; }
+            if (user.status === 'PENDING') { Y.toast('账号待审核，暂不可分享活动'); return; }
+            const invite = {
+              id: 'av' + Date.now(),
+              type: 'ACTIVITY',
+              activityId: item.id,
+              activity: {
+                id: item.id,
+                title: item.title,
+                type: item.type,
+                startAt: item.startAt,
+                endAt: new Date(new Date(item.startAt).getTime() + 2 * 60 * 60 * 1000).toISOString(),
+                signupDeadline: item.deadline,
+                capacity: item.capacity,
+                signupCount: item.signed,
+                location: item.location,
+                status: item.status
+              },
+              inviter: user.name,
+              expiresAt: new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString(),
+              maxUses: null,
+              usedCount: 0,
+              status: 'ACTIVE',
+              token: Math.random().toString(36).slice(2) + Date.now().toString(36),
+              createdAt: new Date().toISOString()
+            };
+            if (!Array.isArray(Y.state.invites)) Y.state.invites = [];
+            Y.state.invites.push(invite);
+            Y.save();
+            Y.addAudit(user.name, '创建活动邀请', `${item.title} / ${invite.id}`);
+            const url = `invite.html?token=${encodeURIComponent(invite.token)}`;
+            Y.closeModal();
+            try { await navigator.clipboard.writeText(url); Y.toast('活动邀请链接已复制'); }
+            catch { Y.toast(url); }
+          });
         });
       });
       $$('[data-activity-status]', host).forEach((select) => {

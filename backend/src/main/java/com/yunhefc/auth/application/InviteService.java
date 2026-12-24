@@ -13,7 +13,8 @@ import com.yunhefc.auth.domain.Team;
 import com.yunhefc.auth.domain.UserStatus;
 import com.yunhefc.auth.dto.AuthDtos.InviteCreateRequest;
 import com.yunhefc.auth.dto.AuthDtos.InviteCreatedView;
-import com.yunhefc.auth.dto.AuthDtos.MatchInviteCreatedView;
+import com.yunhefc.auth.dto.AuthDtos.InviteActivitySummary;
+import com.yunhefc.auth.dto.AuthDtos.InviteTokenCreatedView;
 import com.yunhefc.auth.dto.AuthDtos.InviteView;
 import com.yunhefc.auth.dto.AuthDtos.InviteMatchSummary;
 import com.yunhefc.auth.dto.AuthDtos.TeamView;
@@ -31,6 +32,8 @@ import com.yunhefc.common.error.BusinessException;
 import com.yunhefc.common.error.ErrorCode;
 import com.yunhefc.common.security.CurrentUser;
 import com.yunhefc.common.security.Hashing;
+import com.yunhefc.contracts.activity.ActivityInviteReadPort;
+import com.yunhefc.contracts.activity.ActivityInviteSnapshot;
 import com.yunhefc.contracts.match.MatchReadPort;
 import com.yunhefc.contracts.match.MatchSnapshot;
 import com.yunhefc.contracts.player.PlayerReadPort;
@@ -38,15 +41,21 @@ import com.yunhefc.contracts.player.PlayerSnapshot;
 import com.yunhefc.contracts.player.PlayerType;
 import com.yunhefc.contracts.registration.MatchRosterPort;
 import com.yunhefc.player.application.PlayerProfileApplicationService;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Service
+@RequiredArgsConstructor
 public class InviteService {
 
     private final InviteLinkMapper inviteLinkMapper;
@@ -58,43 +67,15 @@ public class InviteService {
     private final PlayerReadPort playerReadPort;
     private final PlayerProfileApplicationService playerProfileService;
     private final MatchReadPort matchReadPort;
+    private final ActivityInviteReadPort activityInviteReadPort;
     private final AuditRecorder auditRecorder;
     private final MatchRosterPort matchRosterPort;
     private final UserViewAssembler userViewAssembler;
-    private final String publicBaseUrl;
-
-    public InviteService(
-            InviteLinkMapper inviteLinkMapper,
-            InviteUseMapper inviteUseMapper,
-            AppUserMapper userMapper,
-            AppRoleMapper roleMapper,
-            UserRoleMapper userRoleMapper,
-            TeamMapper teamMapper,
-            PlayerReadPort playerReadPort,
-            PlayerProfileApplicationService playerProfileService,
-            MatchReadPort matchReadPort,
-            AuditRecorder auditRecorder,
-            MatchRosterPort matchRosterPort,
-            UserViewAssembler userViewAssembler,
-            AppProperties appProperties) {
-        this.inviteLinkMapper = inviteLinkMapper;
-        this.inviteUseMapper = inviteUseMapper;
-        this.userMapper = userMapper;
-        this.roleMapper = roleMapper;
-        this.userRoleMapper = userRoleMapper;
-        this.teamMapper = teamMapper;
-        this.playerReadPort = playerReadPort;
-        this.playerProfileService = playerProfileService;
-        this.matchReadPort = matchReadPort;
-        this.auditRecorder = auditRecorder;
-        this.matchRosterPort = matchRosterPort;
-        this.userViewAssembler = userViewAssembler;
-        this.publicBaseUrl = appProperties.getPublicBaseUrl();
-    }
+    private final AppProperties appProperties;
 
     public InviteLink findUsableForRegistration(String rawToken) {
         InviteLink invite = findByToken(rawToken);
-        if (!isUsable(invite)) {
+        if (!isUsable(invite) || invite.getType().isActivity()) {
             throw new BusinessException(ErrorCode.INVITE_UNAVAILABLE);
         }
         return invite;
@@ -138,6 +119,9 @@ public class InviteService {
     @Transactional
     public InviteView accept(String rawToken, Long userId) {
         InviteLink invite = findUsableForAccept(rawToken, userId);
+        if (invite.getType().isActivity()) {
+            throw new BusinessException(ErrorCode.INVITE_UNAVAILABLE, "活动邀请无需接受");
+        }
         AppUser user = userMapper.selectById(userId);
         if (user == null) {
             throw new BusinessException(ErrorCode.UNAUTHENTICATED);
@@ -182,6 +166,9 @@ public class InviteService {
     @Transactional
     public InviteCreatedView create(Long inviterUserId, InviteCreateRequest request) {
         InviteType type = parseType(request.type());
+        if (type.isActivity()) {
+            throw new BusinessException(ErrorCode.VALIDATION_FAILED, "活动邀请仅支持通过分享创建");
+        }
         if (type == InviteType.MATCH && request.matchId() == null) {
             throw new BusinessException(ErrorCode.VALIDATION_FAILED, "比赛邀请必须指定比赛");
         }
@@ -192,23 +179,60 @@ public class InviteService {
         if (type == InviteType.MATCH && matchReadPort.findById(request.matchId()).isEmpty()) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "比赛不存在");
         }
-        CreatedInvite created = createInternal(teamId, type, request.matchId(), inviterUserId,
+        CreatedInvite created = createInternal(teamId, type, request.matchId(), null, inviterUserId,
                 request.expiresInDays(), request.maxUses());
         auditCreate(created.invite());
         return new InviteCreatedView(inviteUrl(created.rawToken()), created.invite().getExpiresAt());
     }
 
     @Transactional
-    public MatchInviteCreatedView createMatchInvite(Long inviterUserId, Long matchId, Integer expiresInDays,
+    public InviteTokenCreatedView createMatchInvite(Long inviterUserId, Long matchId, Integer expiresInDays,
                                                     Integer maxUses) {
         MatchSnapshot match = matchReadPort.findById(matchId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "比赛不存在"));
         ensureCanCreateMatchInvite(inviterUserId, matchId);
-        CreatedInvite created = createInternal(match.teamId(), InviteType.MATCH, matchId,
+        CreatedInvite created = createInternal(match.teamId(), InviteType.MATCH, matchId, null,
                 inviterUserId, expiresInDays, maxUses);
         auditCreate(created.invite());
-        return new MatchInviteCreatedView(inviteUrl(created.rawToken()), created.rawToken(),
+        return new InviteTokenCreatedView(inviteUrl(created.rawToken()), created.rawToken(),
                 created.invite().getExpiresAt());
+    }
+
+    /**
+     * INV-07：分享活动创建带有效期的活动邀请；仅 ACTIVE 登录用户可创建，不设使用次数。
+     */
+    @Transactional
+    public InviteTokenCreatedView createActivityInvite(Long inviterUserId, Long teamId, Long activityId,
+                                                       Integer expiresInDays) {
+        requireActiveAccount(inviterUserId);
+        ActivityInviteSnapshot activity = activityInviteReadPort.findForInvite(teamId, activityId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "活动不存在"));
+        CreatedInvite created = createInternal(teamId, InviteType.ACTIVITY, null, activity.id(),
+                inviterUserId, expiresInDays, null);
+        auditCreate(created.invite());
+        return new InviteTokenCreatedView(inviteUrl(created.rawToken()), created.rawToken(),
+                created.invite().getExpiresAt());
+    }
+
+    /**
+     * ACT-14 活动删除级联：撤销该活动所有仍有效的活动邀请；不逐条写审计，由活动删除审计留痕。
+     */
+    @Transactional
+    public void revokeForActivity(Long teamId, Long activityId) {
+        inviteLinkMapper.revokeActiveForActivity(teamId, activityId, ShanghaiTime.now());
+    }
+
+    private void requireActiveAccount(Long userId) {
+        AppUser user = userMapper.selectById(userId);
+        if (user == null) {
+            throw new BusinessException(ErrorCode.UNAUTHENTICATED);
+        }
+        if (user.getStatus() == UserStatus.PENDING) {
+            throw new BusinessException(ErrorCode.ACCOUNT_PENDING);
+        }
+        if (user.getStatus() != UserStatus.ACTIVE) {
+            throw new BusinessException(ErrorCode.ACCOUNT_DISABLED);
+        }
     }
 
     private void auditCreate(InviteLink invite) {
@@ -237,10 +261,36 @@ public class InviteService {
         List<InviteLink> records = result.getRecords();
         Team team = records.isEmpty() ? null : teamMapper.selectById(records.get(0).getTeamId());
         Map<Long, UserSummary> inviters = inviterSummaries(records);
+        Map<Long, MatchSnapshot> matches = matchSummaries(records);
+        Map<Long, ActivityInviteSnapshot> activities = activitySummaries(records);
         return PageResponse.of(records.stream()
-                        .map(invite -> toView(invite, team, inviters))
+                        .map(invite -> toViewFromBatch(invite, team, matches, inviters, activities))
                         .toList(),
                 result.getTotal(), page, pageSize);
+    }
+
+    private Map<Long, MatchSnapshot> matchSummaries(List<InviteLink> invites) {
+        List<Long> matchIds = invites.stream()
+                .map(InviteLink::getMatchId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+        if (matchIds.isEmpty()) {
+            return Map.of();
+        }
+        return matchReadPort.findByIds(matchIds).stream()
+                .collect(Collectors.toMap(MatchSnapshot::id, Function.identity()));
+    }
+
+    private Map<Long, ActivityInviteSnapshot> activitySummaries(List<InviteLink> invites) {
+        Map<Long, List<Long>> idsByTeam = invites.stream()
+                .filter(invite -> invite.getActivityId() != null)
+                .collect(Collectors.groupingBy(InviteLink::getTeamId,
+                        Collectors.mapping(InviteLink::getActivityId, Collectors.toList())));
+        Map<Long, ActivityInviteSnapshot> summaries = new HashMap<>();
+        idsByTeam.forEach((teamId, activityIds) ->
+                summaries.putAll(activityInviteReadPort.findActiveForDisplay(teamId, activityIds)));
+        return summaries;
     }
 
     private Map<Long, UserSummary> inviterSummaries(List<InviteLink> invites) {
@@ -275,8 +325,8 @@ public class InviteService {
         inviteLinkMapper.revokeActiveForMatch(teamId, matchId, ShanghaiTime.now());
     }
 
-    private CreatedInvite createInternal(Long teamId, InviteType type, Long matchId, Long inviterUserId,
-                                         Integer expiresInDays, Integer maxUses) {
+    private CreatedInvite createInternal(Long teamId, InviteType type, Long matchId, Long activityId,
+                                         Long inviterUserId, Integer expiresInDays, Integer maxUses) {
         int days = expiresInDays == null ? 7 : expiresInDays;
         if (days < 1 || days > 30) {
             throw new BusinessException(ErrorCode.VALIDATION_FAILED, "有效期必须为 1–30 天");
@@ -291,6 +341,7 @@ public class InviteService {
         invite.setType(type);
         invite.setTokenHash(Hashing.sha256(rawToken));
         invite.setMatchId(matchId);
+        invite.setActivityId(activityId);
         invite.setInviterUserId(inviterUserId);
         invite.setExpiresAt(now.plusSeconds(days * 24L * 3600));
         invite.setMaxUses(maxUses);
@@ -303,7 +354,7 @@ public class InviteService {
     }
 
     private String inviteUrl(String rawToken) {
-        return publicBaseUrl + "/invite/" + rawToken;
+        return appProperties.getPublicBaseUrl() + "/invite/" + rawToken;
     }
 
     private InviteLink findByToken(String rawToken) {
@@ -330,23 +381,30 @@ public class InviteService {
     }
 
     private InviteView toView(InviteLink invite) {
-        return toView(invite, null, null);
-    }
-
-    /**
-     * inviters 非 null 表示来自批量查询，批次内缺失的用户直接视为不存在，避免回退成逐行查询。
-     */
-    private InviteView toView(InviteLink invite, Team teamOverride, Map<Long, UserSummary> inviters) {
-        Team team = teamOverride == null ? teamMapper.selectById(invite.getTeamId()) : teamOverride;
+        Team team = teamMapper.selectById(invite.getTeamId());
         MatchSnapshot match = invite.getMatchId() == null ? null
                 : matchReadPort.findById(invite.getMatchId()).orElse(null);
-        UserSummary inviter;
-        if (inviters != null) {
-            inviter = inviters.get(invite.getInviterUserId());
-        } else {
-            AppUser inviterUser = userMapper.selectById(invite.getInviterUserId());
-            inviter = inviterUser == null ? null : userViewAssembler.toSummary(inviterUser);
-        }
+        ActivityInviteSnapshot activity = invite.getActivityId() == null ? null
+                : activityInviteReadPort.findForDisplay(invite.getTeamId(),
+                        List.of(invite.getActivityId())).get(invite.getActivityId());
+        AppUser inviterUser = userMapper.selectById(invite.getInviterUserId());
+        UserSummary inviter = inviterUser == null ? null : userViewAssembler.toSummary(inviterUser);
+        return buildView(invite, team, match, activity, inviter);
+    }
+
+    /** 管理端列表：球队、比赛、邀请人与活动摘要均来自批量查询，缺失记录视为不存在。 */
+    private InviteView toViewFromBatch(InviteLink invite, Team team,
+                                       Map<Long, MatchSnapshot> matches,
+                                       Map<Long, UserSummary> inviters,
+                                       Map<Long, ActivityInviteSnapshot> activities) {
+        MatchSnapshot match = invite.getMatchId() == null ? null : matches.get(invite.getMatchId());
+        ActivityInviteSnapshot activity = invite.getActivityId() == null ? null
+                : activities.get(invite.getActivityId());
+        return buildView(invite, team, match, activity, inviters.get(invite.getInviterUserId()));
+    }
+
+    private InviteView buildView(InviteLink invite, Team team, MatchSnapshot match,
+                                 ActivityInviteSnapshot activity, UserSummary inviter) {
         InviteStatus effectiveStatus = invite.getStatus();
         if (effectiveStatus == InviteStatus.ACTIVE && invite.getExpiresAt().isBefore(ShanghaiTime.now())) {
             effectiveStatus = InviteStatus.EXPIRED;
@@ -364,6 +422,8 @@ public class InviteService {
                         match.seasonMatchNo(), match.totalMatchNo(), match.startAt(),
                         match.endAt(), match.venue(), match.status(), match.homeTeamName(),
                         match.awayTeamName()),
+                invite.getActivityId(),
+                activity == null ? null : InviteActivitySummary.from(activity),
                 inviter,
                 invite.getExpiresAt(),
                 invite.getMaxUses(),

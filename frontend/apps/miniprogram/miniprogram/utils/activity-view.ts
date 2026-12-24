@@ -6,6 +6,8 @@ import { formatDayTimeRange } from './datetime';
 export type ActivityStatusTone = 'open' | 'closed' | 'finished' | 'cancelled';
 
 /** 与 frontend/packages/shared/src/activity.ts 保持一致；服务端 label 是英文枚举名，不可直接展示。 */
+export const ACTIVITY_STATUS = { SIGNUP_OPEN: 0, SIGNUP_CLOSED: 1, FINISHED: 2, CANCELLED: 3 } as const;
+
 export const ACTIVITY_TYPE_TEXT: Readonly<Record<number, string>> = {
   0: '聚餐',
   1: '年会',

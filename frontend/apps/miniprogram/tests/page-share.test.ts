@@ -3,7 +3,10 @@ import { fileURLToPath } from 'node:url';
 
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { ACTIVITY_TIMELINE_COVER } from '../miniprogram/utils/activity-share-cover';
+import {
+  ACTIVITY_SHARE_COVER_FALLBACK,
+  ACTIVITY_TIMELINE_COVER,
+} from '../miniprogram/utils/activity-share-cover';
 import { inviteLandingPath } from '../miniprogram/utils/invite';
 import {
   MATCH_TIMELINE_COVER,
@@ -263,6 +266,46 @@ describe('公开内容页分享', () => {
       title: '比赛 · 比赛邀请',
       query: 'token=tok',
       imageUrl: MATCH_TIMELINE_COVER,
+    });
+  });
+
+  it('invite 活动邀请转发与朋友圈使用活动封面', () => {
+    const page = pageInstance('invite', {
+      token: 'act/tok',
+      invite: { type: 2, activityId: 7 },
+      isActivityInvite: true,
+      activityView: { title: '周末聚餐' },
+    });
+
+    expect(page.onShareAppMessage?.()).toEqual({
+      title: '周末聚餐 · 活动邀请',
+      path: inviteLandingPath('act/tok'),
+      imageUrl: activityShareCoverUrl(7, '5x4'),
+    });
+    expect(page.onShareTimeline?.()).toEqual({
+      title: '周末聚餐 · 活动邀请',
+      query: 'token=act%2Ftok',
+      imageUrl: activityShareCoverUrl(7, '1x1'),
+    });
+  });
+
+  it('invite 活动邀请未加载时回退活动静态封面', () => {
+    const page = pageInstance('invite', {
+      token: 'tok',
+      invite: null,
+      isActivityInvite: true,
+      activityView: null,
+    });
+
+    expect(page.onShareAppMessage?.()).toEqual({
+      title: '活动 · 活动邀请',
+      path: inviteLandingPath('tok'),
+      imageUrl: ACTIVITY_SHARE_COVER_FALLBACK,
+    });
+    expect(page.onShareTimeline?.()).toEqual({
+      title: '活动 · 活动邀请',
+      query: 'token=tok',
+      imageUrl: ACTIVITY_TIMELINE_COVER,
     });
   });
 

@@ -1,3 +1,4 @@
+import type { ActivityStatus, ActivityType } from './activity';
 import type { SeasonMatch } from './match';
 
 /** 手机号规则；AUTH-11 与 C 端注册/登录共用。 */
@@ -89,7 +90,7 @@ export interface TeamRef {
   shortName: string;
 }
 
-export type InviteType = 0 | 1;
+export type InviteType = 0 | 1 | 2;
 export type InviteStatus = 0 | 1 | 2;
 
 /** INV-04 的 match 摘要子集；比赛被删除时后端返回 null。 */
@@ -104,6 +105,22 @@ export interface InviteMatchSummary extends SeasonMatch {
   awayTeamName?: string | null;
 }
 
+/** INV-04 的 activity 摘要子集；活动软删除后仍返回展示摘要。 */
+export interface InviteActivitySummary {
+  id: number;
+  title: string;
+  type: ActivityType;
+  typeLabel?: string;
+  startAt: string;
+  endAt: string | null;
+  signupDeadline: string;
+  capacity: number;
+  signupCount: number;
+  location: string;
+  status: ActivityStatus;
+  statusLabel?: string;
+}
+
 export interface Invite {
   id: number;
   type: InviteType;
@@ -112,6 +129,8 @@ export interface Invite {
   team: TeamRef | null;
   matchId?: number | null;
   match?: InviteMatchSummary | null;
+  activityId?: number | null;
+  activity?: InviteActivitySummary | null;
   /** 邀请人账号已删除时后端可返回 null。 */
   inviter: UserSummary | null;
   expiresAt: string;

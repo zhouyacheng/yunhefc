@@ -1,5 +1,5 @@
 {
-  "navigationBarTitleText": "比赛邀请",
+  "navigationBarTitleText": "邀请",
   "usingComponents": {
     "van-loading": "@vant/weapp/loading/index"
   }

@@ -36,7 +36,7 @@
   - `registration.active` 为 0/1（1-有效；0-无效）；`active_unique` 承担唯一键。
   - 业务表 0 物理外键；Quartz 11 表、5 个框架外键为官方例外。
   - **永不使用 `CHECK`**：数据库永久禁用任何 `CHECK`/`chk_` 约束；枚举、范围与跨字段规则全部由应用层强校验（04 §8.1）。
-  - 伪删除不释放唯一键；现有 100 条业务索引保留（P-74 V13 新增 `uk_user_mp_openid`，P-92 V16 新增 12 条，V18 新增 `idx_activity_image_activity`，V15 删除旧 `openid` 唯一键后为 79；V20 内容 4 表新增 7 条后为 80；V22 投票 3 表新增 5 条后为 85；P-187 赞助 1 表新增 `idx_sponsor_team_tier_sort` 后为 86；P-191 固定小组 5 表新增 8 条后为 94；P-224 公共消息 1 表新增 2 条后为 96，V37 已实施；P-244 相互配合统计快照 1 表新增 `uk_cooperation_stats_team` 后为 99，V44 已实施；P-250 V45 新增 `idx_invite_activity` 后为 100，本地 dev 已于 2026-12-24 执行，待生产执行），不重复建可覆盖索引。
+  - 伪删除不释放唯一键；现有 100 条业务索引保留（P-74 V13 新增 `uk_user_mp_openid`，P-92 V16 新增 12 条，V18 新增 `idx_activity_image_activity`，V15 删除旧 `openid` 唯一键后为 79；V20 内容 4 表新增 7 条后为 80；V22 投票 3 表新增 5 条后为 85；P-187 赞助 1 表新增 `idx_sponsor_team_tier_sort` 后为 86；P-191 固定小组 5 表新增 8 条后为 94；P-224 公共消息 1 表新增 2 条后为 96，V37 已实施；P-244 相互配合统计快照 1 表新增 `uk_cooperation_stats_team` 后为 99，V44 已实施；P-250 V45 新增 `idx_invite_activity` 后为 100，本地 dev 与生产均已于 2026-12-24 执行），不重复建可覆盖索引。
 - **API 约定**：
   - 路径 `/api/v1/c/**`（C 端）、`/api/v1/b/**`（B 端）；统一 envelope，成功 `code=0`。
   - HTTP 状态码表达类别；body 返回 `code/message/data/requestId`。

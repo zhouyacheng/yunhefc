@@ -983,7 +983,7 @@ test('B 端：B06 调整 → 保存 → 清除 → 重新生成', async ({ page 
 
   await page.getByRole('button', { name: '保存分组' }).click();
   await confirmGroupingDialogs(page);
-  await expect(page.locator('.toolbar .el-tag').filter({ hasText: '已保存' })).toBeVisible();
+  await expect(page.locator('.toolbar')).toContainText('保存于');
 
   await page.getByRole('button', { name: '清除分组' }).click();
   await page.locator('.el-message-box').getByRole('button', { name: '清除' }).click();

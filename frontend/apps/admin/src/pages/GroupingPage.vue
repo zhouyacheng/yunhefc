@@ -23,7 +23,6 @@ import type {
 import {
   GROUPING_STRATEGY_TEXT,
   MATCH_STATUS_LOCKED,
-  MATCH_STATUS_TEXT,
   fixedGroupFillText,
   fixedGroupSideText,
   formatDateTime,
@@ -114,9 +113,6 @@ const generateDisabledReason = computed(() => {
   }
   return '';
 });
-const statusLabel = computed(() =>
-  grouping.value?.savedAt ? '已保存' : hasGrouping.value ? '草稿' : '未生成',
-);
 const groupingTeams: GroupingTeam[] = ['A', 'B'];
 
 function normalizeStrategy(value: number | null | undefined): GroupingStrategy {
@@ -921,21 +917,13 @@ function retryGrouping(): void {
         <section class="toolbar card">
           <div>
             <strong>{{ selectedMatch.title }}</strong>
-            <el-tag size="small" effect="light" class="status-tag">
-              {{ MATCH_STATUS_TEXT[selectedMatch.status] }}
-            </el-tag>
-            <el-tag size="small" :type="hasGrouping ? 'success' : 'info'" effect="plain">
-              {{ statusLabel }}
-            </el-tag>
-            <el-tag v-if="dirty" size="small" type="warning" effect="plain" class="status-tag">
-              有未保存调整
-            </el-tag>
             <p v-if="grouping?.generatedAt" class="muted small">
               策略：{{ groupingStrategyText(grouping.strategy, grouping.strategyLabel) }} · 生成于
               {{ formatDateTime(grouping.generatedAt) }}
               <template v-if="grouping.savedAt">
                 · 保存于 {{ formatDateTime(grouping.savedAt) }}
               </template>
+              <template v-if="dirty"> · 有未保存调整</template>
             </p>
           </div>
           <div class="toolbar-actions">
@@ -1139,11 +1127,7 @@ function retryGrouping(): void {
             <el-button size="small" @click="retryGrouping">重试</el-button>
           </el-alert>
 
-          <el-empty v-else-if="!hasGrouping" description="尚未生成分组">
-            <el-button type="primary" :disabled="!canGenerate" @click="startGenerate">
-              生成分组
-            </el-button>
-          </el-empty>
+          <el-empty v-else-if="!hasGrouping" description="尚未生成分组" />
 
           <template v-else>
             <p v-if="selectedPlayer && canGenerate" class="hint">
@@ -1366,10 +1350,6 @@ function retryGrouping(): void {
 .card h3 {
   margin: 0 0 8px;
   font-size: 15px;
-}
-
-.status-tag {
-  margin: 0 6px;
 }
 
 .toolbar-actions {

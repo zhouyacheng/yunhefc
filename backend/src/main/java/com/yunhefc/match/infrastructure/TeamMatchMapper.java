@@ -63,6 +63,23 @@ public interface TeamMatchMapper extends BaseMapper<TeamMatch> {
             """)
     List<TeamMatch> selectAutoAdvanceCandidates(@Param("now") LocalDateTime now);
 
+    // 自动分组候选：已锁定且尚未开赛的队内赛/训练赛。
+    @Select("""
+            SELECT id, team_id, title, type, our_side, start_at, end_at, signup_deadline,
+                   cancel_lock, capacity, guest_capacity, waitlist_capacity, venue, status,
+                   home_team_name, away_team_name, status_updated_at, season, include_guests,
+                   season_match_no, total_match_no
+            FROM team_match
+            WHERE team_id = #{teamId} AND is_deleted = 0 AND status = #{status}
+              AND type IN (#{internalType}, #{trainingType}) AND start_at > #{now}
+            ORDER BY id
+            """)
+    List<TeamMatch> selectLockedInternalMatches(@Param("teamId") Long teamId,
+                                                @Param("status") int status,
+                                                @Param("internalType") int internalType,
+                                                @Param("trainingType") int trainingType,
+                                                @Param("now") LocalDateTime now);
+
     // 考勤缺勤候选：已结束且实际结束时间已到 cutoff；提前结束用 status_updated_at，否则用 end_at。
     @Select("""
             SELECT id, team_id, title, type, our_side, start_at, end_at, signup_deadline,

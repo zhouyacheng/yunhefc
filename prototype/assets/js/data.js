@@ -687,6 +687,7 @@
     maxGuests: 4,
     maxWaitlist: 2,
     autoCreateMatch: true,
+    autoGrouping: true,
     autoCreateMatchTitle: '橙队VS兰队',
     autoCreateMatchVenue: '聚龙足球场',
     autoCreateMatchHomeTeam: '橙队',

@@ -5,6 +5,7 @@
 
 ## 当前批次（已实施，待人工走查后并入下一次发布）
 
+- P-251 自动分组定时任务与全局开关：新增 B17 内置任务 `groupingAutoJob`（第 12 项，每周六 12:00 按球员星级均衡为已锁定未开赛且尚无分组的队内赛/训练赛自动生成并保存分组，写 `grouping.generate` 系统审计；已有分组/候选不足 2 人/未锁定/已开赛/对外比赛跳过），B09 系统设置新增「自动分组」卡片与默认开启的「每周六自动分组」开关（`match.autoGroupingEnabled`，SET-01/02 `autoGrouping`）— 待走查 B09 开关保存、B17 任务列表与周六自动分组效果。06 §300
 - P-250 活动分享有效期：`invite_link` V45 新增 `type=2 ACTIVITY` 与 `activity_id`/`idx_invite_activity`，新增 INV-07 `POST /c/activities/{id}/invites`；Web C12 与小程序 MP11「分享活动」改弹有效期表单（默认 7 天，1–30 天），C07/MP13 支持活动邀请落地与失效票根，B11 关联列展示活动标题；V45 本地 dev 与生产均已于 2026-12-24 执行 — 待走查 Web C12/C07、小程序 MP11/MP13 与 B11 列表。06 §299
 - P-249 活动分享审计：新增 ACT-16 `POST /c/activities/{id}/share` 写 `ACTIVITY_SHARE` 审计（对象 `ACTIVITY`），MP11 仅已登录 ACTIVE 用户于转发/朋友圈钩子异步上报，未登录/待审核/朋友圈单页模式不记 — 待走查小程序 MP11 已登录/未登录分享与 B10 操作日志 `ACTIVITY_SHARE` 记录。06 §298
 - P-248 自动建赛字段模板可配置：B09「自动建赛」卡片新增类型/名称/场地/主客队/赛制/含外挂/比分（`match.autoCreateTemplate`），SET-01/02 增加 9 字段 — 待走查 B09 配置与保存、自动建赛按模板落库。06 §297

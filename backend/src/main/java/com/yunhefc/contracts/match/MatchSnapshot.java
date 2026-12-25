@@ -126,4 +126,13 @@ public record MatchSnapshot(
                 || status == MatchStatusCodes.SIGNUP_CLOSED
                 || status == MatchStatusCodes.LOCKED);
     }
+
+    /**
+     * 自动分组准入：已锁定、队内赛/训练赛且尚未开赛。
+     */
+    public boolean autoGroupEligible(LocalDateTime now) {
+        return status != null && status == MatchStatusCodes.LOCKED
+                && internalOrTraining()
+                && startAt != null && now != null && startAt.isAfter(now);
+    }
 }

@@ -3,6 +3,7 @@ package com.yunhefc.match.application;
 import com.yunhefc.contracts.match.MatchReadPort;
 import com.yunhefc.contracts.match.MatchSnapshot;
 import com.yunhefc.match.domain.MatchStatus;
+import com.yunhefc.match.domain.MatchType;
 import com.yunhefc.match.domain.TeamMatch;
 import com.yunhefc.match.infrastructure.TeamMatchMapper;
 import lombok.RequiredArgsConstructor;
@@ -57,6 +58,15 @@ public class MatchReadAdapter implements MatchReadPort {
     @Override
     public Optional<MatchSnapshot> lockForGrouping(Long matchId, Long teamId) {
         return findByIdForUpdate(matchId, teamId);
+    }
+
+    @Override
+    public List<MatchSnapshot> findLockedInternalMatches(Long teamId, LocalDateTime now) {
+        return teamMatchMapper.selectLockedInternalMatches(teamId,
+                        MatchStatus.LOCKED.code(), MatchType.INTERNAL.code(),
+                        MatchType.TRAINING.code(), now).stream()
+                .map(MatchReadAdapter::toSnapshot)
+                .toList();
     }
 
     static MatchSnapshot toSnapshot(TeamMatch match) {

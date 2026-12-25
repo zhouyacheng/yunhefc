@@ -59,6 +59,7 @@ function emptyForm(): SettingsForm {
     maxGuests: null,
     maxWaitlist: null,
     autoCreateMatch: true,
+    autoGrouping: true,
     ...DEFAULT_AUTO_CREATE_MATCH_TEMPLATE,
     signupDeadlineTime: DEFAULT_SIGNUP_DEADLINE_TIME,
     cancelLockTime: DEFAULT_CANCEL_LOCK_TIME,
@@ -88,6 +89,7 @@ function applySettings(settings: SystemSettings): void {
     form[key] = settings[key];
   }
   form.autoCreateMatch = settings.autoCreateMatch;
+  form.autoGrouping = settings.autoGrouping;
   Object.assign(form, autoCreateMatchTemplateOf(settings));
   form.signupDeadlineTime = settings.signupDeadlineTime ?? DEFAULT_SIGNUP_DEADLINE_TIME;
   form.cancelLockTime = settings.cancelLockTime ?? DEFAULT_CANCEL_LOCK_TIME;
@@ -190,7 +192,7 @@ onBeforeUnmount(() => {
     <div class="page-head">
       <div>
         <h2>系统设置</h2>
-        <p class="muted">报名默认参数、比赛报名截止/锁定时刻、自动建赛与模板字段、首页功能菜单、球队看板图表显隐与小程序最低版本；报名默认值在新建比赛时自动带入，可在比赛里覆盖。</p>
+        <p class="muted">报名默认参数、比赛报名截止/锁定时刻、自动建赛与模板字段、自动分组、首页功能菜单、球队看板图表显隐与小程序最低版本；报名默认值在新建比赛时自动带入，可在比赛里覆盖。</p>
       </div>
     </div>
 
@@ -324,6 +326,15 @@ onBeforeUnmount(() => {
         </el-form-item>
         <p class="muted small auto-hint">
           每周一 09:00 创建本周六 16:00–18:00 的比赛，字段取以上配置（赛季取周六年份、报名默认值取本页配置）；该开赛时间已有比赛或补跑时已过开赛时间则跳过；修改只影响之后自动创建的比赛，不回改已创建比赛。
+        </p>
+      </el-card>
+
+      <el-card header="自动分组" class="settings-card">
+        <el-form-item label="每周六自动分组">
+          <el-switch v-model="form.autoGrouping" :disabled="!canManage" />
+        </el-form-item>
+        <p class="muted small auto-hint">
+          开启后每周六 12:00 为已锁定且未分组的队内赛/训练赛按「按球员星级均衡」规则自动生成并保存分组；已有分组不覆盖，候选不足 2 人的比赛跳过；关闭后定时任务不再自动分组，已生成分组不受影响。
         </p>
       </el-card>
 

@@ -8,6 +8,8 @@ export interface SystemSettings {
   maxWaitlist: number;
   /** 每周一自动创建本周六的队内赛；缺失时后端按 true 返回。 */
   autoCreateMatch: boolean;
+  /** 每周六 12:00 按球员星级均衡自动分组；缺失时后端按 true 返回。 */
+  autoGrouping: boolean;
   /** 自动建赛字段模板；缺失或非法字段按默认值返回。 */
   autoCreateMatchTitle: string;
   autoCreateMatchVenue: string;
@@ -53,6 +55,7 @@ export interface SettingsForm {
   maxGuests: number | null;
   maxWaitlist: number | null;
   autoCreateMatch: boolean;
+  autoGrouping: boolean;
   autoCreateMatchTitle: string;
   autoCreateMatchVenue: string;
   autoCreateMatchHomeTeam: string;
@@ -207,6 +210,7 @@ export function toSettingsPayload(form: SettingsForm): SettingsPayload {
     maxGuests: integer(form.maxGuests),
     maxWaitlist: integer(form.maxWaitlist),
     autoCreateMatch: form.autoCreateMatch,
+    autoGrouping: form.autoGrouping,
     autoCreateMatchTitle: form.autoCreateMatchTitle,
     autoCreateMatchVenue: form.autoCreateMatchVenue,
     autoCreateMatchHomeTeam: form.autoCreateMatchHomeTeam,

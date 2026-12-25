@@ -85,6 +85,9 @@ public class GroupingApplicationService {
     private static final Logger log = LoggerFactory.getLogger(GroupingApplicationService.class);
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
     private static final int LOCKED = 2;
+    /** 定时任务没有登录用户；分组 created_by 非空，0 表示系统生成。 */
+    private static final long SYSTEM_CREATED_BY = 0L;
+    private static final String AUDIT_ACTION_GENERATE = "grouping.generate";
     private static final int TEAM_A = 0;
     private static final int TEAM_B = 1;
     private static final BigDecimal ZERO = BigDecimal.ZERO.setScale(2);
@@ -149,22 +152,19 @@ public class GroupingApplicationService {
         GroupingAssignment assignment = fixedSelection == null
                 ? autoAssign(matchId, candidates, strategy)
                 : fixedSelection.assignment();
-        List<String> warnings = GroupingWarnings.compute(
-                assignment.teamA(), assignment.teamB(), candidates);
-        String fingerprint = RosterFingerprint.of(candidateIds(candidates));
         LocalDateTime now = ShanghaiTime.now();
-
-        MatchGrouping grouping = persist(existing, matchId, fingerprint, now,
-                principal.userId(), assignment, strategy);
+        GeneratedGrouping generated = persistGenerated(existing, matchId, candidates,
+                assignment, strategy, principal.userId(), now);
+        MatchGrouping grouping = generated.grouping();
+        List<String> warnings = generated.warnings();
         if (fixedSelection == null) {
             fixedGroupMatchPort.deleteSides(grouping.getId());
         } else {
             fixedGroupMatchPort.replaceSides(principal.teamId(), grouping.getId(),
                     fixedSelection.groupIdsBySide());
         }
-        List<MatchGroupingPlayer> rows = groupingPlayerMapper.selectByGroupingId(grouping.getId());
-        auditRecorder.recordCurrent("grouping.generate", "team_match", matchId,
-                before, auditSnapshot(grouping, rows));
+        auditRecorder.recordCurrent(AUDIT_ACTION_GENERATE, "team_match", matchId,
+                before, auditSnapshot(grouping, generated.rows()));
         log.info("grouping generated, matchId={}, candidates={}, strategy={}, warnings={}, operator={}",
                 matchId, candidates.size(), strategy, warnings.size(), principal.userId());
 
@@ -182,7 +182,7 @@ public class GroupingApplicationService {
                 null,
                 new GroupingScoresView(sumA, sumB,
                         sumA.subtract(sumB).abs().setScale(2, RoundingMode.HALF_UP)),
-                fingerprint,
+                generated.fingerprint(),
                 now,
                 List.of(),
                 new GroupingRosterDiffView(false, List.of(), List.of()),
@@ -204,6 +204,57 @@ public class GroupingApplicationService {
         long seed = SECURE_RANDOM.nextLong();
         log.debug("grouping generate matchId={} seed={}", matchId, seed);
         return GroupingAlgorithm.assign(players, GroupingRandom.seeded(seed), strategy);
+    }
+
+    /**
+     * 自动分组：仅已锁定且未开赛的队内赛/训练赛，按星级均衡生成并直接保存；已有分组或候选不足 2 人跳过。
+     * public 以便经 Spring 事务代理逐场开启独立事务并持有比赛行锁。
+     *
+     * @return 本次是否实际生成并保存
+     */
+    @Transactional
+    public boolean autoGenerateForLockedMatch(Long matchId, Long teamId) {
+        MatchSnapshot match = matchReadPort.lockForGrouping(matchId, teamId).orElse(null);
+        if (match == null || !match.autoGroupEligible(ShanghaiTime.now())) {
+            return false;
+        }
+        MatchGrouping existing = groupingMapper.selectByMatchIncludingDeleted(matchId);
+        if (visible(existing)) {
+            return false;
+        }
+        List<GroupingCandidate> candidates = loadCandidates(match);
+        if (candidates.size() < 2) {
+            return false;
+        }
+
+        GroupingAssignment assignment = autoAssign(matchId, candidates, GroupingStrategy.STAR_BALANCED);
+        LocalDateTime now = ShanghaiTime.now();
+        GeneratedGrouping generated = persistGenerated(existing, matchId, candidates, assignment,
+                GroupingStrategy.STAR_BALANCED, SYSTEM_CREATED_BY, now);
+        MatchGrouping grouping = generated.grouping();
+        fixedGroupMatchPort.deleteSides(grouping.getId());
+        groupingMapper.markSaved(grouping.getId(), now);
+        grouping.setSavedAt(now);
+        auditRecorder.record(match.teamId(), null, AuditRecorder.SYSTEM_ACTOR_NAME, AUDIT_ACTION_GENERATE,
+                "team_match", matchId, null, auditSnapshot(grouping, generated.rows()));
+        log.debug("grouping auto generated, matchId={}, candidates={}, warnings={}",
+                matchId, candidates.size(), generated.warnings().size());
+        return true;
+    }
+
+    /** 生成、落库并回读成员与校准警告；固定组侧别映射由调用方按策略单独写入。 */
+    private GeneratedGrouping persistGenerated(MatchGrouping existing, Long matchId,
+                                               List<GroupingCandidate> candidates,
+                                               GroupingAssignment assignment,
+                                               GroupingStrategy strategy, Long userId,
+                                               LocalDateTime now) {
+        String fingerprint = RosterFingerprint.of(candidateIds(candidates));
+        MatchGrouping grouping = persist(existing, matchId, fingerprint, now,
+                userId, assignment, strategy);
+        List<MatchGroupingPlayer> rows = groupingPlayerMapper.selectByGroupingId(grouping.getId());
+        List<String> warnings = GroupingWarnings.compute(
+                assignment.teamA(), assignment.teamB(), candidates);
+        return new GeneratedGrouping(grouping, fingerprint, rows, warnings);
     }
 
     /**
@@ -864,6 +915,11 @@ public class GroupingApplicationService {
             String strategyLabel,
             GroupingFixedGroupsView fixedGroups,
             List<FixedGroupFillView> fills) {
+    }
+
+    /** 生成并落库后的分组、指纹、成员行与均衡警告。 */
+    private record GeneratedGrouping(MatchGrouping grouping, String fingerprint,
+                                     List<MatchGroupingPlayer> rows, List<String> warnings) {
     }
 
     /** 策略 2 生成结果：球员级 A/B 与侧别固定组映射。 */

@@ -11,9 +11,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.jayway.jsonpath.JsonPath;
 import com.yunhefc.common.time.ShanghaiTime;
+import com.yunhefc.grouping.application.GroupingAutoApplicationService;
 import com.yunhefc.grouping.domain.RosterFingerprint;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
@@ -31,6 +33,9 @@ import java.util.stream.Stream;
 class EventGroupingIT extends IntegrationTestSupport {
 
     private static final ZoneId SHANGHAI = ZoneId.of("Asia/Shanghai");
+
+    @Autowired
+    private GroupingAutoApplicationService autoGroupingService;
 
     @Test
     void savedGroupingRejectsEachWrongTeamPlayer() throws Exception {
@@ -71,6 +76,37 @@ class EventGroupingIT extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.code").value(42203))
                 .andExpect(jsonPath("$.message", containsString("outPlayerId")))
                 .andExpect(jsonPath("$.message", containsString(String.valueOf(b2))));
+    }
+
+    @Test
+    void autoSavedGroupingRestrictsEventPlayers() throws Exception {
+        Cookie admin = adminLogin("13900003141", "自动分组事件管理员");
+        Long matchId = insertMatch("M06自动分组事件", 2, 0);
+        LocalDateTime start = ShanghaiTime.now().plus(Duration.ofHours(4));
+        jdbc.update("""
+                UPDATE team_match SET start_at = ?, end_at = ?, signup_deadline = ?, cancel_lock = ?
+                WHERE id = ?
+                """, start, start.plusHours(2), start.minusHours(20),
+                start.minusHours(20).plusMinutes(1), matchId);
+        Long a1 = insertPlayer("13900003142", "自动组A", 1, 342, 2);
+        Long b1 = insertPlayer("13900003143", "自动组B", 1, 343, 3);
+        register(matchId, a1, 1, 0);
+        register(matchId, b1, 1, 0);
+
+        assertThat(autoGroupingService.generateLockedMatches()).isEqualTo(1);
+        jdbc.update("UPDATE team_match SET status = 3 WHERE id = ?", matchId);
+
+        int aTeam = teamOf(matchId, a1);
+        int bTeam = teamOf(matchId, b1);
+        assertThat(aTeam).isNotEqualTo(bTeam);
+        Long homePlayer = aTeam == 0 ? a1 : b1;
+        Long awayPlayer = aTeam == 0 ? b1 : a1;
+
+        adminCreate(admin, matchId, goalJson(0, homePlayer, null))
+                .andExpect(status().isOk());
+        adminCreate(admin, matchId, goalJson(0, awayPlayer, null))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value(42203));
     }
 
     @Test
@@ -305,6 +341,14 @@ class EventGroupingIT extends IntegrationTestSupport {
                 {"type":2,"team":%d,"playerId":null,"assistPlayerId":null,
                  "inPlayerId":%d,"outPlayerId":%d,"minute":10,"half":0,"penalty":false}
                 """.formatted(team, inPlayerId, outPlayerId);
+    }
+
+    private int teamOf(Long matchId, Long playerId) {
+        return jdbc.queryForObject("""
+                SELECT p.team FROM match_grouping_player p
+                JOIN match_grouping g ON g.id = p.grouping_id
+                WHERE g.match_id = ? AND p.player_id = ?
+                """, Integer.class, matchId, playerId);
     }
 
     private Long insertMatch(String title, int status, int includeGuests) {

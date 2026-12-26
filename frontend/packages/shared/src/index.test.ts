@@ -594,6 +594,7 @@ describe('system settings', () => {
     maxGuests: 4,
     maxWaitlist: 2,
     autoCreateMatch: true,
+    autoGrouping: true,
     autoCreateMatchTitle: '橙队VS兰队',
     autoCreateMatchVenue: '聚龙足球场',
     autoCreateMatchHomeTeam: '橙队',
@@ -668,6 +669,10 @@ describe('system settings', () => {
     expect(toSettingsPayload({ ...valid, autoCreateMatch: false })).toStrictEqual({
       ...payload,
       autoCreateMatch: false,
+    });
+    expect(toSettingsPayload({ ...valid, autoGrouping: false })).toStrictEqual({
+      ...payload,
+      autoGrouping: false,
     });
   });
 

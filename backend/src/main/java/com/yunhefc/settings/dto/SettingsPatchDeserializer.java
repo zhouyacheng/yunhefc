@@ -33,6 +33,7 @@ public final class SettingsPatchDeserializer extends JsonDeserializer<SettingsPa
                 integer(node, parser, "maxGuests"),
                 integer(node, parser, "maxWaitlist"),
                 bool(node, parser, "autoCreateMatch"),
+                bool(node, parser, "autoGrouping"),
                 templatePatch(node, parser),
                 string(node, parser, "signupDeadlineTime"),
                 string(node, parser, "cancelLockTime"),

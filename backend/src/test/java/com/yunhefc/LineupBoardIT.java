@@ -14,9 +14,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.jayway.jsonpath.JsonPath;
 import com.yunhefc.common.time.ShanghaiTime;
+import com.yunhefc.grouping.application.GroupingAutoApplicationService;
 import com.yunhefc.grouping.domain.RosterFingerprint;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
@@ -40,6 +42,9 @@ class LineupBoardIT extends IntegrationTestSupport {
     private static final ZoneId SHANGHAI = ZoneId.of("Asia/Shanghai");
     private static final int HOME = 0;
     private static final int AWAY = 1;
+
+    @Autowired
+    private GroupingAutoApplicationService autoGroupingService;
 
     @Test
     void unsavedLineupReturnsDefaultFormationAndEligibleBench() throws Exception {
@@ -284,6 +289,34 @@ class LineupBoardIT extends IntegrationTestSupport {
         save(admin, matchId, HOME, templateId, slots, teamA.subList(0, 8), List.of(), 0)
                 .andExpect(status().isOk());
         save(admin, matchId, AWAY, templateId, slots, teamB.subList(0, 8), List.of(), 0)
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void autoSavedGroupingRestrictsLineupSides() throws Exception {
+        Cookie admin = adminLogin("13900004169", "自动分组阵容管理员");
+        Long matchId = insertMatch("M07自动分组约束", 1, 2, null, 1);
+        LocalDateTime start = ShanghaiTime.now().plus(Duration.ofHours(4));
+        jdbc.update("""
+                UPDATE team_match SET start_at = ?, end_at = ?, signup_deadline = ?, cancel_lock = ?
+                WHERE id = ?
+                """, start, start.plusHours(2), start.minusHours(20),
+                start.minusHours(20).plusMinutes(1), matchId);
+        insertPlayers(matchId, 16, 469);
+
+        assertThat(autoGroupingService.generateLockedMatches()).isEqualTo(1);
+        List<Long> teamA = groupingPlayers(matchId, 0);
+        List<Long> teamB = groupingPlayers(matchId, 1);
+        assertThat(teamA).hasSize(8);
+        assertThat(teamB).hasSize(8);
+
+        Long templateId = presetId();
+        List<String> slots = slotKeys(templateId);
+        save(admin, matchId, HOME, templateId, slots, teamB, List.of(), 0)
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value(42201))
+                .andExpect(jsonPath("$.message", containsString("A")));
+        save(admin, matchId, HOME, templateId, slots, teamA, List.of(), 0)
                 .andExpect(status().isOk());
     }
 
@@ -583,6 +616,14 @@ class LineupBoardIT extends IntegrationTestSupport {
 
     private String playerPhone(int base) {
         return "139" + String.format("%08d", base * 1000);
+    }
+
+    private List<Long> groupingPlayers(Long matchId, int team) {
+        return jdbc.queryForList("""
+                SELECT p.player_id FROM match_grouping_player p
+                JOIN match_grouping g ON g.id = p.grouping_id
+                WHERE g.match_id = ? AND p.team = ? ORDER BY p.player_id
+                """, Long.class, matchId, team);
     }
 
     private void saveGrouping(Long matchId, List<Long> teamA, List<Long> teamB) {

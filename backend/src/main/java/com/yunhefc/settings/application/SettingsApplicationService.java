@@ -35,6 +35,7 @@ public class SettingsApplicationService {
     private static final String MAX_WAITLIST_KEY = SettingsKeys.MAX_WAITLIST;
     private static final String AUTO_CREATE_MATCH_KEY = SettingsKeys.AUTO_CREATE_MATCH;
     private static final String AUTO_CREATE_TEMPLATE_KEY = SettingsKeys.AUTO_CREATE_TEMPLATE;
+    private static final String AUTO_GROUPING_KEY = SettingsKeys.AUTO_GROUPING;
     private static final String MATCH_DEADLINE_TIMES_KEY = SettingsKeys.MATCH_DEADLINE_TIMES;
     private static final String DASHBOARD_CHARTS_KEY = SettingsKeys.DASHBOARD_CHARTS;
     private static final String HOME_MENUS_KEY = SettingsKeys.HOME_MENUS;
@@ -42,7 +43,7 @@ public class SettingsApplicationService {
 
     private static final List<String> KEYS = List.of(
             MAX_PLAYERS_KEY, MAX_GUESTS_KEY, MAX_WAITLIST_KEY, AUTO_CREATE_MATCH_KEY,
-            AUTO_CREATE_TEMPLATE_KEY, MATCH_DEADLINE_TIMES_KEY, DASHBOARD_CHARTS_KEY,
+            AUTO_GROUPING_KEY, AUTO_CREATE_TEMPLATE_KEY, MATCH_DEADLINE_TIMES_KEY, DASHBOARD_CHARTS_KEY,
             HOME_MENUS_KEY, MINIPROGRAM_VERSION_KEY);
 
     private final SystemSettingMapper systemSettingMapper;
@@ -64,7 +65,8 @@ public class SettingsApplicationService {
         systemSettingMapper.upsertBatch(actor.teamId(), toValues(after), SettingsKeys.TYPE_NUMBER,
                 actor.userId(), now);
         systemSettingMapper.upsertBatch(actor.teamId(),
-                Map.of(AUTO_CREATE_MATCH_KEY, Boolean.toString(after.autoCreateMatch())),
+                Map.of(AUTO_CREATE_MATCH_KEY, Boolean.toString(after.autoCreateMatch()),
+                        AUTO_GROUPING_KEY, Boolean.toString(after.autoGrouping())),
                 SettingsKeys.TYPE_BOOLEAN, actor.userId(), now);
         if (patch.autoCreateMatchTemplate() != null) {
             systemSettingMapper.upsertBatch(actor.teamId(),
@@ -111,6 +113,8 @@ public class SettingsApplicationService {
                         SettingDefaults.MAX_WAITLIST, "key=" + MAX_WAITLIST_KEY),
                 SettingValue.bool(objectMapper, values.get(AUTO_CREATE_MATCH_KEY),
                         SettingDefaults.AUTO_CREATE_MATCH, "key=" + AUTO_CREATE_MATCH_KEY),
+                SettingValue.bool(objectMapper, values.get(AUTO_GROUPING_KEY),
+                        SettingDefaults.AUTO_GROUPING, "key=" + AUTO_GROUPING_KEY),
                 template,
                 template.type().label(),
                 deadlineTimes.signupDeadlineTime(),
@@ -132,6 +136,7 @@ public class SettingsApplicationService {
                 patch.maxGuests() == null ? before.maxGuests() : patch.maxGuests(),
                 patch.maxWaitlist() == null ? before.maxWaitlist() : patch.maxWaitlist(),
                 patch.autoCreateMatch() == null ? before.autoCreateMatch() : patch.autoCreateMatch(),
+                patch.autoGrouping() == null ? before.autoGrouping() : patch.autoGrouping(),
                 template,
                 template.type().label(),
                 patch.signupDeadlineTime() == null

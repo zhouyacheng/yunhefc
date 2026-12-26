@@ -2414,7 +2414,7 @@
       const menuLabels = { activities: '活动', ledger: '账本', posts: '动态', sponsors: '赞助', votes: '投票', dashboard: '看板', leaderboards: '排行榜', cooperation: '相互配合', fixedGroups: '固定小组' };
       const menuRow = (key) => `<label style="display:flex;align-items:center;gap:8px"><input type="checkbox" data-menu="${key}" ${menus[key] !== false ? 'checked' : ''}> ${menuLabels[key]}</label>`;
       host.innerHTML = `<div class="admin-section-head">
-        <div><h1>系统设置</h1><p class="muted">报名默认参数、比赛报名截止/锁定时刻、自动建赛与模板字段、首页功能菜单、球队看板图表显隐与小程序最低版本；报名默认值在新建比赛时自动带入，可在比赛里覆盖。</p></div>
+        <div><h1>系统设置</h1><p class="muted">报名默认参数、比赛报名截止/锁定时刻、自动建赛与模板字段、自动分组、首页功能菜单、球队看板图表显隐与小程序最低版本；报名默认值在新建比赛时自动带入，可在比赛里覆盖。</p></div>
       </div>
       <p class="muted small" data-settings-dirty style="display:none;background:#fff7e6;border:1px solid #f0c36d;color:#8a5a00;padding:8px 12px;border-radius:6px;margin:0 0 12px">系统设置已修改，尚未保存</p>
       <section class="admin-form-card" style="max-width:760px">
@@ -2449,6 +2449,11 @@
           <label>客队比分<input class="input" type="number" min="0" max="255" data-auto-number="autoCreateMatchScoreAway" value="${templateSetting('autoCreateMatchScoreAway')}"></label>
         </div>
         <p class="muted small" style="margin-top:6px">字段取以上配置（赛季取周六年份、报名默认值取本页配置）；该开赛时间已有比赛或补跑时已过开赛时间则跳过；修改只影响之后自动创建的比赛。</p>
+        <p class="muted small" style="margin-top:14px">自动分组</p>
+        <div class="admin-form-row" style="margin-top:8px">
+          <label style="display:flex;align-items:center;gap:8px"><input type="checkbox" data-switch="autoGrouping" ${settings.autoGrouping !== false ? 'checked' : ''}> 每周六自动分组</label>
+        </div>
+        <p class="muted small" style="margin-top:6px">开启后每周六 12:00 为已锁定且未分组的队内赛/训练赛按「按球员星级均衡」规则自动生成并保存分组；已有分组不覆盖，候选不足 2 人的比赛跳过；关闭后定时任务不再自动分组，已生成分组不受影响。</p>
         <p class="muted small" style="margin-top:14px">小程序版本</p>
         <div class="admin-form-row" style="margin-top:8px">
           <label>小程序最低版本<input class="input" type="text" data-setting-text="miniprogramMinVersion" maxlength="11" placeholder="如 1.2.0，留空表示不限制" value="${settings.miniprogramMinVersion || ''}"></label>
@@ -2480,6 +2485,7 @@
       const settingsSnapshotOf = () => JSON.stringify({
         numbers: $$('[data-setting]', host).map((input) => input.value),
         autoCreateMatch: $('[data-switch="autoCreateMatch"]', host).checked,
+        autoGrouping: $('[data-switch="autoGrouping"]', host).checked,
         autoCreateTemplate: $$('[data-auto-template]', host).map((input) => input.value),
         autoCreateTexts: $$('[data-auto-text]', host).map((input) => input.value),
         autoCreateGuests: $('[data-auto-switch="autoCreateMatchIncludeGuests"]', host).checked,
@@ -2519,6 +2525,7 @@
           return;
         }
         const autoCreateMatch = !!$('[data-switch="autoCreateMatch"]', host).checked;
+        const autoGrouping = !!$('[data-switch="autoGrouping"]', host).checked;
         const autoCreateTemplate = {};
         const autoTextRules = {
           autoCreateMatchTitle: { label: '比赛名称', max: 128 },
@@ -2590,10 +2597,10 @@
         });
         const hidden = Object.keys(dashboardCharts).filter((key) => !dashboardCharts[key]);
         const hiddenMenus = Object.keys(homeMenus).filter((key) => !homeMenus[key]);
-        Y.state.settings = { ...Y.state.settings, ...next, autoCreateMatch, ...autoCreateTemplate, signupDeadlineTime, cancelLockTime, miniprogramMinVersion, dashboardCharts, homeMenus };
+        Y.state.settings = { ...Y.state.settings, ...next, autoCreateMatch, autoGrouping, ...autoCreateTemplate, signupDeadlineTime, cancelLockTime, miniprogramMinVersion, dashboardCharts, homeMenus };
         Y.save();
         Y.addAudit(Y.currentUser().name, '修改系统设置',
-          `报名 ${next.maxPlayers}/${next.maxGuests}/候补 ${next.maxWaitlist}；报名截止/锁定 ${signupDeadlineTime}/${cancelLockTime}；自动建赛${autoCreateMatch ? '开启' : '关闭'}（${autoCreateTemplate.autoCreateMatchType === 2 ? '训练赛' : '队内赛'} ${autoCreateTemplate.autoCreateMatchTitle}）；小程序最低版本${miniprogramMinVersion || '不限制'}；首页菜单${hiddenMenus.length ? '隐藏 ' + hiddenMenus.map((key) => menuLabels[key]).join('、') : '全部展示'}；看板图表${hidden.length ? '隐藏 ' + hidden.map((key) => chartLabels[key]).join('、') : '全部展示'}`);
+          `报名 ${next.maxPlayers}/${next.maxGuests}/候补 ${next.maxWaitlist}；报名截止/锁定 ${signupDeadlineTime}/${cancelLockTime}；自动建赛${autoCreateMatch ? '开启' : '关闭'}（${autoCreateTemplate.autoCreateMatchType === 2 ? '训练赛' : '队内赛'} ${autoCreateTemplate.autoCreateMatchTitle}）；自动分组${autoGrouping ? '开启' : '关闭'}；小程序最低版本${miniprogramMinVersion || '不限制'}；首页菜单${hiddenMenus.length ? '隐藏 ' + hiddenMenus.map((key) => menuLabels[key]).join('、') : '全部展示'}；看板图表${hidden.length ? '隐藏 ' + hidden.map((key) => chartLabels[key]).join('、') : '全部展示'}`);
         Y.toast('设置已保存');
         settingsBaseline = settingsSnapshotOf();
         syncSettingsDirty();
@@ -2612,7 +2619,8 @@
       { jobName: 'fixedGroupDraftJob', title: '固定小组草稿生成', description: '每季度前一个月 15 日生成下一自然季度草稿。', jobClass: 'FixedGroupDraftJob', cron: '0 0 0 15 3,6,9,12 ?', enabled: true, last: '—', next: '2027-03-15 00:00' },
       { jobName: 'voteAutoCloseJob', title: '投票截止自动终态', description: '每分钟关闭已到截止时间的投票。', jobClass: 'VoteAutoCloseJob', cron: '0 * * * * ?', enabled: true, last: '2026-12-09 10:20', next: '2026-12-09 10:21' },
       { jobName: 'matchAutoCreateJob', title: '自动创建周赛', description: '每周一 09:00 创建本周六的队内赛。', jobClass: 'MatchAutoCreateJob', cron: '0 0 9 ? * MON', enabled: true, last: '2026-12-07 09:00', next: '2026-12-14 09:00' },
-      { jobName: 'cooperationStatsJob', title: '相互配合统计刷新', description: '每 5 分钟重算相互配合统计并刷新统计表与缓存。', jobClass: 'CooperationStatsJob', cron: '0 0/5 * * * ?', enabled: true, last: '2026-12-21 10:00', next: '2026-12-21 10:05' }
+      { jobName: 'cooperationStatsJob', title: '相互配合统计刷新', description: '每 5 分钟重算相互配合统计并刷新统计表与缓存。', jobClass: 'CooperationStatsJob', cron: '0 0/5 * * * ?', enabled: true, last: '2026-12-21 10:00', next: '2026-12-21 10:05' },
+      { jobName: 'groupingAutoJob', title: '自动分组', description: '每周六 12:00 按球员星级均衡为已锁定且未开赛的队内赛/训练赛自动生成并保存分组。', jobClass: 'GroupingAutoJob', cron: '0 0 12 ? * SAT', enabled: true, last: '—', next: '2026-12-26 12:00' }
     ];
 
     /* ---------------- 消息中心（P-224） ---------------- */

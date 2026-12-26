@@ -171,6 +171,7 @@ class SettingsIT extends IntegrationTestSupport {
         patchSettings(admin, "{\"settings\":{\"autoCreateMatch\":false}}", UUID.randomUUID().toString())
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.settings.autoCreateMatch").value(false))
+                .andExpect(jsonPath("$.data.settings.autoGrouping").value(true))
                 .andExpect(jsonPath("$.data.settings.maxPlayers").value(30));
 
         assertThat(jdbc.queryForObject("""
@@ -185,6 +186,34 @@ class SettingsIT extends IntegrationTestSupport {
         for (String body : List.of(
                 "{\"settings\":{\"autoCreateMatch\":1}}",
                 "{\"settings\":{\"autoCreateMatch\":\"true\"}}")) {
+            patchSettings(admin, body, UUID.randomUUID().toString())
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value(40001));
+        }
+    }
+
+    @Test
+    void patchesAutoGroupingSwitchAndRejectsNonBoolean() throws Exception {
+        Cookie admin = adminLogin("13900003021");
+
+        patchSettings(admin, "{\"settings\":{\"autoGrouping\":false}}", UUID.randomUUID().toString())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.settings.autoGrouping").value(false))
+                .andExpect(jsonPath("$.data.settings.autoCreateMatch").value(true))
+                .andExpect(jsonPath("$.data.settings.maxPlayers").value(30));
+
+        assertThat(jdbc.queryForObject("""
+                SELECT JSON_TYPE(setting_value) FROM system_setting
+                WHERE team_id = 1 AND setting_key = 'match.autoGroupingEnabled'
+                """, String.class)).isEqualTo("BOOLEAN");
+
+        patchSettings(admin, "{\"settings\":{\"autoGrouping\":true}}", UUID.randomUUID().toString())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.settings.autoGrouping").value(true));
+
+        for (String body : List.of(
+                "{\"settings\":{\"autoGrouping\":1}}",
+                "{\"settings\":{\"autoGrouping\":\"true\"}}")) {
             patchSettings(admin, body, UUID.randomUUID().toString())
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.code").value(40001));
@@ -622,8 +651,8 @@ class SettingsIT extends IntegrationTestSupport {
                 WHERE event_type = 'AUDIT_RECORDED'
                   AND JSON_UNQUOTE(JSON_EXTRACT(payload_json, '$.action')) = 'SETTINGS_UPDATE'
                 """, Long.class)).isEqualTo(1L);
-        assertThat(snapshotLength("beforeJson")).isEqualTo(19);
-        assertThat(snapshotLength("afterJson")).isEqualTo(19);
+        assertThat(snapshotLength("beforeJson")).isEqualTo(20);
+        assertThat(snapshotLength("afterJson")).isEqualTo(20);
         assertThat(jdbc.queryForObject("""
                 SELECT JSON_TYPE(JSON_EXTRACT(
                     JSON_UNQUOTE(JSON_EXTRACT(payload_json, '$.afterJson')), '$.dashboardCharts'))
@@ -699,6 +728,7 @@ class SettingsIT extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.data.settings.maxGuests").value(4))
                 .andExpect(jsonPath("$.data.settings.maxWaitlist").value(2))
                 .andExpect(jsonPath("$.data.settings.autoCreateMatch").value(true))
+                .andExpect(jsonPath("$.data.settings.autoGrouping").value(true))
                 .andExpect(jsonPath("$.data.settings.signupDeadlineTime").value("20:00"))
                 .andExpect(jsonPath("$.data.settings.cancelLockTime").value("20:01"))
                 .andExpect(jsonPath("$.data.settings.dashboardCharts.positions").value(true))

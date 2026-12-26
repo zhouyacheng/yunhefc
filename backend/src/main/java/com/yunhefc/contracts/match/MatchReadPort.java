@@ -30,4 +30,9 @@ public interface MatchReadPort {
      * 分组写路径锁比赛行，串行化同场生成/调整/保存/清除。
      */
     Optional<MatchSnapshot> lockForGrouping(Long matchId, Long teamId);
+
+    /**
+     * 自动分组候选：已锁定、未开赛、未删除的队内赛/训练赛。
+     */
+    List<MatchSnapshot> findLockedInternalMatches(Long teamId, LocalDateTime now);
 }

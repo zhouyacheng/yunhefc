@@ -22,6 +22,7 @@ function baseForm(): SettingsForm {
     maxGuests: 5,
     maxWaitlist: 8,
     autoCreateMatch: true,
+    autoGrouping: true,
     autoCreateMatchTitle: '橙队VS兰队',
     autoCreateMatchVenue: '聚龙足球场',
     autoCreateMatchHomeTeam: '橙队',
@@ -58,6 +59,7 @@ describe('settingsSnapshot', () => {
     expect(settingsSnapshot({ ...baseForm(), signupDeadlineTime: '19:00' })).not.toBe(base);
     expect(settingsSnapshot({ ...baseForm(), cancelLockTime: '20:30' })).not.toBe(base);
     expect(settingsSnapshot({ ...baseForm(), autoCreateMatch: false })).not.toBe(base);
+    expect(settingsSnapshot({ ...baseForm(), autoGrouping: false })).not.toBe(base);
     expect(settingsSnapshot({ ...baseForm(), miniprogramMinVersion: '1.2.0' })).not.toBe(base);
     expect(settingsSnapshot({ ...baseForm(), autoCreateMatchTitle: '新名称' })).not.toBe(base);
     expect(settingsSnapshot({ ...baseForm(), autoCreateMatchType: 2 })).not.toBe(base);

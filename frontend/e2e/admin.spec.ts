@@ -2800,6 +2800,7 @@ test('B 端：B09 修改报名上限并保存，刷新仍生效', async ({ page 
   await expect(page.getByRole('heading', { level: 2, name: '系统设置' })).toBeVisible();
   await loaded;
   await expect(page.locator('.settings-form')).toContainText('每周一自动创建周六比赛');
+  await expect(page.locator('.settings-form')).toContainText('每周六自动分组');
   await expect(page.locator('.settings-form')).toContainText('首页功能菜单');
   await expect(page.locator('.settings-form')).toContainText('小程序最低版本');
 
@@ -2820,6 +2821,56 @@ test('B 端：B09 修改报名上限并保存，刷新仍生效', async ({ page 
   await reloaded;
   await expect(settingsNumberInput(page, '正式球员报名上限')).toHaveValue('31');
   await expect(settingsNumberInput(page, '外挂球员报名上限')).toHaveValue('6');
+
+  expect(errors).toEqual([]);
+});
+
+test('B 端：B09 自动分组开关保存后刷新仍生效', async ({ page }) => {
+  const errors = collectConsoleErrors(page);
+  await loginAdmin(page, '13910000022');
+
+  const loaded = waitSettingsGet(page);
+  await page.goto('/admin/settings');
+  await expect(page.getByRole('heading', { level: 2, name: '系统设置' })).toBeVisible();
+  await loaded;
+
+  const autoGroupingSwitch = settingsFormItem(page, '每周六自动分组').locator('.el-switch');
+  await expect(autoGroupingSwitch).toHaveClass(/is-checked/);
+
+  const disabled = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === '/api/v1/b/settings' &&
+      response.request().method() === 'PATCH',
+  );
+  await autoGroupingSwitch.click();
+  await expect(autoGroupingSwitch).not.toHaveClass(/is-checked/);
+  await page.getByRole('button', { name: '保存设置' }).click();
+  expect((await disabled).status()).toBe(200);
+  await expect(page.getByText('设置已保存')).toBeVisible();
+
+  const afterDisable = waitSettingsGet(page);
+  await page.reload();
+  await afterDisable;
+  const persistedOff = settingsFormItem(page, '每周六自动分组').locator('.el-switch');
+  await expect(persistedOff).not.toHaveClass(/is-checked/);
+
+  const enabled = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === '/api/v1/b/settings' &&
+      response.request().method() === 'PATCH',
+  );
+  await persistedOff.click();
+  await expect(persistedOff).toHaveClass(/is-checked/);
+  await page.getByRole('button', { name: '保存设置' }).click();
+  expect((await enabled).status()).toBe(200);
+  await expect(page.getByText('设置已保存')).toBeVisible();
+
+  const afterEnable = waitSettingsGet(page);
+  await page.reload();
+  await afterEnable;
+  await expect(
+    settingsFormItem(page, '每周六自动分组').locator('.el-switch'),
+  ).toHaveClass(/is-checked/);
 
   expect(errors).toEqual([]);
 });

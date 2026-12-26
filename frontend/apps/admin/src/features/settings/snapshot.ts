@@ -13,6 +13,7 @@ export function settingsSnapshot(form: SettingsForm): string {
     registration: SETTINGS_KEYS.map((key) => form[key]),
     times: SETTINGS_TIME_KEYS.map((key) => form[key]),
     autoCreateMatch: form.autoCreateMatch,
+    autoGrouping: form.autoGrouping,
     autoCreateTemplate: AUTO_CREATE_MATCH_TEXT_KEYS.map((key) => form[key]),
     autoCreateMatchType: form.autoCreateMatchType,
     autoCreateMatchIncludeGuests: form.autoCreateMatchIncludeGuests,

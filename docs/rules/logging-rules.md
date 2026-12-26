@@ -71,8 +71,8 @@ for (Match match : matches) {
 log.info("matches loaded, count={}, durationMs={}", matches.size(), durationMs);
 ```
 
-- 循环内只记录失败项，且设置上限或采样。
-- 单条事件分发、Quartz 定时任务、健康检查与心跳不逐条打印 INFO；每日保留清理任务在批次结束时以 INFO 汇总删除数量（票 09 口径）。
+- 循环内只记录失败项，且设置上限或采样；分组计算过程（如逐位置蛇形、逐球员分配、固定小组补位、局部搜索交换）属于需在生产直接排查的业务关键路径，逐条以 INFO 记录，条数受候选人数与局部搜索轮数上限约束。
+- 单条事件分发、Quartz 定时任务、健康检查与心跳不逐条打印 INFO（分组计算过程及其批次汇总除外）；每日保留清理任务在批次结束时以 INFO 汇总删除数量（票 09 口径）。
 - 高频事件使用 DEBUG 或指标统计，生产环境默认关闭 DEBUG。
 
 ### 2.5 异常打印保留堆栈
@@ -156,13 +156,13 @@ log.info("registration created, registrationId={}, matchId={}, playerId={}",
 |---|---|---|
 | ERROR | 需要人工处理的失败、数据不一致、外部依赖不可用 | 报名落库失败、Outbox 投递连续失败、事件处理器连续重试失败 |
 | WARN | 可恢复的异常、降级、重试、业务规则拦截 | 站内通知写入失败、OSS 上传失败、短信发送失败 |
-| INFO | 关键业务节点、状态流转、批量结果 | 建赛、报名成功、名单锁定、比赛结束、事件分发批次汇总 |
-| DEBUG | 排障细节、单条数据处理、循环内信息 | 单场分组计算细节、单条事件分发、SQL 参数 |
+| INFO | 关键业务节点、状态流转、批量结果、单场分组计算细节与循环内明细 | 建赛、报名成功、名单锁定、比赛结束、事件分发批次汇总、分组分配与交换明细 |
+| DEBUG | 排障细节、单条数据处理 | 单条事件分发、SQL 参数 |
 | TRACE | 不在生产使用 | — |
 
 规则：
 
-1. 业务关键节点用 INFO，排障细节用 DEBUG。
+1. 业务关键节点与单场分组计算细节用 INFO，其余排障细节用 DEBUG。
 2. 生产环境默认 INFO，禁止长期开启 DEBUG。
 3. ERROR 必须带异常堆栈；WARN 视情况带堆栈。
 4. 不要用 ERROR 记录可恢复的校验失败。
@@ -194,7 +194,7 @@ log.info("registration created, registrationId={}, matchId={}, playerId={}",
 - [ ] 没有 `System.out` / `System.err` / `printStackTrace`
 - [ ] 没有字符串拼接日志
 - [ ] 没有直接打印实体、DTO、集合、请求/响应对象
-- [ ] 循环与高频路径没有逐条 INFO
+- [ ] 循环与高频路径没有逐条 INFO（分组计算过程日志及批次汇总除外）
 - [ ] 异常日志带异常对象
 - [ ] 敏感字段已脱敏
 - [ ] 结构化字段使用 `key={}` 占位符，没有手工拼 JSON
@@ -223,7 +223,7 @@ grep -rnE 'log\.(trace|debug|info|warn|error)\([^)]*\+' backend --include='*.jav
 |---|---|---|
 | 普通日志 | `log.info("id=" + id)` | `log.info("id={}", id)` |
 | 对象 | `log.info("player={}", player)` | `log.info("player updated, playerId={}", player.getId())` |
-| 循环 | 循环内逐条 `log.info` | 循环结束后汇总数量与耗时 |
+| 循环 | 循环内逐条 `log.info`（分组计算过程除外） | 循环结束后汇总数量与耗时 |
 | 异常 | `log.error(e.getMessage())` | `log.error("confirm registration failed, matchId={}", matchId, e)` |
 | 敏感信息 | `log.info("phone={}", phone)` | `log.info("phone={}", MaskUtils.maskPhone(phone))` |
 | 结构化 | `log.info(JSON.toJSONString(obj))` | `log.info("match created, bizId={}, matchId={}", bizId, matchId)` |

@@ -1,5 +1,8 @@
 package com.yunhefc.grouping.domain;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -16,6 +19,8 @@ import java.util.Map;
  * <p>纯领域逻辑：不读库、不校验权限；比赛状态、名单指纹与持久化由应用服务负责。
  */
 public final class FixedGroupFillPlanner {
+
+    private static final Logger log = LoggerFactory.getLogger(FixedGroupFillPlanner.class);
 
     public static final String POSITION_MATCH = "POSITION_MATCH";
     public static final String LEAST_FILLED = "LEAST_FILLED";
@@ -50,8 +55,12 @@ public final class FixedGroupFillPlanner {
         List<Member> remaining = new ArrayList<>(pool);
         Map<Long, Integer> fillCounts = new HashMap<>();
         List<Fill> fills = new ArrayList<>();
+        log.info("grouping fixed fill start, seedA={}, seedB={}, targetA={}, targetB={}, pool={}",
+                seedA.size(), seedB.size(), targetA, targetB, pool.size());
         fill(sideA, targetA, 0, remaining, fillCounts, fills);
         fill(sideB, targetB, 1, remaining, fillCounts, fills);
+        log.info("grouping fixed fill done, sideA={}, sideB={}, fills={}",
+                sideA.size(), sideB.size(), fills.size());
         return new Selection(
                 sideA.stream().map(Member::playerId).toList(),
                 sideB.stream().map(Member::playerId).toList(),
@@ -77,8 +86,10 @@ public final class FixedGroupFillPlanner {
             pool.remove(pick);
             side.add(pick);
             fillCounts.merge(pick.playerId(), 1, Integer::sum);
-            fills.add(new Fill(pick.playerId(), sideCode,
-                    positionMatch ? POSITION_MATCH : LEAST_FILLED));
+            String reason = positionMatch ? POSITION_MATCH : LEAST_FILLED;
+            fills.add(new Fill(pick.playerId(), sideCode, reason));
+            log.info("grouping fixed fill pick, playerId={}, side={}, reason={}, sideSize={}",
+                    pick.playerId(), sideLabel(sideCode), reason, side.size());
         }
     }
 
@@ -107,5 +118,9 @@ public final class FixedGroupFillPlanner {
     private static boolean matches(Integer position, boolean[] present) {
         return position != null && position >= 1 && position <= MAX_OUTFIELD
                 && !present[position];
+    }
+
+    private static String sideLabel(int sideCode) {
+        return sideCode == 0 ? "A" : "B";
     }
 }

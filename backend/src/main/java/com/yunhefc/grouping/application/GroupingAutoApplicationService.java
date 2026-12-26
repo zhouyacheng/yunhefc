@@ -35,7 +35,7 @@ public class GroupingAutoApplicationService {
     public int generateLockedMatches() {
         Long teamId = teamReadPort.currentTeamId();
         if (!settingsPort.isEnabled(teamId)) {
-            log.debug("auto grouping disabled, skip, teamId={}", teamId);
+            log.info("auto grouping disabled, skip, teamId={}", teamId);
             return 0;
         }
         LocalDateTime now = ShanghaiTime.now();

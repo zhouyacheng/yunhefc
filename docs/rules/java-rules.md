@@ -212,8 +212,8 @@ com.yunhefc.<domain>/
 
 - 遵循 `logging-rules.md`：SLF4J 占位符（`key={}`，生产 ECS 编码器输出结构化日志）、异常带堆栈、敏感信息脱敏。
 - 不直接打印实体、DTO、集合、请求/响应对象；只打印 ID、状态、数量、耗时。
-- 循环与高频路径不逐条 INFO；单条事件分发、Quartz、健康检查不打印 INFO。
-- 日志包含 `requestId`；关键业务节点 INFO，排障细节 DEBUG。
+- 循环与高频路径不逐条 INFO（分组计算过程日志按 `logging-rules.md` §2.4 以 INFO 记录）；单条事件分发、Quartz、健康检查不打印 INFO（分组计算过程及其批次汇总除外）。
+- 日志包含 `requestId`；关键业务节点与单场分组计算细节 INFO，其余排障细节 DEBUG。
 
 ## 15. 测试
 

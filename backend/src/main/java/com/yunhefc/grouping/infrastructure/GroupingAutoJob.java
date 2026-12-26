@@ -27,6 +27,6 @@ public class GroupingAutoJob extends QuartzJobBean {
     @Override
     protected void executeInternal(JobExecutionContext context) throws JobExecutionException {
         int generated = autoGroupingService.generateLockedMatches();
-        log.debug("GroupingAutoJob finished, generated={}", generated);
+        log.info("GroupingAutoJob finished, generated={}", generated);
     }
 }

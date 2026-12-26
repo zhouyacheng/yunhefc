@@ -1,5 +1,8 @@
 package com.yunhefc.grouping.domain;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -29,6 +32,8 @@ import java.util.Map;
  * 持久化、confirm、名单指纹与事务边界由应用服务负责。
  */
 public final class GroupingAlgorithm {
+
+    private static final Logger log = LoggerFactory.getLogger(GroupingAlgorithm.class);
 
     /** 位置编码：0=门将（1=后卫，2=中场，3=前锋，与 player.position 一致）。 */
     private static final int GOALKEEPER = 0;
@@ -75,6 +80,7 @@ public final class GroupingAlgorithm {
         // 有效位置：默认策略等于第一位置；位置均衡策略会按第二/第三位置补位。
         Map<Long, Integer> positions = GroupingPositions.effective(
                 sorted.stream().map(AssignedPlayer::candidate).toList(), strategy);
+        log.info("grouping assign start, strategy={}, players={}", strategy, sorted.size());
 
         // 阶段 1：逐位置蛇形分配。
         // 位置顺序固定为 0→3，位置之间互不影响，因此每个位置只需在本位置内做均衡。
@@ -97,14 +103,25 @@ public final class GroupingAlgorithm {
             // 位置内按"星级 + 噪声"降序排列，形成强弱交替的序列，再用蛇形分配到两队。
             List<AssignedPlayer> ordered = new ArrayList<>(group);
             ordered.sort(withinPositionOrder(noise));
+            log.info("grouping snake start, position={}, count={}, startTeam={}",
+                    position, ordered.size(), teamLabel(startWithTeamA));
             // 蛇形：A,B,B,A 循环。相邻强弱名次交替落入不同队，
             // 使两队在每个位置上的平均星级接近；起始队随机以增加结果变化。
             for (int index = 0; index < ordered.size(); index++) {
                 boolean startsSlot = index % 4 == 0 || index % 4 == 3;
                 boolean toTeamA = startWithTeamA == startsSlot;
-                (toTeamA ? teamA : teamB).add(ordered.get(index));
+                AssignedPlayer player = ordered.get(index);
+                double sortScore = effectiveScore(player, noise.get(player.candidate().playerId()));
+                log.info("grouping snake assigned, playerId={}, position={}, rank={}, "
+                                + "finalScore={}, sortScore={}, team={}",
+                        player.candidate().playerId(), position, index + 1,
+                        player.score().finalScore(), sortScore, teamLabel(toTeamA));
+                (toTeamA ? teamA : teamB).add(player);
             }
         }
+        log.info("grouping snake done, teamA={}, teamB={}, scoreA={}, scoreB={}",
+                teamA.size(), teamB.size(),
+                GroupingObjective.sumFinal(teamA), GroupingObjective.sumFinal(teamB));
 
         // 各位置独立蛇形后，人数可能累积失衡；后续三步负责修正。
         int goalkeeperPool = (int) sorted.stream()
@@ -116,6 +133,9 @@ public final class GroupingAlgorithm {
         repairGoalkeeper(teamA, teamB, goalkeeperPool, positions);
         // 阶段 4：以目标函数为准做跨队交换，进一步压缩分差与位置差。
         localSearch(teamA, teamB, goalkeeperPool, positions, strategy);
+        log.info("grouping assign done, strategy={}, teamA={}, teamB={}, scoreA={}, scoreB={}",
+                strategy, teamA.size(), teamB.size(),
+                GroupingObjective.sumFinal(teamA), GroupingObjective.sumFinal(teamB));
         return new GroupingAssignment(sortedById(teamA), sortedById(teamB));
     }
 
@@ -176,8 +196,13 @@ public final class GroupingAlgorithm {
             if (moved == null) {
                 return;
             }
+            boolean fromTeamA = larger == teamA;
             larger.remove(moved);
             smaller.add(moved);
+            log.info("grouping count repaired, playerId={}, fromTeam={}, toTeam={}, "
+                            + "teamA={}, teamB={}",
+                    moved.candidate().playerId(), teamLabel(fromTeamA),
+                    teamLabel(!fromTeamA), teamA.size(), teamB.size());
         }
     }
 
@@ -205,9 +230,9 @@ public final class GroupingAlgorithm {
         long goalkeepersA = countPosition(teamA, GOALKEEPER, positions);
         long goalkeepersB = countPosition(teamB, GOALKEEPER, positions);
         if (goalkeepersA == 0 && goalkeepersB > 0) {
-            swapOneGoalkeeper(teamB, teamA, positions);
+            swapOneGoalkeeper(teamB, teamA, positions, false);
         } else if (goalkeepersB == 0 && goalkeepersA > 0) {
-            swapOneGoalkeeper(teamA, teamB, positions);
+            swapOneGoalkeeper(teamA, teamB, positions, true);
         }
     }
 
@@ -219,7 +244,8 @@ public final class GroupingAlgorithm {
      */
     private static void swapOneGoalkeeper(List<AssignedPlayer> donor,
                                           List<AssignedPlayer> receiver,
-                                          Map<Long, Integer> positions) {
+                                          Map<Long, Integer> positions,
+                                          boolean donorIsTeamA) {
         AssignedPlayer goalkeeper = donor.stream()
                 .filter(player -> positionOf(player, positions) == GOALKEEPER)
                 .min(Comparator.comparing(player -> player.candidate().playerId()))
@@ -235,6 +261,10 @@ public final class GroupingAlgorithm {
         receiver.remove(outfield);
         donor.add(outfield);
         receiver.add(goalkeeper);
+        log.info("grouping goalkeeper swapped, goalkeeperId={}, outfieldId={}, "
+                        + "fromTeam={}, toTeam={}",
+                goalkeeper.candidate().playerId(), outfield.candidate().playerId(),
+                teamLabel(donorIsTeamA), teamLabel(!donorIsTeamA));
     }
 
     /**
@@ -267,6 +297,10 @@ public final class GroupingAlgorithm {
         int rounds = Math.max(MIN_ROUNDS, (teamA.size() + teamB.size()) * (teamA.size() + teamB.size()));
         GroupingObjective current = GroupingObjective.evaluate(
                 teamA, teamB, goalkeeperPool, positions, strategy);
+        log.info("grouping local search start, strategy={}, maxRounds={}, "
+                        + "missingGoalkeeper={}, countGap={}, scoreGap={}, positionGap={}",
+                strategy, rounds, current.missingGoalkeeper(), current.countGap(),
+                current.scoreGap(), current.positionGap());
         for (int round = 0; round < rounds; round++) {
             GroupingObjective best = current;
             int bestA = -1;
@@ -291,15 +325,26 @@ public final class GroupingAlgorithm {
                 }
             }
             if (bestA < 0) {
+                log.info("grouping local search done, acceptedSwaps={}, hitRoundLimit={}, "
+                                + "scoreGap={}, positionGap={}",
+                        round, false, current.scoreGap(), current.positionGap());
                 return;
             }
             AssignedPlayer fromA = teamA.get(bestA);
-            teamA.set(bestA, teamB.get(bestB));
+            AssignedPlayer fromB = teamB.get(bestB);
+            teamA.set(bestA, fromB);
             teamB.set(bestB, fromA);
             current = best;
             sortById(teamA);
             sortById(teamB);
+            log.info("grouping swap accepted, round={}, playerAOut={}, playerBOut={}, "
+                            + "scoreGap={}, positionGap={}",
+                    round + 1, fromA.candidate().playerId(), fromB.candidate().playerId(),
+                    best.scoreGap(), best.positionGap());
         }
+        log.info("grouping local search done, acceptedSwaps={}, hitRoundLimit={}, "
+                        + "scoreGap={}, positionGap={}",
+                rounds, true, current.scoreGap(), current.positionGap());
     }
 
     private static long countPosition(List<AssignedPlayer> team,
@@ -336,5 +381,9 @@ public final class GroupingAlgorithm {
     /** 原地按 playerId 升序排序；局部搜索每轮交换后调用，保持下标遍历顺序稳定。 */
     private static void sortById(List<AssignedPlayer> players) {
         players.sort(Comparator.comparing(player -> player.candidate().playerId()));
+    }
+
+    private static String teamLabel(boolean teamA) {
+        return teamA ? "A" : "B";
     }
 }

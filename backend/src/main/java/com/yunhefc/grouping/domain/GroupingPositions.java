@@ -1,5 +1,8 @@
 package com.yunhefc.grouping.domain;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -17,6 +20,8 @@ import java.util.Set;
  * 每名球员最多改派一次，不级联、不回溯，保证结果与输入顺序无关。
  */
 public final class GroupingPositions {
+
+    private static final Logger log = LoggerFactory.getLogger(GroupingPositions.class);
 
     private static final int MIN_COVERAGE = 2;
     private static final int MIN_DONOR_COUNT = 3;
@@ -78,6 +83,9 @@ public final class GroupingPositions {
                 counts[target]++;
                 positions.put(pick.playerId(), target);
                 reassigned.add(pick.playerId());
+                log.info("grouping position reassigned, playerId={}, fromPosition={}, "
+                                + "toPosition={}, basisRank={}",
+                        pick.playerId(), from, target, rankOf(pick, target));
             }
         }
         return positions;

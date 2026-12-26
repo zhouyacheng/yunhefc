@@ -202,7 +202,7 @@ public class GroupingApplicationService {
                 .map(candidate -> new AssignedPlayer(candidate, scoreByPlayer.get(candidate.playerId())))
                 .toList();
         long seed = SECURE_RANDOM.nextLong();
-        log.debug("grouping generate matchId={} seed={}", matchId, seed);
+        log.info("grouping generate, matchId={}, strategy={}, seed={}", matchId, strategy, seed);
         return GroupingAlgorithm.assign(players, GroupingRandom.seeded(seed), strategy);
     }
 
@@ -237,7 +237,7 @@ public class GroupingApplicationService {
         grouping.setSavedAt(now);
         auditRecorder.record(match.teamId(), null, AuditRecorder.SYSTEM_ACTOR_NAME, AUDIT_ACTION_GENERATE,
                 "team_match", matchId, null, auditSnapshot(grouping, generated.rows()));
-        log.debug("grouping auto generated, matchId={}, candidates={}, warnings={}",
+        log.info("grouping auto generated, matchId={}, candidates={}, warnings={}",
                 matchId, candidates.size(), generated.warnings().size());
         return true;
     }

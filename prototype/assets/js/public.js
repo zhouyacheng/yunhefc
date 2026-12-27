@@ -452,6 +452,14 @@
     let tab = 'overview';
     let lineupSide = Y.ourLineupSide(match);
 
+    /** 比赛详情内球员统一跳 player.html 并携带本场赛季；仅正式 ACTIVE 球员（外挂不进入公开球员页）。 */
+    function playerDetailHref(playerId) {
+      const player = Y.playerById(playerId);
+      if (!player || player.type !== 'PLAYER' || player.status !== 'ACTIVE') return null;
+      const season = Y.seasonKeyOf(match);
+      return `player.html?id=${player.id}&season=${encodeURIComponent(season)}`;
+    }
+
     function detailScoreText() {
       return Y.scoreText(match);
     }
@@ -631,11 +639,14 @@
     function registrationRow(reg, waitlist) {
       const player = Y.playerById(reg.playerId);
       const badge = Y.registrationBadgeMeta(match, reg);
-      return `<div class="registration-row">
-        ${Y.avatar(player, 'sm')}
+      const inner = `${Y.avatar(player, 'sm')}
         <div class="registration-main"><strong>${esc(player?.name || '未知球员')}</strong><small>#${player?.jersey ?? '—'} · ${Y.positionLabel(player?.position)}</small></div>
-        <span class="badge ${badge.cls}">${badge.label}</span>
-      </div>`;
+        <span class="badge ${badge.cls}">${badge.label}</span>`;
+      const href = playerDetailHref(reg.playerId);
+      if (href) {
+        return `<a class="registration-row registration-row--link" href="${href}" aria-label="${esc(player.name)} 的比赛数据">${inner}</a>`;
+      }
+      return `<div class="registration-row">${inner}</div>`;
     }
 
     function renderEvents() {
@@ -684,7 +695,7 @@
         <div class="card-head"><h2>阵容</h2>${Y.hasPermission('lineup:edit:any') ? `<a class="link" href="admin.html?section=lineup&match=${match.id}&side=${side}">去编辑 →</a>` : '<span class="muted">仅管理员可编辑</span>'}</div>
         <div class="chip-row">${sides.map((item) => `<button class="chip ${item === side ? 'active' : ''}" data-public-side="${item}">${item === 'HOME' ? sideNames.home : sideNames.away}</button>`).join('')}</div>
         ${lineup
-          ? `<p class="muted">${Y.currentFormation(lineup).name} · ${opponentLineup ? '对手方仅记录阵型与占位槽位，不录入球员姓名' : `首发 ${Object.keys(lineup.starters || {}).length}/8`}</p>${Y.pitchHtml(lineup, opponentLineup ? {} : Y.playerMap(), false)}${opponentLineup ? '' : `<div class="bench"><strong>替补</strong>${(lineup.bench || []).map((id) => playerChip(Y.playerById(id))).join('') || '<span class="muted">暂无替补</span>'}</div>`}`
+          ? `<p class="muted">${Y.currentFormation(lineup).name} · ${opponentLineup ? '对手方仅记录阵型与占位槽位，不录入球员姓名' : `首发 ${Object.keys(lineup.starters || {}).length}/8`}</p>${Y.pitchHtml(lineup, opponentLineup ? {} : Y.playerMap(), false, opponentLineup ? null : playerDetailHref)}${opponentLineup ? '' : `<div class="bench"><strong>替补</strong>${(lineup.bench || []).map((id) => playerChip(Y.playerById(id), playerDetailHref)).join('') || '<span class="muted">暂无替补</span>'}</div>`}`
           : '<div class="empty-inline">尚未排阵容</div>'}
       </div>`;
     }
@@ -725,12 +736,19 @@
           ? `${Y.stars(Number(score.final))} ${Number(score.final).toFixed(2)}`
           : '—';
       };
-      return `<div class="group-column"><div class="group-head"><strong>${teamName}</strong><span>${players.length} 人 · 总分 ${total.toFixed(2)}</span><small>${posText}</small></div>${players.map((player) => `<span class="player-chip">${Y.avatar(player, 'xs')}<span>${esc(player.name)} #${player.jersey ?? '—'} · ${Y.positionLabel(player.position)}</span>${captainId === Number(player.id) ? '<span class="badge badge-open">队长</span>' : ''}<small>${metaOf(player)}</small></span>`).join('')}</div>`;
+      return `<div class="group-column"><div class="group-head"><strong>${teamName}</strong><span>${players.length} 人 · 总分 ${total.toFixed(2)}</span><small>${posText}</small></div>${players.map((player) => playerChipHtml(player, `${Y.avatar(player, 'xs')}<span>${esc(player.name)} #${player.jersey ?? '—'} · ${Y.positionLabel(player.position)}</span>${captainId === Number(player.id) ? '<span class="badge badge-open">队长</span>' : ''}<small>${metaOf(player)}</small>`, playerDetailHref)).join('')}</div>`;
     }
 
-    function playerChip(player) {
+    function playerChipHtml(player, inner, playerHref) {
       if (!player) return '';
-      return `<span class="player-chip">${Y.avatar(player, 'xs')}<span>${esc(player.name)}</span><small>#${player.jersey}</small></span>`;
+      const href = playerHref ? playerHref(player.id) : null;
+      return href
+        ? `<a class="player-chip" href="${href}" aria-label="${esc(player.name)} 的比赛数据">${inner}</a>`
+        : `<span class="player-chip">${inner}</span>`;
+    }
+
+    function playerChip(player, playerHref) {
+      return playerChipHtml(player, `${Y.avatar(player, 'xs')}<span>${esc(player.name)}</span><small>#${player.jersey}</small>`, playerHref);
     }
 
     function localDateTimeValue(date) {

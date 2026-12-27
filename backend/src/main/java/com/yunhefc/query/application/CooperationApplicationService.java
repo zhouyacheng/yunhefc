@@ -23,6 +23,7 @@ public class CooperationApplicationService {
     private final TeamReadPort teamReadPort;
     private final CooperationDataService dataService;
     private final CooperationStatsPort statsPort;
+    private final CooperationSnapshotApplicationService snapshotService;
 
     public CooperationView cooperation() {
         Long teamId = teamReadPort.currentTeamId();
@@ -44,13 +45,20 @@ public class CooperationApplicationService {
      * 定时任务入口：全量重算并写入统计表与 Redis；失败向上抛出由任务记录错误并保留旧快照。
      */
     public CooperationView refresh() {
-        Long teamId = teamReadPort.currentTeamId();
+        return refreshForTeam(teamReadPort.currentTeamId());
+    }
+
+    /**
+     * 指定球队重算并写入统计表与 Redis（P-254 移除球员后立即刷新使用）。
+     */
+    public CooperationView refreshForTeam(Long teamId) {
         CooperationView view = dataService.compute(teamId);
         writeSnapshot(teamId, view);
         return view;
     }
 
     private void writeSnapshot(Long teamId, CooperationView view) {
-        statsPort.write(teamId, view, ShanghaiTime.now());
+        snapshotService.upsert(teamId, view, ShanghaiTime.now());
+        statsPort.writeCache(teamId, view);
     }
 }

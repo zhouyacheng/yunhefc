@@ -3,6 +3,10 @@ import type { RosterEntry, RosterSections } from './roster';
 import { ATTENDANCE_STATUS_TEXT, attendanceSourceText, positionText } from '@yunhefc/shared';
 import { Button, Loading } from 'vant';
 import { computed } from 'vue';
+import { RouterLink } from 'vue-router';
+
+import { matchPlayerLinkProps } from './player-link';
+import { guestPlayerIdSet } from './roster';
 
 const props = defineProps<{
   sections: RosterSections;
@@ -10,6 +14,7 @@ const props = defineProps<{
   error: string;
   attendanceError: string;
   adminUrl: string | null;
+  season: string;
 }>();
 
 const emit = defineEmits<{
@@ -23,6 +28,7 @@ interface RosterGroupView {
   entries: RosterEntry[];
   empty: string;
   testid: string;
+  linkable: boolean;
 }
 
 const groups = computed<RosterGroupView[]>(() => [
@@ -32,6 +38,7 @@ const groups = computed<RosterGroupView[]>(() => [
     entries: props.sections.formalConfirmed,
     empty: '暂无正式球员报名',
     testid: 'roster-formal',
+    linkable: true,
   },
   {
     key: 'waitlist',
@@ -39,6 +46,7 @@ const groups = computed<RosterGroupView[]>(() => [
     entries: props.sections.formalWaitlist,
     empty: '暂无候补',
     testid: 'roster-waitlist',
+    linkable: true,
   },
   {
     key: 'guest',
@@ -46,8 +54,11 @@ const groups = computed<RosterGroupView[]>(() => [
     entries: props.sections.guestConfirmed,
     empty: '暂无外挂报名',
     testid: 'roster-guest',
+    linkable: false,
   },
 ]);
+
+const guestPlayerIds = computed(() => guestPlayerIdSet(props.sections));
 
 function jerseyText(entry: RosterEntry): string {
   const jersey = entry.row.player.jersey;
@@ -61,6 +72,14 @@ function attendanceText(entry: RosterEntry): string {
   const status = ATTENDANCE_STATUS_TEXT[entry.attendance.status] ?? entry.attendance.status;
   const source = attendanceSourceText(entry.attendance.status, entry.attendance.source);
   return source ? `${status} · ${source}` : `${status}`;
+}
+
+/** 外挂不进入公开球员页（PLR-10 仅返回正式且 ACTIVE），保持纯展示。 */
+function rowLinkProps(entry: RosterEntry) {
+  return matchPlayerLinkProps(entry.row.player, {
+    season: props.season,
+    guestIds: guestPlayerIds.value,
+  });
 }
 </script>
 
@@ -108,10 +127,13 @@ function attendanceText(entry: RosterEntry): string {
           <span class="muted small">{{ group.entries.length }} 人</span>
         </div>
 
-        <div
+        <component
+          :is="group.linkable ? RouterLink : 'div'"
           v-for="entry in group.entries"
           :key="entry.row.player.id"
           class="roster-row"
+          :class="{ 'roster-row--link': group.linkable }"
+          v-bind="rowLinkProps(entry)"
           data-testid="roster-row"
           :data-player-id="entry.row.player.id"
         >
@@ -128,7 +150,7 @@ function attendanceText(entry: RosterEntry): string {
           <span class="roster-attendance" data-testid="roster-attendance">
             {{ attendanceText(entry) }}
           </span>
-        </div>
+        </component>
 
         <p v-if="!group.entries.length" class="muted small">{{ group.empty }}</p>
       </div>

@@ -38,6 +38,7 @@ describe('buildGroupingBoard', () => {
       label: '甲 #1 · 门将',
       captain: true,
       scoreText: '6.00',
+      clickable: true,
     });
     expect(board.columns[0].buckets[2].players[0].captain).toBe(false);
     expect(board.columns[1].buckets[2].players[0].captain).toBe(true);
@@ -50,6 +51,20 @@ describe('buildGroupingBoard', () => {
       'full',
     ]);
     expect(board.distribution[2]).toMatchObject({ label: '中场', a: 1, b: 1 });
+  });
+
+  it('marks guest grouping players as non-clickable', () => {
+    const board = buildGroupingBoard(grouping, match(), new Set([3]));
+
+    expect(board.columns[0].buckets[0].players[0].clickable).toBe(true);
+    expect(board.columns[1].buckets[2].players[0].clickable).toBe(false);
+  });
+
+  it('guest list unresolved marks every player as non-clickable', () => {
+    const board = buildGroupingBoard(grouping, match(), null);
+
+    expect(board.columns[0].buckets[0].players[0].clickable).toBe(false);
+    expect(board.columns[1].buckets[2].players[0].clickable).toBe(false);
   });
 
   it('shows a draft when savedAt is missing and handles empty grouping', () => {

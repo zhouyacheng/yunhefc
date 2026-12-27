@@ -6,6 +6,7 @@ import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
+import org.apache.ibatis.annotations.Update;
 
 import java.util.List;
 
@@ -27,4 +28,17 @@ public interface LineupMapper extends BaseMapper<Lineup> {
 
     @Delete("DELETE FROM lineup WHERE match_id = #{matchId}")
     int deletePhysicalByMatchId(@Param("matchId") Long matchId);
+
+    // P-254 清理球员槽位后递增受影响阵容版本，使并发保存按既有乐观锁冲突。
+    @Update("""
+            <script>
+            UPDATE lineup
+            SET version = version + 1
+            WHERE is_deleted = 0 AND id IN
+            <foreach collection="lineupIds" item="lineupId" open="(" separator="," close=")">
+                #{lineupId}
+            </foreach>
+            </script>
+            """)
+    int bumpVersion(@Param("lineupIds") List<Long> lineupIds);
 }

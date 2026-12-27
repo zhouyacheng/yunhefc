@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -12,6 +13,7 @@ import com.yunhefc.contracts.team.TeamReadPort;
 import com.yunhefc.query.dto.CooperationDtos.CooperationView;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -31,6 +33,8 @@ class CooperationApplicationServiceOrchestrationTest {
     private CooperationDataService dataService;
     @Mock
     private CooperationStatsPort statsPort;
+    @Mock
+    private CooperationSnapshotApplicationService snapshotService;
 
     @InjectMocks
     private CooperationApplicationService service;
@@ -45,7 +49,8 @@ class CooperationApplicationServiceOrchestrationTest {
 
         assertThat(view).isSameAs(cached);
         verify(dataService, never()).compute(any());
-        verify(statsPort, never()).write(any(), any(), any());
+        verify(snapshotService, never()).upsert(any(), any(), any());
+        verify(statsPort, never()).writeCache(any(), any());
     }
 
     @Test
@@ -58,7 +63,9 @@ class CooperationApplicationServiceOrchestrationTest {
         CooperationView view = service.cooperation();
 
         assertThat(view).isSameAs(computed);
-        verify(statsPort).write(eq(TEAM_ID), eq(computed), any(LocalDateTime.class));
+        InOrder order = inOrder(snapshotService, statsPort);
+        order.verify(snapshotService).upsert(eq(TEAM_ID), eq(computed), any(LocalDateTime.class));
+        order.verify(statsPort).writeCache(TEAM_ID, computed);
     }
 
     @Test
@@ -68,12 +75,13 @@ class CooperationApplicationServiceOrchestrationTest {
         when(statsPort.read(TEAM_ID)).thenReturn(Optional.empty());
         when(dataService.compute(TEAM_ID)).thenReturn(computed);
         doThrow(new IllegalStateException("db down"))
-                .when(statsPort).write(eq(TEAM_ID), eq(computed), any(LocalDateTime.class));
+                .when(snapshotService).upsert(eq(TEAM_ID), eq(computed), any(LocalDateTime.class));
 
         CooperationView view = service.cooperation();
 
         assertThat(view).isSameAs(computed);
         verify(dataService).compute(TEAM_ID);
+        verify(statsPort, never()).writeCache(any(), any());
     }
 
     @Test
@@ -85,6 +93,7 @@ class CooperationApplicationServiceOrchestrationTest {
         CooperationView view = service.refresh();
 
         assertThat(view).isSameAs(computed);
-        verify(statsPort).write(eq(TEAM_ID), eq(computed), any(LocalDateTime.class));
+        verify(snapshotService).upsert(eq(TEAM_ID), eq(computed), any(LocalDateTime.class));
+        verify(statsPort).writeCache(TEAM_ID, computed);
     }
 }

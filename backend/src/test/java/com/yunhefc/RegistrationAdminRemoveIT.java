@@ -244,24 +244,281 @@ class RegistrationAdminRemoveIT extends IntegrationTestSupport {
     }
 
     @Test
-    void removingRegistrationFromTerminalMatchIsRejected() throws Exception {
+    void removingRegistrationFromCancelledMatchIsRejected() throws Exception {
         Cookie admin = bAdminLogin("13900001211");
         Cookie player = playerLogin("13900001212", "终态比赛");
-        for (int matchStatus : List.of(4, 6)) {
-            Long matchId = createMatch(admin, "M04终态比赛" + matchStatus, "2099-08-04T20:00:00");
-            setCapacities(matchId, 2, 1, 2);
-            signup(player, matchId).andExpect(status().isOk());
-            jdbc.update("UPDATE team_match SET status = ?, manual_status = 1 WHERE id = ?",
-                    matchStatus, matchId);
+        Long matchId = createMatch(admin, "M04已取消比赛", "2099-08-04T20:00:00");
+        setCapacities(matchId, 2, 1, 2);
+        signup(player, matchId).andExpect(status().isOk());
+        jdbc.update("UPDATE team_match SET status = 6, manual_status = 1 WHERE id = ?", matchId);
 
-            Long registrationId = registrationId(matchId, "13900001212");
-            remove(admin, registrationId, UUID.randomUUID().toString())
-                    .andExpect(status().isConflict())
-                    .andExpect(jsonPath("$.code").value(40905));
-            assertThat(jdbc.queryForObject(
-                    "SELECT status FROM registration WHERE id = ?", Integer.class, registrationId))
-                    .isEqualTo(0);
+        Long registrationId = registrationId(matchId, "13900001212");
+        remove(admin, registrationId, UUID.randomUUID().toString())
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value(40905));
+        assertThat(jdbc.queryForObject(
+                "SELECT status FROM registration WHERE id = ?", Integer.class, registrationId))
+                .isEqualTo(0);
+    }
+
+    @Test
+    void removingRegistrationFromFinishedMatchCleansMatchDataAndRefreshesStats()
+            throws Exception {
+        Cookie admin = bAdminLogin("13900001231");
+        Cookie removedPlayer = playerLogin("13900001232", "已结束移除");
+        Cookie teammate = playerLogin("13900001233", "已结束队友");
+        Cookie waitlisted = playerLogin("13900001234", "已结束候补");
+        Long matchId = createMatch(admin, "M04已结束移除", "2099-08-10T20:00:00");
+        setCapacities(matchId, 2, 0, 2);
+        signup(removedPlayer, matchId).andExpect(status().isOk());
+        signup(teammate, matchId).andExpect(status().isOk());
+        signup(waitlisted, matchId).andExpect(jsonPath("$.data.registration.status").value(1));
+
+        Long removedId = playerId("13900001232");
+        Long teammateId = playerId("13900001233");
+        Long adminId = userId("13900001231");
+        Long registrationId = registrationId(matchId, "13900001232");
+        markAttendance(admin, matchId, removedId, 0).andExpect(status().isOk());
+        Long attendanceId = attendanceId(matchId, removedId);
+
+        jdbc.update("""
+                UPDATE team_match SET status = 4, manual_status = 1,
+                    score_home = 1, score_away = 2, start_at = ?, end_at = ?
+                WHERE id = ?
+                """, ShanghaiTime.now().minusHours(4), ShanghaiTime.now().minusHours(2), matchId);
+
+        // 事件：A 进球（B 助攻）、A 助攻（B 进球）、A 黄牌、A 换下；B 另有一球与黄牌不受影响。
+        Long goalByRemoved = insertEvent(matchId, 0, 0, removedId, teammateId, null, null,
+                10, 0, adminId);
+        Long goalAssistedByRemoved = insertEvent(matchId, 1, 0, teammateId, removedId, null, null,
+                20, 0, adminId);
+        Long cardRemoved = insertEvent(matchId, 0, 3, removedId, null, null, null,
+                30, 0, adminId);
+        Long subOutRemoved = insertEvent(matchId, 0, 2, null, null, teammateId, removedId,
+                40, 1, adminId);
+        Long goalByTeammate = insertEvent(matchId, 1, 0, teammateId, null, null, null,
+                50, 1, adminId);
+        Long cardTeammate = insertEvent(matchId, 1, 3, teammateId, null, null, null,
+                60, 1, adminId);
+
+        Long templateId = jdbc.queryForObject(
+                "SELECT id FROM formation_template WHERE is_preset = 1 ORDER BY id LIMIT 1",
+                Long.class);
+        jdbc.update("""
+                INSERT INTO lineup (match_id, side, formation_template_id, version)
+                VALUES (?, 0, ?, 0)
+                """, matchId, templateId);
+        Long lineupId = jdbc.queryForObject(
+                "SELECT id FROM lineup WHERE match_id = ? AND side = 0", Long.class, matchId);
+        Long removedSlotId = insertLineupSlot(lineupId, "gk", 0, removedId, 0);
+        Long teammateSlotId = insertLineupSlot(lineupId, "d1", 0, teammateId, 1);
+
+        jdbc.update("""
+                INSERT INTO match_grouping (match_id, strategy, manual_weight, auto_weight,
+                    roster_fingerprint, generated_at, saved_at, created_by)
+                VALUES (?, 0, 100.00, 0.00, ?, NOW(3), NOW(3), ?)
+                """, matchId, "a".repeat(64), adminId);
+        Long groupingId = jdbc.queryForObject(
+                "SELECT id FROM match_grouping WHERE match_id = ?", Long.class, matchId);
+        jdbc.update("""
+                INSERT INTO match_grouping_player (grouping_id, player_id, team, is_captain)
+                VALUES (?, ?, 0, 1), (?, ?, 1, 0)
+                """, groupingId, removedId, groupingId, teammateId);
+
+        // 预置陈旧汇总与相互配合快照；移除后由提交事件监听器立即重算覆盖。
+        for (Long playerId : List.of(removedId, teammateId)) {
+            jdbc.update("""
+                    INSERT INTO player_stats_summary (team_id, player_id, season, appearances, goals,
+                        assists, own_goals, internal_appearances, internal_wins)
+                    VALUES (1, ?, '2099', 9, 9, 9, 9, 9, 9)
+                    """, playerId);
         }
+        jdbc.update("""
+                INSERT INTO cooperation_stats (team_id, payload, computed_at)
+                VALUES (1, CAST(? AS JSON), NOW(3))
+                """, "{\"players\":[],\"cells\":[],\"topPairs\":[],\"totalAssists\":9,"
+                        + "\"guestInvolvedAssists\":0}");
+        mockMvc.perform(get("/api/v1/c/team/cooperation"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalAssists").value(9));
+
+        remove(admin, registrationId, UUID.randomUUID().toString())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(0))
+                .andExpect(jsonPath("$.data.removed").value(true))
+                .andExpect(jsonPath("$.data.promoted").value(false))
+                .andExpect(jsonPath("$.data.promotedPlayerId").doesNotExist());
+
+        // 已结束场次不递补候补；报名终态、考勤软删除。
+        assertThat(statusOf(matchId, "13900001232")).isEqualTo(3);
+        assertThat(statusOf(matchId, "13900001233")).isEqualTo(0);
+        assertThat(statusOf(matchId, "13900001234")).isEqualTo(1);
+        assertThat(jdbc.queryForObject(
+                "SELECT is_deleted FROM attendance WHERE id = ?", Integer.class, attendanceId))
+                .isEqualTo(1);
+
+        // 主球员/换人事件软删除；仅助攻事件清空助攻并保留进球人事件；无关事件保留。
+        for (Long eventId : List.of(goalByRemoved, cardRemoved, subOutRemoved)) {
+            Map<String, Object> event = jdbc.queryForMap("""
+                    SELECT is_deleted, deleted_at, deleted_by, version FROM match_event WHERE id = ?
+                    """, eventId);
+            assertThat(((Number) event.get("is_deleted")).intValue()).isEqualTo(1);
+            assertThat(event.get("deleted_at")).isNotNull();
+            assertThat(((Number) event.get("deleted_by")).longValue()).isEqualTo(adminId);
+            assertThat(((Number) event.get("version")).intValue()).isEqualTo(1);
+            assertThat(jdbc.queryForObject("""
+                    SELECT COUNT(*) FROM event_history WHERE event_id = ? AND action = 2
+                    """, Integer.class, eventId)).isEqualTo(1);
+        }
+        Map<String, Object> clearedAssist = jdbc.queryForMap("""
+                SELECT is_deleted, deleted_at, assist_player_id, version
+                FROM match_event WHERE id = ?
+                """, goalAssistedByRemoved);
+        assertThat(((Number) clearedAssist.get("is_deleted")).intValue()).isZero();
+        assertThat(clearedAssist.get("deleted_at")).isNull();
+        assertThat(clearedAssist.get("assist_player_id")).isNull();
+        assertThat(((Number) clearedAssist.get("version")).intValue()).isEqualTo(1);
+        assertThat(jdbc.queryForObject("""
+                SELECT COUNT(*) FROM event_history WHERE event_id = ? AND action = 1
+                """, Integer.class, goalAssistedByRemoved)).isEqualTo(1);
+        for (Long eventId : List.of(goalByTeammate, cardTeammate)) {
+            assertThat(jdbc.queryForObject(
+                    "SELECT is_deleted FROM match_event WHERE id = ?", Integer.class, eventId))
+                    .isZero();
+            assertThat(jdbc.queryForObject(
+                    "SELECT version FROM match_event WHERE id = ?", Integer.class, eventId))
+                    .isZero();
+            assertThat(jdbc.queryForObject("""
+                    SELECT COUNT(*) FROM event_history WHERE event_id = ?
+                    """, Integer.class, eventId)).isZero();
+        }
+
+        // 阵容槽位与分组成员清理，其余保留。
+        assertThat(jdbc.queryForObject(
+                "SELECT COUNT(*) FROM lineup_slot WHERE id = ?", Integer.class, removedSlotId))
+                .isZero();
+        assertThat(jdbc.queryForObject(
+                "SELECT COUNT(*) FROM lineup_slot WHERE id = ?", Integer.class, teammateSlotId))
+                .isEqualTo(1);
+        assertThat(jdbc.queryForObject(
+                "SELECT version FROM lineup WHERE id = ?", Integer.class, lineupId))
+                .isEqualTo(1);
+        assertThat(jdbc.queryForObject(
+                "SELECT COUNT(*) FROM match_grouping_player WHERE grouping_id = ? AND player_id = ?",
+                Integer.class, groupingId, removedId)).isZero();
+        assertThat(jdbc.queryForObject(
+                "SELECT COUNT(*) FROM match_grouping_player WHERE grouping_id = ? AND player_id = ?",
+                Integer.class, groupingId, teammateId)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("""
+                SELECT COUNT(*) FROM match_grouping_player
+                WHERE grouping_id = ? AND team = 0 AND is_captain = 1
+                """, Integer.class, groupingId)).isZero();
+        assertThat(jdbc.queryForObject(
+                "SELECT COUNT(*) FROM match_grouping WHERE id = ?", Integer.class, groupingId))
+                .isEqualTo(1);
+
+        Map<String, Object> audit = jdbc.queryForMap("""
+                SELECT JSON_UNQUOTE(JSON_EXTRACT(payload_json, '$.afterJson')) AS after_json
+                FROM outbox_event
+                WHERE event_type = 'AUDIT_RECORDED' AND aggregate_id = ?
+                  AND JSON_UNQUOTE(JSON_EXTRACT(payload_json, '$.action')) = 'REGISTRATION_REMOVE'
+                ORDER BY id DESC LIMIT 1
+                """, registrationId);
+        assertThat((String) audit.get("after_json"))
+                .contains("\"promoted\":false",
+                        "\"attendanceRemoved\":true",
+                        "\"eventsRemoved\":3",
+                        "\"eventAssistsCleared\":1",
+                        "\"lineupCleared\":true",
+                        "\"groupingRemoved\":true");
+
+        // 移除事务提交后立即重算汇总与相互配合，无需等待定时任务。
+        assertThat(stat(removedId, "appearances")).isZero();
+        assertThat(stat(removedId, "goals")).isZero();
+        assertThat(stat(removedId, "assists")).isZero();
+        assertThat(stat(removedId, "internal_appearances")).isZero();
+        assertThat(stat(removedId, "internal_wins")).isZero();
+        assertThat(stat(teammateId, "appearances")).isEqualTo(1);
+        assertThat(stat(teammateId, "goals")).isEqualTo(2);
+        assertThat(stat(teammateId, "assists")).isZero();
+        mockMvc.perform(get("/api/v1/c/team/cooperation"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalAssists").value(0));
+        mockMvc.perform(get("/api/v1/c/team/players/" + removedId + "/matches")
+                        .queryParam("season", "2099"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items.length()").value(0));
+    }
+
+    @Test
+    void removingRegistrationFromInProgressMatchKeepsMatchDataAndPromotes() throws Exception {
+        Cookie admin = bAdminLogin("13900001241");
+        Cookie removedPlayer = playerLogin("13900001242", "进行中移除");
+        Cookie waitlisted = playerLogin("13900001243", "进行中候补");
+        Long matchId = createMatch(admin, "M04进行中移除", "2099-08-11T20:00:00");
+        setCapacities(matchId, 1, 0, 2);
+        signup(removedPlayer, matchId).andExpect(status().isOk());
+        signup(waitlisted, matchId).andExpect(jsonPath("$.data.registration.status").value(1));
+
+        Long removedId = playerId("13900001242");
+        Long waitlistedId = playerId("13900001243");
+        Long registrationId = registrationId(matchId, "13900001242");
+        jdbc.update("UPDATE team_match SET status = 3, manual_status = 1 WHERE id = ?", matchId);
+        Long eventId = insertEvent(matchId, 0, 0, removedId, null, null, null, 10, 0,
+                userId("13900001241"));
+        markAttendance(admin, matchId, removedId, 0).andExpect(status().isOk());
+        Long attendanceId = attendanceId(matchId, removedId);
+
+        remove(admin, registrationId, UUID.randomUUID().toString())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.removed").value(true))
+                .andExpect(jsonPath("$.data.promoted").value(true))
+                .andExpect(jsonPath("$.data.promotedPlayerId").value(waitlistedId));
+
+        assertThat(statusOf(matchId, "13900001242")).isEqualTo(3);
+        assertThat(statusOf(matchId, "13900001243")).isEqualTo(0);
+        assertThat(jdbc.queryForObject(
+                "SELECT is_deleted FROM attendance WHERE id = ?", Integer.class, attendanceId))
+                .isEqualTo(1);
+        // 进行中比赛移除维持现状：不清理事件、阵容与分组。
+        assertThat(jdbc.queryForObject(
+                "SELECT is_deleted FROM match_event WHERE id = ?", Integer.class, eventId))
+                .isZero();
+        assertThat(jdbc.queryForObject(
+                "SELECT version FROM match_event WHERE id = ?", Integer.class, eventId))
+                .isZero();
+    }
+
+    private Long insertEvent(Long matchId, int team, int type, Long playerId, Long assistId,
+                             Long inId, Long outId, int minute, int half, Long createdBy) {
+        jdbc.update("""
+                INSERT INTO match_event (match_id, team, type, player_id, assist_player_id,
+                    in_player_id, out_player_id, minute, half, penalty, created_by)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
+                """, matchId, team, type, playerId, assistId, inId, outId, minute, half, createdBy);
+        return jdbc.queryForObject(
+                "SELECT id FROM match_event WHERE match_id = ? AND minute = ? AND half = ?",
+                Long.class, matchId, minute, half);
+    }
+
+    private Long insertLineupSlot(Long lineupId, String slotKey, int slotType, Long playerId,
+                                  int sortOrder) {
+        jdbc.update("""
+                INSERT INTO lineup_slot (lineup_id, slot_key, slot_type, player_id, sort_order)
+                VALUES (?, ?, ?, ?, ?)
+                """, lineupId, slotKey, slotType, playerId, sortOrder);
+        return jdbc.queryForObject(
+                "SELECT id FROM lineup_slot WHERE lineup_id = ? AND slot_key = ?",
+                Long.class, lineupId, slotKey);
+    }
+
+    private int stat(Long playerId, String column) {
+        Map<String, Object> row = jdbc.queryForMap("""
+                SELECT appearances, goals, assists, internal_appearances, internal_wins
+                FROM player_stats_summary
+                WHERE team_id = 1 AND player_id = ? AND season = '2099'
+                """, playerId);
+        return ((Number) row.get(column)).intValue();
     }
 
     @Test

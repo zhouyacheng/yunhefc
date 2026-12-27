@@ -11,7 +11,7 @@
     return allFormations().find((formation) => formation.id === id) || DATA.formations[0];
   }
 
-  function pitchHtml(lineup, playerMap, editable) {
+  function pitchHtml(lineup, playerMap, editable, playerHref) {
     const data = lineup || {};
     const formation = formationById(data.formationId);
     const starters = data.starters || {};
@@ -22,12 +22,16 @@
       <div class="pitch-box pitch-box-bottom"></div>
       ${formation.slots.map((slot) => {
         const player = starters[slot.id] ? playerMap[starters[slot.id]] : null;
+        const content = player
+          ? `<span class="pitch-num">${player.jersey}</span><span class="pitch-name">${escapeHtml(player.name)}</span>`
+          : `<span class="pitch-empty">${positionShort(slot.role)}</span>`;
+        const href = player && playerHref ? playerHref(player.id) : null;
         return `<div class="pitch-slot ${player ? 'filled' : ''}" data-slot="${slot.id}"
           style="left:${slot.x}%;top:${slot.y}%"
           ${editable && player ? `draggable="true" data-drag-starter="${slot.id}"` : ''}>
-          ${player
-            ? `<span class="pitch-num">${player.jersey}</span><span class="pitch-name">${escapeHtml(player.name)}</span>`
-            : `<span class="pitch-empty">${positionShort(slot.role)}</span>`}
+          ${href
+            ? `<a class="pitch-slot-link" href="${href}" aria-label="${escapeHtml(player.name)} 的比赛数据">${content}</a>`
+            : content}
         </div>`;
       }).join('')}
     </div>`;

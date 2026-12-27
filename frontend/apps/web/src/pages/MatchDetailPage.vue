@@ -78,7 +78,7 @@ import {
 } from '@yunhefc/shared';
 import { Button, Empty, Loading, Popup, Tag, showToast } from 'vant';
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
-import { useRoute, useRouter } from 'vue-router';
+import { RouterLink, useRoute, useRouter } from 'vue-router';
 
 import { api } from '../api/client';
 import SkillStars from '../components/SkillStars.vue';
@@ -93,10 +93,15 @@ import InviteDialog from '../features/invite/InviteDialog.vue';
 import { type InvitePayload } from '../features/invite/invite';
 import { useInviteDialog } from '../features/invite/use-invite-dialog';
 import { cancelState, promotionText, signupState } from '../features/match-detail/registration';
+import {
+  matchPlayerLinkProps,
+  type MatchPlayerLinkProps,
+} from '../features/match-detail/player-link';
 import RosterList from '../features/match-detail/RosterList.vue';
 import {
   buildRoster,
   emptyRoster,
+  guestPlayerIdSet,
   rosterDiff,
   rosterSnapshot,
   type RosterSections,
@@ -144,6 +149,8 @@ const overviewRoster = ref<RosterSections>(emptyRoster());
 const overviewRosterLoading = ref(false);
 const overviewRosterError = ref('');
 const overviewAttendanceError = ref('');
+/** 完整名单已成功加载才可排除外挂；未知时阵容/分组不生成球员链接。 */
+const guestIdsResolved = ref(false);
 const rosterDiffText = ref('');
 
 const signingUp = ref(false);
@@ -681,23 +688,27 @@ async function loadOverviewRoster(seq: number): Promise<void> {
   overviewRosterError.value = '';
   overviewAttendanceError.value = '';
   try {
-    if (!session.isAuthenticated || pending.value || isCancelled.value) {
+    if (!session.isAuthenticated || pending.value) {
       overviewRoster.value = emptyRoster();
+      guestIdsResolved.value = false;
       return;
     }
     if (!canViewFullRoster.value) {
       overviewRoster.value = ownRoster();
+      guestIdsResolved.value = false;
       return;
     }
-    const attendancePromise = fetchAllPages<AttendanceRow>(
-      `/matches/${matchId}/attendance`,
-      {},
-    ).catch((caught: unknown) => {
-      overviewAttendanceError.value = isApiError(caught)
-        ? caught.message
-        : '考勤加载失败，名单未显示考勤';
-      return [] as AttendanceRow[];
-    });
+    // 已取消比赛不展示名单，但仍需读取名单识别外挂，避免阵容/分组的球员跳转误链外挂。
+    const attendancePromise = isCancelled.value
+      ? Promise.resolve([] as AttendanceRow[])
+      : fetchAllPages<AttendanceRow>(`/matches/${matchId}/attendance`, {}).catch(
+          (caught: unknown) => {
+            overviewAttendanceError.value = isApiError(caught)
+              ? caught.message
+              : '考勤加载失败，名单未显示考勤';
+            return [] as AttendanceRow[];
+          },
+        );
     const [confirmed, waitlist, attendanceRows] = await Promise.all([
       fetchAllPages<RegistrationRow>(`/matches/${matchId}/registrations`, { status: 0 }),
       fetchAllPages<RegistrationRow>(`/matches/${matchId}/registrations`, { status: 1 }),
@@ -707,12 +718,14 @@ async function loadOverviewRoster(seq: number): Promise<void> {
       return;
     }
     overviewRoster.value = buildRoster(confirmed, waitlist, attendanceRows);
+    guestIdsResolved.value = true;
     compareRosterReturnNotice();
   } catch (caught) {
     if (seq !== requestSeq) {
       return;
     }
     overviewRoster.value = emptyRoster();
+    guestIdsResolved.value = false;
     overviewRosterError.value = isApiError(caught) ? caught.message : '名单加载失败，请稍后重试';
   } finally {
     if (seq === requestSeq) {
@@ -1223,10 +1236,20 @@ function groupingTotal(team: GroupingTeam): string {
   return total.toFixed(2);
 }
 
-function groupingPlayers(team: GroupingTeam, position: number): GroupedPlayer[] {
-  return (grouping.value?.teams[team] ?? []).filter((player) =>
-    groupingPositionInBucket(player.position, position),
-  );
+interface GroupingRowView {
+  player: GroupedPlayer;
+  label: string;
+  linkProps: MatchPlayerLinkProps;
+}
+
+function groupingRows(team: GroupingTeam, position: number): GroupingRowView[] {
+  return (grouping.value?.teams[team] ?? [])
+    .filter((player) => groupingPositionInBucket(player.position, position))
+    .map((player) => ({
+      player,
+      label: groupingPlayerLabel(player),
+      linkProps: playerLinkProps({ id: player.playerId, name: player.name }),
+    }));
 }
 
 function groupingPlayerLabel(player: GroupedPlayer): string {
@@ -1278,6 +1301,40 @@ const lineupStarterMap = computed(() => {
 function lineupStarter(slotKey: string) {
   return lineupStarterMap.value.get(slotKey) ?? null;
 }
+
+/** 外挂不进入公开球员页（PLR-10 仅返回正式且 ACTIVE），名单/阵容/分组均按已加载名单的 guest 段排除。 */
+const guestPlayerIds = computed(() => guestPlayerIdSet(overviewRoster.value));
+
+/** 比赛详情内的球员统一跳 C18 并携带本场赛季；外挂或外挂集合未解析时返回空对象保持纯展示。 */
+function playerLinkProps(player: { id: number; name: string }): MatchPlayerLinkProps {
+  if (!guestIdsResolved.value) {
+    return {};
+  }
+  return matchPlayerLinkProps(player, {
+    season: match.value?.season ?? '',
+    guestIds: guestPlayerIds.value,
+  });
+}
+
+/** 阵型槽位视图：已落位正式球员带 C18 链接属性，空槽位与外挂保持纯展示。 */
+const lineupSlots = computed(() =>
+  (lineup.value?.formation.slots ?? []).map((slot) => {
+    const player = lineupStarter(slot.slotKey);
+    return {
+      ...slot,
+      player,
+      linkProps: player ? playerLinkProps(player) : {},
+    };
+  }),
+);
+
+const lineupBenchRows = computed(() =>
+  (lineup.value?.bench ?? []).map((player) => ({
+    player,
+    label: lineupPlayerLabel(player),
+    linkProps: playerLinkProps(player),
+  })),
+);
 
 function lineupPlayerLabel(player: { name: string; jersey?: number | null }): string {
   return player.jersey === null || player.jersey === undefined
@@ -1663,6 +1720,7 @@ onBeforeUnmount(() => {
                 :error="overviewRosterError"
                 :attendance-error="overviewAttendanceError"
                 :admin-url="rosterAdminUrl"
+                :season="match.season"
                 @retry="loadOverviewRoster(requestSeq)"
                 @admin-click="openRosterAdmin"
               />
@@ -1680,6 +1738,7 @@ onBeforeUnmount(() => {
                   :error="overviewRosterError"
                   :attendance-error="overviewAttendanceError"
                   :admin-url="null"
+                  :season="match.season"
                   @retry="loadOverviewRoster(requestSeq)"
                 />
               </template>
@@ -1832,19 +1891,24 @@ onBeforeUnmount(() => {
             <div class="lineup-pitch">
               <span class="lineup-pitch-line" />
               <span class="lineup-pitch-circle" />
-              <span
-                v-for="slot in lineup.formation.slots"
-                :key="slot.slotKey"
-                class="lineup-slot"
-                :class="{ 'lineup-slot--filled': lineupStarter(slot.slotKey) }"
-                :style="{ left: `${slot.x}%`, top: `${slot.y}%` }"
-              >
-                <template v-if="lineupStarter(slot.slotKey)">
-                  <b>{{ lineupStarter(slot.slotKey)?.jersey ?? '—' }}</b>
-                  <small>{{ lineupStarter(slot.slotKey)?.name }}</small>
-                </template>
-                <span v-else class="lineup-slot__empty">{{ positionText(slot.role) }}</span>
-              </span>
+              <template v-for="slot in lineupSlots" :key="slot.slotKey">
+                <component
+                  :is="slot.linkProps.to ? RouterLink : 'span'"
+                  class="lineup-slot"
+                  :class="{
+                    'lineup-slot--filled': slot.player,
+                    'lineup-slot--link': Boolean(slot.linkProps.to),
+                  }"
+                  :style="{ left: `${slot.x}%`, top: `${slot.y}%` }"
+                  v-bind="slot.linkProps"
+                >
+                  <template v-if="slot.player">
+                    <b>{{ slot.player.jersey ?? '—' }}</b>
+                    <small>{{ slot.player.name }}</small>
+                  </template>
+                  <span v-else class="lineup-slot__empty">{{ positionText(slot.role) }}</span>
+                </component>
+              </template>
             </div>
 
             <div class="lineup-bench">
@@ -1854,9 +1918,16 @@ onBeforeUnmount(() => {
               </div>
               <p v-if="lineupOpponent" class="muted small">对手方不录入球员。</p>
               <div v-else-if="lineup.bench.length" class="lineup-bench-list">
-                <span v-for="player in lineup.bench" :key="player.id" class="lineup-bench-item">
-                  {{ lineupPlayerLabel(player) }}
-                </span>
+                <component
+                  :is="row.linkProps.to ? RouterLink : 'span'"
+                  v-for="row in lineupBenchRows"
+                  :key="row.player.id"
+                  class="lineup-bench-item"
+                  :class="{ 'lineup-bench-item--link': Boolean(row.linkProps.to) }"
+                  v-bind="row.linkProps"
+                >
+                  {{ row.label }}
+                </component>
               </div>
               <p v-else class="muted small">暂无替补</p>
             </div>
@@ -1946,21 +2017,27 @@ onBeforeUnmount(() => {
                   class="grouping-position"
                 >
                   <p class="grouping-position__title">{{ bucket.label }}</p>
-                  <div
-                    v-for="player in groupingPlayers(team, bucket.key)"
-                    :key="player.playerId"
+                  <component
+                    :is="row.linkProps.to ? RouterLink : 'div'"
+                    v-for="row in groupingRows(team, bucket.key)"
+                    :key="row.player.playerId"
                     class="grouping-row"
+                    :class="{ 'grouping-row--link': Boolean(row.linkProps.to) }"
+                    v-bind="row.linkProps"
                   >
                     <span class="grouping-row__label">
-                      {{ groupingPlayerLabel(player) }}
-                      <span v-if="player.captain" class="grouping-captain">队长</span>
+                      {{ row.label }}
+                      <span v-if="row.player.captain" class="grouping-captain">队长</span>
                     </span>
                     <span class="grouping-row__meta">
-                      <SkillStars v-if="player.finalScore != null" :skill="player.finalScore" />
-                      <small>{{ (player.finalScore ?? 0).toFixed(2) }}</small>
+                      <SkillStars
+                        v-if="row.player.finalScore != null"
+                        :skill="row.player.finalScore"
+                      />
+                      <small>{{ (row.player.finalScore ?? 0).toFixed(2) }}</small>
                     </span>
-                  </div>
-                  <p v-if="!groupingPlayers(team, bucket.key).length" class="muted small">—</p>
+                  </component>
+                  <p v-if="!groupingRows(team, bucket.key).length" class="muted small">—</p>
                 </div>
               </section>
             </div>

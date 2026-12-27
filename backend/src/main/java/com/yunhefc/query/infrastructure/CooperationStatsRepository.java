@@ -54,7 +54,7 @@ public class CooperationStatsRepository implements CooperationStatsPort {
     }
 
     @Override
-    public void write(Long teamId, CooperationView view, LocalDateTime computedAt) {
+    public void upsertSnapshot(Long teamId, CooperationView view, LocalDateTime computedAt) {
         String payload;
         try {
             payload = objectMapper.writeValueAsString(view);
@@ -62,6 +62,10 @@ public class CooperationStatsRepository implements CooperationStatsPort {
             throw new IllegalStateException("cooperation stats serialize failed", ex);
         }
         mapper.upsert(teamId, payload, computedAt);
+    }
+
+    @Override
+    public void writeCache(Long teamId, CooperationView view) {
         cacheStore.write(key(teamId), view, TTL);
     }
 

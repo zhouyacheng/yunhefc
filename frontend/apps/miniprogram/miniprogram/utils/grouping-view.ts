@@ -15,6 +15,8 @@ export interface GroupingPlayerRow {
   captain: boolean;
   scoreText: string;
   stars: SkillStarMark[];
+  /** 正式球员可点击跳转 MP20；外挂为 false。 */
+  clickable: boolean;
 }
 
 export interface GroupingBucketView {
@@ -95,7 +97,12 @@ function totalScore(players: GroupedPlayer[]): string {
   return players.reduce((sum, player) => sum + (player.finalScore ?? 0), 0).toFixed(2);
 }
 
-function column(key: 'A' | 'B', label: string, players: GroupedPlayer[]): GroupingColumnView {
+function column(
+  key: 'A' | 'B',
+  label: string,
+  players: GroupedPlayer[],
+  guestIds: ReadonlySet<number> | null,
+): GroupingColumnView {
   return {
     key,
     teamName: label,
@@ -112,6 +119,7 @@ function column(key: 'A' | 'B', label: string, players: GroupedPlayer[]): Groupi
           captain: Boolean(player.captain),
           scoreText: (player.finalScore ?? 0).toFixed(2),
           stars: starParts(player.finalScore),
+          clickable: guestIds !== null && !guestIds.has(player.playerId),
         })),
     })),
   };
@@ -126,6 +134,7 @@ function groupingStrategyText(strategy: GroupingStrategy | null | undefined): st
 export function buildGroupingBoard(
   grouping: GroupingView,
   match: Pick<MatchSummary, 'homeTeamName' | 'awayTeamName'>,
+  guestIds: ReadonlySet<number> | null = new Set(),
 ): GroupingBoardView {
   const hasGrouping = grouping.teams.A.length + grouping.teams.B.length > 0;
   return {
@@ -141,8 +150,8 @@ export function buildGroupingBoard(
     diffText: (grouping.diff ?? 0).toFixed(2),
     warnings: grouping.warnings ?? [],
     columns: [
-      column('A', match.homeTeamName, grouping.teams.A),
-      column('B', match.awayTeamName, grouping.teams.B),
+      column('A', match.homeTeamName, grouping.teams.A, guestIds),
+      column('B', match.awayTeamName, grouping.teams.B, guestIds),
     ],
     distribution: BUCKETS.map((bucket) => ({
       key: bucket.key,

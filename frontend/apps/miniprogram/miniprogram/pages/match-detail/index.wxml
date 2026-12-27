@@ -192,12 +192,17 @@
                   <text class="roster-section__title">正式球员</text>
                   <text class="muted small">{{roster.formal.length}} 人</text>
                 </view>
-                <view class="roster-row" wx:for="{{roster.formal}}" wx:key="playerId">
-                  <view class="roster-row__main">
-                    <view class="roster-row__name"><text>{{item.name}}</text><text class="muted small">{{item.jerseyText}}</text></view>
-                    <text class="muted small">{{item.positionText}}</text>
-                  </view>
-                  <text class="roster-attendance">{{item.attendanceText}}</text>
+                <view
+                  class="roster-row"
+                  wx:for="{{roster.formal}}"
+                  wx:key="playerId"
+                  data-id="{{item.playerId}}"
+                  bindtap="onPlayerTap"
+                  hover-class="is-pressed"
+                  aria-role="button"
+                  aria-label="{{item.name}} 的比赛数据"
+                >
+                  <template is="roster-row-content" data="{{...item}}" />
                 </view>
                 <text wx:if="{{roster.formal.length === 0}}" class="muted small">暂无正式球员报名</text>
               </view>
@@ -207,13 +212,17 @@
                   <text class="roster-section__title">候补</text>
                   <text class="muted small">{{roster.waitlist.length}} 人</text>
                 </view>
-                <view class="roster-row" wx:for="{{roster.waitlist}}" wx:key="playerId">
-                  <view class="roster-row__main">
-                    <view class="roster-row__name"><text>{{item.name}}</text><text class="muted small">{{item.jerseyText}}</text></view>
-                    <text class="muted small">{{item.positionText}}</text>
-                  </view>
-                  <text wx:if="{{item.waitlistText}}" class="roster-order">{{item.waitlistText}}</text>
-                  <text class="roster-attendance">{{item.attendanceText}}</text>
+                <view
+                  class="roster-row"
+                  wx:for="{{roster.waitlist}}"
+                  wx:key="playerId"
+                  data-id="{{item.playerId}}"
+                  bindtap="onPlayerTap"
+                  hover-class="is-pressed"
+                  aria-role="button"
+                  aria-label="{{item.name}} 的比赛数据"
+                >
+                  <template is="roster-row-content" data="{{...item}}" />
                 </view>
                 <text wx:if="{{roster.waitlist.length === 0}}" class="muted small">暂无候补</text>
               </view>
@@ -224,11 +233,7 @@
                   <text class="muted small">{{roster.guest.length}} 人</text>
                 </view>
                 <view class="roster-row" wx:for="{{roster.guest}}" wx:key="playerId">
-                  <view class="roster-row__main">
-                    <view class="roster-row__name"><text>{{item.name}}</text><text class="muted small">{{item.jerseyText}}</text></view>
-                    <text class="muted small">{{item.positionText}}</text>
-                  </view>
-                  <text class="roster-attendance">{{item.attendanceText}}</text>
+                  <template is="roster-row-content" data="{{...item}}" />
                 </view>
                 <text wx:if="{{roster.guest.length === 0}}" class="muted small">暂无外挂报名</text>
               </view>
@@ -329,18 +334,30 @@
           <view class="lineup-pitch">
             <view class="lineup-pitch-line"></view>
             <view class="lineup-pitch-circle"></view>
-            <view
-              wx:for="{{lineup.slots}}"
-              wx:key="slotKey"
-              class="lineup-slot {{item.filled ? 'lineup-slot--filled' : ''}}"
-              style="left: {{item.x}}%; top: {{item.y}}%"
-            >
-              <block wx:if="{{item.filled}}">
-                <text class="lineup-slot__jersey">{{item.jerseyText}}</text>
-                <text class="lineup-slot__name">{{item.name}}</text>
-              </block>
-              <text wx:else class="lineup-slot__empty">{{item.roleText}}</text>
-            </view>
+            <block wx:for="{{lineup.slots}}" wx:key="slotKey">
+              <view
+                wx:if="{{item.clickable}}"
+                class="lineup-slot lineup-slot--filled"
+                style="left: {{item.x}}%; top: {{item.y}}%"
+                data-id="{{item.playerId}}"
+                bindtap="onPlayerTap"
+                hover-class="is-pressed"
+                aria-role="button"
+                aria-label="{{item.name}} 的比赛数据"
+              >
+                <template is="lineup-slot-content" data="{{...item}}" />
+              </view>
+              <view
+                wx:elif="{{item.filled}}"
+                class="lineup-slot lineup-slot--filled"
+                style="left: {{item.x}}%; top: {{item.y}}%"
+              >
+                <template is="lineup-slot-content" data="{{...item}}" />
+              </view>
+              <view wx:else class="lineup-slot" style="left: {{item.x}}%; top: {{item.y}}%">
+                <template is="lineup-slot-content" data="{{...item}}" />
+              </view>
+            </block>
           </view>
 
           <view class="lineup-bench">
@@ -350,7 +367,22 @@
             </view>
             <text wx:if="{{lineup.opponent}}" class="muted small">对手方不录入球员。</text>
             <view wx:elif="{{lineup.bench.length}}" class="lineup-bench-list">
-              <text wx:for="{{lineup.bench}}" wx:key="id" class="lineup-bench-item">{{item.label}}</text>
+              <block wx:for="{{lineup.bench}}" wx:key="id">
+                <view
+                  wx:if="{{item.clickable}}"
+                  class="lineup-bench-item"
+                  data-id="{{item.id}}"
+                  bindtap="onPlayerTap"
+                  hover-class="is-pressed"
+                  aria-role="button"
+                  aria-label="{{item.label}} 的比赛数据"
+                >
+                  <template is="lineup-bench-content" data="{{...item}}" />
+                </view>
+                <view wx:else class="lineup-bench-item">
+                  <template is="lineup-bench-content" data="{{...item}}" />
+                </view>
+              </block>
             </view>
             <text wx:else class="muted small">暂无替补</text>
           </view>
@@ -411,23 +443,22 @@
               </view>
               <view wx:for="{{item.buckets}}" wx:for-item="bucket" wx:key="key" class="grouping-position">
                 <text class="grouping-position__title">{{bucket.label}}</text>
-                <view wx:for="{{bucket.players}}" wx:for-item="player" wx:key="playerId" class="grouping-row">
-                  <view class="grouping-row__label-wrap">
-                    <text class="grouping-row__label">{{player.label}}</text>
-                    <text wx:if="{{player.captain}}" class="grouping-captain">队长</text>
+                <block wx:for="{{bucket.players}}" wx:for-item="player" wx:key="playerId">
+                  <view
+                    wx:if="{{player.clickable}}"
+                    class="grouping-row"
+                    data-id="{{player.playerId}}"
+                    bindtap="onPlayerTap"
+                    hover-class="is-pressed"
+                    aria-role="button"
+                    aria-label="{{player.label}} 的比赛数据"
+                  >
+                    <template is="grouping-player-content" data="{{...player}}" />
                   </view>
-                  <view class="grouping-row__meta">
-                    <view class="skill-stars">
-                      <view
-                        wx:for="{{player.stars}}"
-                        wx:for-item="star"
-                        wx:key="key"
-                        class="skill-star skill-star--{{star.part}}"
-                      ></view>
-                    </view>
-                    <text class="grouping-row__score">{{player.scoreText}}</text>
+                  <view wx:else class="grouping-row">
+                    <template is="grouping-player-content" data="{{...player}}" />
                   </view>
-                </view>
+                </block>
                 <text wx:if="{{bucket.players.length === 0}}" class="muted small">—</text>
               </view>
             </view>
@@ -489,3 +520,42 @@
     />
   </block>
 </view>
+
+<template name="roster-row-content">
+  <view class="roster-row__main">
+    <view class="roster-row__name"><text>{{name}}</text><text class="muted small">{{jerseyText}}</text></view>
+    <text class="muted small">{{positionText}}</text>
+  </view>
+  <text wx:if="{{waitlistText}}" class="roster-order">{{waitlistText}}</text>
+  <text class="roster-attendance">{{attendanceText}}</text>
+</template>
+
+<template name="lineup-slot-content">
+  <block wx:if="{{filled}}">
+    <text class="lineup-slot__jersey">{{jerseyText}}</text>
+    <text class="lineup-slot__name">{{name}}</text>
+  </block>
+  <text wx:else class="lineup-slot__empty">{{roleText}}</text>
+</template>
+
+<template name="lineup-bench-content">
+  <text>{{label}}</text>
+</template>
+
+<template name="grouping-player-content">
+  <view class="grouping-row__label-wrap">
+    <text class="grouping-row__label">{{label}}</text>
+    <text wx:if="{{captain}}" class="grouping-captain">队长</text>
+  </view>
+  <view class="grouping-row__meta">
+    <view class="skill-stars">
+      <view
+        wx:for="{{stars}}"
+        wx:for-item="star"
+        wx:key="key"
+        class="skill-star skill-star--{{star.part}}"
+      ></view>
+    </view>
+    <text class="grouping-row__score">{{scoreText}}</text>
+  </view>
+</template>

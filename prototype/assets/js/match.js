@@ -267,17 +267,50 @@
     return { ok: true, wasConfirmed };
   }
 
+  function removeFinishedMatchPlayerData(match, playerId, actorName) {
+    const id = Number(playerId);
+    (match.events || []).forEach((event) => {
+      if (!event || event.deletedAt) return;
+      const primary = Number(event.playerId) === id || Number(event.inId) === id || Number(event.outId) === id;
+      if (primary) {
+        event.deletedAt = new Date().toISOString();
+        event.deletedBy = actorName || currentUser().name || '管理员';
+        return;
+      }
+      if (event.assistId != null && Number(event.assistId) === id) event.assistId = null;
+    });
+    Object.values(match.lineups || {}).forEach((lineup) => {
+      if (!lineup) return;
+      Object.keys(lineup.starters || {}).forEach((slot) => {
+        if (Number(lineup.starters[slot]) === id) delete lineup.starters[slot];
+      });
+      if (Array.isArray(lineup.bench)) {
+        lineup.bench = lineup.bench.filter((item) => Number(item) !== id);
+      }
+    });
+    if (match.grouping) {
+      match.grouping.A = (match.grouping.A || []).filter((item) => Number(item) !== id);
+      match.grouping.B = (match.grouping.B || []).filter((item) => Number(item) !== id);
+      if (match.grouping.captains) {
+        if (Number(match.grouping.captains.A) === id) match.grouping.captains.A = null;
+        if (Number(match.grouping.captains.B) === id) match.grouping.captains.B = null;
+      }
+    }
+  }
+
   function removeRegistration(match, playerId, actorName) {
     if (!Y.hasPermission('registration:remove:any')) return { ok: false, message: '没有移除报名的权限' };
-    if (Y.isTerminalMatch(match)) return { ok: false, message: '已取消或已结束的比赛不能移除报名' };
+    if (match.status === 'CANCELLED') return { ok: false, message: '已取消的比赛不能移除报名' };
     const registration = registrationOf(match, playerId);
     if (!registration) return { ok: false, message: '没有有效报名' };
+    const finished = match.status === 'FINISHED';
     const wasConfirmed = registration.status === 'CONFIRMED';
     registration.status = 'REMOVED';
-    const promoted = wasConfirmed ? Boolean(promote(match, registration.type)) : false;
+    const promoted = !finished && wasConfirmed ? Boolean(promote(match, registration.type)) : false;
     if (match.attendance) {
       match.attendance = match.attendance.filter((item) => Number(item.playerId) !== Number(playerId));
     }
+    if (finished) removeFinishedMatchPlayerData(match, playerId, actorName);
     notify(playerId, '报名已移除', `你的报名已从「${match.title}」移除。`);
     save();
     addAudit(actorName || currentUser().name || '管理员', '移除报名', `${match.title} / ${playerById(playerId)?.name || playerId}`);

@@ -108,14 +108,15 @@ public record MatchSnapshot(
     }
 
     /**
-     * 管理员移除报名：仅比赛结束或取消后不可移除，锁定、进行中与已延期仍可用。
+     * 管理员移除报名：仅已取消比赛不可移除；已结束比赛可移除并级联清理该球员本场数据（P-254）。
      */
     public boolean removalOpen() {
         return status != null && (status == MatchStatusCodes.SIGNUP_OPEN
                 || status == MatchStatusCodes.SIGNUP_CLOSED
                 || status == MatchStatusCodes.LOCKED
                 || status == MatchStatusCodes.IN_PROGRESS
-                || status == MatchStatusCodes.POSTPONED);
+                || status == MatchStatusCodes.POSTPONED
+                || status == MatchStatusCodes.FINISHED);
     }
 
     /**

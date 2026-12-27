@@ -513,6 +513,27 @@ public class GroupingApplicationService {
         groupingMapper.deletePhysical(grouping.getId());
     }
 
+    /**
+     * P-254 已结束比赛移除球员时将其移出分组成员；分组主行与其余成员保留。
+     * 调用方须已锁定比赛行并处于同一事务。
+     *
+     * @return 是否实际移除了分组成员行
+     */
+    @Transactional
+    public boolean removePlayerFromMatchGrouping(Long matchId, Long playerId) {
+        MatchGrouping grouping = groupingMapper.selectByMatchIncludingDeleted(matchId);
+        if (grouping == null) {
+            return false;
+        }
+        boolean removed = groupingPlayerMapper.deleteByGroupingAndPlayer(
+                grouping.getId(), playerId) > 0;
+        if (removed) {
+            log.info("player removed from match grouping, matchId={}, playerId={}",
+                    matchId, playerId);
+        }
+        return removed;
+    }
+
     private MatchSnapshot lockGroupingMatch(Long matchId) {
         AuthPrincipal principal = CurrentUser.principal();
         MatchSnapshot match = matchReadPort.lockForGrouping(matchId, principal.teamId())

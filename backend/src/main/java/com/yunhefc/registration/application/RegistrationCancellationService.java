@@ -40,8 +40,10 @@ public class RegistrationCancellationService {
      */
     public Optional<Long> cancelAndPromote(Registration registration, Long cancelledBy,
                                            LocalDateTime now, MatchSnapshot match) {
-        return terminateAndPromote(registration, cancelledBy, now,
-                RegistrationStatus.CANCELLED, match);
+        if (!terminate(registration, cancelledBy, now, RegistrationStatus.CANCELLED)) {
+            return Optional.empty();
+        }
+        return promoteIfConfirmed(registration, match);
     }
 
     /**
@@ -52,21 +54,33 @@ public class RegistrationCancellationService {
      */
     public Optional<Long> removeAndPromote(Registration registration, Long removedBy,
                                            LocalDateTime now, MatchSnapshot match) {
-        return terminateAndPromote(registration, removedBy, now,
-                RegistrationStatus.REMOVED, match);
+        if (!terminate(registration, removedBy, now, RegistrationStatus.REMOVED)) {
+            return Optional.empty();
+        }
+        return promoteIfConfirmed(registration, match);
     }
 
-    private Optional<Long> terminateAndPromote(Registration registration, Long terminatedBy,
-                                               LocalDateTime now, RegistrationStatus terminalStatus,
-                                               MatchSnapshot match) {
-        int terminated = registrationMapper.update(null, new LambdaUpdateWrapper<Registration>()
+    /**
+     * 管理员移除已结束比赛的报名：只置为 REMOVED，不触发递补（已结束场次不应产生新的确认报名，P-254）。
+     */
+    public void removeWithoutPromotion(Registration registration, Long removedBy,
+                                       LocalDateTime now) {
+        terminate(registration, removedBy, now, RegistrationStatus.REMOVED);
+    }
+
+    private boolean terminate(Registration registration, Long terminatedBy,
+                              LocalDateTime now, RegistrationStatus terminalStatus) {
+        return registrationMapper.update(null, new LambdaUpdateWrapper<Registration>()
                 .eq(Registration::getId, registration.getId())
                 .in(Registration::getStatus,
                         RegistrationStatus.CONFIRMED, RegistrationStatus.WAITLISTED)
                 .set(Registration::getStatus, terminalStatus)
                 .set(Registration::getCancelledAt, now)
-                .set(Registration::getCancelledBy, terminatedBy));
-        if (terminated == 0 || registration.getStatus() != RegistrationStatus.CONFIRMED) {
+                .set(Registration::getCancelledBy, terminatedBy)) > 0;
+    }
+
+    private Optional<Long> promoteIfConfirmed(Registration registration, MatchSnapshot match) {
+        if (registration.getStatus() != RegistrationStatus.CONFIRMED) {
             return Optional.empty();
         }
         return promoteEarliestWaitlisted(registration, match);

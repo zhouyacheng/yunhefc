@@ -66,7 +66,6 @@ const canRemove = computed(
   () =>
     hasPermission(session.permissions, REGISTRATION_REMOVE_ANY) &&
     matchStatus.value !== null &&
-    matchStatus.value !== MATCH_STATUS_FINISHED &&
     matchStatus.value !== MATCH_STATUS_CANCELLED,
 );
 const canAddRegistration = computed(
@@ -272,16 +271,23 @@ async function bulkCheckIn(): Promise<void> {
   }
 }
 
+function removeConfirmMessage(row: RegistrationRow): string {
+  if (matchStatus.value === MATCH_STATUS_FINISHED) {
+    return `确认移除 ${row.player.name} 的报名？该比赛已结束，该球员本场事件、阵容与分组记录将一并删除，考勤一并清理，排行榜等统计将重新计算；不会触发候补递补。`;
+  }
+  return `确认移除 ${row.player.name} 的报名？若为已确认报名，候补会自动递补；若已记录本场考勤，考勤记录将一并删除。`;
+}
+
 async function removeRegistration(row: RegistrationRow): Promise<void> {
   if (!canRemove.value || actionBusy.value) {
     return;
   }
   try {
-    await ElMessageBox.confirm(
-      `确认移除 ${row.player.name} 的报名？若为已确认报名，候补会自动递补；若已记录本场考勤，考勤记录将一并删除。`,
-      '移除报名',
-      { type: 'warning', confirmButtonText: '移除', cancelButtonText: '取消' },
-    );
+    await ElMessageBox.confirm(removeConfirmMessage(row), '移除报名', {
+      type: 'warning',
+      confirmButtonText: '移除',
+      cancelButtonText: '取消',
+    });
   } catch {
     return;
   }
@@ -293,7 +299,11 @@ async function removeRegistration(row: RegistrationRow): Promise<void> {
       ? registrations.value.find((item) => item.player.id === result.promotedPlayerId)?.player.name
       : undefined;
     ElMessage.success(
-      result.promoted ? `已移除，${promotedName ?? '候补球员'} 已递补` : '已移除，未触发递补',
+      result.promoted
+        ? `已移除，${promotedName ?? '候补球员'} 已递补`
+        : matchStatus.value === MATCH_STATUS_FINISHED
+          ? '已移除，已结束场次不递补'
+          : '已移除，未触发递补',
     );
     await loadRoster();
   } catch (caught) {
@@ -332,7 +342,9 @@ const {
     <div class="page-head">
       <div>
         <h2>报名 / 考勤</h2>
-        <p class="muted">移除已确认报名会自动递补。</p>
+        <p class="muted">
+          移除已确认报名会自动递补；已结束比赛不递补，并清理该球员本场事件、阵容、分组与考勤。
+        </p>
       </div>
       <div class="page-actions">
         <el-button

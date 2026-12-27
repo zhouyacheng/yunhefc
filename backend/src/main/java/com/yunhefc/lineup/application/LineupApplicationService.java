@@ -542,6 +542,28 @@ public class LineupApplicationService {
         lineupMapper.deletePhysicalByMatchId(matchId);
     }
 
+    /**
+     * P-254 已结束比赛移除球员时清理其阵容槽位（首发/替补均物理删除槽位行，阵型槽位布局保留）。
+     * 调用方须已锁定比赛行并处于同一事务。
+     *
+     * @return 是否实际清理了槽位
+     */
+    @Transactional
+    public boolean clearPlayerFromMatchLineup(Long matchId, Long playerId) {
+        List<Long> lineupIds = lineupMapper.selectIdsByMatchId(matchId);
+        if (lineupIds.isEmpty()) {
+            return false;
+        }
+        List<Long> affectedIds = lineupSlotMapper.selectLineupIdsByPlayer(lineupIds, playerId);
+        boolean cleared = lineupSlotMapper.deleteByLineupIdsAndPlayer(lineupIds, playerId) > 0;
+        if (cleared) {
+            lineupMapper.bumpVersion(affectedIds);
+            log.info("player lineup slots cleared, matchId={}, playerId={}, lineups={}",
+                    matchId, playerId, affectedIds.size());
+        }
+        return cleared;
+    }
+
     private record State(Lineup lineup, FormationTemplate template,
                          List<FormationSlot> formationSlots, List<LineupSlot> slots) {
     }

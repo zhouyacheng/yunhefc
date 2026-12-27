@@ -60,7 +60,13 @@ public class StatsRollupApplicationService {
      * 按有效赛季分组重算。单赛季写入失败只保留该赛季旧值，不影响其他赛季。
      */
     public List<RollupResult> rollUpAllSeasons() {
-        Long teamId = teamReadPort.currentTeamId();
+        return rollUpTeam(teamReadPort.currentTeamId());
+    }
+
+    /**
+     * 指定球队按有效赛季全量重算（P-254 移除球员后立即刷新使用）。
+     */
+    public List<RollupResult> rollUpTeam(Long teamId) {
         List<MatchSnapshot> matches = matchReadPort.findRollupMatches(teamId);
         Map<String, List<MatchSnapshot>> matchesBySeason = matches.stream()
                 .filter(match -> match.effectiveSeason() != null)

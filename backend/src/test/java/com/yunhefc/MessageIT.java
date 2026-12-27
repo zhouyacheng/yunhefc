@@ -8,7 +8,9 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 
+import java.time.Duration;
 import java.time.LocalDateTime;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -26,6 +28,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class MessageIT extends AccountITSupport {
 
     private static final String PASSWORD = "Passw0rd!";
+    private static final String PUBLIC_CACHE_KEY = "yunhefc:message:public:1";
+    private static final String PUBLIC_CACHE_VERSION_KEY = "yunhefc:message:public:version:1";
 
     @Test
     void cEndpointRequiresLoginAndReturnsPublishedOnly() throws Exception {
@@ -50,10 +54,11 @@ class MessageIT extends AccountITSupport {
                     .andExpect(jsonPath("$.data.items[1].title").value("已发布 B"));
         }
 
-        // 最多 10 条，按发布时间倒序。
+        // 最多 10 条，按发布时间倒序；直接写库不触发失效，清掉缓存模拟过期后回源。
         for (int i = 0; i < 12; i++) {
             insertMessage("公告 " + i, "正文 " + i, 1, ShanghaiTime.now().plusMinutes(i));
         }
+        redisTemplate.delete(PUBLIC_CACHE_KEY);
         mockMvc.perform(get("/api/v1/c/messages").cookie(player))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.items.length()").value(10))
@@ -150,6 +155,62 @@ class MessageIT extends AccountITSupport {
                 SELECT COUNT(*) FROM outbox_event
                 WHERE aggregate_type = 'MESSAGE' AND event_type <> 'AUDIT_RECORDED'
                 """, Integer.class)).isZero();
+    }
+
+    @Test
+    void publicListIsCachedInRedisForOneDayAndEvictedOnMutations() throws Exception {
+        Cookie admin = bAdmin("13900008031");
+        Cookie player = cPlayer("13900008032", "缓存球员");
+
+        MvcResult created = createMessage(admin, "缓存公告", "正文", 1)
+                .andExpect(status().isOk())
+                .andReturn();
+        Long firstId = jsonLong(created, "$.data.id");
+
+        mockMvc.perform(get("/api/v1/c/messages").cookie(player))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items.length()").value(1))
+                .andExpect(jsonPath("$.data.items[0].title").value("缓存公告"));
+
+        String key = PUBLIC_CACHE_KEY;
+        assertThat(redisTemplate.hasKey(key)).isTrue();
+        Long ttl = redisTemplate.getExpire(key, TimeUnit.SECONDS);
+        assertThat(ttl).isBetween(Duration.ofHours(23).toSeconds(), Duration.ofDays(1).toSeconds());
+
+        // 绕过应用直接写库不失效缓存：读路径仍命中 Redis。
+        insertMessage("绕过缓存", "正文", 1, ShanghaiTime.now().minusMinutes(1));
+        mockMvc.perform(get("/api/v1/c/messages").cookie(player))
+                .andExpect(jsonPath("$.data.items.length()").value(1))
+                .andExpect(jsonPath("$.data.items[0].title").value("缓存公告"));
+
+        // 编辑提交后失效缓存，下次读取回源到最新数据。
+        String versionKey = PUBLIC_CACHE_VERSION_KEY;
+        String versionBeforeEdit = redisTemplate.opsForValue().get(versionKey);
+        assertThat(versionBeforeEdit).isNotBlank();
+        mockMvc.perform(patch("/api/v1/b/messages/" + firstId)
+                        .cookie(admin).with(csrf())
+                        .header("Idempotency-Key", idemKey())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"缓存公告改\"}"))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/v1/c/messages").cookie(player))
+                .andExpect(jsonPath("$.data.items.length()").value(2))
+                .andExpect(jsonPath("$.data.items[0].title").value("缓存公告改"));
+        String versionAfterEdit = redisTemplate.opsForValue().get(versionKey);
+        assertThat(versionAfterEdit).isNotBlank().isNotEqualTo(versionBeforeEdit);
+
+        // 新增提交后失效缓存。
+        createMessage(admin, "缓存公告二", "正文", 1).andExpect(status().isOk());
+        mockMvc.perform(get("/api/v1/c/messages").cookie(player))
+                .andExpect(jsonPath("$.data.items.length()").value(3));
+
+        // 删除提交后失效缓存。
+        mockMvc.perform(delete("/api/v1/b/messages/" + firstId)
+                        .cookie(admin).with(csrf())
+                        .header("Idempotency-Key", idemKey()))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/v1/c/messages").cookie(player))
+                .andExpect(jsonPath("$.data.items.length()").value(2));
     }
 
     @Test

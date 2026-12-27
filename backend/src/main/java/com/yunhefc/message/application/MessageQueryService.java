@@ -14,14 +14,12 @@ import com.yunhefc.message.domain.Message;
 import com.yunhefc.message.domain.MessageRules;
 import com.yunhefc.message.domain.MessageStatus;
 import com.yunhefc.message.dto.MessageDtos.MessageAdminSummary;
-import com.yunhefc.message.dto.MessageDtos.MessagePublic;
 import com.yunhefc.message.dto.MessageDtos.MessagePublicList;
 import com.yunhefc.message.infrastructure.MessageMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.List;
 import java.util.Map;
 
 /**
@@ -33,20 +31,18 @@ public class MessageQueryService {
 
     private final MessageMapper messageMapper;
     private final PlayerReadPort playerReadPort;
+    private final MessagePublicCachePort publicCache;
+    private final MessagePublicLoader publicLoader;
 
-    @Transactional(readOnly = true)
     public MessagePublicList listPublic() {
-        AuthPrincipal principal = CurrentUser.principal();
-        Page<Message> result = messageMapper.selectPage(
-                new Page<>(1, MessageRules.PUBLIC_LIMIT, false),
-                new LambdaQueryWrapper<Message>()
-                        .eq(Message::getTeamId, principal.teamId())
-                        .eq(Message::getStatus, MessageStatus.PUBLISHED)
-                        .isNotNull(Message::getPublishedAt)
-                        .orderByDesc(Message::getPublishedAt)
-                        .orderByDesc(Message::getId));
-        List<MessagePublic> items = result.getRecords().stream().map(this::toPublic).toList();
-        return new MessagePublicList(items);
+        Long teamId = CurrentUser.principal().teamId();
+        return publicCache.currentVersion(teamId)
+                .map(version -> publicCache.read(version).orElseGet(() -> {
+                    MessagePublicList list = publicLoader.loadPublished(version.teamId());
+                    publicCache.write(version, list);
+                    return list;
+                }))
+                .orElseGet(() -> publicLoader.loadPublished(teamId));
     }
 
     @Transactional(readOnly = true)
@@ -88,11 +84,6 @@ public class MessageQueryService {
         }
         return toAdmin(message,
                 playerReadPort.findNameByUserId(principal.teamId(), message.getCreatedBy()).orElse(null));
-    }
-
-    private MessagePublic toPublic(Message message) {
-        return new MessagePublic(message.getId(), message.getTitle(), message.getContent(),
-                message.getPublishedAt());
     }
 
     private MessageAdminSummary toAdmin(Message message, String createdByName) {

@@ -5,6 +5,7 @@ import com.yunhefc.common.error.BusinessException;
 import com.yunhefc.common.error.ErrorCode;
 import com.yunhefc.common.security.CurrentUser;
 import com.yunhefc.common.time.ShanghaiTime;
+import com.yunhefc.infra.tx.AfterCommit;
 import com.yunhefc.contracts.security.AuthPrincipal;
 import com.yunhefc.message.domain.Message;
 import com.yunhefc.message.domain.MessageRules;
@@ -32,6 +33,7 @@ public class MessageAdminApplicationService {
     private final MessageMapper messageMapper;
     private final MessageQueryService queryService;
     private final AuditRecorder auditRecorder;
+    private final MessagePublicCachePort publicCache;
 
     @Transactional
     public MessageAdminSummary create(MessageCreateRequest request) {
@@ -49,6 +51,7 @@ public class MessageAdminApplicationService {
         message.setCreatedBy(principal.userId());
         message.setUpdatedBy(principal.userId());
         messageMapper.insert(message);
+        evictPublicCacheAfterCommit(principal.teamId());
         auditRecorder.recordCurrent("MESSAGE_CREATE", "MESSAGE", message.getId(),
                 null, MessageAuditSnapshot.of(message));
         log.info("message created, messageId={}, teamId={}, status={}",
@@ -84,6 +87,7 @@ public class MessageAdminApplicationService {
         }
         message.setUpdatedBy(principal.userId());
         messageMapper.updateById(message);
+        evictPublicCacheAfterCommit(principal.teamId());
         auditRecorder.recordCurrent("MESSAGE_UPDATE", "MESSAGE", messageId,
                 before, MessageAuditSnapshot.of(message));
         log.info("message updated, messageId={}, status={}", messageId, message.getStatus().code());
@@ -98,10 +102,21 @@ public class MessageAdminApplicationService {
         message.setUpdatedBy(principal.userId());
         messageMapper.updateById(message);
         messageMapper.deleteById(message.getId());
+        evictPublicCacheAfterCommit(principal.teamId());
         auditRecorder.recordCurrent("MESSAGE_DELETE", "MESSAGE", messageId,
                 before, MessageAuditSnapshot.deleted(message));
         log.info("message deleted, messageId={}", messageId);
         return new MessageDeleteResult(true);
+    }
+
+    private void evictPublicCacheAfterCommit(Long teamId) {
+        AfterCommit.run(() -> {
+            try {
+                publicCache.evict(teamId);
+            } catch (RuntimeException ex) {
+                log.warn("public message cache evict failed, teamId={}", teamId, ex);
+            }
+        });
     }
 
     private Message requireForUpdate(Long teamId, Long messageId) {

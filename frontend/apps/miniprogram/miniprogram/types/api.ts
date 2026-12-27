@@ -503,6 +503,8 @@ export interface GroupedPlayer {
   manualScore?: number | null;
   autoScore?: number | null;
   finalScore?: number | null;
+  /** 是否本队队长；每组至多一位，无队长为 false（P-252）。 */
+  captain: boolean;
 }
 
 export interface GroupingView {

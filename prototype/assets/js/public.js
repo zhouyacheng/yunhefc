@@ -708,6 +708,9 @@
 
     function groupColumn(team, ids, summary, grouping) {
       const players = ids.map((id) => Y.playerById(id)).filter(Boolean);
+      const captainId = grouping.captains && grouping.captains[team] != null
+        ? Number(grouping.captains[team])
+        : null;
       const total = team === 'A' ? summary.totalA : summary.totalB;
       const pos = team === 'A' ? summary.posA : summary.posB;
       const posText = Y.GROUP_POSITIONS
@@ -719,7 +722,7 @@
           ? `${Y.stars(Number(score.final))} ${Number(score.final).toFixed(2)}`
           : '—';
       };
-      return `<div class="group-column"><div class="group-head"><strong>${teamName}</strong><span>${players.length} 人 · 总分 ${total.toFixed(2)}</span><small>${posText}</small></div>${players.map((player) => `<span class="player-chip">${Y.avatar(player, 'xs')}<span>${esc(player.name)} #${player.jersey ?? '—'} · ${Y.positionLabel(player.position)}</span><small>${metaOf(player)}</small></span>`).join('')}</div>`;
+      return `<div class="group-column"><div class="group-head"><strong>${teamName}</strong><span>${players.length} 人 · 总分 ${total.toFixed(2)}</span><small>${posText}</small></div>${players.map((player) => `<span class="player-chip">${Y.avatar(player, 'xs')}<span>${esc(player.name)} #${player.jersey ?? '—'} · ${Y.positionLabel(player.position)}</span>${captainId === Number(player.id) ? '<span class="badge badge-open">队长</span>' : ''}<small>${metaOf(player)}</small></span>`).join('')}</div>`;
     }
 
     function playerChip(player) {

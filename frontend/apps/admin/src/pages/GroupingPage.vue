@@ -6,7 +6,6 @@ import type {
   FixedGroupPairing,
   FixedGroupRef,
   GroupedPlayer,
-  GroupingAdjustRequest,
   GroupingAdmin,
   GroupingClearResult,
   GroupingGenerateRequest,
@@ -41,6 +40,14 @@ import MatchPicker from '../components/MatchPicker.vue';
 import SkillStars from '../components/SkillStars.vue';
 import { getCycle, listCycles, listPairings } from '../features/fixedgroup/api';
 import {
+  buildGroupingAdjustRequest,
+  captainsDirty,
+  captainsFromTeams,
+  clearMovedCaptain,
+  toggleTeamCaptain,
+  type GroupingCaptains,
+} from '../features/grouping/captains';
+import {
   decideFixedGroupLoad,
   fixedGroupSelectionError,
   loadPublishedFixedGroups,
@@ -69,6 +76,7 @@ const generating = ref(false);
 const saving = ref(false);
 const clearing = ref(false);
 const draftTeams = ref<GroupingTeams>({ A: [], B: [] });
+const draftCaptains = ref<GroupingCaptains>({ A: null, B: null });
 const selectedPlayer = ref<{ playerId: number; team: GroupingTeam } | null>(null);
 const selectedStrategy = ref<GroupingStrategy>(DEFAULT_GROUPING_STRATEGY);
 const fixedSideA = ref<number[]>([]);
@@ -233,6 +241,9 @@ const dirty = computed(() => {
   if (draftSize !== assignments.size) {
     return true;
   }
+  if (captainsDirty(saved.teams, draftCaptains.value)) {
+    return true;
+  }
   return groupingTeams.some((team) =>
     draftTeams.value[team].some((player) => assignments.get(player.playerId) !== team),
   );
@@ -242,6 +253,7 @@ watch(
   () => grouping.value,
   (value) => {
     draftTeams.value = value ? { A: [...value.teams.A], B: [...value.teams.B] } : { A: [], B: [] };
+    draftCaptains.value = value ? captainsFromTeams(value.teams) : { A: null, B: null };
     selectedPlayer.value = null;
   },
   { immediate: true },
@@ -615,6 +627,14 @@ function toggleSelect(playerId: number, team: GroupingTeam): void {
   selectedPlayer.value = selectedPlayer.value?.playerId === playerId ? null : { playerId, team };
 }
 
+/** 为 A/B 各选择至多一位队长；再次点击当前队长取消（P-252）。 */
+function toggleCaptain(team: GroupingTeam, playerId: number): void {
+  if (!canGenerate.value) {
+    return;
+  }
+  draftCaptains.value = toggleTeamCaptain(draftCaptains.value, team, playerId);
+}
+
 function movePlayer(playerId: number, target: GroupingTeam): void {
   if (!canGenerate.value) {
     return;
@@ -641,6 +661,7 @@ function movePlayer(playerId: number, target: GroupingTeam): void {
         ? [...draftTeams.value.B, player]
         : draftTeams.value.B.filter((item) => item.playerId !== playerId),
   };
+  draftCaptains.value = clearMovedCaptain(draftCaptains.value, inA ? 'A' : 'B', playerId);
   selectedPlayer.value = null;
 }
 
@@ -773,7 +794,7 @@ async function saveGrouping(): Promise<void> {
       if (current.savedAt) {
         try {
           await ElMessageBox.confirm(
-            '当前分组已保存；调整后会回到草稿状态，需要再次保存。是否继续？',
+            '当前分组已保存；调整后将重新保存并覆盖已保存快照。是否继续？',
             '调整已保存分组',
             { type: 'warning', confirmButtonText: '继续调整', cancelButtonText: '取消' },
           );
@@ -785,14 +806,12 @@ async function saveGrouping(): Promise<void> {
         actionError.value = '分组缺少名单指纹，请重新生成分组';
         return;
       }
-      const body: GroupingAdjustRequest = {
-        teams: {
-          A: draftTeams.value.A.map((player) => player.playerId),
-          B: draftTeams.value.B.map((player) => player.playerId),
-        },
-        expectedFingerprint: current.rosterFingerprint,
-        confirm: Boolean(current.savedAt),
-      };
+      const body = buildGroupingAdjustRequest(
+        current.rosterFingerprint,
+        draftTeams.value,
+        draftCaptains.value,
+        Boolean(current.savedAt),
+      );
       const adjusted = await api.patch<GroupingResponse>(`/matches/${matchId}/grouping`, body, {
         idempotencyKey: newIdempotencyKey(),
       });
@@ -1170,12 +1189,32 @@ function retryGrouping(): void {
                     :class="{
                       'group-player--draggable': canGenerate,
                       'group-player--selected': selectedPlayer?.playerId === player.playerId,
+                      'group-player--captain': draftCaptains[team] === player.playerId,
                     }"
                     :draggable="canGenerate"
                     @dragstart="onDragStart($event, player, team)"
                     @click="toggleSelect(player.playerId, team)"
                   >
                     <strong>{{ playerLabel(player) }}</strong>
+                    <span
+                      v-if="draftCaptains[team] === player.playerId"
+                      class="captain-tag"
+                      :class="{ 'captain-tag--toggle': canGenerate }"
+                      :title="canGenerate ? '点击取消队长' : '队长'"
+                      @click.stop="toggleCaptain(team, player.playerId)"
+                    >
+                      队长
+                    </span>
+                    <el-button
+                      v-else-if="canGenerate"
+                      link
+                      type="primary"
+                      size="small"
+                      class="captain-set"
+                      @click.stop="toggleCaptain(team, player.playerId)"
+                    >
+                      设为队长
+                    </el-button>
                     <SkillStars
                       v-if="player.finalScore != null"
                       :skill="player.finalScore"
@@ -1517,6 +1556,32 @@ function retryGrouping(): void {
 .group-player--selected {
   background: var(--yh-blue-soft);
   border-color: var(--yh-blue);
+}
+
+.group-player--captain {
+  border-color: var(--el-color-warning-light-5);
+}
+
+.captain-tag {
+  flex: none;
+  padding: 1px 6px;
+  color: var(--el-color-warning-dark-2);
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--el-color-warning-light-9);
+  border: 1px solid var(--el-color-warning-light-5);
+  border-radius: 999px;
+}
+
+.captain-tag--toggle {
+  cursor: pointer;
+}
+
+.captain-set {
+  flex: none;
+  height: auto;
+  padding: 0;
+  font-size: 11px;
 }
 
 .group-player strong {

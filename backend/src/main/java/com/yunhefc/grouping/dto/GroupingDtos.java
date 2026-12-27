@@ -24,7 +24,8 @@ public final class GroupingDtos {
             Integer position,
             BigDecimal manualScore,
             BigDecimal autoScore,
-            BigDecimal finalScore) {
+            BigDecimal finalScore,
+            Boolean captain) {
     }
 
     public record GroupingTeamsView(
@@ -109,8 +110,18 @@ public final class GroupingDtos {
             @JsonProperty("B") @NotNull @Size(max = 100) List<@NotNull Long> teamB) {
     }
 
+    /**
+     * 可选队长：A/B 各至多一位，须属于对应队伍（P-252）。
+     * 请求省略 captains 时不修改既有队长；提供时按请求全量替换，侧字段为 null/缺省即清除该侧。
+     */
+    public record GroupingCaptainsRequest(
+            @JsonProperty("A") Long teamA,
+            @JsonProperty("B") Long teamB) {
+    }
+
     public record GroupingAdjustRequest(
             @Valid @NotNull GroupingTeamsRequest teams,
+            @Valid GroupingCaptainsRequest captains,
             @NotBlank @Size(max = 64) String expectedFingerprint,
             Boolean confirm) {
     }

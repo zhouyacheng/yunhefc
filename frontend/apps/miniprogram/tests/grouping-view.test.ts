@@ -15,10 +15,10 @@ const grouping: GroupingView = {
   strategyLabel: 'POSITION_BALANCED',
   teams: {
     A: [
-      { playerId: 1, name: '甲', jersey: 1, position: 0, finalScore: 6 },
-      { playerId: 2, name: '乙', jersey: 2, position: 2, finalScore: 5 },
+      { playerId: 1, name: '甲', jersey: 1, position: 0, finalScore: 6, captain: true },
+      { playerId: 2, name: '乙', jersey: 2, position: 2, finalScore: 5, captain: false },
     ],
-    B: [{ playerId: 3, name: '丙', jersey: 3, position: 2, finalScore: 5.5 }],
+    B: [{ playerId: 3, name: '丙', jersey: 3, position: 2, finalScore: 5.5, captain: true }],
   },
 };
 
@@ -36,8 +36,11 @@ describe('buildGroupingBoard', () => {
     expect(board.columns[0].totalText).toBe('11.00');
     expect(board.columns[0].buckets[0].players[0]).toMatchObject({
       label: '甲 #1 · 门将',
+      captain: true,
       scoreText: '6.00',
     });
+    expect(board.columns[0].buckets[2].players[0].captain).toBe(false);
+    expect(board.columns[1].buckets[2].players[0].captain).toBe(true);
     expect(board.columns[0].buckets[0].players[0].stars).toHaveLength(5);
     expect(board.columns[1].buckets[2].players[0].stars.map((star) => star.part)).toEqual([
       'full',

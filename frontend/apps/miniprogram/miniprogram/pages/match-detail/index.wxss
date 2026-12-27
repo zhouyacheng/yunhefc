@@ -753,11 +753,30 @@
   border-radius: 18rpx;
 }
 
+.grouping-row__label-wrap {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10rpx;
+  min-width: 0;
+}
+
 .grouping-row__label {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.grouping-captain {
+  flex: none;
+  padding: 2rpx 10rpx;
+  color: #b88230;
+  font-size: 20rpx;
+  font-weight: 600;
+  background: #fdf6ec;
+  border: 1rpx solid #f3d19e;
+  border-radius: 999rpx;
 }
 
 .grouping-row__meta {

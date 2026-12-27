@@ -1635,6 +1635,25 @@
           render();
         });
       }
+      $$('[data-group-captain]', host).forEach((item) => {
+        item.addEventListener('click', (event) => {
+          event.stopPropagation();
+          if (!locked || !canGenerate) return;
+          const [team, rawId] = item.dataset.groupCaptain.split(':');
+          const groupedMatch = Y.matchById(groupingMatchId);
+          if (!groupedMatch || !groupedMatch.grouping) return;
+          if (groupedMatch.grouping.savedAt &&
+            !window.confirm('当前分组已保存；仅修改队长后需要重新保存。是否继续？')) return;
+          const playerId = Number(rawId);
+          if (!groupedMatch.grouping.captains) groupedMatch.grouping.captains = { A: null, B: null };
+          groupedMatch.grouping.captains[team] =
+            Number(groupedMatch.grouping.captains[team]) === playerId ? null : playerId;
+          groupedMatch.grouping.savedAt = null;
+          groupedMatch.grouping.snapshot = null;
+          Y.save();
+          render();
+        });
+      });
       $$('[data-group-player]', host).forEach((item) => {
         item.addEventListener('dragstart', (event) => {
           if (!locked) {
@@ -1666,6 +1685,9 @@
           const groupedMatch = Y.matchById(groupingMatchId);
           groupedMatch.grouping[from] = groupedMatch.grouping[from].filter((id) => id !== playerId);
           groupedMatch.grouping[to].push(playerId);
+          if (groupedMatch.grouping.captains && Number(groupedMatch.grouping.captains[from]) === playerId) {
+            groupedMatch.grouping.captains[from] = null;
+          }
           groupedMatch.grouping.savedAt = null;
           groupedMatch.grouping.snapshot = null;
           Y.save();
@@ -1677,6 +1699,8 @@
     function groupAdminColumn(match, team, summary, grouping) {
       const ids = (grouping && grouping[team]) || [];
       const players = ids.map((id) => Y.playerById(id)).filter(Boolean);
+      const captains = (grouping && grouping.captains) || { A: null, B: null };
+      const editable = Y.hasPermission('grouping:generate:any') && match.status === 'LOCKED';
       const total = team === 'A' ? (summary ? summary.totalA : 0) : (summary ? summary.totalB : 0);
       const pos = team === 'A' ? (summary ? summary.posA : {}) : (summary ? summary.posB : {});
       const posText = Y.GROUP_POSITIONS
@@ -1690,7 +1714,11 @@
           const detail = score
             ? `${Y.stars(starLevel)} · ${Number(score.final).toFixed(2)}`
             : `${Y.stars(starLevel)}`;
-          return `<div class="group-player" draggable="true" data-group-player="${player.id}" data-from="${team}">${Y.avatar(player, 'xs')}<span>${esc(player.name)} #${player.jersey ?? '—'} · ${Y.positionLabel(player.position)}</span><small>${detail}</small></div>`;
+          const isCaptain = Number(captains[team]) === Number(player.id);
+          const captainControl = isCaptain
+            ? `<span class="badge badge-open"${editable ? ` data-group-captain="${team}:${player.id}" title="点击取消队长" style="cursor:pointer"` : ''}>队长</span>`
+            : (editable ? `<button class="btn btn-ghost btn-sm" type="button" data-group-captain="${team}:${player.id}">设为队长</button>` : '');
+          return `<div class="group-player" draggable="true" data-group-player="${player.id}" data-from="${team}">${Y.avatar(player, 'xs')}<span>${esc(player.name)} #${player.jersey ?? '—'} · ${Y.positionLabel(player.position)}</span>${captainControl}<small>${detail}</small></div>`;
         }).join('') || '<div class="empty-inline">拖球员到这里</div>'}
       </div>`;
     }

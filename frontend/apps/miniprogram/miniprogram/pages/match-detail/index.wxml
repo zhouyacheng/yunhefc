@@ -412,7 +412,10 @@
               <view wx:for="{{item.buckets}}" wx:for-item="bucket" wx:key="key" class="grouping-position">
                 <text class="grouping-position__title">{{bucket.label}}</text>
                 <view wx:for="{{bucket.players}}" wx:for-item="player" wx:key="playerId" class="grouping-row">
-                  <text class="grouping-row__label">{{player.label}}</text>
+                  <view class="grouping-row__label-wrap">
+                    <text class="grouping-row__label">{{player.label}}</text>
+                    <text wx:if="{{player.captain}}" class="grouping-captain">队长</text>
+                  </view>
                   <view class="grouping-row__meta">
                     <view class="skill-stars">
                       <view

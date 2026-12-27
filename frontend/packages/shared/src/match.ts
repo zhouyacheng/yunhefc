@@ -302,6 +302,8 @@ export interface GroupedPlayer {
   manualScore?: number | null;
   autoScore?: number | null;
   finalScore?: number | null;
+  /** 是否本队队长；每组至多一位，无队长为 false（P-252）。 */
+  captain: boolean;
 }
 
 export interface GroupingTeams {
@@ -361,8 +363,22 @@ export interface GroupingTeamsRequest {
   B: number[];
 }
 
+/** 每组队长（A/B 各至多一位，null 表示未指定，P-252）。 */
+export interface GroupingCaptains {
+  A: number | null;
+  B: number | null;
+}
+
+/** GRP-04 可选队长：A/B 各至多一位，须属于对应队伍；缺省不修改既有队长。 */
+export interface GroupingCaptainsRequest {
+  A?: number | null;
+  B?: number | null;
+}
+
 export interface GroupingAdjustRequest {
   teams: GroupingTeamsRequest;
+  /** 缺省不修改既有队长；提供时按请求全量替换（null/缺省清除该侧）。 */
+  captains?: GroupingCaptainsRequest;
   expectedFingerprint: string;
   confirm?: boolean;
 }

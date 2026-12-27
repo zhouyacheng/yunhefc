@@ -693,6 +693,132 @@ class GroupingIT extends IntegrationTestSupport {
         return adjust(cookie, matchId, body, key()).andReturn().getResponse().getStatus();
     }
 
+    @Test
+    void assignsOptionalCaptainsAndValidatesMembership() throws Exception {
+        Cookie admin = adminLogin("13900002951", "分组队长");
+        Long matchId = createMatch("M08队长赛", 1, 2, 1, SEASON);
+        Long p1 = insertPlayer("13900002952", "队长门将", 1, 0, 4);
+        Long p2 = insertPlayer("13900002953", "队长后卫", 1, 1, 3);
+        Long p3 = insertPlayer("13900002954", "队长中场", 1, 2, 3);
+        Long p4 = insertPlayer("13900002955", "队长前锋", 1, 3, 3);
+        register(matchId, p1, 1, 0);
+        register(matchId, p2, 1, 0);
+        register(matchId, p3, 1, 0);
+        register(matchId, p4, 1, 0);
+        generate(admin, matchId, "{}", key())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.grouping.teams.A[0].captain").value(false))
+                .andExpect(jsonPath("$.data.grouping.teams.B[0].captain").value(false));
+        Long groupingId = groupingId(matchId);
+        String fingerprint = fingerprint(matchId);
+        List<Long> teamA = teamIds(matchId, 0);
+        List<Long> teamB = teamIds(matchId, 1);
+        Long captainA = teamA.get(0);
+        Long captainB = teamB.get(0);
+
+        adjust(admin, matchId,
+                captainAdjustBody(fingerprint, teamA, teamB, captainA, captainB, false), key())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.grouping.teams.A[?(@.playerId == " + captainA
+                        + ")].captain", hasItem(true)))
+                .andExpect(jsonPath("$.data.grouping.teams.B[?(@.playerId == " + captainB
+                        + ")].captain", hasItem(true)));
+        assertThat(captainIds(groupingId)).containsExactlyInAnyOrder(captainA, captainB);
+        assertThat(auditCount("grouping.adjust")).isEqualTo(1);
+        String afterJson = jdbc.queryForObject("""
+                SELECT JSON_UNQUOTE(JSON_EXTRACT(payload_json, '$.afterJson'))
+                FROM outbox_event
+                WHERE event_type = 'AUDIT_RECORDED'
+                  AND JSON_UNQUOTE(JSON_EXTRACT(payload_json, '$.action')) = 'grouping.adjust'
+                ORDER BY id DESC LIMIT 1
+                """, String.class);
+        assertThat(afterJson).contains("\"captain\":true");
+
+        // C 端 GRP-01 与管理端 GRP-02 均返回队长标记。
+        Cookie player = cLogin("13900002952", "Player123!");
+        mockMvc.perform(get("/api/v1/c/matches/" + matchId + "/grouping").cookie(player))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.teams.A[?(@.playerId == " + captainA
+                        + ")].captain", hasItem(true)));
+        getAdminGrouping(admin, matchId)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.teams.B[?(@.playerId == " + captainB
+                        + ")].captain", hasItem(true)));
+
+        // 仅改队长（不换队）也落库并写审计。
+        Long nextCaptainA = teamA.get(1);
+        adjust(admin, matchId,
+                captainAdjustBody(fingerprint, teamA, teamB, nextCaptainA, captainB, false), key())
+                .andExpect(status().isOk());
+        assertThat(captainIds(groupingId)).containsExactlyInAnyOrder(nextCaptainA, captainB);
+        assertThat(auditCount("grouping.adjust")).isEqualTo(2);
+
+        // 非法队长：不属于对应队伍 / 未知球员。
+        adjust(admin, matchId,
+                captainAdjustBody(fingerprint, teamA, teamB, captainB, captainA, true), key())
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(40001));
+        adjust(admin, matchId,
+                captainAdjustBody(fingerprint, teamA, teamB, 999_999L, null, true), key())
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(40001));
+        assertThat(captainIds(groupingId)).containsExactlyInAnyOrder(nextCaptainA, captainB);
+
+        // 保存快照带队长；缺省 captains 不修改既有队长。
+        save(admin, matchId, saveBody(fingerprint, true), key())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.snapshot.teams.A[?(@.playerId == " + nextCaptainA
+                        + ")].captain", hasItem(true)));
+        adjust(admin, matchId, adjustBody(fingerprint, teamA, teamB, false), key())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.grouping.savedAt").exists());
+        assertThat(captainIds(groupingId)).containsExactlyInAnyOrder(nextCaptainA, captainB);
+
+        // 已保存分组仅改队长也需 confirm，确认后回到草稿；显式 null 清除该侧。
+        adjust(admin, matchId,
+                captainAdjustBody(fingerprint, teamA, teamB, nextCaptainA, null, false), key())
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value(42202));
+        adjust(admin, matchId,
+                captainAdjustBody(fingerprint, teamA, teamB, nextCaptainA, null, true), key())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.grouping.savedAt").value(nullValue()));
+        assertThat(captainIds(groupingId)).containsExactly(nextCaptainA);
+
+        adjust(admin, matchId,
+                captainAdjustBody(fingerprint, teamA, teamB, nextCaptainA, captainB, false), key())
+                .andExpect(status().isOk());
+        assertThat(captainIds(groupingId)).containsExactlyInAnyOrder(nextCaptainA, captainB);
+
+        // 缺省 captains 且队长被移到另一队：自动清除原队队长。
+        List<Long> movedA = new ArrayList<>(teamA);
+        movedA.remove(nextCaptainA);
+        List<Long> movedB = new ArrayList<>(teamB);
+        movedB.add(nextCaptainA);
+        adjust(admin, matchId, adjustBody(fingerprint, movedA, movedB, false), key())
+                .andExpect(status().isOk());
+        assertThat(captainIds(groupingId)).containsExactly(captainB);
+
+        // 重新生成清空全部队长。
+        adjust(admin, matchId,
+                captainAdjustBody(fingerprint, movedA, movedB, movedA.get(0), captainB, true), key())
+                .andExpect(status().isOk());
+        assertThat(captainIds(groupingId)).containsExactlyInAnyOrder(movedA.get(0), captainB);
+        generate(admin, matchId, "{\"confirm\":true}", key())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.grouping.teams.A[?(@.captain == true)]").isEmpty())
+                .andExpect(jsonPath("$.data.grouping.teams.B[?(@.captain == true)]").isEmpty());
+        assertThat(captainIds(groupingId)).isEmpty();
+    }
+
+    private List<Long> captainIds(Long groupingId) {
+        return jdbc.queryForList("""
+                SELECT player_id FROM match_grouping_player
+                WHERE grouping_id = ? AND is_captain = 1
+                ORDER BY player_id
+                """, Long.class, groupingId);
+    }
+
     private ResultActions adjust(Cookie cookie, Long matchId, String body, String key)
             throws Exception {
         return mockMvc.perform(patch("/api/v1/b/matches/" + matchId + "/grouping")
@@ -725,6 +851,13 @@ class GroupingIT extends IntegrationTestSupport {
         return """
                 {"teams":{"A":%s,"B":%s},"expectedFingerprint":"%s","confirm":%s}
                 """.formatted(teamA, teamB, fingerprint, confirm);
+    }
+
+    private static String captainAdjustBody(String fingerprint, List<Long> teamA, List<Long> teamB,
+                                            Long captainA, Long captainB, boolean confirm) {
+        return """
+                {"teams":{"A":%s,"B":%s},"captains":{"A":%s,"B":%s},"expectedFingerprint":"%s","confirm":%s}
+                """.formatted(teamA, teamB, captainA, captainB, fingerprint, confirm);
     }
 
     private static String saveBody(String fingerprint, boolean confirm) {

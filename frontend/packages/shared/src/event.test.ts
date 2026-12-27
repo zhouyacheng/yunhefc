@@ -20,6 +20,7 @@ function grouped(ids: number[]): GroupedPlayer[] {
     name: `球员${playerId}`,
     jersey: null,
     position: 0,
+    captain: false,
   }));
 }
 

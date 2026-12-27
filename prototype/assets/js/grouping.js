@@ -209,6 +209,7 @@
       grouping: {
         A,
         B,
+        captains: { A: null, B: null },
         scores,
         rosterFingerprint: rosterFingerprint(eligible.map((player) => player.id)),
         generatedAt: new Date().toISOString(),
@@ -327,6 +328,7 @@
       grouping: {
         A,
         B,
+        captains: { A: null, B: null },
         scores,
         rosterFingerprint: rosterFingerprint(eligible.map((player) => player.id)),
         generatedAt: new Date().toISOString(),
@@ -393,6 +395,11 @@
     if (!grouping) return { ok: false, message: '尚未生成分组' };
     if (match.status !== 'LOCKED') return { ok: false, message: '只有锁定状态才能保存分组' };
     const summary = groupingSummary(match, grouping);
+    const captains = grouping.captains || { A: null, B: null };
+    const players = clone(grouping.scores || {});
+    Object.keys(players).forEach((id) => {
+      players[id].captain = Number(captains.A) === Number(id) || Number(captains.B) === Number(id);
+    });
     grouping.savedAt = new Date().toISOString();
     grouping.snapshot = {
       version: 1,
@@ -400,7 +407,7 @@
       generatedAt: grouping.generatedAt || null,
       rosterFingerprint: grouping.rosterFingerprint,
       strategy: normalizeGroupingStrategy(grouping.strategy),
-      players: clone(grouping.scores || {}),
+      players,
       teamTotals: { A: summary.totalA, B: summary.totalB },
       teamDiff: summary.diff,
       positionDistribution: { A: summary.posA, B: summary.posB }

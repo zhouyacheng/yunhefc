@@ -63,8 +63,8 @@ const savedGrouping: GroupingView = {
   diff: 0,
   warnings: [],
   teams: {
-    A: [{ playerId: 11, name: '主队球员', position: 2 }],
-    B: [{ playerId: 12, name: '客队球员', position: 2 }],
+    A: [{ playerId: 11, name: '主队球员', position: 2, captain: false }],
+    B: [{ playerId: 12, name: '客队球员', position: 2, captain: false }],
   },
 };
 

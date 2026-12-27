@@ -39,6 +39,7 @@ import com.yunhefc.grouping.dto.GroupingDtos.FixedGroupFillView;
 import com.yunhefc.grouping.dto.GroupingDtos.FixedGroupRefView;
 import com.yunhefc.grouping.dto.GroupingDtos.GroupedPlayerView;
 import com.yunhefc.grouping.dto.GroupingDtos.GroupingAdjustRequest;
+import com.yunhefc.grouping.dto.GroupingDtos.GroupingCaptainsRequest;
 import com.yunhefc.grouping.dto.GroupingDtos.GroupingAdminView;
 import com.yunhefc.grouping.dto.GroupingDtos.GroupingClearResponse;
 import com.yunhefc.grouping.dto.GroupingDtos.GroupingFixedGroupsRequest;
@@ -401,8 +402,11 @@ public class GroupingApplicationService {
             throw new BusinessException(ErrorCode.BUSINESS_RULE_VIOLATION,
                     "分组数据与当前名单不一致，请重新生成分组");
         }
+        Captains targetCaptains = resolveCaptains(
+                request.captains(), teamAIds, teamBIds, rows);
         boolean unchanged = teamAIds.stream().allMatch(id -> currentTeams.get(id) == TEAM_A)
-                && teamBIds.stream().allMatch(id -> currentTeams.get(id) == TEAM_B);
+                && teamBIds.stream().allMatch(id -> currentTeams.get(id) == TEAM_B)
+                && sameCaptains(rows, targetCaptains);
         if (unchanged) {
             return adminView(matchId);
         }
@@ -415,6 +419,7 @@ public class GroupingApplicationService {
         groupingMapper.resetSavedAt(grouping.getId());
         grouping.setSavedAt(null);
         updateTeams(grouping.getId(), currentTeams, teamAIds, teamBIds);
+        updateCaptains(grouping.getId(), targetCaptains);
         List<MatchGroupingPlayer> newRows = groupingPlayerMapper.selectByGroupingId(grouping.getId());
         auditRecorder.recordCurrent("grouping.adjust", "team_match", matchId,
                 before, auditSnapshot(grouping, newRows));
@@ -552,6 +557,64 @@ public class GroupingApplicationService {
                 .filter(playerId -> currentTeams.get(playerId) != TEAM_B)
                 .forEach(playerId -> groupingPlayerMapper.updateTeam(
                         groupingId, playerId, TEAM_B));
+    }
+
+    /**
+     * 目标队长：未传 captains 时保留仍在原队的既有队长（被移到他队自动清除）；
+     * 传了则按请求全量替换，未提供的侧视为无队长。队长必须属于对应队伍。
+     */
+    private static Captains resolveCaptains(GroupingCaptainsRequest request,
+                                            List<Long> teamAIds, List<Long> teamBIds,
+                                            List<MatchGroupingPlayer> rows) {
+        if (request == null) {
+            Captains current = currentCaptains(rows);
+            return new Captains(
+                    current.teamA() != null && teamAIds.contains(current.teamA())
+                            ? current.teamA() : null,
+                    current.teamB() != null && teamBIds.contains(current.teamB())
+                            ? current.teamB() : null);
+        }
+        if (request.teamA() != null && !teamAIds.contains(request.teamA())) {
+            throw validate("队长必须属于对应队伍");
+        }
+        if (request.teamB() != null && !teamBIds.contains(request.teamB())) {
+            throw validate("队长必须属于对应队伍");
+        }
+        return new Captains(request.teamA(), request.teamB());
+    }
+
+    private static Captains currentCaptains(List<MatchGroupingPlayer> rows) {
+        Long teamA = null;
+        Long teamB = null;
+        for (MatchGroupingPlayer row : rows) {
+            if (!isCaptain(row)) {
+                continue;
+            }
+            if (row.getTeam() == TEAM_A) {
+                teamA = row.getPlayerId();
+            } else if (row.getTeam() == TEAM_B) {
+                teamB = row.getPlayerId();
+            }
+        }
+        return new Captains(teamA, teamB);
+    }
+
+    private static boolean sameCaptains(List<MatchGroupingPlayer> rows, Captains target) {
+        return currentCaptains(rows).equals(target);
+    }
+
+    private void updateCaptains(Long groupingId, Captains target) {
+        List<Long> captainIds = Stream.of(target.teamA(), target.teamB())
+                .filter(Objects::nonNull).toList();
+        if (captainIds.isEmpty()) {
+            groupingPlayerMapper.clearCaptains(groupingId);
+        } else {
+            groupingPlayerMapper.syncCaptains(groupingId, captainIds);
+        }
+    }
+
+    private static boolean isCaptain(MatchGroupingPlayer row) {
+        return row.getIsCaptain() != null && row.getIsCaptain() == MatchGroupingPlayer.CAPTAIN;
     }
 
     private MatchGrouping persist(MatchGrouping existing, Long matchId,
@@ -805,7 +868,8 @@ public class GroupingApplicationService {
                 player == null ? -1 : player.position(),
                 row.getManualScore(),
                 row.getAutoScore(),
-                row.getFinalScore());
+                row.getFinalScore(),
+                isCaptain(row));
     }
 
     private static List<GroupedPlayerView> teamView(List<AssignedPlayer> team) {
@@ -818,7 +882,8 @@ public class GroupingApplicationService {
                         player.candidate().position(),
                         player.score().manualScore(),
                         player.score().autoScore(),
-                        player.score().finalScore()))
+                        player.score().finalScore(),
+                        false))
                 .toList();
     }
 
@@ -849,6 +914,7 @@ public class GroupingApplicationService {
         row.setGroupingId(groupingId);
         row.setPlayerId(player.candidate().playerId());
         row.setTeam(team);
+        row.setIsCaptain(MatchGroupingPlayer.NOT_CAPTAIN);
         row.setManualScore(player.score().manualScore());
         row.setAutoScore(player.score().autoScore());
         row.setFinalScore(player.score().finalScore());
@@ -893,6 +959,7 @@ public class GroupingApplicationService {
             Map<String, Object> player = new LinkedHashMap<>();
             player.put("playerId", row.getPlayerId());
             player.put("team", row.getTeam());
+            player.put("captain", isCaptain(row));
             player.put("manualScore", row.getManualScore());
             player.put("autoScore", row.getAutoScore());
             player.put("finalScore", row.getFinalScore());
@@ -933,6 +1000,10 @@ public class GroupingApplicationService {
 
     private record FixedGroupDetail(GroupingFixedGroupsView fixedGroups,
                                     List<FixedGroupFillView> fills) {
+    }
+
+    /** 调整后的目标队长：A/B 各一位，null 表示该队无队长。 */
+    private record Captains(Long teamA, Long teamB) {
     }
 
     /** DTO 已做 0/2 校验；这里兜底直接调用应用服务的非法输入。 */

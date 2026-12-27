@@ -11,6 +11,7 @@ import { starParts, type SkillStarMark } from './skill';
 export interface GroupingPlayerRow {
   playerId: number;
   label: string;
+  captain: boolean;
   scoreText: string;
   stars: SkillStarMark[];
 }
@@ -106,6 +107,7 @@ function column(key: 'A' | 'B', label: string, players: GroupedPlayer[]): Groupi
         .map((player) => ({
           playerId: player.playerId,
           label: playerLabel(player),
+          captain: Boolean(player.captain),
           scoreText: (player.finalScore ?? 0).toFixed(2),
           stars: starParts(player.finalScore),
         })),

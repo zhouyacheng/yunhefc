@@ -16,7 +16,7 @@ import java.util.List;
 public interface MatchGroupingPlayerMapper extends BaseMapper<MatchGroupingPlayer> {
 
     @Select("""
-            SELECT id, grouping_id, player_id, team, manual_score, auto_score, final_score,
+            SELECT id, grouping_id, player_id, team, is_captain, manual_score, auto_score, final_score,
                    created_at, is_deleted
             FROM match_grouping_player
             WHERE grouping_id = #{groupingId}
@@ -26,7 +26,7 @@ public interface MatchGroupingPlayerMapper extends BaseMapper<MatchGroupingPlaye
 
     @Select("""
             <script>
-            SELECT id, grouping_id, player_id, team, manual_score, auto_score, final_score,
+            SELECT id, grouping_id, player_id, team, is_captain, manual_score, auto_score, final_score,
                    created_at, is_deleted
             FROM match_grouping_player
             WHERE grouping_id IN
@@ -51,13 +51,39 @@ public interface MatchGroupingPlayerMapper extends BaseMapper<MatchGroupingPlaye
                    @Param("playerId") Long playerId,
                    @Param("team") int team);
 
+    // 调整分组批量同步队长标记（两队各至多一位），避免逐行 SQL。
+    @Update("""
+            UPDATE match_grouping_player
+            SET is_captain = 0
+            WHERE grouping_id = #{groupingId} AND is_captain = 1 AND is_deleted = 0
+            """)
+    int clearCaptains(@Param("groupingId") Long groupingId);
+
+    @Update("""
+            <script>
+            UPDATE match_grouping_player
+            SET is_captain = CASE WHEN player_id IN
+                <foreach collection="captainIds" item="playerId" open="(" separator="," close=")">
+                    #{playerId}
+                </foreach>
+                THEN 1 ELSE 0 END
+            WHERE grouping_id = #{groupingId} AND is_deleted = 0
+              AND (is_captain = 1 OR player_id IN
+                <foreach collection="captainIds" item="playerId" open="(" separator="," close=")">
+                    #{playerId}
+                </foreach>)
+            </script>
+            """)
+    int syncCaptains(@Param("groupingId") Long groupingId,
+                     @Param("captainIds") Collection<Long> captainIds);
+
     @Insert("""
             <script>
             INSERT INTO match_grouping_player
-                (grouping_id, player_id, team, manual_score, auto_score, final_score)
+                (grouping_id, player_id, team, is_captain, manual_score, auto_score, final_score)
             VALUES
             <foreach collection="rows" item="row" separator=",">
-                (#{row.groupingId}, #{row.playerId}, #{row.team}, #{row.manualScore},
+                (#{row.groupingId}, #{row.playerId}, #{row.team}, #{row.isCaptain}, #{row.manualScore},
                  #{row.autoScore}, #{row.finalScore})
             </foreach>
             </script>

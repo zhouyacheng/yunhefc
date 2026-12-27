@@ -164,6 +164,14 @@
       if (match.grouping) {
         if (!Array.isArray(match.grouping.A)) { match.grouping.A = []; mark(); }
         if (!Array.isArray(match.grouping.B)) { match.grouping.B = []; mark(); }
+        if (!match.grouping.captains) {
+          match.grouping.captains = { A: null, B: null };
+          mark();
+        } else {
+          const captains = match.grouping.captains;
+          if (captains.A != null && !match.grouping.A.includes(Number(captains.A))) { captains.A = null; mark(); }
+          if (captains.B != null && !match.grouping.B.includes(Number(captains.B))) { captains.B = null; mark(); }
+        }
         if (!match.grouping.rosterFingerprint) {
           match.grouping.rosterFingerprint = rosterFingerprint(match.grouping.A.concat(match.grouping.B));
           mark();

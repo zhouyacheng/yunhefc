@@ -23,7 +23,7 @@ description: MySQL 表结构、命名、枚举、伪删除、索引、约束与 
 4. 关联表使用复合主键，例如 `user_role(user_id, role_id)`、`role_permission(role_id, permission_id)`。例外：`content_post_like` 按 04 §5.36 采用自增 `id` + `uk_content_post_like(post_id, user_id)`，与业务表统一自增主键一致，并支持取消点赞后恢复同一行；`vote_selection` 仿该先例按 04 §5.39 采用自增 `id` + `uk_vote_selection(vote_id, option_id, user_id)`，改票整批替换恢复同一行、不留改票史。
 5. 字段类型准确表达业务含义：
    - 时间：`DATETIME(3)`，统一 Asia/Shanghai（+08:00）墙钟。
-   - 布尔：`TINYINT(1)`，0/1，`COMMENT` 写明含义。
+   - 布尔：`TINYINT(1)` 或 `TINYINT UNSIGNED`，0/1，`COMMENT` 写明含义；`is_deleted`、`is_captain` 等标志列沿用 `TINYINT UNSIGNED`。
    - 枚举：`TINYINT UNSIGNED`，`COMMENT` 写数字映射。
    - 标识/哈希：哈希用 `CHAR` + `ascii_bin`（如 `token_hash`、`request_hash`）；可变长度标识用 `VARCHAR` + `ascii_bin`（如 `mp_openid`）。
    - 结构化数据：`JSON`，例如前后快照、事件载荷。
@@ -143,6 +143,7 @@ is_deleted TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '0-未删除;1-伪删除'
   - `V43__player_stats_import_created_by.sql`（P-241，已实施）：`player_stats_import` 在 `imported_at` 后新增可空 `created_by BIGINT UNSIGNED NULL COMMENT '创建人用户ID;存量数据为空'`；存量行保持 NULL（管理端显示「—」），STA-05 新增/同键复活时写入当前管理员，STA-06 不修改创建人；表 47、索引 98、权限码 47 不变；本地 dev 已于 2026-12-20 执行，生产已于 2026-12-21 随 V44 同步执行。
   - `V44__cooperation_stats.sql`（P-244，已实施）：新增 `cooperation_stats` 表与 `uk_cooperation_stats_team` 唯一索引（表 47→48、索引 98→99），每队一行 JSON 快照，由 `cooperationStatsJob` 每 5 分钟重算并刷新 Redis 10 分钟缓存；权限码 47、接口 187、需求 217 不变；本地 dev 与生产均已于 2026-12-21 执行。
   - `V45__activity_invite.sql`（P-250，本地 dev 与生产均已于 2026-12-24 执行）：`invite_link` 新增 `activity_id BIGINT UNSIGNED NULL COMMENT '活动邀请关联活动ID'` 与 `idx_invite_activity (activity_id)`，`type` 注释扩为 `0-入队;1-比赛;2-活动`（表 48、索引 99→100）；`schema.sql` 已同步；权限码 47、接口 191→192、需求 221→222。
+  - `V46__grouping_captain.sql`（P-252，本地 dev 已于 2026-12-27 执行，生产待执行）：`match_grouping_player` 在 `team` 后新增 `is_captain TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '是否队长;0-否;1-是'`（表 48、索引 100、权限码 47、接口 192 不变，需求 224→225）；`schema.sql` 已同步。
 3. 迁移保持小步、向后兼容；采用 expand/contract：先加兼容字段，再切读写，最后清理旧字段。单部署单元不存在新旧版本并行的滚动窗口时，允许在同一迁移完成加列/建表/回填/删列，但必须在 04 §9 记录该例外（如 V18）。
 4. 不做逆向迁移；回滚优先回滚代码，不兼容变更人工修复或从手工 `mysqldump` 恢复（生产无自动备份、无 PITR，P-168）。
 5. 启动健康检查覆盖迁移结果；迁移失败阻断启动。
@@ -195,5 +196,5 @@ is_deleted TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '0-未删除;1-伪删除'
 - [ ] 索引覆盖查询，无重复/可覆盖索引；`is_deleted` 不单独建索引
 - [ ] 时间存 Asia/Shanghai 墙钟、`DATETIME(3)`；业务边界直接在 Asia/Shanghai 推导
 - [ ] 唯一约束、`version` 乐观锁、批量写入正确
-- [ ] Flyway V1–V45 顺序正确、可重复、无环境硬编码（V15 为空号；V22/V23 随投票批实施票 02 创建，已于 2026-11-29 在生产执行；V24 随 P-186 创建，已于 2026-12-06 在生产执行；V25/V26 随 P-187 赞助批实施票创建，已于 2026-12-06 在生产执行；V27 随 P-188 创建，已于 2026-12-06 在生产执行；V28/V29 随 P-191 实施票 02 创建，V30 随 P-194 创建，V31 随 P-195 创建，均已于 2026-12-07 在生产执行；V32 随 P-196 创建，已于 2026-12-08 在生产执行；V33 随 P-197 创建，已于 2026-12-08 在生产执行；V37/V38 随 P-224 创建，已于 2026-12-14 在本地 dev 执行；V39 随 P-229 创建，仅更新列注释，已于 2026-12-15 在生产执行；V40 为排行榜旧系统导入基线表；V41 为历史排行榜数据管理权限种子（无 DDL）；V42 随 P-233 创建，仅清空存量已注销账号 mp_openid（无 DDL，生产已于 2026-12-21 随 V44 同步执行）；V43 随 P-241 创建，仅给 player_stats_import 加可空 created_by 列，本地 dev 已执行，生产已于 2026-12-21 随 V44 同步执行；V44 随 P-244 创建，新增 cooperation_stats 统计快照表，本地 dev 与生产均已于 2026-12-21 执行；V45 随 P-250 创建，invite_link 新增 activity_id 与 idx_invite_activity，本地 dev 与生产均已于 2026-12-24 执行）
+- [ ] Flyway V1–V46 顺序正确、可重复、无环境硬编码（V15 为空号；V22/V23 随投票批实施票 02 创建，已于 2026-11-29 在生产执行；V24 随 P-186 创建，已于 2026-12-06 在生产执行；V25/V26 随 P-187 赞助批实施票创建，已于 2026-12-06 在生产执行；V27 随 P-188 创建，已于 2026-12-06 在生产执行；V28/V29 随 P-191 实施票 02 创建，V30 随 P-194 创建，V31 随 P-195 创建，均已于 2026-12-07 在生产执行；V32 随 P-196 创建，已于 2026-12-08 在生产执行；V33 随 P-197 创建，已于 2026-12-08 在生产执行；V37/V38 随 P-224 创建，已于 2026-12-14 在本地 dev 执行；V39 随 P-229 创建，仅更新列注释，已于 2026-12-15 在生产执行；V40 为排行榜旧系统导入基线表；V41 为历史排行榜数据管理权限种子（无 DDL）；V42 随 P-233 创建，仅清空存量已注销账号 mp_openid（无 DDL，生产已于 2026-12-21 随 V44 同步执行）；V43 随 P-241 创建，仅给 player_stats_import 加可空 created_by 列，本地 dev 已执行，生产已于 2026-12-21 随 V44 同步执行；V44 随 P-244 创建，新增 cooperation_stats 统计快照表，本地 dev 与生产均已于 2026-12-21 执行；V45 随 P-250 创建，invite_link 新增 activity_id 与 idx_invite_activity，本地 dev 与生产均已于 2026-12-24 执行；V46 随 P-252 创建，match_grouping_player 新增 is_captain 列，本地 dev 已于 2026-12-27 执行，生产待执行）
 - [ ] 未执行生产 DDL、未手工改表

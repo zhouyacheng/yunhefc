@@ -17,11 +17,16 @@ import java.time.LocalDateTime;
 @TableName("match_grouping_player")
 public class MatchGroupingPlayer {
 
+    /** 是否队长：0-否；1-是（每组至多一位，P-252）。 */
+    public static final int NOT_CAPTAIN = 0;
+    public static final int CAPTAIN = 1;
+
     @TableId(type = IdType.AUTO)
     private Long id;
     private Long groupingId;
     private Long playerId;
     private Integer team;
+    private Integer isCaptain;
     private BigDecimal manualScore;
     private BigDecimal autoScore;
     private BigDecimal finalScore;

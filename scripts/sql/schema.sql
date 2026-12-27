@@ -365,6 +365,7 @@ CREATE TABLE match_grouping_player (
   grouping_id  BIGINT UNSIGNED NOT NULL COMMENT '分组ID',
   player_id    BIGINT UNSIGNED NOT NULL COMMENT '球员ID',
   team         TINYINT UNSIGNED NOT NULL COMMENT '0-A队;1-B队',
+  is_captain   TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '是否队长;0-否;1-是',
   manual_score DECIMAL(3, 2)   NULL COMMENT 'P-72 起新生成写球员星级快照（1.00-5.00）',
   auto_score   DECIMAL(6, 2)   NULL COMMENT 'P-72 起新生成恒为 NULL；历史行保留自动分',
   final_score  DECIMAL(6, 2)   NULL COMMENT 'P-72 起新生成写球员星级快照（1.00-5.00）',

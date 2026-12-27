@@ -6,7 +6,6 @@ import type {
   FixedGroupPairing,
   FixedGroupRef,
   GroupedPlayer,
-  GroupingAdjustRequest,
   GroupingAdmin,
   GroupingClearResult,
   GroupingGenerateRequest,
@@ -41,6 +40,14 @@ import MatchPicker from '../components/MatchPicker.vue';
 import SkillStars from '../components/SkillStars.vue';
 import { getCycle, listCycles, listPairings } from '../features/fixedgroup/api';
 import {
+  buildGroupingAdjustRequest,
+  captainsDirty,
+  captainsFromTeams,
+  clearMovedCaptain,
+  setTeamCaptain,
+  type GroupingCaptains,
+} from '../features/grouping/captains';
+import {
   decideFixedGroupLoad,
   fixedGroupSelectionError,
   loadPublishedFixedGroups,
@@ -69,6 +76,9 @@ const generating = ref(false);
 const saving = ref(false);
 const clearing = ref(false);
 const draftTeams = ref<GroupingTeams>({ A: [], B: [] });
+const draftCaptains = ref<GroupingCaptains>({ A: null, B: null });
+const captainDialogTeam = ref<GroupingTeam | null>(null);
+const captainDialogPlayerId = ref<number | null>(null);
 const selectedPlayer = ref<{ playerId: number; team: GroupingTeam } | null>(null);
 const selectedStrategy = ref<GroupingStrategy>(DEFAULT_GROUPING_STRATEGY);
 const fixedSideA = ref<number[]>([]);
@@ -233,6 +243,9 @@ const dirty = computed(() => {
   if (draftSize !== assignments.size) {
     return true;
   }
+  if (captainsDirty(saved.teams, draftCaptains.value)) {
+    return true;
+  }
   return groupingTeams.some((team) =>
     draftTeams.value[team].some((player) => assignments.get(player.playerId) !== team),
   );
@@ -242,6 +255,7 @@ watch(
   () => grouping.value,
   (value) => {
     draftTeams.value = value ? { A: [...value.teams.A], B: [...value.teams.B] } : { A: [], B: [] };
+    draftCaptains.value = value ? captainsFromTeams(value.teams) : { A: null, B: null };
     selectedPlayer.value = null;
   },
   { immediate: true },
@@ -615,6 +629,41 @@ function toggleSelect(playerId: number, team: GroupingTeam): void {
   selectedPlayer.value = selectedPlayer.value?.playerId === playerId ? null : { playerId, team };
 }
 
+const captainDialogVisible = computed({
+  get: () => captainDialogTeam.value !== null,
+  set: (visible: boolean) => {
+    if (!visible) {
+      closeCaptainDialog();
+    }
+  },
+});
+
+const captainDialogPlayers = computed(() =>
+  captainDialogTeam.value ? draftTeams.value[captainDialogTeam.value] : [],
+);
+
+function closeCaptainDialog(): void {
+  captainDialogTeam.value = null;
+}
+
+/** 打开该队队长选择弹窗（P-252）。 */
+function openCaptainDialog(team: GroupingTeam): void {
+  if (!canGenerate.value) {
+    return;
+  }
+  captainDialogTeam.value = team;
+  captainDialogPlayerId.value = draftCaptains.value[team];
+}
+
+function confirmCaptainDialog(): void {
+  const team = captainDialogTeam.value;
+  if (!team || !canGenerate.value) {
+    return;
+  }
+  draftCaptains.value = setTeamCaptain(draftCaptains.value, team, captainDialogPlayerId.value);
+  closeCaptainDialog();
+}
+
 function movePlayer(playerId: number, target: GroupingTeam): void {
   if (!canGenerate.value) {
     return;
@@ -641,6 +690,7 @@ function movePlayer(playerId: number, target: GroupingTeam): void {
         ? [...draftTeams.value.B, player]
         : draftTeams.value.B.filter((item) => item.playerId !== playerId),
   };
+  draftCaptains.value = clearMovedCaptain(draftCaptains.value, inA ? 'A' : 'B', playerId);
   selectedPlayer.value = null;
 }
 
@@ -773,7 +823,7 @@ async function saveGrouping(): Promise<void> {
       if (current.savedAt) {
         try {
           await ElMessageBox.confirm(
-            '当前分组已保存；调整后会回到草稿状态，需要再次保存。是否继续？',
+            '当前分组已保存；调整后将重新保存并覆盖已保存快照。是否继续？',
             '调整已保存分组',
             { type: 'warning', confirmButtonText: '继续调整', cancelButtonText: '取消' },
           );
@@ -785,14 +835,12 @@ async function saveGrouping(): Promise<void> {
         actionError.value = '分组缺少名单指纹，请重新生成分组';
         return;
       }
-      const body: GroupingAdjustRequest = {
-        teams: {
-          A: draftTeams.value.A.map((player) => player.playerId),
-          B: draftTeams.value.B.map((player) => player.playerId),
-        },
-        expectedFingerprint: current.rosterFingerprint,
-        confirm: Boolean(current.savedAt),
-      };
+      const body = buildGroupingAdjustRequest(
+        current.rosterFingerprint,
+        draftTeams.value,
+        draftCaptains.value,
+        Boolean(current.savedAt),
+      );
       const adjusted = await api.patch<GroupingResponse>(`/matches/${matchId}/grouping`, body, {
         idempotencyKey: newIdempotencyKey(),
       });
@@ -1147,7 +1195,19 @@ function retryGrouping(): void {
                 @click="onColumnClick($event, team)"
               >
                 <header class="group-admin-head">
-                  <h3>{{ team }} 队 · {{ groupingTeamName(selectedMatch, team) }}</h3>
+                  <div class="group-title">
+                    <h3>{{ team }} 队 · {{ groupingTeamName(selectedMatch, team) }}</h3>
+                    <el-button
+                      v-if="canGenerate"
+                      size="small"
+                      type="primary"
+                      plain
+                      :disabled="!draftTeams[team].length"
+                      @click.stop="openCaptainDialog(team)"
+                    >
+                      分配队长
+                    </el-button>
+                  </div>
                   <div class="head-actions">
                     <span class="muted small">{{ teamTotal(team) }} 分</span>
                     <el-button
@@ -1170,12 +1230,16 @@ function retryGrouping(): void {
                     :class="{
                       'group-player--draggable': canGenerate,
                       'group-player--selected': selectedPlayer?.playerId === player.playerId,
+                      'group-player--captain': draftCaptains[team] === player.playerId,
                     }"
                     :draggable="canGenerate"
                     @dragstart="onDragStart($event, player, team)"
                     @click="toggleSelect(player.playerId, team)"
                   >
                     <strong>{{ playerLabel(player) }}</strong>
+                    <span v-if="draftCaptains[team] === player.playerId" class="captain-tag">
+                      队长
+                    </span>
                     <SkillStars
                       v-if="player.finalScore != null"
                       :skill="player.finalScore"
@@ -1287,6 +1351,27 @@ function retryGrouping(): void {
         </section>
       </template>
     </div>
+
+    <el-dialog
+      v-model="captainDialogVisible"
+      :title="captainDialogTeam ? `分配 ${captainDialogTeam} 队队长` : '分配队长'"
+      width="min(420px, 92vw)"
+    >
+      <el-radio-group v-model="captainDialogPlayerId" class="captain-options">
+        <el-radio :value="null">不设队长</el-radio>
+        <el-radio
+          v-for="player in captainDialogPlayers"
+          :key="player.playerId"
+          :value="player.playerId"
+        >
+          {{ playerLabel(player) }}
+        </el-radio>
+      </el-radio-group>
+      <template #footer>
+        <el-button @click="closeCaptainDialog">取消</el-button>
+        <el-button type="primary" @click="confirmCaptainDialog">确定</el-button>
+      </template>
+    </el-dialog>
 
     <el-dialog
       v-model="rulesVisible"
@@ -1474,7 +1559,7 @@ function retryGrouping(): void {
 
 .group-admin-head {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 10px;
   padding-bottom: 10px;
@@ -1482,9 +1567,25 @@ function retryGrouping(): void {
   border-bottom: 1px solid var(--yh-line);
 }
 
+.group-title {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+}
+
 .group-admin-head h3 {
   margin: 0;
   font-size: 15px;
+}
+
+.head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: flex-end;
 }
 
 .position-block {
@@ -1517,6 +1618,28 @@ function retryGrouping(): void {
 .group-player--selected {
   background: var(--yh-blue-soft);
   border-color: var(--yh-blue);
+}
+
+.group-player--captain {
+  border-color: var(--el-color-warning-light-5);
+}
+
+.captain-tag {
+  flex: none;
+  padding: 1px 6px;
+  color: var(--el-color-warning-dark-2);
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--el-color-warning-light-9);
+  border: 1px solid var(--el-color-warning-light-5);
+  border-radius: 999px;
+}
+
+.captain-options {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: flex-start;
 }
 
 .group-player strong {

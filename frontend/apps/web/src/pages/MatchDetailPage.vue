@@ -1951,7 +1951,10 @@ onBeforeUnmount(() => {
                     :key="player.playerId"
                     class="grouping-row"
                   >
-                    <span>{{ groupingPlayerLabel(player) }}</span>
+                    <span class="grouping-row__label">
+                      {{ groupingPlayerLabel(player) }}
+                      <span v-if="player.captain" class="grouping-captain">队长</span>
+                    </span>
                     <span class="grouping-row__meta">
                       <SkillStars v-if="player.finalScore != null" :skill="player.finalScore" />
                       <small>{{ (player.finalScore ?? 0).toFixed(2) }}</small>

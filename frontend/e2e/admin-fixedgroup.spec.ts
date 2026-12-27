@@ -43,7 +43,7 @@ async function openCycle(page: Page): Promise<string> {
     await confirmMessageBox(page, '生成');
     await expect(page.getByText('已生成草稿')).toBeVisible();
   }
-  const drawer = page.locator('.el-drawer');
+  const drawer = page.locator('.el-drawer:not(.admin-nav-drawer)');
   await expect(drawer).toBeVisible();
   const title = drawer.getByRole('heading', { level: 2 }).first();
   await expect(title).toHaveText(/草稿|已公示/);
@@ -67,7 +67,7 @@ test('B 端：B16 生成草稿 → 公示 → 等额互换与错误分支', asyn
   }
   await expect(page.getByRole('button', { name: '生成下一季度草稿' })).toBeVisible();
 
-  const drawer = page.locator('.el-drawer');
+  const drawer = page.locator('.el-drawer:not(.admin-nav-drawer)');
   let title = await openCycle(page);
   const cycleRow = page.locator('.el-table__row').filter({ hasText: title.split(' · ')[0] });
   await expect(cycleRow).toContainText('测试门将01');
@@ -482,7 +482,7 @@ test('B 端：B16 公示前置校验列出三级位置未齐球员', async ({ pa
     .filter({ hasText: '2028Q1' })
     .getByRole('button', { name: '编辑草稿' })
     .click();
-  const drawer = page.locator('.el-drawer');
+  const drawer = page.locator('.el-drawer:not(.admin-nav-drawer)');
   await expect(drawer.getByRole('heading', { name: '2028Q1 · 草稿' })).toBeVisible();
   await drawer.getByRole('button', { name: '公示' }).click();
 

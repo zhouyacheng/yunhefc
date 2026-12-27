@@ -15,13 +15,13 @@ export function captainsFromTeams(teams: GroupingTeams): GroupingCaptains {
   };
 }
 
-/** 点击切换该队队长：再次点击当前队长取消队长标记。 */
-export function toggleTeamCaptain(
+/** 设置或清除该队队长（playerId 为 null 表示不设队长）。 */
+export function setTeamCaptain(
   captains: GroupingCaptains,
   team: GroupingTeam,
-  playerId: number,
+  playerId: number | null,
 ): GroupingCaptains {
-  return { ...captains, [team]: captains[team] === playerId ? null : playerId };
+  return { ...captains, [team]: playerId };
 }
 
 /** 球员移出原队时清除其队长标记；目标队既有队长不受影响。 */

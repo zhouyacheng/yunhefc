@@ -1635,23 +1635,37 @@
           render();
         });
       }
-      $$('[data-group-captain]', host).forEach((item) => {
-        item.addEventListener('click', (event) => {
-          event.stopPropagation();
+      $$('[data-group-captain-pick]', host).forEach((item) => {
+        item.addEventListener('click', () => {
           if (!locked || !canGenerate) return;
-          const [team, rawId] = item.dataset.groupCaptain.split(':');
+          const team = item.dataset.groupCaptainPick;
           const groupedMatch = Y.matchById(groupingMatchId);
           if (!groupedMatch || !groupedMatch.grouping) return;
-          if (groupedMatch.grouping.savedAt &&
-            !window.confirm('当前分组已保存；仅修改队长后需要重新保存。是否继续？')) return;
-          const playerId = Number(rawId);
-          if (!groupedMatch.grouping.captains) groupedMatch.grouping.captains = { A: null, B: null };
-          groupedMatch.grouping.captains[team] =
-            Number(groupedMatch.grouping.captains[team]) === playerId ? null : playerId;
-          groupedMatch.grouping.savedAt = null;
-          groupedMatch.grouping.snapshot = null;
-          Y.save();
-          render();
+          const grouping = groupedMatch.grouping;
+          const captains = grouping.captains || { A: null, B: null };
+          const ids = grouping[team] || [];
+          const modal = Y.openModal(`分配 ${team} 队队长`, `
+            <div class="form-grid">
+              <label><input type="radio" name="group-captain" value="" ${captains[team] == null ? 'checked' : ''}> 不设队长</label>
+              ${ids.map((id) => {
+                const player = Y.playerById(id);
+                if (!player) return '';
+                return `<label><input type="radio" name="group-captain" value="${player.id}" ${Number(captains[team]) === Number(player.id) ? 'checked' : ''}> ${esc(player.name)} #${player.jersey ?? '—'} · ${Y.positionLabel(player.position)}</label>`;
+              }).join('')}
+            </div>`, '<button class="btn btn-primary btn-sm" id="group-captain-confirm">确定</button><button class="btn btn-ghost btn-sm" data-close-modal>取消</button>');
+          modal.querySelector('#group-captain-confirm').addEventListener('click', () => {
+            if (grouping.savedAt &&
+              !window.confirm('当前分组已保存；修改队长后将回到草稿状态，需要再次保存。是否继续？')) return;
+            const checked = modal.querySelector('input[name="group-captain"]:checked');
+            const playerId = checked && checked.value ? Number(checked.value) : null;
+            grouping.captains = { A: captains.A, B: captains.B };
+            grouping.captains[team] = playerId;
+            grouping.savedAt = null;
+            grouping.snapshot = null;
+            Y.save();
+            Y.closeModal();
+            render();
+          });
         });
       });
       $$('[data-group-player]', host).forEach((item) => {
@@ -1707,7 +1721,7 @@
         .map((key) => `${Y.positionLabel(key)} ${pos[key] || 0}`).join(' · ');
       const scoreOf = (id) => (grouping && grouping.scores && grouping.scores[id]) || null;
       return `<div class="group-admin-column" data-drop-team="${team}">
-        <div class="group-admin-head"><strong>${Y.groupingTeamName(match, team)}</strong><span>${players.length} 人 · 总分 ${total.toFixed(2)}</span><small>${posText}</small></div>
+        <div class="group-admin-head"><div class="group-title"><strong>${Y.groupingTeamName(match, team)}</strong>${editable ? `<div style="margin-top:6px"><button class="btn btn-ghost btn-sm" type="button" data-group-captain-pick="${team}"${players.length ? '' : ' disabled'}>分配队长</button></div>` : ''}</div><span>${players.length} 人 · 总分 ${total.toFixed(2)}</span><small>${posText}</small></div>
         ${players.map((player) => {
           const score = scoreOf(player.id);
           const starLevel = score && score.final != null ? Number(score.final) : Number(player.skill);
@@ -1715,10 +1729,7 @@
             ? `${Y.stars(starLevel)} · ${Number(score.final).toFixed(2)}`
             : `${Y.stars(starLevel)}`;
           const isCaptain = Number(captains[team]) === Number(player.id);
-          const captainControl = isCaptain
-            ? `<span class="badge badge-open"${editable ? ` data-group-captain="${team}:${player.id}" title="点击取消队长" style="cursor:pointer"` : ''}>队长</span>`
-            : (editable ? `<button class="btn btn-ghost btn-sm" type="button" data-group-captain="${team}:${player.id}">设为队长</button>` : '');
-          return `<div class="group-player" draggable="true" data-group-player="${player.id}" data-from="${team}">${Y.avatar(player, 'xs')}<span>${esc(player.name)} #${player.jersey ?? '—'} · ${Y.positionLabel(player.position)}</span>${captainControl}<small>${detail}</small></div>`;
+          return `<div class="group-player" draggable="true" data-group-player="${player.id}" data-from="${team}">${Y.avatar(player, 'xs')}<span>${esc(player.name)} #${player.jersey ?? '—'} · ${Y.positionLabel(player.position)}</span>${isCaptain ? '<span class="badge badge-open">队长</span>' : ''}<small>${detail}</small></div>`;
         }).join('') || '<div class="empty-inline">拖球员到这里</div>'}
       </div>`;
     }

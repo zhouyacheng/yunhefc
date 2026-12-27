@@ -5,7 +5,7 @@ import {
   captainsDirty,
   captainsFromTeams,
   clearMovedCaptain,
-  toggleTeamCaptain,
+  setTeamCaptain,
 } from './captains';
 
 function player(playerId: number, captain = false) {
@@ -29,11 +29,11 @@ describe('grouping captains', () => {
     expect(captainsFromTeams({ A: [], B: [] })).toEqual({ A: null, B: null });
   });
 
-  it('toggles a captain on and off without touching the other team', () => {
-    const picked = toggleTeamCaptain({ A: null, B: null }, 'A', 2);
+  it('sets or clears the captain of one team without touching the other', () => {
+    const picked = setTeamCaptain({ A: null, B: null }, 'A', 2);
     expect(picked).toEqual({ A: 2, B: null });
-    expect(toggleTeamCaptain(picked, 'A', 2)).toEqual({ A: null, B: null });
-    expect(toggleTeamCaptain(picked, 'B', 3)).toEqual({ A: 2, B: 3 });
+    expect(setTeamCaptain(picked, 'A', null)).toEqual({ A: null, B: null });
+    expect(setTeamCaptain(picked, 'B', 3)).toEqual({ A: 2, B: 3 });
   });
 
   it('clears only the captain from the team the player leaves', () => {

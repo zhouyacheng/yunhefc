@@ -44,7 +44,7 @@ import {
   captainsDirty,
   captainsFromTeams,
   clearMovedCaptain,
-  toggleTeamCaptain,
+  setTeamCaptain,
   type GroupingCaptains,
 } from '../features/grouping/captains';
 import {
@@ -77,6 +77,8 @@ const saving = ref(false);
 const clearing = ref(false);
 const draftTeams = ref<GroupingTeams>({ A: [], B: [] });
 const draftCaptains = ref<GroupingCaptains>({ A: null, B: null });
+const captainDialogTeam = ref<GroupingTeam | null>(null);
+const captainDialogPlayerId = ref<number | null>(null);
 const selectedPlayer = ref<{ playerId: number; team: GroupingTeam } | null>(null);
 const selectedStrategy = ref<GroupingStrategy>(DEFAULT_GROUPING_STRATEGY);
 const fixedSideA = ref<number[]>([]);
@@ -627,12 +629,39 @@ function toggleSelect(playerId: number, team: GroupingTeam): void {
   selectedPlayer.value = selectedPlayer.value?.playerId === playerId ? null : { playerId, team };
 }
 
-/** 为 A/B 各选择至多一位队长；再次点击当前队长取消（P-252）。 */
-function toggleCaptain(team: GroupingTeam, playerId: number): void {
+const captainDialogVisible = computed({
+  get: () => captainDialogTeam.value !== null,
+  set: (visible: boolean) => {
+    if (!visible) {
+      closeCaptainDialog();
+    }
+  },
+});
+
+const captainDialogPlayers = computed(() =>
+  captainDialogTeam.value ? draftTeams.value[captainDialogTeam.value] : [],
+);
+
+function closeCaptainDialog(): void {
+  captainDialogTeam.value = null;
+}
+
+/** 打开该队队长选择弹窗（P-252）。 */
+function openCaptainDialog(team: GroupingTeam): void {
   if (!canGenerate.value) {
     return;
   }
-  draftCaptains.value = toggleTeamCaptain(draftCaptains.value, team, playerId);
+  captainDialogTeam.value = team;
+  captainDialogPlayerId.value = draftCaptains.value[team];
+}
+
+function confirmCaptainDialog(): void {
+  const team = captainDialogTeam.value;
+  if (!team || !canGenerate.value) {
+    return;
+  }
+  draftCaptains.value = setTeamCaptain(draftCaptains.value, team, captainDialogPlayerId.value);
+  closeCaptainDialog();
 }
 
 function movePlayer(playerId: number, target: GroupingTeam): void {
@@ -1166,7 +1195,19 @@ function retryGrouping(): void {
                 @click="onColumnClick($event, team)"
               >
                 <header class="group-admin-head">
-                  <h3>{{ team }} 队 · {{ groupingTeamName(selectedMatch, team) }}</h3>
+                  <div class="group-title">
+                    <h3>{{ team }} 队 · {{ groupingTeamName(selectedMatch, team) }}</h3>
+                    <el-button
+                      v-if="canGenerate"
+                      size="small"
+                      type="primary"
+                      plain
+                      :disabled="!draftTeams[team].length"
+                      @click.stop="openCaptainDialog(team)"
+                    >
+                      分配队长
+                    </el-button>
+                  </div>
                   <div class="head-actions">
                     <span class="muted small">{{ teamTotal(team) }} 分</span>
                     <el-button
@@ -1196,25 +1237,9 @@ function retryGrouping(): void {
                     @click="toggleSelect(player.playerId, team)"
                   >
                     <strong>{{ playerLabel(player) }}</strong>
-                    <span
-                      v-if="draftCaptains[team] === player.playerId"
-                      class="captain-tag"
-                      :class="{ 'captain-tag--toggle': canGenerate }"
-                      :title="canGenerate ? '点击取消队长' : '队长'"
-                      @click.stop="toggleCaptain(team, player.playerId)"
-                    >
+                    <span v-if="draftCaptains[team] === player.playerId" class="captain-tag">
                       队长
                     </span>
-                    <el-button
-                      v-else-if="canGenerate"
-                      link
-                      type="primary"
-                      size="small"
-                      class="captain-set"
-                      @click.stop="toggleCaptain(team, player.playerId)"
-                    >
-                      设为队长
-                    </el-button>
                     <SkillStars
                       v-if="player.finalScore != null"
                       :skill="player.finalScore"
@@ -1326,6 +1351,27 @@ function retryGrouping(): void {
         </section>
       </template>
     </div>
+
+    <el-dialog
+      v-model="captainDialogVisible"
+      :title="captainDialogTeam ? `分配 ${captainDialogTeam} 队队长` : '分配队长'"
+      width="min(420px, 92vw)"
+    >
+      <el-radio-group v-model="captainDialogPlayerId" class="captain-options">
+        <el-radio :value="null">不设队长</el-radio>
+        <el-radio
+          v-for="player in captainDialogPlayers"
+          :key="player.playerId"
+          :value="player.playerId"
+        >
+          {{ playerLabel(player) }}
+        </el-radio>
+      </el-radio-group>
+      <template #footer>
+        <el-button @click="closeCaptainDialog">取消</el-button>
+        <el-button type="primary" @click="confirmCaptainDialog">确定</el-button>
+      </template>
+    </el-dialog>
 
     <el-dialog
       v-model="rulesVisible"
@@ -1513,7 +1559,7 @@ function retryGrouping(): void {
 
 .group-admin-head {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 10px;
   padding-bottom: 10px;
@@ -1521,9 +1567,25 @@ function retryGrouping(): void {
   border-bottom: 1px solid var(--yh-line);
 }
 
+.group-title {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+}
+
 .group-admin-head h3 {
   margin: 0;
   font-size: 15px;
+}
+
+.head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: flex-end;
 }
 
 .position-block {
@@ -1573,15 +1635,11 @@ function retryGrouping(): void {
   border-radius: 999px;
 }
 
-.captain-tag--toggle {
-  cursor: pointer;
-}
-
-.captain-set {
-  flex: none;
-  height: auto;
-  padding: 0;
-  font-size: 11px;
+.captain-options {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: flex-start;
 }
 
 .group-player strong {

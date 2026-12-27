@@ -53,13 +53,67 @@
     </section>`;
   }
 
-  // 分组规则说明数据单源（06 §303）：B06 规则说明与 C21 分组规则页共用，文案与 shared GROUPING_STRATEGY_RULES 同值。
-  const GROUPING_RULES_NOTE = '分数口径为球员星级快照，不使用出场率、进球、助攻或权重配置。星级均衡与位置均衡共用四阶段流程，差异在「有效位置」的取法与目标优先级；按固定小组沿已公示固定组选组并从机动池补位。';
+  // 分组规则说明数据单源（06 §303）：C21 分组规则页口语化文案，与 shared GROUPING_STRATEGY_RULES 同值。
+  const GROUPING_RULES_NOTE = '分组只看每位球员的星级（用生成分组时的星级，不看出场率、进球、助攻）。「按球员星级均衡」和「按位置均衡」都是先按位置分人再微调，后者更看重各位置人数齐全；「按固定小组」沿用已公示的固定小组，缺人时从机动池补位。';
+  const GROUPING_STRATEGY_RULES = [
+    {
+      code: 0,
+      isDefault: true,
+      summary: '主要看每个人的星级，让 A、B 两队的整体实力尽量接近。',
+      points: [
+        '只看每个人的第一位置（门将、后卫、中场、前锋），不按第二、第三位置补位。',
+        '同一位置按星级从高到低排；星级一样或很接近的人，先后顺序随机。',
+        '会依次照顾：两队都有门将（报名有 2 名或以上门将时）、两队人数最多差 1 人、两队总星级接近、各外场位置（后卫、中场、前锋）人数尽量均衡。'
+      ],
+      steps: [
+        { title: '按位置轮流分', detail: '按门将、后卫、中场、前锋的顺序一批批分；同一位置从星级高的开始，A、B 两队来回轮流拿（A、B、B、A 这样分），哪队先拿随机。' },
+        { title: '人数调平', detail: '两队人数差超过 1 人时，从人多的一队把星级最低的非门将挪到人少的一队，直到最多差 1 人；只有实在没人可挪时才动门将。' },
+        { title: '补齐门将', detail: '报名有 2 名或以上门将时，会调整到每队至少 1 名；门将不到 2 名时只提示，不影响分组。' },
+        { title: '最后微调', detail: '反复尝试两队之间一对一换人，直到两队实力很难再更接近为止；只换人不改人数。' }
+      ]
+    },
+    {
+      code: 1,
+      isDefault: false,
+      summary: '优先让两队每个位置（门将、后卫、中场、前锋）人数都齐全、对位均衡，再尽量让两队总星级接近。',
+      points: [
+        '先按每个人的第一位置统计；某个位置不到 2 人时，会从第二/第三位置能踢这个位置、且原位置人手还够（至少 3 人）的球员里借人补位。',
+        '补位按门将、后卫、中场、前锋的顺序找，先看第二位置再看第三位置；每人最多改一次。',
+        '会依次照顾：两队都有门将（报名有 2 名或以上门将时）、两队人数最多差 1 人、各位置人数均衡（含门将）、两队总星级接近。'
+      ],
+      steps: [
+        { title: '先定每人的位置', detail: '先按第一位置统计各位置人数；哪个位置不到 2 人，就从第二、第三位置是这个位置且原位置人手足够的球员里借调，定出每人本场实际踢的位置。' },
+        { title: '按位置轮流分', detail: '按定好的位置，从门将、后卫、中场、前锋依次分；同一位置从星级高的开始，A、B 两队来回轮流拿（A、B、B、A 这样分），哪队先拿随机。' },
+        { title: '人数和门将调平', detail: '两队人数差超过 1 人时，把人多一队里星级最低的非门将挪过去；有 2 名或以上门将时保证每队至少 1 名。' },
+        { title: '最后微调', detail: '反复尝试两队之间一对一换人，先让各位置人数更均衡，再看总星级，直到没有更好的方案；只换人不改人数。' }
+      ]
+    },
+    {
+      code: 2,
+      isDefault: false,
+      summary: '直接沿用已经公示的固定小组：A、B 两队各选几组，有人缺席就从机动池自动补人。',
+      points: [
+        '只有队内赛/训练赛，并且比赛开赛日所在季度的固定小组已经公示时才能用。',
+        'A、B 两队各选 1–4 个固定组，选的组不能重复；以前哪两组经常碰面只会提示，不会阻止选择。',
+        '固定组有人缺席时，优先从机动池补门将以外的空缺位置；其次选之前补入次数少的；最后看周期排名。',
+        '分好后可以手动调整，保存的是调整后的结果。'
+      ],
+      steps: [
+        { title: '选择固定组', detail: '给 A、B 两队各选 1–4 个已公示的固定小组，选的组不能重复。' },
+        { title: '看看谁没来', detail: '按本场确认的报名名单，看看每个固定组里谁来了、谁缺席。' },
+        { title: '从机动池补人', detail: '先从机动池补门将以外的空缺位置，再按补入次数少、周期排名靠前的顺序补人。' },
+        { title: '调整并保存', detail: '补进来的球员可以手动拖动调整，保存后就是本场最终分组。' }
+      ]
+    }
+  ];
+
+  // 管理端 B06 规则说明技术口径（与 shared GROUPING_STRATEGY_RULES_TECHNICAL 同值）；C21 使用上方口语化文案。
+  const GROUPING_RULES_NOTE_TECHNICAL = '分数口径为球员星级快照，不使用出场率、进球、助攻或权重配置。星级均衡与位置均衡共用四阶段流程，差异在「有效位置」的取法与目标优先级；按固定小组沿已公示固定组选组并从机动池补位。';
   const snakeStep = (positionBasis) => ({
     title: '逐位置蛇形',
     detail: `按${positionBasis}依次处理门将→后卫→中场→前锋；位置内按「星级 + 噪声」降序，以 A,B,B,A 蛇形分入两队，起始队随机。`
   });
-  const GROUPING_STRATEGY_RULES = [
+  const GROUPING_STRATEGY_RULES_TECHNICAL = [
     {
       code: 0,
       isDefault: true,
@@ -494,5 +548,5 @@
     ]));
   }
 
-  Object.assign(Y, { groupingEligiblePlayers, groupingProfiles, groupingStrategyLabel, normalizeGroupingStrategy, groupingEffectivePositions, positionCountsOf, groupingObjective, buildGrouping, buildFixedGrouping, groupingSummary, groupingRosterDiff, saveGroupingSnapshot, combinedWarnings, GROUPING_RULES_NOTE, GROUPING_STRATEGY_RULES, groupingRuleCardHtml });
+  Object.assign(Y, { groupingEligiblePlayers, groupingProfiles, groupingStrategyLabel, normalizeGroupingStrategy, groupingEffectivePositions, positionCountsOf, groupingObjective, buildGrouping, buildFixedGrouping, groupingSummary, groupingRosterDiff, saveGroupingSnapshot, combinedWarnings, GROUPING_RULES_NOTE, GROUPING_STRATEGY_RULES, GROUPING_RULES_NOTE_TECHNICAL, GROUPING_STRATEGY_RULES_TECHNICAL, groupingRuleCardHtml });
 })();

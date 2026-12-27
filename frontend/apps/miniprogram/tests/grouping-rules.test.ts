@@ -3,10 +3,7 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it, vi } from 'vitest';
 
-import {
-  GROUPING_RULES_NOTE,
-  GROUPING_STRATEGY_RULES,
-} from '../miniprogram/utils/grouping-rules';
+import { GROUPING_RULES_NOTE, GROUPING_STRATEGY_RULES } from '../miniprogram/utils/grouping-rules';
 import { GROUPING_STRATEGY_TEXT } from '../miniprogram/utils/grouping-view';
 
 function readSource(path: string): string {
@@ -38,7 +35,7 @@ describe('MP23 分组规则', () => {
       expect(rule.points.length).toBeGreaterThan(0);
       expect(rule.steps).toHaveLength(4);
     }
-    expect(GROUPING_RULES_NOTE).toContain('球员星级快照');
+    expect(GROUPING_RULES_NOTE).toContain('不看出场率、进球、助攻');
   });
 
   it('文案与 shared 同值（防漂移）', () => {
@@ -52,6 +49,17 @@ describe('MP23 分组规则', () => {
     for (const label of Object.values(GROUPING_STRATEGY_TEXT)) {
       expect(sharedMatch).toContain(`'${label}'`);
       expect(mpView).toContain(`'${label}'`);
+    }
+  });
+
+  it('原型 grouping.js 同步口语化与技术口径两套文案（防漂移）', () => {
+    const prototype = readSource('../../../../prototype/assets/js/grouping.js');
+    const sharedRules = readSource('../../../packages/shared/src/grouping-rules.ts');
+    const sharedTechnical = readSource('../../../packages/shared/src/grouping-rules-technical.ts');
+    const literals = [...chineseLiterals(sharedRules), ...chineseLiterals(sharedTechnical)];
+    expect(literals.length).toBeGreaterThan(30);
+    for (const literal of literals) {
+      expect(prototype, literal).toContain(literal);
     }
   });
 

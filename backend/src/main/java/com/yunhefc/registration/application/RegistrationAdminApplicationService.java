@@ -11,6 +11,11 @@ import com.yunhefc.contracts.match.MatchRegistrationContextPort;
 import com.yunhefc.contracts.match.MatchSnapshot;
 import com.yunhefc.contracts.player.PlayerSnapshot;
 import com.yunhefc.contracts.security.AuthPrincipal;
+import com.yunhefc.contracts.messaging.PlayerMatchDataChangedEvent;
+import com.yunhefc.event.application.EventApplicationService;
+import com.yunhefc.event.application.EventApplicationService.PlayerEventCleanup;
+import com.yunhefc.grouping.application.GroupingApplicationService;
+import com.yunhefc.lineup.application.LineupApplicationService;
 import com.yunhefc.registration.domain.Registration;
 import com.yunhefc.registration.domain.RegistrationStatus;
 import com.yunhefc.registration.domain.RegistrationType;
@@ -21,6 +26,7 @@ import com.yunhefc.registration.infrastructure.RegistrationMapper;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -41,11 +47,17 @@ public class RegistrationAdminApplicationService {
     private final RegistrationWriter registrationWriter;
     private final PlayerAccountEligibility playerEligibility;
     private final AttendanceApplicationService attendanceApplicationService;
+    private final EventApplicationService eventApplicationService;
+    private final LineupApplicationService lineupApplicationService;
+    private final GroupingApplicationService groupingApplicationService;
+    private final ApplicationEventPublisher applicationEventPublisher;
     private final AuditRecorder auditRecorder;
 
     /**
-     * REG-07：移除有效报名并留痕；移除 CONFIRMED 时同池最早候补递补，结果如实返回；
-     * 同事务软删除该球员本场考勤（无记录忽略，结果记入审计 attendanceRemoved）。
+     * REG-07：移除有效报名并留痕；仅已取消比赛不可移除。
+     * 未结束比赛移除 CONFIRMED 时同池最早候补递补；已结束比赛不递补，并同事务清理该球员本场
+     * 事件（主球员/换人事件软删除、仅助攻则清空助攻）、阵容槽位与分组成员（P-254）。
+     * 所有状态同事务软删除该球员本场考勤（无记录忽略，结果记入审计 attendanceRemoved）。
      * 先读报名取得比赛，再锁 team_match 行后复核，锁序与报名/取消一致。
      */
     @Transactional
@@ -67,20 +79,51 @@ public class RegistrationAdminApplicationService {
         requireRemovable(registration, match);
 
         LocalDateTime now = ShanghaiTime.now();
-        Optional<Long> promotedPlayerId = registrationCancellationService
-                .removeAndPromote(registration, principal.userId(), now, match);
+        boolean finished = match.finished();
+        Optional<Long> promotedPlayerId;
+        if (finished) {
+            registrationCancellationService.removeWithoutPromotion(
+                    registration, principal.userId(), now);
+            promotedPlayerId = Optional.empty();
+        } else {
+            promotedPlayerId = registrationCancellationService
+                    .removeAndPromote(registration, principal.userId(), now, match);
+        }
         boolean attendanceRemoved = attendanceApplicationService
                 .softDeleteByMatchAndPlayer(registration.getMatchId(), registration.getPlayerId());
-        RemovalOutcome outcome = new RemovalOutcome(promotedPlayerId.orElse(null), attendanceRemoved);
+        FinishedMatchCleanup cleanup = finished
+                ? cleanupFinishedMatchPlayerData(match.id(), registration.getPlayerId())
+                : FinishedMatchCleanup.NONE;
+        RemovalOutcome outcome = new RemovalOutcome(promotedPlayerId.orElse(null),
+                attendanceRemoved, cleanup);
         auditRecorder.recordCurrent("REGISTRATION_REMOVE", "REGISTRATION", registrationId,
                 RegistrationAuditSnapshot.of(registration).toMap(),
                 RegistrationAuditSnapshot.removed(registration, principal.userId(), now, outcome)
                         .toMap());
         log.info("registration removed, registrationId={}, matchId={}, playerId={}, "
-                        + "promotedPlayerId={}, attendanceRemoved={}",
+                        + "promotedPlayerId={}, attendanceRemoved={}, eventsRemoved={}, "
+                        + "eventAssistsCleared={}, lineupCleared={}, groupingRemoved={}",
                 registrationId, registration.getMatchId(), registration.getPlayerId(),
-                promotedPlayerId.orElse(null), attendanceRemoved);
+                promotedPlayerId.orElse(null), attendanceRemoved, cleanup.eventsRemoved(),
+                cleanup.eventAssistsCleared(), cleanup.lineupCleared(), cleanup.groupingRemoved());
+        if (finished) {
+            // 提交后由 stats/query 的 @TransactionalEventListener(AFTER_COMMIT) 立即重算读模型。
+            applicationEventPublisher.publishEvent(
+                    new PlayerMatchDataChangedEvent(match.teamId(), match.id(),
+                            registration.getPlayerId()));
+        }
         return new RemovalResult(true, promotedPlayerId.orElse(null), promotedPlayerId.isPresent());
+    }
+
+    private FinishedMatchCleanup cleanupFinishedMatchPlayerData(Long matchId, Long playerId) {
+        PlayerEventCleanup events = eventApplicationService
+                .removePlayerEventsFromFinishedMatch(matchId, playerId);
+        boolean lineupCleared = lineupApplicationService
+                .clearPlayerFromMatchLineup(matchId, playerId);
+        boolean groupingRemoved = groupingApplicationService
+                .removePlayerFromMatchGrouping(matchId, playerId);
+        return new FinishedMatchCleanup(events.eventsRemoved(), events.eventAssistsCleared(),
+                lineupCleared, groupingRemoved);
     }
 
     /**
@@ -123,7 +166,7 @@ public class RegistrationAdminApplicationService {
             throw new BusinessException(ErrorCode.MATCH_STATE_CONFLICT, "报名已是终态");
         }
         if (!match.removalOpen()) {
-            throw new BusinessException(ErrorCode.MATCH_STATE_CONFLICT, "比赛已结束或已取消");
+            throw new BusinessException(ErrorCode.MATCH_STATE_CONFLICT, "比赛已取消，不能移除报名");
         }
     }
 
@@ -133,17 +176,19 @@ public class RegistrationAdminApplicationService {
             LocalDateTime cancelledAt,
             Long cancelledBy,
             Long promotedPlayerId,
-            boolean attendanceRemoved) {
+            boolean attendanceRemoved,
+            FinishedMatchCleanup cleanup) {
 
         static RegistrationAuditSnapshot of(Registration registration) {
             return new RegistrationAuditSnapshot(registration, registration.getStatus().code(),
-                    null, null, null, false);
+                    null, null, null, false, FinishedMatchCleanup.NONE);
         }
 
         static RegistrationAuditSnapshot removed(Registration registration, Long removedBy,
                                                  LocalDateTime now, RemovalOutcome outcome) {
             return new RegistrationAuditSnapshot(registration, RegistrationStatus.REMOVED.code(),
-                    now, removedBy, outcome.promotedPlayerId(), outcome.attendanceRemoved());
+                    now, removedBy, outcome.promotedPlayerId(), outcome.attendanceRemoved(),
+                    outcome.cleanup());
         }
 
         Map<String, Object> toMap() {
@@ -158,11 +203,22 @@ public class RegistrationAdminApplicationService {
                 values.put("promotedPlayerId", promotedPlayerId);
                 values.put("promoted", promotedPlayerId != null);
                 values.put("attendanceRemoved", attendanceRemoved);
+                values.put("eventsRemoved", cleanup.eventsRemoved());
+                values.put("eventAssistsCleared", cleanup.eventAssistsCleared());
+                values.put("lineupCleared", cleanup.lineupCleared());
+                values.put("groupingRemoved", cleanup.groupingRemoved());
             }
             return values;
         }
     }
 
-    private record RemovalOutcome(Long promotedPlayerId, boolean attendanceRemoved) {
+    private record FinishedMatchCleanup(int eventsRemoved, int eventAssistsCleared,
+                                        boolean lineupCleared, boolean groupingRemoved) {
+        private static final FinishedMatchCleanup NONE =
+                new FinishedMatchCleanup(0, 0, false, false);
+    }
+
+    private record RemovalOutcome(Long promotedPlayerId, boolean attendanceRemoved,
+                                  FinishedMatchCleanup cleanup) {
     }
 }

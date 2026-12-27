@@ -35,4 +35,12 @@ public class MatchEvent {
     private Integer version;
     @TableLogic
     private Integer isDeleted;
+
+    /**
+     * 是否以该球员为主体事件人（主球员、换上或换下，P-254 清理判定）。
+     */
+    public boolean isPrimaryPlayer(Long candidateId) {
+        return candidateId != null && (candidateId.equals(playerId)
+                || candidateId.equals(inPlayerId) || candidateId.equals(outPlayerId));
+    }
 }

@@ -52,6 +52,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -456,6 +457,12 @@ public class EventApplicationService {
 
     private void recordHistory(Long eventId, int action, Object before, Object after,
                                AuthPrincipal principal) {
+        eventHistoryMapper.insert(history(eventId, action, before, after, principal,
+                ShanghaiTime.now()));
+    }
+
+    private EventHistory history(Long eventId, int action, Object before, Object after,
+                                 AuthPrincipal principal, LocalDateTime createdAt) {
         EventHistory history = new EventHistory();
         history.setEventId(eventId);
         history.setAction(action);
@@ -463,8 +470,8 @@ public class EventApplicationService {
         history.setAfterJson(json(after));
         history.setActorUserId(principal.userId());
         history.setRequestId(RequestContext.requestId());
-        history.setCreatedAt(ShanghaiTime.now());
-        eventHistoryMapper.insert(history);
+        history.setCreatedAt(createdAt);
+        return history;
     }
 
     private String json(Object value) {
@@ -578,6 +585,80 @@ public class EventApplicationService {
     public void deleteByLockedMatch(Long matchId) {
         matchEventMapper.delete(new LambdaQueryWrapper<MatchEvent>()
                 .eq(MatchEvent::getMatchId, matchId));
+    }
+
+    /**
+     * P-254 已结束比赛移除球员时清理该球员本场事件（调用方须已锁定比赛行并处于同一事务）：
+     * 球员作为主球员/换上/换下的整条事件软删除；仅作为助攻人的进球清空助攻人并保留进球事件。
+     * 事件变更历史逐条留痕，不另写审计动作，结果计入父操作 REGISTRATION_REMOVE 审计。
+     */
+    @Transactional
+    public PlayerEventCleanup removePlayerEventsFromFinishedMatch(Long matchId, Long playerId) {
+        AuthPrincipal principal = CurrentUser.principal();
+        LocalDateTime now = ShanghaiTime.now();
+        List<MatchEvent> events = matchEventMapper.selectByPlayerInMatch(matchId, playerId);
+        List<MatchEvent> toDelete = new ArrayList<>();
+        List<MatchEvent> toClearAssist = new ArrayList<>();
+        for (MatchEvent event : events) {
+            if (event.isPrimaryPlayer(playerId)) {
+                toDelete.add(event);
+            } else {
+                toClearAssist.add(event);
+            }
+        }
+
+        List<EventHistory> histories = new ArrayList<>(events.size());
+        for (MatchEvent event : toDelete) {
+            Map<String, Object> after = new LinkedHashMap<>();
+            after.put("deletedAt", now);
+            histories.add(history(event.getId(), EventHistory.DELETE, auditSnapshot(event),
+                    after, principal, now));
+        }
+        List<Map<String, Object>> assistBefore = new ArrayList<>(toClearAssist.size());
+        for (MatchEvent event : toClearAssist) {
+            assistBefore.add(auditSnapshot(event));
+        }
+        if (!toDelete.isEmpty()) {
+            requireBatchUpdated(matchEventMapper.softDeleteBatch(
+                    toDelete, principal.userId(), now), toDelete);
+        }
+        if (!toClearAssist.isEmpty()) {
+            requireBatchUpdated(matchEventMapper.clearAssistBatch(
+                    toClearAssist, playerId, principal.userId(), now), toClearAssist);
+        }
+        for (int i = 0; i < toClearAssist.size(); i++) {
+            MatchEvent event = toClearAssist.get(i);
+            event.setAssistPlayerId(null);
+            event.setVersion(event.getVersion() + 1);
+            event.setUpdatedBy(principal.userId());
+            event.setUpdatedAt(now);
+            histories.add(history(event.getId(), EventHistory.UPDATE, assistBefore.get(i),
+                    auditSnapshot(event), principal, now));
+        }
+        if (!histories.isEmpty()) {
+            eventHistoryMapper.insertBatch(histories);
+        }
+        log.info("player match events cleaned, matchId={}, playerId={}, eventsRemoved={}, "
+                        + "eventAssistsCleared={}, operator={}",
+                matchId, playerId, toDelete.size(), toClearAssist.size(), principal.userId());
+        return new PlayerEventCleanup(toDelete.size(), toClearAssist.size());
+    }
+
+    private void requireBatchUpdated(int updated, List<MatchEvent> events) {
+        if (updated == events.size()) {
+            return;
+        }
+        int expectedVersion = events.stream().mapToInt(MatchEvent::getVersion).max().orElse(0);
+        List<Long> ids = events.stream().map(MatchEvent::getId).toList();
+        int currentVersion = matchEventMapper.selectBatchIds(ids).stream()
+                .mapToInt(MatchEvent::getVersion).max().orElse(expectedVersion);
+        throw EVENTS.conflict(currentVersion);
+    }
+
+    /**
+     * 已结束比赛移除球员时的事件清理结果。
+     */
+    public record PlayerEventCleanup(int eventsRemoved, int eventAssistsCleared) {
     }
 
     private static BusinessException violation(String message) {

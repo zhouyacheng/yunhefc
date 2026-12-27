@@ -44,7 +44,7 @@
   - 枚举响应返回数字 `field` + `fieldLabel`；请求只接受数字 code，Label 只读。
   - 高风险写接口带 `Idempotency-Key`；阵容/状态/事件等用 `version` 乐观锁。
   - 权限码统一 `资源:动作:范围`；ADMIN 拥有全部权限；PENDING 只走状态白名单。
-- **模块边界**：controller → application → domain → infrastructure；跨模块通过应用服务、read port 或领域事件；事务例外仅报名生命周期（管理员移除报名含同事务软删除本场考勤，P-240）、注册建档、账号生命周期编排、比赛/活动删除编排四处。
+- **模块边界**：controller → application → domain → infrastructure；跨模块通过应用服务、read port 或领域事件；事务例外仅报名生命周期（管理员移除报名含同事务软删除本场考勤，P-240；已结束比赛另清理该球员本场事件/阵容/分组，P-254）、注册建档、账号生命周期编排、比赛/活动删除编排四处。
 
 ## 3. 工作流
 

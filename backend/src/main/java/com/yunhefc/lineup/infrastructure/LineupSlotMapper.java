@@ -25,6 +25,32 @@ public interface LineupSlotMapper extends BaseMapper<LineupSlot> {
     @Delete("DELETE FROM lineup_slot WHERE lineup_id = #{lineupId}")
     int deleteByLineupId(@Param("lineupId") Long lineupId);
 
+    @Select("""
+            <script>
+            SELECT DISTINCT lineup_id
+            FROM lineup_slot
+            WHERE player_id = #{playerId} AND is_deleted = 0 AND lineup_id IN
+            <foreach collection="lineupIds" item="lineupId" open="(" separator="," close=")">
+                #{lineupId}
+            </foreach>
+            </script>
+            """)
+    List<Long> selectLineupIdsByPlayer(@Param("lineupIds") List<Long> lineupIds,
+                                       @Param("playerId") Long playerId);
+
+    // P-254 已结束比赛移除球员时清理其首发/替补槽位；唯一键不含 is_deleted，物理删除。
+    @Delete("""
+            <script>
+            DELETE FROM lineup_slot
+            WHERE player_id = #{playerId} AND lineup_id IN
+            <foreach collection="lineupIds" item="lineupId" open="(" separator="," close=")">
+                #{lineupId}
+            </foreach>
+            </script>
+            """)
+    int deleteByLineupIdsAndPlayer(@Param("lineupIds") List<Long> lineupIds,
+                                   @Param("playerId") Long playerId);
+
     @Insert("""
             <script>
             INSERT INTO lineup_slot (lineup_id, slot_key, slot_type, player_id, sort_order)

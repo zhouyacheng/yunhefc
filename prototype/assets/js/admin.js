@@ -1033,7 +1033,7 @@
       const canMarkAttendance = Y.hasPermission('attendance:mark:any');
       const canAddRegistration = registrationAddable(match);
       host.innerHTML = `<div class="admin-section-head">
-        <div><h1>报名 / 考勤</h1><p class="muted">移除已确认报名会自动递补。</p></div>
+        <div><h1>报名 / 考勤</h1><p class="muted">移除已确认报名会自动递补；已结束比赛不递补，并清理该球员本场事件、阵容、分组与考勤。</p></div>
         <div class="table-actions">
           ${matchPicker(match.id, 'data-match-picker')}
           ${canMarkAttendance ? `<button class="btn btn-primary" data-action="bulk-att"${voided || !bulkTargets.length ? ' disabled' : ''}>一键签到</button>` : ''}
@@ -1097,7 +1097,7 @@
           <button class="${attendance?.status === 'PRESENT' ? 'active' : ''}" data-att="PRESENT" data-player-id="${reg.playerId}">正常</button>
           <button class="absent ${attendance?.status === 'ABSENT' ? 'active' : ''}" data-att="ABSENT" data-player-id="${reg.playerId}">缺勤</button>
         </div>`}
-        ${canRemove && !Y.isTerminalMatch(match) && match.status !== 'POSTPONED' ? `<button class="icon-btn danger" data-remove="${reg.playerId}" title="移除报名">×</button>` : ''}
+        ${canRemove && match.status !== 'CANCELLED' ? `<button class="icon-btn danger" data-remove="${reg.playerId}" title="移除报名">×</button>` : ''}
       </div>`;
     }
 
@@ -1111,7 +1111,10 @@
       });
       $$('[data-remove]', host).forEach((button) => {
         button.addEventListener('click', () => {
-          if (!window.confirm('确认移除这名球员的报名？若为已确认报名，候补会自动递补；若已记录本场考勤，考勤记录将一并删除。')) return;
+          const confirmMessage = match.status === 'FINISHED'
+            ? '确认移除这名球员的报名？该比赛已结束，该球员本场事件、阵容与分组记录将一并删除，考勤一并清理，排行榜等统计将重新计算；不会触发候补递补。'
+            : '确认移除这名球员的报名？若为已确认报名，候补会自动递补；若已记录本场考勤，考勤记录将一并删除。';
+          if (!window.confirm(confirmMessage)) return;
           const result = Y.removeRegistration(match, Number(button.dataset.remove), Y.currentUser().name);
           Y.toast(result.ok ? (result.promoted ? '已移除，候补已递补' : '已移除') : result.message);
           if (result.ok) render();

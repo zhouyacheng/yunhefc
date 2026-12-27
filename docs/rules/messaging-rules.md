@@ -7,7 +7,7 @@ description: Outbox、进程内事件分发、线程池、幂等与失败处理�
 
 ## 1 目的与适用范围
 
-本规范约束 yunhefc 的领域事件异步投递：业务事务写 `outbox_event`，Quartz 中继认领后交给进程内有界线程池，由分发器调用审计/通知处理器落库。统计汇总由 Quartz 完成，不走事件通道。
+本规范约束 yunhefc 的领域事件异步投递：业务事务写 `outbox_event`，Quartz 中继认领后交给进程内有界线程池，由分发器调用审计/通知处理器落库。统计汇总由 Quartz 完成，不走 Outbox 事件通道；例外（P-254）：已结束比赛移除球员后的即时统计刷新使用进程内 Spring 事务事件 `contracts.messaging.PlayerMatchDataChangedEvent`，由 stats/query 各自 `@TransactionalEventListener(AFTER_COMMIT)` 监听器重算，失败由既有 Quartz 任务兜底。
 
 适用范围：`infra/outbox`（Outbox 写入、中继、分发、去重）、`audit` 与 `notification` 的事件处理器，以及后续新增的事件生产方与处理器。
 
@@ -25,6 +25,7 @@ description: Outbox、进程内事件分发、线程池、幂等与失败处理�
 4. 中继（`OutboxRelay`）按 `status + next_retry_at` 取批（20 条），用 `lease_owner/lease_until`（60 秒）条件认领，避免多实例重复发送。
 5. PENDING 不清理；SENT 按 `sent_at`、FAILED 按 `created_at` 满 7 天物理删除；FAILED 删除前 WARN 计数。
 6. 事件间**不保证顺序**：同一批事件由线程池并发处理，同一聚合的连续事件也可能乱序。审计按 `operated_at`、通知按 `created_at` 展示；不得让业务正确性依赖事件到达顺序。如未来出现强顺序需求，再单独引入按键串行化。
+7. 进程内事务事件（仅 P-254 统计刷新）：业务事务内通过 Spring `ApplicationEventPublisher` 发布 `contracts.messaging.PlayerMatchDataChangedEvent`，不写 Outbox、不经过线程池、不做远程调用；监听器使用 `@TransactionalEventListener(AFTER_COMMIT)` 同步执行，DB 写入使用 `REQUIRES_NEW` 提交后再刷新 Redis，异常只记 WARN 并回退到既有 Quartz 定时任务。
 
 ---
 

@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -18,7 +17,6 @@ import com.yunhefc.query.dto.CooperationDtos.CooperationPlayerView;
 import com.yunhefc.query.dto.CooperationDtos.CooperationView;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mockito.InOrder;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
@@ -104,15 +102,23 @@ class CooperationStatsRepositoryTest {
     }
 
     @Test
-    void writeUpsertsDatabaseBeforeRefreshingCache() {
+    void upsertSnapshotWritesDatabaseOnly() {
         CooperationView value = view(5);
         LocalDateTime computedAt = LocalDateTime.of(2026, 12, 21, 10, 0);
 
-        repository.write(1L, value, computedAt);
+        repository.upsertSnapshot(1L, value, computedAt);
 
-        InOrder order = inOrder(mapper, cacheStore);
-        order.verify(mapper).upsert(eq(1L), anyString(), eq(computedAt));
-        order.verify(cacheStore).write(KEY, value, Duration.ofMinutes(10));
+        verify(mapper).upsert(eq(1L), anyString(), eq(computedAt));
+        verify(cacheStore, never()).write(anyString(), any(), any());
+    }
+
+    @Test
+    void writeCacheWritesRedisWithTenMinuteTtl() {
+        CooperationView value = view(5);
+
+        repository.writeCache(1L, value);
+
+        verify(cacheStore).write(KEY, value, Duration.ofMinutes(10));
     }
 
     private JsonNode node(CooperationView value) {

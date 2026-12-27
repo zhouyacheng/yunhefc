@@ -12,5 +12,7 @@ public interface CooperationStatsPort {
 
     Optional<CooperationView> read(Long teamId);
 
-    void write(Long teamId, CooperationView view, LocalDateTime computedAt);
+    void upsertSnapshot(Long teamId, CooperationView view, LocalDateTime computedAt);
+
+    void writeCache(Long teamId, CooperationView view);
 }

@@ -41,6 +41,14 @@ public interface MatchGroupingPlayerMapper extends BaseMapper<MatchGroupingPlaye
     @Delete("DELETE FROM match_grouping_player WHERE grouping_id = #{groupingId}")
     int deleteByGroupingId(@Param("groupingId") Long groupingId);
 
+    // P-254 已结束比赛移除球员时移出分组成员（物理删除，与分组清除/比赛删除级联口径一致）。
+    @Delete("""
+            DELETE FROM match_grouping_player
+            WHERE grouping_id = #{groupingId} AND player_id = #{playerId}
+            """)
+    int deleteByGroupingAndPlayer(@Param("groupingId") Long groupingId,
+                                  @Param("playerId") Long playerId);
+
     // 调整分组只改归属，保留成员行 id、分数快照与 created_at（04 §5.20）。
     @Update("""
             UPDATE match_grouping_player

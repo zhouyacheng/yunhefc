@@ -10,6 +10,7 @@ export const HOME_MENU_KEYS = [
   'leaderboards',
   'cooperation',
   'fixedGroups',
+  'groupingRules',
 ] as const;
 
 export type HomeMenuKey = (typeof HOME_MENU_KEYS)[number];
@@ -26,6 +27,7 @@ export const HOME_MENU_LABELS: Record<HomeMenuKey, string> = {
   leaderboards: '排行榜',
   cooperation: '相互配合',
   fixedGroups: '固定小组',
+  groupingRules: '分组规则',
 };
 
 /** 默认全部展示；配置缺失、非法或读取失败时使用。 */

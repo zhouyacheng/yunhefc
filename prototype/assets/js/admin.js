@@ -29,44 +29,9 @@
   }
 
   function groupingRulesHtml() {
-    const card = (code, summary, points, steps) => `<section class="card" style="margin-top:12px">
-      <div class="between"><h4 style="margin:0">${Y.groupingStrategyLabel(code)}</h4>${code === 0 ? '<span class="badge badge-open">默认</span>' : ''}</div>
-      <p class="muted small">${summary}</p>
-      <ul class="muted small" style="margin:6px 0 10px;padding-left:18px">${points.map((point) => `<li>${point}</li>`).join('')}</ul>
-      <ol class="small" style="margin:0;padding-left:18px;line-height:1.7">${steps.map(([title, detail]) => `<li><strong>${title}</strong><br><span class="muted">${detail}</span></li>`).join('')}</ol>
-    </section>`;
-    return `<p class="muted small">分数口径为球员星级快照，不使用出场率、进球、助攻或权重配置。星级均衡与位置均衡共用四阶段流程，差异在「有效位置」的取法与目标优先级；按固定小组沿已公示固定组选组并从机动池补位。策略随分组落库，调整保持当前策略，切换策略须重新生成。</p>
-      ${card(0, '以球员星级为主要依据，让两队整体实力尽量接近。', [
-        '有效位置直接取第一位置，不按第二/第三位置补位。',
-        '位置内排序使用「星级 + 小幅随机噪声」，星级差明显大于噪声时星级起决定作用，近似同分的球员顺序随机。',
-        '目标优先级：缺门将（候选池 ≥ 2 名门将时判定）→ 人数差 > 1 → 两队星级总分差 → 外场位置差（后卫/中场/前锋）。',
-      ], [
-        ['逐位置蛇形', '按第一位置依次处理门将→后卫→中场→前锋；位置内按「星级 + 噪声」降序，以 A,B,B,A 蛇形分入两队，起始队随机。'],
-        ['人数修平', '两队人数差 > 1 时，从人多一队移走最低分外场球员直到差 ≤ 1；门将仅在无外场球员可移时才移动。'],
-        ['门将修复', '候选池 ≥ 2 名门将时交换保证每队至少 1 名；0/1 名门将只提示不阻断。'],
-        ['局部搜索', '反复取使目标严格变优的最优跨队交换，直到无改进或达到轮数上限；只交换不移动，人数差保持不变。'],
-      ])}
-      ${card(1, '以第一位置分桶，用第二/第三位置补位，让两队各位置对位尽量齐全。', [
-        '有效位置仍以第一位置为准；某位置不足 2 人时，从第二/第三位置包含该位置、且当前所在位置人数 ≥ 3 的球员中补位。',
-        '补位按门将→后卫→中场→前锋顺序，第二位置优先于第三位置，同级按球员 ID 升序；每名球员最多改派一次。',
-        '目标优先级：缺门将（候选池 ≥ 2 名门将时判定）→ 人数差 > 1 → 位置差（含门将）→ 两队星级总分差。',
-      ], [
-        ['有效位置计算', '先按第一位置统计各位置人数；不足 2 人的位置从第二/第三位置补位，补位后的有效位置用于后续全部阶段。'],
-        ['逐位置蛇形', '按有效位置依次处理门将→后卫→中场→前锋；位置内按「星级 + 噪声」降序，以 A,B,B,A 蛇形分入两队，起始队随机。'],
-        ['修平与门将修复', '人数差 > 1 时移动最低分外场球员；候选池 ≥ 2 名门将时保证每队至少 1 名。'],
-        ['局部搜索', '以「位置差优先于总分差」的比较顺序反复取最优跨队交换，直到无严格更优或达到轮数上限；只交换不移动，人数差保持不变。'],
-      ])}
-      ${card(2, '沿用已公示的季度固定小组：每队选 1–4 组，缺席成员从机动池自动补位。', [
-        '仅队内赛/训练赛且当前季度固定小组已公示时可用。',
-        'A/B 两侧各选 1–4 个固定组，两侧互不重叠；组对历史只做提示，不阻止选择。',
-        '固定组成员缺席时，从机动池按缺位的外场位置优先补入，其次补入次数少者，最后按周期排名。',
-        '生成后仍按球员级 A/B 调整与保存；侧别映射只用于展示补位来源。',
-      ], [
-        ['选择固定组', '为 A/B 各选 1–4 个已公示固定组，两侧互不重叠。'],
-        ['缺席判定', '按本场确认名单判定固定组成员是否在场。'],
-        ['机动池补位', '按缺位位置、较少被补入与周期排名依次从机动池补入。'],
-        ['调整与保存', '可拖拽调整补位球员；保存仍写球员级 A/B 与侧别映射。'],
-      ])}`;
+    // 规则数据与卡片 HTML 单源在 grouping.js，与 C21 分组规则页共用。
+    return `<p class="muted small">${esc(Y.GROUPING_RULES_NOTE)}策略随分组落库，调整保持当前策略，切换策略须重新生成。</p>
+      ${Y.GROUPING_STRATEGY_RULES.map((rule) => Y.groupingRuleCardHtml(rule, 'h4')).join('')}`;
   }
 
   function initAdmin() {
@@ -2466,7 +2431,7 @@
       const chartLabels = { positions: '位置分布', goals: '赛季进球 / 助攻', monthlyGoals: '月度进球 / 助攻', registrations: '每场报名人数', regions: '地区分布', ledger: '每月账本收支' };
       const chartRow = (key) => `<label style="display:flex;align-items:center;gap:8px"><input type="checkbox" data-chart="${key}" ${charts[key] !== false ? 'checked' : ''}> ${chartLabels[key]}</label>`;
       const menus = settings.homeMenus || {};
-      const menuLabels = { activities: '活动', ledger: '账本', posts: '动态', sponsors: '赞助', votes: '投票', dashboard: '看板', leaderboards: '排行榜', cooperation: '相互配合', fixedGroups: '固定小组' };
+      const menuLabels = { activities: '活动', ledger: '账本', posts: '动态', sponsors: '赞助', votes: '投票', dashboard: '看板', leaderboards: '排行榜', cooperation: '相互配合', fixedGroups: '固定小组', groupingRules: '分组规则' };
       const menuRow = (key) => `<label style="display:flex;align-items:center;gap:8px"><input type="checkbox" data-menu="${key}" ${menus[key] !== false ? 'checked' : ''}> ${menuLabels[key]}</label>`;
       host.innerHTML = `<div class="admin-section-head">
         <div><h1>系统设置</h1><p class="muted">报名默认参数、比赛报名截止/锁定时刻、自动建赛与模板字段、自动分组、首页功能菜单、球队看板图表显隐与小程序最低版本；报名默认值在新建比赛时自动带入，可在比赛里覆盖。</p></div>
@@ -2525,6 +2490,7 @@
           ${menuRow('leaderboards')}
           ${menuRow('cooperation')}
           ${menuRow('fixedGroups')}
+          ${menuRow('groupingRules')}
         </div>
         <p class="muted small" style="margin-top:14px">球队看板图表（全部关闭时页面显示空态，首页入口保留）</p>
         <div class="admin-form-row" style="margin-top:8px">

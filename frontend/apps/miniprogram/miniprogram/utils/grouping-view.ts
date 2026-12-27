@@ -2,6 +2,7 @@ import type {
   FixedGroupFill,
   FixedGroupRef,
   GroupedPlayer,
+  GroupingStrategy,
   GroupingView,
   MatchSummary,
 } from '../types/api';
@@ -51,7 +52,8 @@ export interface GroupingBoardView {
   distribution: GroupingDistributionRow[];
 }
 
-const STRATEGY_TEXT: Readonly<Record<number, string>> = {
+/** 分组策略中文名（与 shared GROUPING_STRATEGY_TEXT 同值，MP23 分组规则页复用）。 */
+export const GROUPING_STRATEGY_TEXT: Readonly<Record<GroupingStrategy, string>> = {
   0: '按球员星级均衡',
   1: '按位置均衡',
   2: '按固定小组',
@@ -115,6 +117,12 @@ function column(key: 'A' | 'B', label: string, players: GroupedPlayer[]): Groupi
   };
 }
 
+function groupingStrategyText(strategy: GroupingStrategy | null | undefined): string {
+  return strategy === 0 || strategy === 1 || strategy === 2
+    ? GROUPING_STRATEGY_TEXT[strategy]
+    : '';
+}
+
 export function buildGroupingBoard(
   grouping: GroupingView,
   match: Pick<MatchSummary, 'homeTeamName' | 'awayTeamName'>,
@@ -123,10 +131,7 @@ export function buildGroupingBoard(
   return {
     hasGrouping,
     statusText: hasGrouping ? (grouping.savedAt ? '已保存' : '草稿') : '尚未生成',
-    strategyText:
-      hasGrouping && grouping.strategy !== null && grouping.strategy !== undefined
-        ? (STRATEGY_TEXT[grouping.strategy] ?? '')
-        : '',
+    strategyText: hasGrouping ? groupingStrategyText(grouping.strategy) : '',
     sideRefs: grouping.fixedGroups
       ? [sideRef('A', grouping.fixedGroups.A), sideRef('B', grouping.fixedGroups.B)].filter(
           (text) => text.length > 0,

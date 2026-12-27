@@ -97,6 +97,7 @@ beforeEach(() => {
     leaderboards: true,
     cooperation: true,
     fixedGroups: true,
+    groupingRules: true,
   });
   mocks.fetchHomeMenus.mockClear();
 });
@@ -125,6 +126,7 @@ describe('MP06 首页入口', () => {
       { icon: '🤝', title: '赞助', url: '/pages/sponsor/index' },
       { icon: '🏅', title: '排行榜', url: '/pages/leaderboard/index' },
       { icon: '🔗', title: '相互配合', url: '/packageDashboard/pages/cooperation/index' },
+      { icon: '📋', title: '分组规则', url: '/pages/grouping-rules/index' },
     ]);
   });
 
@@ -165,6 +167,7 @@ describe('MP06 首页入口', () => {
       { icon: '🤝', title: '赞助', url: '/pages/sponsor/index' },
       { icon: '🏅', title: '排行榜', url: '/pages/leaderboard/index' },
       { icon: '🔗', title: '相互配合', url: '/packageDashboard/pages/cooperation/index' },
+      { icon: '📋', title: '分组规则', url: '/pages/grouping-rules/index' },
     ]);
     expect(mocks.listPosts).toHaveBeenCalledWith({ page: 1, pageSize: 10 });
     expect(page.data.recentPosts).toHaveLength(3);
@@ -180,6 +183,7 @@ describe('MP06 首页入口', () => {
       { icon: '🤝', title: '赞助', url: '/pages/sponsor/index' },
       { icon: '🏅', title: '排行榜', url: '/pages/leaderboard/index' },
       { icon: '🔗', title: '相互配合', url: '/packageDashboard/pages/cooperation/index' },
+      { icon: '📋', title: '分组规则', url: '/pages/grouping-rules/index' },
     ]);
     expect(pending.data.recentPosts).toEqual([]);
     expect(mocks.listPosts).not.toHaveBeenCalled();
@@ -193,6 +197,7 @@ describe('MP06 首页入口', () => {
       { icon: '🤝', title: '赞助', url: '/pages/sponsor/index' },
       { icon: '🏅', title: '排行榜', url: '/pages/leaderboard/index' },
       { icon: '🔗', title: '相互配合', url: '/packageDashboard/pages/cooperation/index' },
+      { icon: '📋', title: '分组规则', url: '/pages/grouping-rules/index' },
     ]);
     expect(external.data.recentPosts).toEqual([]);
     expect(mocks.listPosts).not.toHaveBeenCalled();
@@ -222,6 +227,7 @@ describe('MP06 首页入口', () => {
       leaderboards: true,
       cooperation: true,
       fixedGroups: true,
+      groupingRules: true,
     });
     const hidden = pageInstance();
     await hidden.bootstrap();
@@ -239,6 +245,7 @@ describe('MP06 首页入口', () => {
       leaderboards: true,
       cooperation: true,
       fixedGroups: true,
+      groupingRules: true,
     });
     mocks.listPosts.mockRejectedValue(new Error('network'));
     const failed = pageInstance();
@@ -271,6 +278,7 @@ describe('MP06 首页入口', () => {
       { icon: '🤝', title: '赞助', url: '/pages/sponsor/index' },
       { icon: '🏅', title: '排行榜', url: '/pages/leaderboard/index' },
       { icon: '🔗', title: '相互配合', url: '/packageDashboard/pages/cooperation/index' },
+      { icon: '📋', title: '分组规则', url: '/pages/grouping-rules/index' },
     ]);
 
     mocks.getUser.mockReturnValue({ ...user, status: 0 });
@@ -281,6 +289,7 @@ describe('MP06 首页入口', () => {
       { icon: '🤝', title: '赞助', url: '/pages/sponsor/index' },
       { icon: '🏅', title: '排行榜', url: '/pages/leaderboard/index' },
       { icon: '🔗', title: '相互配合', url: '/packageDashboard/pages/cooperation/index' },
+      { icon: '📋', title: '分组规则', url: '/pages/grouping-rules/index' },
     ]);
 
     mocks.getUser.mockReturnValue(user);
@@ -293,6 +302,7 @@ describe('MP06 首页入口', () => {
       { icon: '🤝', title: '赞助', url: '/pages/sponsor/index' },
       { icon: '🏅', title: '排行榜', url: '/pages/leaderboard/index' },
       { icon: '🔗', title: '相互配合', url: '/packageDashboard/pages/cooperation/index' },
+      { icon: '📋', title: '分组规则', url: '/pages/grouping-rules/index' },
     ]);
   });
 
@@ -317,6 +327,7 @@ describe('MP06 首页入口', () => {
       { icon: '🤝', title: '赞助', url: '/pages/sponsor/index' },
       { icon: '🏅', title: '排行榜', url: '/pages/leaderboard/index' },
       { icon: '🔗', title: '相互配合', url: '/packageDashboard/pages/cooperation/index' },
+      { icon: '📋', title: '分组规则', url: '/pages/grouping-rules/index' },
     ]);
   });
 
@@ -342,6 +353,7 @@ describe('MP06 首页入口', () => {
       { icon: '🏅', title: '排行榜', url: '/pages/leaderboard/index' },
       { icon: '🔗', title: '相互配合', url: '/packageDashboard/pages/cooperation/index' },
       { icon: '👥', title: '固定小组', url: '/pages/fixed-groups/index' },
+      { icon: '📋', title: '分组规则', url: '/pages/grouping-rules/index' },
     ]);
 
     mocks.getUser.mockReturnValue({ ...user, status: 0 });
@@ -374,6 +386,7 @@ describe('MP06 首页入口', () => {
       { icon: '📊', title: '看板', url: '/packageDashboard/pages/dashboard/index' },
       { icon: '🏅', title: '排行榜', url: '/pages/leaderboard/index' },
       { icon: '🔗', title: '相互配合', url: '/packageDashboard/pages/cooperation/index' },
+      { icon: '📋', title: '分组规则', url: '/pages/grouping-rules/index' },
     ]);
 
     mocks.getPermissions.mockReturnValue(['vote:view:any']);
@@ -411,6 +424,7 @@ describe('MP06 首页入口', () => {
       leaderboards: true,
       cooperation: true,
       fixedGroups: false,
+      groupingRules: true,
     });
 
     const page = pageInstance();
@@ -421,6 +435,7 @@ describe('MP06 首页入口', () => {
       { icon: '📊', title: '看板', url: '/packageDashboard/pages/dashboard/index' },
       { icon: '🏅', title: '排行榜', url: '/pages/leaderboard/index' },
       { icon: '🔗', title: '相互配合', url: '/packageDashboard/pages/cooperation/index' },
+      { icon: '📋', title: '分组规则', url: '/pages/grouping-rules/index' },
     ]);
 
     mocks.fetchHomeMenus.mockResolvedValue({
@@ -433,6 +448,7 @@ describe('MP06 首页入口', () => {
       leaderboards: false,
       cooperation: false,
       fixedGroups: false,
+      groupingRules: false,
     });
     const hiddenAll = pageInstance();
     await hiddenAll.bootstrap();

@@ -212,6 +212,7 @@ test('C01 首页：相互配合入口位于排行榜之后、固定小组之前�
             leaderboards: true,
             cooperation: false,
             fixedGroups: true,
+            groupingRules: true,
           },
         },
         requestId: 'e2e-home-menus-cooperation',

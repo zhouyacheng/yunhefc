@@ -20,6 +20,9 @@ import type {
   RegistrationRow,
 } from '@yunhefc/shared';
 import {
+  DEFAULT_GROUPING_STRATEGY,
+  GROUPING_RULES_NOTE,
+  GROUPING_STRATEGY_RULES,
   GROUPING_STRATEGY_TEXT,
   MATCH_STATUS_LOCKED,
   fixedGroupFillText,
@@ -56,10 +59,6 @@ import {
   pairingUsageCount,
   type FixedGroupSelection,
 } from '../features/grouping/fixed-groups';
-import {
-  DEFAULT_GROUPING_STRATEGY,
-  GROUPING_STRATEGY_RULES,
-} from '../features/grouping/strategy-rules';
 import { useSessionStore } from '../stores/session';
 
 const session = useSessionStore();
@@ -1380,7 +1379,7 @@ function retryGrouping(): void {
       class="grouping-rules"
     >
       <p class="muted small rules-note">
-        分数口径为球员星级快照，不使用出场率、进球、助攻或权重配置。星级均衡与位置均衡共用四阶段流程，差异在「有效位置」的取法与目标优先级；按固定小组沿已公示固定组选组并从机动池补位。策略随分组落库，调整保持当前策略，切换策略须重新生成。
+        {{ GROUPING_RULES_NOTE }}策略随分组落库，调整保持当前策略，切换策略须重新生成。
       </p>
       <article
         v-for="rule in GROUPING_STRATEGY_RULES"
@@ -1390,7 +1389,7 @@ function retryGrouping(): void {
       >
         <header class="rule-head">
           <h4>{{ GROUPING_STRATEGY_TEXT[rule.code] }}</h4>
-          <el-tag v-if="rule.code === DEFAULT_GROUPING_STRATEGY" size="small" effect="plain">
+          <el-tag v-if="rule.isDefault" size="small" effect="plain">
             默认
           </el-tag>
           <el-tag v-if="selectedStrategy === rule.code" size="small" type="success" effect="plain">

@@ -80,7 +80,7 @@ interface HomeEntry {
   allowed: boolean;
 }
 
-/** 最近比赛与最近动态之后依次为活动、账本、赞助、投票、看板、排行榜、相互配合、固定小组入口；受 B09 首页功能菜单配置控制。 */
+/** 最近比赛与最近动态之后依次为活动、账本、赞助、投票、看板、排行榜、相互配合、固定小组、分组规则入口；受 B09 首页功能菜单配置控制。 */
 const homeEntries = computed(() => {
   const menus = homeMenus.value;
   const entries: HomeEntry[] = [
@@ -92,6 +92,7 @@ const homeEntries = computed(() => {
     { key: 'leaderboards', to: '/leaderboards', icon: '🏅', title: '排行榜', allowed: true },
     { key: 'cooperation', to: '/cooperation', icon: '🔗', title: '相互配合', allowed: true },
     { key: 'fixedGroups', to: '/fixed-groups', icon: '👥', title: '固定小组', allowed: canViewFixedGroups.value },
+    { key: 'groupingRules', to: '/grouping-rules', icon: '📋', title: '分组规则', allowed: true },
   ];
   return entries
     .filter((entry) => menus[entry.key] && entry.allowed)

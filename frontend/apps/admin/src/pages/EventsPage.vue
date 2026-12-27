@@ -1019,4 +1019,20 @@ async function deleteEvent(event: MatchEvent): Promise<void> {
     grid-template-columns: 1fr;
   }
 }
+
+@media (max-width: 760px) {
+  .score-row {
+    grid-template-columns: minmax(0, 1fr) auto auto auto minmax(0, 1fr);
+  }
+
+  .score-row .team-name {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.3;
+  }
+
+  .score-row .el-input-number {
+    width: 84px;
+  }
+}
 </style>

@@ -2508,6 +2508,22 @@ h3 {
   flex-direction: column;
 }
 
+.admin-nav-toggle {
+  display: none;
+}
+
+.admin-nav-close {
+  display: none;
+}
+
+.admin-nav-backdrop {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  background: rgba(8, 15, 28, 0.55);
+}
+
 .admin-topbar {
   min-height: 60px;
   display: flex;
@@ -3142,6 +3158,58 @@ h3 {
   .profile-grid .card:nth-child(3) {
     grid-column: auto;
   }
+
+  .admin-sidebar {
+    position: fixed;
+    z-index: 60;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: min(300px, 84vw);
+    height: 100vh;
+    transform: translateX(-100%);
+    transition: transform 0.2s ease;
+  }
+
+  .admin-nav-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    margin-left: auto;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: #cbd5e1;
+    font-size: 20px;
+    cursor: pointer;
+  }
+
+  .admin-nav-close:hover {
+    color: #fff;
+    background: rgba(255, 255, 255, 0.08);
+  }
+
+  .admin-topbar {
+    padding: 0 16px;
+  }
+
+  .admin-content {
+    padding: 20px 16px;
+  }
+
+  .admin-shell.nav-open .admin-sidebar {
+    transform: translateX(0);
+  }
+
+  .admin-shell.nav-open .admin-nav-backdrop {
+    display: block;
+  }
+
+  .admin-nav-toggle {
+    display: inline-flex;
+  }
 }
 
 @media (max-width: 760px) {
@@ -3211,73 +3279,8 @@ h3 {
     grid-template-columns: 1fr;
   }
 
-  .admin-shell {
-    flex-direction: column;
-  }
-
-  .admin-sidebar {
-    width: 100%;
-    flex: none;
-    height: auto;
-    position: static;
-    padding: 12px;
-  }
-
   .admin-brand {
     padding: 4px 8px 10px;
-  }
-
-  .admin-nav {
-    flex-direction: row;
-    overflow-x: auto;
-    overflow-y: hidden;
-    margin-right: 0;
-    padding-right: 0;
-    padding-bottom: 4px;
-  }
-
-  .admin-nav-group {
-    flex-direction: row;
-    align-items: center;
-    flex: none;
-    gap: 3px;
-  }
-
-  .admin-nav-group:first-child {
-    margin-top: 0;
-  }
-
-  .admin-nav-group + .admin-nav-group {
-    margin-top: 0;
-    margin-left: 10px;
-    padding-left: 10px;
-    border-left: 1px solid rgba(255, 255, 255, 0.1);
-  }
-
-  .admin-nav-group-title {
-    margin: 0;
-    padding: 0;
-    font-size: 13px;
-    letter-spacing: 0.1em;
-    line-height: 36px;
-    white-space: nowrap;
-  }
-
-  .admin-nav-group-title::after {
-    content: none;
-  }
-
-  .admin-nav button {
-    height: 36px;
-    padding: 0 10px;
-    font-size: 13px;
-    line-height: 36px;
-    white-space: nowrap;
-    width: auto;
-  }
-
-  .admin-side-foot {
-    display: none;
   }
 
   .admin-topbar {

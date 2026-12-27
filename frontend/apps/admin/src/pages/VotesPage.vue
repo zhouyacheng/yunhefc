@@ -913,4 +913,14 @@ onBeforeUnmount(() => {
 .row-actions .el-button + .el-button {
   margin-left: 8px;
 }
+
+@media (max-width: 760px) {
+  .option-row {
+    flex-wrap: wrap;
+  }
+
+  .option-label {
+    flex: 1 1 140px;
+  }
+}
 </style>

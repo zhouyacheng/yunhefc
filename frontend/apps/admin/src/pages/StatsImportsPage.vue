@@ -246,7 +246,7 @@ onMounted(load);
     <template v-else>
       <p v-if="!canManage" class="muted readonly-hint">只读：没有管理历史排行榜数据的权限。</p>
 
-      <div class="filters">
+      <div class="filters filter-stack">
         <el-input
           v-model="filters.season"
           class="filter-input"
@@ -426,11 +426,6 @@ onMounted(load);
   font-size: 12px;
 }
 
-.pagination {
-  display: flex;
-  justify-content: flex-end;
-}
-
 .full-width {
   width: 100%;
 }
@@ -458,5 +453,12 @@ onMounted(load);
 
 .readonly-hint {
   margin: 0;
+}
+
+@media (max-width: 760px) {
+  .form-grid,
+  .form-grid--three {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 </style>

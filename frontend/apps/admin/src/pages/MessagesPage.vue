@@ -233,7 +233,7 @@ onMounted(load);
     <template v-else>
       <p v-if="!canManage" class="muted readonly-hint">只读：没有管理公共消息的权限。</p>
 
-      <div class="filters">
+      <div class="filters filter-stack">
         <el-select v-model="statusFilter" placeholder="全部状态" clearable @change="reload">
           <el-option label="全部状态" value="" />
           <el-option
@@ -375,11 +375,6 @@ onMounted(load);
 
 .filters .keyword {
   max-width: 280px;
-}
-
-.pagination {
-  display: flex;
-  justify-content: flex-end;
 }
 
 .field-hint {

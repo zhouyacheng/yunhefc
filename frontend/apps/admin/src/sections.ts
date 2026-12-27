@@ -5,6 +5,17 @@ export type AdminNavGroup = {
   sections: readonly AdminSection[];
 };
 
+export type AdminNavItemView = {
+  section: AdminSection;
+  label: string;
+  path: string;
+};
+
+export type AdminNavGroupView = {
+  label: string;
+  items: AdminNavItemView[];
+};
+
 // 02 §2.4：运营 / 战术 / 球队 / 系统；组内顺序以设计文档为准。
 export const ADMIN_NAV_GROUPS = [
   {

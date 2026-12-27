@@ -134,6 +134,11 @@
       event.preventDefault();
       event.returnValue = '';
     });
+    document.addEventListener('keydown', (event) => {
+      if (event.key !== 'Escape') return;
+      const shell = app.querySelector('.admin-shell');
+      if (shell?.classList.contains('nav-open')) shell.classList.remove('nav-open');
+    });
 
     function matchPicker(selectedId, attr) {
       const groups = new Map();
@@ -158,18 +163,29 @@
     function renderShell() {
       app.innerHTML = `<div class="admin-shell">
         <aside class="admin-sidebar">
-          <div class="admin-brand"><img class="admin-brand-logo" src="assets/logo.png" alt="云河FC"><div><strong>云河FC</strong><span>TEAM CONSOLE</span></div></div>
+          <div class="admin-brand"><img class="admin-brand-logo" src="assets/logo.png" alt="云河FC"><div><strong>云河FC</strong><span>TEAM CONSOLE</span></div><button class="admin-nav-close" type="button" aria-label="关闭导航" data-nav-close>×</button></div>
           <nav class="admin-nav">${visibleGroups.map(([groupLabel, items]) => `<div class="admin-nav-group"><span class="admin-nav-group-title">${groupLabel}</span>${items.map(([key, icon, label]) => `<button data-nav="${key}" class="${section === key ? 'active' : ''}"><span>${icon}</span>${label}</button>`).join('')}</div>`).join('')}</nav>
           <div class="admin-side-foot"><a class="btn btn-ghost btn-sm" href="index.html">返回前台</a></div>
         </aside>
         <div class="admin-main">
           <header class="admin-topbar">
-            <div><span class="badge badge-admin">${Y.roleLabel(Y.userRole())}</span></div>
+            <div>
+              <button class="btn btn-ghost btn-sm admin-nav-toggle" type="button" aria-label="打开导航" data-nav-toggle>☰</button>
+              <span class="badge badge-admin">${Y.roleLabel(Y.userRole())}</span>
+            </div>
             <button class="btn btn-ghost btn-sm" data-proto-toggle>切换身份</button>
           </header>
           <main class="admin-content" id="admin-content"></main>
         </div>
+        <div class="admin-nav-backdrop" data-nav-close></div>
       </div>`;
+      const shell = app.querySelector('.admin-shell');
+      $$('[data-nav-toggle]', app).forEach((button) => {
+        button.addEventListener('click', () => shell.classList.add('nav-open'));
+      });
+      $$('[data-nav-close]', app).forEach((backdrop) => {
+        backdrop.addEventListener('click', () => shell.classList.remove('nav-open'));
+      });
       $$('[data-nav]', app).forEach((button) => {
         button.addEventListener('click', () => {
           const next = button.dataset.nav;

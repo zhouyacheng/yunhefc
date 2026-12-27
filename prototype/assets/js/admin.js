@@ -30,8 +30,8 @@
 
   function groupingRulesHtml() {
     // 规则数据与卡片 HTML 单源在 grouping.js，与 C21 分组规则页共用。
-    return `<p class="muted small">${esc(Y.GROUPING_RULES_NOTE)}策略随分组落库，调整保持当前策略，切换策略须重新生成。</p>
-      ${Y.GROUPING_STRATEGY_RULES.map((rule) => Y.groupingRuleCardHtml(rule, 'h4')).join('')}`;
+    return `<p class="muted small">${esc(Y.GROUPING_RULES_NOTE_TECHNICAL)}策略随分组落库，调整保持当前策略，切换策略须重新生成。</p>
+      ${Y.GROUPING_STRATEGY_RULES_TECHNICAL.map((rule) => Y.groupingRuleCardHtml(rule, 'h4')).join('')}`;
   }
 
   function initAdmin() {

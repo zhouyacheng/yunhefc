@@ -7,7 +7,7 @@ test('C21 分组规则：公开只读展示三种分组规则说明', async ({ p
 
   await page.goto('/grouping-rules');
   await expect(page.getByRole('heading', { name: '分组规则' })).toBeVisible();
-  await expect(page.getByTestId('grouping-rules-note')).toContainText('球员星级快照');
+  await expect(page.getByTestId('grouping-rules-note')).toContainText('不看出场率、进球、助攻');
 
   const cards = page.locator('.grouping-rule');
   await expect(cards).toHaveCount(3);

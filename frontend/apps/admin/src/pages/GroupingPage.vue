@@ -21,8 +21,8 @@ import type {
 } from '@yunhefc/shared';
 import {
   DEFAULT_GROUPING_STRATEGY,
-  GROUPING_RULES_NOTE,
-  GROUPING_STRATEGY_RULES,
+  GROUPING_RULES_NOTE_TECHNICAL,
+  GROUPING_STRATEGY_RULES_TECHNICAL,
   GROUPING_STRATEGY_TEXT,
   MATCH_STATUS_LOCKED,
   fixedGroupFillText,
@@ -1379,10 +1379,10 @@ function retryGrouping(): void {
       class="grouping-rules"
     >
       <p class="muted small rules-note">
-        {{ GROUPING_RULES_NOTE }}策略随分组落库，调整保持当前策略，切换策略须重新生成。
+        {{ GROUPING_RULES_NOTE_TECHNICAL }}策略随分组落库，调整保持当前策略，切换策略须重新生成。
       </p>
       <article
-        v-for="rule in GROUPING_STRATEGY_RULES"
+        v-for="rule in GROUPING_STRATEGY_RULES_TECHNICAL"
         :key="rule.code"
         class="rule-card"
         :class="{ 'is-active': selectedStrategy === rule.code }"

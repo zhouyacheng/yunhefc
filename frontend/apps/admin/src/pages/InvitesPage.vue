@@ -515,4 +515,14 @@ onUnmounted(() => {
   gap: 8px;
   align-items: center;
 }
+
+@media (max-width: 760px) {
+  .invite-url {
+    flex-wrap: wrap;
+  }
+
+  .invite-url :deep(.el-input) {
+    flex: 1 1 220px;
+  }
+}
 </style>

@@ -594,7 +594,7 @@ onMounted(() => {
         <el-button size="small" @click="usersFeed.reload()">重试</el-button>
       </el-alert>
 
-      <el-form class="user-filters" :inline="true" @submit.prevent="searchUsers">
+      <el-form class="user-filters filter-stack" :inline="true" @submit.prevent="searchUsers">
         <el-form-item label="关键词">
           <el-input
             v-model="keyword"
@@ -940,5 +940,20 @@ onMounted(() => {
 .user-role-empty {
   margin: 16px 0 0;
   font-size: 13px;
+}
+
+@media (max-width: 1000px) {
+  .roles-layout,
+  .permission-groups {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 760px) {
+  .role-panel-head,
+  .permission-head,
+  .user-role-editor-head {
+    flex-wrap: wrap;
+  }
 }
 </style>

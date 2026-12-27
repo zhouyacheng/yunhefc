@@ -438,4 +438,15 @@ onBeforeUnmount(() => {
 .settings-actions .is-unsaved {
   box-shadow: 0 0 0 3px rgba(230, 162, 60, 0.35);
 }
+
+@media (max-width: 760px) {
+  .time-hint {
+    display: block;
+    margin: 4px 0 0;
+  }
+
+  .settings-actions {
+    flex-wrap: wrap;
+  }
+}
 </style>

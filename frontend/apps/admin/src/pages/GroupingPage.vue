@@ -1848,4 +1848,14 @@ function retryGrouping(): void {
   font-size: 12px;
   line-height: 1.6;
 }
+
+@media (max-width: 760px) {
+  .fixed-side-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .toolbar-actions {
+    justify-content: flex-start;
+  }
+}
 </style>

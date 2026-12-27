@@ -1076,4 +1076,22 @@ async function submitSwap(): Promise<void> {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+@media (max-width: 760px) {
+  .fg-meta__item--wide {
+    min-width: 0;
+  }
+
+  .fg-groups {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .fg-swap-row {
+    flex-direction: column;
+  }
+
+  .fg-swap-row :deep(.el-select) {
+    width: 100% !important;
+  }
+}
 </style>

@@ -149,8 +149,8 @@ onMounted(() => {
       <el-button size="small" @click="listFeed.reload()">重试</el-button>
     </el-alert>
 
-    <el-form class="audit-filters" :inline="true" @submit.prevent="search">
-      <el-form-item label="操作时间范围">
+    <el-form class="audit-filters filter-grid" :inline="true" @submit.prevent="search">
+      <el-form-item label="操作时间范围" class="filter-grid__full">
         <el-date-picker
           v-model="filters.range"
           class="filter-range"
@@ -215,7 +215,7 @@ onMounted(() => {
           :controls="false"
         />
       </el-form-item>
-      <el-form-item>
+      <el-form-item class="filter-grid__full">
         <el-button type="primary" :loading="loading" @click="search">搜索</el-button>
         <el-button @click="resetFilters">重置</el-button>
       </el-form-item>
@@ -320,5 +320,11 @@ onMounted(() => {
   line-height: 1.5;
   background: var(--yh-surface-soft);
   border-radius: 8px;
+}
+
+@media (max-width: 760px) {
+  .snapshot {
+    padding: 4px 12px 12px;
+  }
 }
 </style>

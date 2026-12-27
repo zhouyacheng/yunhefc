@@ -897,7 +897,7 @@ onUnmounted(() => {
       <el-button size="small" @click="listFeed.reload()">重试</el-button>
     </el-alert>
 
-    <el-form class="player-filters" :inline="true" @submit.prevent="search">
+    <el-form class="player-filters filter-grid" :inline="true" @submit.prevent="search">
       <el-form-item label="姓名">
         <el-input
           v-model="filters.name"
@@ -962,7 +962,7 @@ onUnmounted(() => {
           />
         </el-select>
       </el-form-item>
-      <el-form-item>
+      <el-form-item class="filter-grid__full">
         <el-button type="primary" :loading="loading" @click="search">搜索</el-button>
         <el-button @click="resetFilters">重置</el-button>
       </el-form-item>

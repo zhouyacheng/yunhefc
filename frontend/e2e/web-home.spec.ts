@@ -56,6 +56,8 @@ test('C01 首页：访客看到 Hero 并引导登录', async ({ page }) => {
   // P-200：排行榜公开常驻，固定小组仅正式球员与管理员可见。
   await expect(page.locator('.home-entry[href="/leaderboards"]')).toBeVisible();
   await expect(page.locator('.home-entry[href="/fixed-groups"]')).toHaveCount(0);
+  // 分组规则公开只读常驻。
+  await expect(page.locator('.home-entry[href="/grouping-rules"]')).toBeVisible();
   // 动态不再提供首页入口；访客不可见最近动态区块。
   await expect(page.locator('.home-entry[href="/posts"]')).toHaveCount(0);
   await expect(page.locator('.home-posts')).toHaveCount(0);
@@ -97,7 +99,7 @@ test('C01 首页：登录球员看到最近一场与报名队列', async ({ page
   // 1002 已在 1006 场报名，CTA 直接进入详情。
   await expect(page.getByRole('button', { name: '查看详情' })).toBeVisible();
   await expect(page.locator('.hint').filter({ hasText: '已报名' })).toBeVisible();
-  // 入口顺序为活动、账本、赞助、投票、看板、排行榜、相互配合（P-242）、固定小组；动态不再作为入口。
+  // 入口顺序为活动、账本、赞助、投票、看板、排行榜、相互配合（P-242）、固定小组、分组规则；动态不再作为入口。
   expect(
     await page
       .locator('.home-entry')
@@ -111,6 +113,7 @@ test('C01 首页：登录球员看到最近一场与报名队列', async ({ page
     '/leaderboards',
     '/cooperation',
     '/fixed-groups',
+    '/grouping-rules',
   ]);
   await expect(page.locator('.home-entry[href="/posts"]')).toHaveCount(0);
 
@@ -238,17 +241,18 @@ test('C01 首页：无比赛显示空态', async ({ page }) => {
   await expect(page.locator('.home-entry[href="/activities"]')).toBeVisible();
   await expect(page.locator('.home-entry[href="/sponsors"]')).toBeVisible();
   await expect(page.locator('.home-entry[href="/ledger"]')).toHaveCount(0);
-  // P-200：排行榜公开常驻；P-242 相互配合公开常驻；固定小组仅正式球员与管理员可见，访客不展示。
+  // P-200：排行榜公开常驻；P-242 相互配合公开常驻；固定小组仅正式球员与管理员可见，访客不展示；分组规则公开只读常驻。
   await expect(page.locator('.home-entry[href="/leaderboards"]')).toBeVisible();
   await expect(page.locator('.home-entry[href="/cooperation"]')).toBeVisible();
   await expect(page.locator('.home-entry[href="/fixed-groups"]')).toHaveCount(0);
+  await expect(page.locator('.home-entry[href="/grouping-rules"]')).toBeVisible();
   expect(
     await page
       .locator('.home-empty, .home-entry')
       .evaluateAll((els) =>
         els.map((el) => (el.classList.contains('home-empty') ? 'empty' : 'entry')),
       ),
-  ).toEqual(['empty', 'entry', 'entry', 'entry', 'entry']);
+  ).toEqual(['empty', 'entry', 'entry', 'entry', 'entry', 'entry']);
 
   expect(errors).toEqual([]);
 });
@@ -364,6 +368,7 @@ test('C01 首页：B09 首页功能菜单配置隐藏对应入口（P-232）', a
             leaderboards: false,
             cooperation: false,
             fixedGroups: false,
+            groupingRules: false,
           },
         },
         requestId: 'e2e-home-menus',
@@ -374,7 +379,7 @@ test('C01 首页：B09 首页功能菜单配置隐藏对应入口（P-232）', a
   await page.goto('/');
   await expect(page.locator('.home-hero__teams')).toContainText(/橙队.*兰队/);
   await expect(page.locator('.home-entry[href="/activities"]')).toBeVisible();
-  for (const href of ['/sponsors', '/leaderboards']) {
+  for (const href of ['/sponsors', '/leaderboards', '/grouping-rules']) {
     await expect(page.locator(`.home-entry[href="${href}"]`)).toHaveCount(0);
   }
 
@@ -397,6 +402,7 @@ test('C01 首页：B09 首页功能菜单配置隐藏对应入口（P-232）', a
             leaderboards: false,
             cooperation: false,
             fixedGroups: false,
+            groupingRules: false,
           },
         },
         requestId: 'e2e-home-menus-all-hidden',
@@ -406,6 +412,10 @@ test('C01 首页：B09 首页功能菜单配置隐藏对应入口（P-232）', a
   await page.reload();
   await expect(page.locator('.home-hero__teams')).toContainText(/橙队.*兰队/);
   await expect(page.locator('.home-entries')).toHaveCount(0);
+
+  // 隐藏仅影响首页入口，分组规则页直达仍可访问。
+  await page.goto('/grouping-rules');
+  await expect(page.getByRole('heading', { name: '分组规则' })).toBeVisible();
 
   expect(errors).toEqual([]);
 });

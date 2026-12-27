@@ -12,6 +12,7 @@ export * from './dashboard';
 export * from './event';
 export * from './fixedgroup';
 export * from './format';
+export * from './grouping-rules';
 export * from './home-menu';
 export * from './invite';
 export * from './leaderboard';

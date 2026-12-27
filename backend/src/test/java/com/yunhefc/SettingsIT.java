@@ -484,16 +484,18 @@ class SettingsIT extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.data.settings.homeMenus.leaderboards").value(true))
                 .andExpect(jsonPath("$.data.settings.homeMenus.cooperation").value(true))
                 .andExpect(jsonPath("$.data.settings.homeMenus.fixedGroups").value(true))
+                .andExpect(jsonPath("$.data.settings.homeMenus.groupingRules").value(true))
                 .andExpect(jsonPath("$.data.settings.miniprogramMinVersion").value(""));
 
         patchSettings(admin,
-                "{\"settings\":{\"homeMenus\":{\"ledger\":false,\"fixedGroups\":false}}}",
+                "{\"settings\":{\"homeMenus\":{\"ledger\":false,\"fixedGroups\":false,\"groupingRules\":false}}}",
                 UUID.randomUUID().toString())
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.settings.homeMenus.activities").value(false))
                 .andExpect(jsonPath("$.data.settings.homeMenus.posts").value(false))
                 .andExpect(jsonPath("$.data.settings.homeMenus.ledger").value(false))
                 .andExpect(jsonPath("$.data.settings.homeMenus.fixedGroups").value(false))
+                .andExpect(jsonPath("$.data.settings.homeMenus.groupingRules").value(false))
                 .andExpect(jsonPath("$.data.settings.homeMenus.sponsors").value(true));
 
         assertThat(jdbc.queryForObject("""
@@ -515,7 +517,8 @@ class SettingsIT extends IntegrationTestSupport {
                 "{\"settings\":{\"homeMenus\":null}}",
                 "{\"settings\":{\"homeMenus\":{\"activities\":1}}}",
                 "{\"settings\":{\"homeMenus\":{\"activities\":null}}}",
-                "{\"settings\":{\"homeMenus\":{\"sponsors\":\"true\"}}}")) {
+                "{\"settings\":{\"homeMenus\":{\"sponsors\":\"true\"}}}",
+                "{\"settings\":{\"homeMenus\":{\"groupingRules\":\"true\"}}}")) {
             patchSettings(admin, body, UUID.randomUUID().toString())
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.code").value(40001));
@@ -603,7 +606,8 @@ class SettingsIT extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.data.homeMenus.dashboard").value(true))
                 .andExpect(jsonPath("$.data.homeMenus.leaderboards").value(true))
                 .andExpect(jsonPath("$.data.homeMenus.cooperation").value(true))
-                .andExpect(jsonPath("$.data.homeMenus.fixedGroups").value(true));
+                .andExpect(jsonPath("$.data.homeMenus.fixedGroups").value(true))
+                .andExpect(jsonPath("$.data.homeMenus.groupingRules").value(true));
 
         jdbc.update("""
                 INSERT INTO system_setting (team_id, setting_key, setting_value, value_type)
@@ -745,6 +749,7 @@ class SettingsIT extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.data.settings.homeMenus.leaderboards").value(true))
                 .andExpect(jsonPath("$.data.settings.homeMenus.cooperation").value(true))
                 .andExpect(jsonPath("$.data.settings.homeMenus.fixedGroups").value(true))
+                .andExpect(jsonPath("$.data.settings.homeMenus.groupingRules").value(true))
                 .andExpect(jsonPath("$.data.settings.miniprogramMinVersion").value(""));
     }
 

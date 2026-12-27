@@ -61,6 +61,9 @@
       ...(menuVisible('fixedGroups') && canViewFixedGroups
         ? [{ icon: '👥', title: '固定小组', href: 'fixed-group.html' }]
         : []),
+      ...(menuVisible('groupingRules')
+        ? [{ icon: '📋', title: '分组规则', href: 'grouping-rules.html' }]
+        : []),
     ];
     const albums = Y.state.albums || [];
     const recentPosts = menuVisible('posts') && Y.hasPermission('content:view:any')

@@ -8,6 +8,7 @@ export const PAGE_PATHS = {
   activity: '/pages/activity/index',
   sponsor: '/pages/sponsor/index',
   cooperation: '/packageDashboard/pages/cooperation/index',
+  groupingRules: '/pages/grouping-rules/index',
 } as const;
 
 /** MP04 比赛详情页路径。 */

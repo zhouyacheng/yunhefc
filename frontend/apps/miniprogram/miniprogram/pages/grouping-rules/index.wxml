@@ -1,0 +1,50 @@
+<view class="container grouping-rules-page">
+  <view class="page-head">
+    <text class="page-head__eyebrow">GROUPING RULES</text>
+    <view class="page-head__title">分组规则</view>
+    <text class="muted grouping-rules__subtitle">队内分组可选的三种规则与计算方式</text>
+  </view>
+
+  <view class="card grouping-rules__note">
+    <text class="muted small">{{note}}</text>
+  </view>
+
+  <view
+    wx:for="{{rules}}"
+    wx:for-item="rule"
+    wx:key="code"
+    class="card grouping-rule"
+  >
+    <view class="grouping-rule__head">
+      <text class="grouping-rule__title">{{rule.title}}</text>
+      <text wx:if="{{rule.isDefault}}" class="grouping-rule__default">默认</text>
+    </view>
+    <text class="grouping-rule__summary">{{rule.summary}}</text>
+    <view class="grouping-rule__points">
+      <view
+        wx:for="{{rule.points}}"
+        wx:for-item="point"
+        wx:key="*this"
+        class="grouping-rule__point"
+      >
+        <text class="grouping-rule__dot">•</text>
+        <text class="small muted grouping-rule__point-text">{{point}}</text>
+      </view>
+    </view>
+    <view class="grouping-rule__steps">
+      <view
+        wx:for="{{rule.steps}}"
+        wx:for-item="step"
+        wx:for-index="stepIndex"
+        wx:key="title"
+        class="grouping-rule__step"
+      >
+        <text class="grouping-rule__index">{{stepIndex + 1}}</text>
+        <view class="grouping-rule__step-body">
+          <text class="grouping-rule__step-title">{{step.title}}</text>
+          <text class="small muted grouping-rule__step-detail">{{step.detail}}</text>
+        </view>
+      </view>
+    </view>
+  </view>
+</view>

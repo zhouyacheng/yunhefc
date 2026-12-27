@@ -507,12 +507,15 @@ export interface GroupedPlayer {
   captain: boolean;
 }
 
+/** 分组策略编码（0-按球员星级均衡；1-按位置均衡；2-按固定小组）。 */
+export type GroupingStrategy = 0 | 1 | 2;
+
 export interface GroupingView {
   teams: { A: GroupedPlayer[]; B: GroupedPlayer[] };
   diff: number;
   warnings: string[];
   savedAt?: string | null;
-  strategy?: number | null;
+  strategy?: GroupingStrategy | null;
   strategyLabel?: string | null;
   /** 仅 strategy=2 返回：A/B 两侧的固定组（GRP-01）。 */
   fixedGroups?: { A: FixedGroupRef[]; B: FixedGroupRef[] } | null;
@@ -931,6 +934,7 @@ export const HOME_MENU_KEYS = [
   'leaderboards',
   'cooperation',
   'fixedGroups',
+  'groupingRules',
 ] as const;
 
 export type HomeMenuKey = (typeof HOME_MENU_KEYS)[number];

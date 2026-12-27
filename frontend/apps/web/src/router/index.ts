@@ -68,6 +68,11 @@ export const router = createRouter({
           component: () => import('../pages/FixedGroupsPage.vue'),
         },
         {
+          path: 'grouping-rules',
+          name: 'grouping-rules',
+          component: () => import('../pages/GroupingRulesPage.vue'),
+        },
+        {
           path: 'dashboard',
           name: 'dashboard',
           component: () => import('../pages/DashboardPage.vue'),

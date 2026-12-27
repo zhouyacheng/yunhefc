@@ -19,7 +19,8 @@
     "pages/album-detail/index",
     "pages/terms/index",
     "pages/privacy/index",
-    "pages/sponsor/index"
+    "pages/sponsor/index",
+    "pages/grouping-rules/index"
   ],
   "subPackages": [
     {

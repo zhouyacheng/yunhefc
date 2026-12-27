@@ -625,6 +625,7 @@ describe('system settings', () => {
       leaderboards: true,
       cooperation: true,
       fixedGroups: true,
+      groupingRules: true,
     },
     miniprogramMinVersion: '',
   };

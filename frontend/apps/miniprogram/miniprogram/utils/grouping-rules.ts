@@ -1,31 +1,35 @@
-import type { GroupingStrategy } from '@yunhefc/shared';
+// 分组规则说明文案（MP23，02 §5.8、06 §303）；小程序不依赖 workspace 包，展示口径与 shared 保持同值（测试锁定）。
+import type { GroupingStrategy } from '../types/api';
 
-/** 默认分组策略：按球员星级均衡（06 §212）。 */
-export const DEFAULT_GROUPING_STRATEGY: GroupingStrategy = 0;
+/** 规则总说明（与 shared GROUPING_RULES_NOTE 同值）。 */
+export const GROUPING_RULES_NOTE =
+  '分数口径为球员星级快照，不使用出场率、进球、助攻或权重配置。星级均衡与位置均衡共用四阶段流程，差异在「有效位置」的取法与目标优先级；按固定小组沿已公示固定组选组并从机动池补位。';
 
-export interface GroupingStrategyStep {
+export interface GroupingRuleStepView {
   title: string;
   detail: string;
 }
 
-export interface GroupingStrategyRule {
+export interface GroupingRuleView {
   code: GroupingStrategy;
+  isDefault: boolean;
   summary: string;
   points: string[];
-  steps: GroupingStrategyStep[];
+  steps: GroupingRuleStepView[];
 }
 
-function snakeStep(positionBasis: string): GroupingStrategyStep {
+function snakeStep(positionBasis: string): GroupingRuleStepView {
   return {
     title: '逐位置蛇形',
     detail: `按${positionBasis}依次处理门将→后卫→中场→前锋；位置内按「星级 + 噪声」降序，以 A,B,B,A 蛇形分入两队，起始队随机。`,
   };
 }
 
-/** B06「规则说明」弹窗文案；事实口径与 grouping 域算法保持一致。 */
-export const GROUPING_STRATEGY_RULES: readonly GroupingStrategyRule[] = [
+/** 三策略规则说明（与 shared GROUPING_STRATEGY_RULES 同值；标题由 GROUPING_STRATEGY_TEXT 提供）。 */
+export const GROUPING_STRATEGY_RULES: readonly GroupingRuleView[] = [
   {
     code: 0,
+    isDefault: true,
     summary: '以球员星级为主要依据，让两队整体实力尽量接近。',
     points: [
       '有效位置直接取第一位置，不按第二/第三位置补位。',
@@ -52,6 +56,7 @@ export const GROUPING_STRATEGY_RULES: readonly GroupingStrategyRule[] = [
   },
   {
     code: 1,
+    isDefault: false,
     summary: '以第一位置分桶，用第二/第三位置补位，让两队各位置对位尽量齐全。',
     points: [
       '有效位置仍以第一位置为准；某位置不足 2 人时，从第二/第三位置包含该位置、且当前所在位置人数 ≥ 3 的球员中补位。',
@@ -78,6 +83,7 @@ export const GROUPING_STRATEGY_RULES: readonly GroupingStrategyRule[] = [
   },
   {
     code: 2,
+    isDefault: false,
     summary: '沿用已公示的季度固定小组：每队选 1–4 组，缺席成员从机动池自动补位。',
     points: [
       '仅队内赛/训练赛且比赛开赛日所在季度固定小组已公示时可用。',

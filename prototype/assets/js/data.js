@@ -717,7 +717,8 @@
       dashboard: true,
       leaderboards: true,
       cooperation: true,
-      fixedGroups: true
+      fixedGroups: true,
+      groupingRules: true
     }
   };
 

@@ -36,6 +36,11 @@ export function emptyRoster(): RosterSections {
   return { formalConfirmed: [], formalWaitlist: [], guestConfirmed: [], total: 0 };
 }
 
+/** 名单外挂球员 ID 集合；名单/阵容/分组共用同一外挂排除口径。 */
+export function guestPlayerIdSet(sections: RosterSections): ReadonlySet<number> {
+  return new Set(sections.guestConfirmed.map((entry) => entry.row.player.id));
+}
+
 /**
  * REG-05 的 confirmed（status=0）与 waitlist（status=1）按 type 分段，
  * 再与 ATT-03 按 playerId 左连接；缺考勤记录时 attendance 为 null。

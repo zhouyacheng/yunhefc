@@ -5,6 +5,7 @@ import type {
   EventFormPlayer,
   GroupingView,
   InviteCreated,
+  LineupView,
   MatchDetail,
   MatchEvent,
   Registration,
@@ -44,6 +45,9 @@ import {
   type ShareTarget,
 } from '../../utils/share';
 import { buildLineupBoard, type LineupBoardView } from '../../utils/lineup-view';
+import { playerMatchesUrl } from '../../utils/player-matches';
+import { positiveId, seasonYear } from '../../utils/query';
+import { currentSeason } from '../../utils/season';
 import {
   buildEventRows,
   buildMatchDetailHeader,
@@ -96,6 +100,8 @@ type TabKey = 'overview' | 'events' | 'lineup' | 'grouping';
 interface RosterLoad {
   sections: RosterSections;
   confirmed: RegistrationRow[];
+  /** 完整名单已成功加载才可排除外挂；未知时阵容/分组不生成球员链接。 */
+  guestsResolved: boolean;
   attendanceError?: string;
 }
 
@@ -103,6 +109,10 @@ const EMPTY_ROSTER_VIEW = buildRosterView(buildRoster([], [], []));
 
 function toast(title: string): void {
   wx.showToast({ title, icon: 'none' });
+}
+
+function guestIdsOf(roster: RosterView): ReadonlySet<number> {
+  return new Set(roster.guest.map((row) => row.playerId));
 }
 
 function ownRosterRows(
@@ -229,6 +239,7 @@ Page({
     cancelBusy: false,
     checkInBusy: false,
     roster: EMPTY_ROSTER_VIEW as RosterView,
+    guestsResolved: false,
     rosterLoading: false,
     rosterError: '',
     attendanceError: '',
@@ -245,6 +256,7 @@ Page({
     eventBusy: false,
     eventError: '',
     lineupSide: 0,
+    lineupRaw: null as LineupView | null,
     lineup: null as LineupBoardView | null,
     lineupLoading: false,
     lineupError: '',
@@ -324,6 +336,7 @@ Page({
             detail: null,
             header: null,
             roster: EMPTY_ROSTER_VIEW,
+            guestsResolved: false,
             events: [],
             rawEvents: [],
           }),
@@ -431,6 +444,7 @@ Page({
           detail: null,
           header: null,
           roster: EMPTY_ROSTER_VIEW,
+          guestsResolved: false,
           events: [],
           rawEvents: [],
           eventPlayers: [],
@@ -460,16 +474,18 @@ Page({
       key: 'roster',
       errorText: '名单加载失败，请稍后重试',
       begin: { attendanceError: '' },
-      fallback: { roster: EMPTY_ROSTER_VIEW },
+      fallback: { roster: EMPTY_ROSTER_VIEW, guestsResolved: false },
       fetch: async () => {
-        if (!this.data.authenticated || this.data.pending || detail.status === 6) {
-          return { sections: buildRoster([], [], []), confirmed: [] };
+        if (!this.data.authenticated || this.data.pending) {
+          return { sections: buildRoster([], [], []), confirmed: [], guestsResolved: false };
         }
         if (this.data.canViewRoster) {
+          // 已取消比赛不展示名单，但仍需读取名单识别外挂，避免阵容/分组的球员跳转误链外挂。
           const full = await fetchFullRoster(this.data.id);
           return {
             sections: buildRoster(full.confirmed, full.waitlist, full.attendance),
             confirmed: full.confirmed,
+            guestsResolved: true,
             attendanceError: full.attendanceError,
           };
         }
@@ -477,15 +493,31 @@ Page({
         return {
           sections: buildRoster(own.confirmed, own.waitlist, own.attendance),
           confirmed: own.confirmed,
+          guestsResolved: false,
         };
       },
-      map: (loaded) => ({
-        roster: buildRosterView(loaded.sections),
-        eventPlayers: eventPlayersOf(loaded.confirmed),
-        ...(loaded.attendanceError === undefined
-          ? {}
-          : { attendanceError: loaded.attendanceError }),
-      }),
+      map: (loaded) => {
+        const roster = buildRosterView(loaded.sections);
+        const guestIds = loaded.guestsResolved ? guestIdsOf(roster) : null;
+        const lineup =
+          detail && this.data.lineupRaw
+            ? buildLineupBoard(this.data.lineupRaw, detail, guestIds)
+            : this.data.lineup;
+        const groupingBoard =
+          detail && this.data.grouping
+            ? buildGroupingBoard(this.data.grouping, detail, guestIds)
+            : this.data.groupingBoard;
+        return {
+          roster,
+          guestsResolved: loaded.guestsResolved,
+          lineup,
+          groupingBoard,
+          eventPlayers: eventPlayersOf(loaded.confirmed),
+          ...(loaded.attendanceError === undefined
+            ? {}
+            : { attendanceError: loaded.attendanceError }),
+        };
+      },
       after: () => this.syncWindowState(),
     });
   },
@@ -848,9 +880,16 @@ Page({
       key: 'lineup',
       errorText: '阵容加载失败，请稍后重试',
       begin: { lineupSide: side },
-      fallback: { lineup: null },
+      fallback: { lineup: null, lineupRaw: null },
       fetch: () => fetchLineup(this.data.id, side),
-      map: (view) => ({ lineup: buildLineupBoard(view, detail) }),
+      map: (view) => ({
+        lineupRaw: view,
+        lineup: buildLineupBoard(
+          view,
+          detail,
+          this.data.guestsResolved ? guestIdsOf(this.data.roster) : null,
+        ),
+      }),
     });
   },
 
@@ -869,7 +908,14 @@ Page({
       errorText: '分组加载失败，请稍后重试',
       fallback: { grouping: null, groupingBoard: null },
       fetch: () => fetchGrouping(this.data.id),
-      map: (view) => ({ grouping: view, groupingBoard: buildGroupingBoard(view, detail) }),
+      map: (view) => ({
+        grouping: view,
+        groupingBoard: buildGroupingBoard(
+          view,
+          detail,
+          this.data.guestsResolved ? guestIdsOf(this.data.roster) : null,
+        ),
+      }),
     });
   },
 
@@ -883,6 +929,16 @@ Page({
 
   retryRoster() {
     void this.loadRoster();
+  },
+
+  /** 名单/阵容/分组成员点击进入 MP20 球员个人比赛数据页，携带本场赛季；外挂不进入公开球员页。 */
+  onPlayerTap(event: WechatMiniprogram.BaseEvent) {
+    const id = positiveId(event.currentTarget.dataset.id);
+    if (id === null || !this.data.guestsResolved || guestIdsOf(this.data.roster).has(id)) {
+      return;
+    }
+    const season = seasonYear(this.data.detail?.season, currentSeason());
+    void wx.navigateTo({ url: playerMatchesUrl(id, season) });
   },
 
   openInvite() {

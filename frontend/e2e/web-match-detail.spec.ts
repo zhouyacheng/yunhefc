@@ -255,6 +255,154 @@ test('C03 名单与考勤：分段、候补顺序与左连接', async ({ page })
   expect(errors).toEqual([]);
 });
 
+test('C03 名单与考勤：正式球员行跳转球员个人比赛数据页，外挂行不跳转', async ({ page }) => {
+  const errors = collectConsoleErrors(page);
+
+  await loginAs(page, '13910000023', 'Passw0rd!');
+  await page.goto('/matches/1002');
+
+  const keeper = page.getByTestId('roster-formal').locator('[data-player-id="1001"]');
+  await expect(keeper).toHaveAttribute('href', /\/team\/1001(\?season=\d{4})?$/);
+  await expect(keeper).toHaveAttribute('aria-label', '测试门将01 的比赛数据');
+
+  const waitlistRows = page.getByTestId('roster-waitlist').getByTestId('roster-row');
+  if ((await waitlistRows.count()) > 0) {
+    await expect(waitlistRows.first()).toHaveAttribute('href', /\/team\/\d+(\?season=\d{4})?$/);
+  }
+
+  const guestRow = page.getByTestId('roster-guest').getByTestId('roster-row').first();
+  await expect(guestRow).toHaveJSProperty('tagName', 'DIV');
+
+  await keeper.click();
+  await expect(page).toHaveURL(/\/team\/1001(\?season=\d{4})?$/);
+  expect(errors).toEqual([]);
+});
+
+test('C03 阵容与分组：正式球员跳转球员个人比赛数据页，外挂不跳转', async ({ page }) => {
+  const errors = collectConsoleErrors(page);
+
+  await page.route('**/api/v1/c/matches/1001/lineups/0', async (route) => {
+    if (route.request().method() !== 'GET') {
+      await route.continue();
+      return;
+    }
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        code: 0,
+        message: 'ok',
+        data: {
+          side: 0,
+          formation: {
+            id: 1,
+            name: '测试阵型',
+            isPreset: true,
+            slots: [
+              { slotKey: 'GK', role: 0, roleLabel: 'GOALKEEPER', x: 50, y: 90 },
+              { slotKey: 'ST', role: 3, roleLabel: 'FORWARD', x: 50, y: 20 },
+            ],
+          },
+          starters: [
+            {
+              slotKey: 'GK',
+              player: { id: 1001, name: '测试门将01', jersey: 21, position: 0 },
+            },
+            {
+              slotKey: 'ST',
+              player: { id: 1016, name: '测试外挂01', jersey: 36, position: 3 },
+            },
+          ],
+          bench: [
+            { id: 1002, name: '测试后卫01', jersey: 22, position: 1 },
+            { id: 1017, name: '测试外挂02', jersey: 37, position: 2 },
+          ],
+        },
+        requestId: 'test',
+      }),
+    });
+  });
+
+  await loginAs(page, '13910000023', 'Passw0rd!');
+  await page.goto('/matches/1001');
+  await expect(page.getByTestId('roster-guest').getByTestId('roster-row').first()).toBeVisible();
+
+  await page.getByRole('button', { name: '阵容' }).click();
+  await expect(
+    page.locator('.lineup-slot--link').filter({ hasText: '测试门将01' }),
+  ).toHaveAttribute('href', /\/team\/1001(\?season=\d{4})?$/);
+  await expect(
+    page.locator('.lineup-slot--filled').filter({ hasText: '测试外挂01' }),
+  ).toHaveJSProperty('tagName', 'SPAN');
+  await expect(
+    page.locator('.lineup-bench-item--link').filter({ hasText: '测试后卫01' }),
+  ).toHaveAttribute('href', /\/team\/1002(\?season=\d{4})?$/);
+  await expect(
+    page.locator('.lineup-bench-item').filter({ hasText: '测试外挂02' }),
+  ).toHaveJSProperty('tagName', 'SPAN');
+
+  await page.getByRole('button', { name: '分组' }).click();
+  await expect(
+    page.locator('.grouping-row--link').filter({ hasText: '测试门将01' }),
+  ).toHaveAttribute('href', /\/team\/1001(\?season=\d{4})?$/);
+  await expect(page.locator('.grouping-row').filter({ hasText: '测试外挂01' })).toHaveJSProperty(
+    'tagName',
+    'DIV',
+  );
+  expect(errors).toEqual([]);
+});
+
+test('C03 名单：球员链接携带本场历史赛季', async ({ page }) => {
+  const errors = collectConsoleErrors(page);
+
+  await page.route(/\/api\/v1\/c\/matches\/1002$/, async (route) => {
+    if (route.request().method() !== 'GET') {
+      await route.continue();
+      return;
+    }
+    const response = await route.fetch();
+    const body = (await response.json()) as { data: Record<string, unknown> };
+    body.data = { ...body.data, season: '2024' };
+    await route.fulfill({ response, json: body });
+  });
+
+  await loginAs(page, '13910000023', 'Passw0rd!');
+  await page.goto('/matches/1002');
+
+  const keeper = page.getByTestId('roster-formal').locator('[data-player-id="1001"]');
+  await expect(keeper).toHaveAttribute('href', '/team/1001?season=2024');
+  expect(errors).toEqual([]);
+});
+
+test('C03 作废场次：分组外挂不跳转且正式球员可跳转', async ({ page }) => {
+  const errors = collectConsoleErrors(page);
+
+  await page.route(/\/api\/v1\/c\/matches\/1001$/, async (route) => {
+    if (route.request().method() !== 'GET') {
+      await route.continue();
+      return;
+    }
+    const response = await route.fetch();
+    const body = (await response.json()) as { data: Record<string, unknown> };
+    body.data = { ...body.data, status: 6, statusLabel: 'CANCELLED' };
+    await route.fulfill({ response, json: body });
+  });
+
+  await loginAs(page, '13910000023', 'Passw0rd!');
+  await page.goto('/matches/1001');
+  await expect(page.getByTestId('cancelled-banner')).toContainText('报名作废');
+
+  await page.getByRole('button', { name: '分组' }).click();
+  await expect(
+    page.locator('.grouping-row--link').filter({ hasText: '测试门将01' }),
+  ).toHaveAttribute('href', /\/team\/1001(\?season=\d{4})?$/);
+  await expect(page.locator('.grouping-row').filter({ hasText: '测试外挂01' })).toHaveJSProperty(
+    'tagName',
+    'DIV',
+  );
+  expect(errors).toEqual([]);
+});
+
 test('C03 报名冲突：40902 行内提示后端文案并重新拉取详情', async ({ page }) => {
   const errors = collectConsoleErrors(page);
 

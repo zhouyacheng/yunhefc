@@ -293,6 +293,10 @@
   opacity: 0.75;
 }
 
+.is-pressed {
+  opacity: 0.75;
+}
+
 .detail-tabs {
   display: flex;
   gap: 8rpx;

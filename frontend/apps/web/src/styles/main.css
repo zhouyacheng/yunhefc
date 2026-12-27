@@ -1650,6 +1650,8 @@ textarea {
   padding: 6px 9px;
   margin-bottom: 4px;
   font-size: 12px;
+  color: inherit;
+  text-decoration: none;
   background: var(--yh-surface);
   border: 1px solid var(--yh-line);
   border-radius: 9px;
@@ -1788,6 +1790,7 @@ textarea {
   overflow: hidden;
   font-size: 10px;
   color: #ffffff;
+  text-decoration: none;
   background: rgba(15, 23, 42, 0.55);
   border: 1px dashed rgba(255, 255, 255, 0.65);
   border-radius: 10px;
@@ -1851,9 +1854,36 @@ textarea {
 .lineup-bench-item {
   padding: 6px 12px;
   font-size: 12px;
+  color: inherit;
+  text-decoration: none;
   background: var(--yh-surface-soft);
   border: 1px solid var(--yh-line);
   border-radius: 999px;
+}
+
+.lineup-bench-item--link,
+.grouping-row--link,
+.lineup-slot--link,
+.roster-row--link {
+  cursor: pointer;
+}
+
+.roster-row--link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.lineup-bench-item--link:hover,
+.lineup-bench-item--link:focus-visible,
+.grouping-row--link:hover,
+.grouping-row--link:focus-visible,
+.lineup-slot--link:hover,
+.lineup-slot--link:focus-visible,
+.roster-row--link:hover,
+.roster-row--link:focus-visible {
+  border-color: var(--yh-green);
+  outline: 1px solid var(--yh-green);
+  outline-offset: -1px;
 }
 
 .home-hero {

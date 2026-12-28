@@ -13,6 +13,12 @@ export interface DashboardPositionCount {
   count: number;
 }
 
+/** 当前在册人数：正式队员与外挂分列（均仅计未删除且账号 ACTIVE 的档案）。 */
+export interface DashboardMemberCounts {
+  formalCount: number;
+  guestCount: number;
+}
+
 export interface DashboardRegionCount {
   region: string | null;
   regionLabel: string;
@@ -89,6 +95,7 @@ export function hasVisibleDashboardChart(charts: DashboardChartVisibility): bool
 export interface TeamDashboard {
   window: TeamDashboardWindow;
   charts: DashboardChartVisibility;
+  members: DashboardMemberCounts;
   positions: DashboardPositionCount[];
   regions: DashboardRegionCount[];
   seasonGoalsAssists: DashboardSeasonGoalsAssists[];

@@ -20,6 +20,7 @@ const EMPTY: TeamDashboard = {
     regions: true,
     ledger: true,
   },
+  members: { formalCount: 0, guestCount: 0 },
   positions: [0, 1, 2, 3].map((position) => ({ position, positionLabel: '', count: 0 })),
   regions: [],
   seasonGoalsAssists: [

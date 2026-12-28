@@ -120,12 +120,30 @@ class TeamDashboardIT extends AccountITSupport {
     }
 
     @Test
-    void positionAndRegionSnapshotsUseActiveFormalRoster() throws Exception {
+    void positionRegionAndMemberSnapshotsUseActiveRoster() throws Exception {
         formalPlayer("13900000811", "P210门将", 1, 0, "上海");
         formalPlayer("13900000812", "P210后卫", 2, 1, "上海");
         formalPlayer("13900000813", "P210中场", 3, 2, null);
         Long guestUser = insertUser("13900000814", "GUEST");
         insertPlayer(guestUser, "P210外挂", 30, 0);
+        jdbc.update("INSERT INTO app_user (phone, status) VALUES ('13900000816', 2)");
+        Long disabledGuestUser = jdbc.queryForObject(
+                "SELECT id FROM app_user WHERE phone = '13900000816'", Long.class);
+        jdbc.update("INSERT INTO user_role (user_id, role_id) VALUES (?, ?)",
+                disabledGuestUser, roleId("GUEST"));
+        insertPlayer(disabledGuestUser, "P210禁用外挂", 32, 0);
+        Long deletedFormalUser = insertUser("13900000817", "PLAYER");
+        jdbc.update("""
+                INSERT INTO player (team_id, user_id, name, jersey, type, position, region, skill,
+                    is_deleted)
+                VALUES (1, ?, 'P210已删正式', 4, 1, 1, NULL, 3, 1)
+                """, deletedFormalUser);
+        Long deletedGuestUser = insertUser("13900000818", "GUEST");
+        jdbc.update("""
+                INSERT INTO player (team_id, user_id, name, jersey, type, position, region, skill,
+                    is_deleted)
+                VALUES (1, ?, 'P210已删外挂', 33, 0, 1, NULL, 3, 1)
+                """, deletedGuestUser);
 
         jdbc.update("INSERT INTO app_user (phone, status) VALUES ('13900000815', 0)");
         Long pendingId = jdbc.queryForObject(
@@ -138,6 +156,8 @@ class TeamDashboardIT extends AccountITSupport {
         Cookie player = cLogin("13900000811", PASSWORD);
         mockMvc.perform(get(PATH).cookie(player))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.members.formalCount").value(3))
+                .andExpect(jsonPath("$.data.members.guestCount").value(1))
                 .andExpect(jsonPath("$.data.positions.length()").value(4))
                 .andExpect(jsonPath("$.data.positions[0].position").value(0))
                 .andExpect(jsonPath("$.data.positions[0].count").value(1))

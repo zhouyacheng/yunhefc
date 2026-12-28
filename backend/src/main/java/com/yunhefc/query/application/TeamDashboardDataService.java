@@ -15,6 +15,7 @@ import com.yunhefc.contracts.stats.StatsSeasonReadPort;
 import com.yunhefc.query.dto.TeamDashboardDtos.DashboardDataView;
 import com.yunhefc.query.dto.TeamDashboardDtos.DashboardWindowView;
 import com.yunhefc.query.dto.TeamDashboardDtos.MatchRegistrationView;
+import com.yunhefc.query.dto.TeamDashboardDtos.MemberCountView;
 import com.yunhefc.query.dto.TeamDashboardDtos.MonthlyGoalsAssistsView;
 import com.yunhefc.query.dto.TeamDashboardDtos.MonthlyLedgerView;
 import com.yunhefc.query.dto.TeamDashboardDtos.PositionCountView;
@@ -65,6 +66,7 @@ public class TeamDashboardDataService {
 
         return new DashboardDataView(
                 new DashboardWindowView(fromMonth.toString(), currentMonth.toString()),
+                new MemberCountView(roster.size(), playerReadPort.countActiveGuests(teamId)),
                 positionCounts(roster),
                 regionCounts(roster),
                 seasonGoalsAssists(teamId, roster),

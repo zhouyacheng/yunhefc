@@ -31,6 +31,7 @@ const VIEW: TeamDashboard = {
     regions: true,
     ledger: true,
   },
+  members: { formalCount: 10, guestCount: 3 },
   positions: [
     { position: 0, positionLabel: 'GOALKEEPER', count: 1 },
     { position: 1, positionLabel: 'DEFENDER', count: 2 },
@@ -81,6 +82,7 @@ describe('dashboard access', () => {
 describe('dashboard view', () => {
   it('summarizes counts and money', () => {
     const board = buildDashboardBoard(VIEW);
+    expect(board.members).toEqual({ formalCount: 10, guestCount: 3 });
     expect(board.playerCount).toBe(10);
     expect(board.regionCount).toBe(2);
     expect(board.matchCount).toBe(1);

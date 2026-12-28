@@ -153,11 +153,20 @@ public class PlayerReadAdapter implements PlayerReadPort {
 
     /** 口径同 findPublicRoster；只计数不构造快照（VOT 应投聚合）。 */
     @Override
-    public int countPublicRoster(Long teamId) {
+    public int countActiveFormal(Long teamId) {
+        return countActiveByType(teamId, PlayerType.PLAYER);
+    }
+
+    @Override
+    public int countActiveGuests(Long teamId) {
+        return countActiveByType(teamId, PlayerType.GUEST);
+    }
+
+    private int countActiveByType(Long teamId, PlayerType type) {
         List<Long> userIds = playerMapper.selectList(new LambdaQueryWrapper<Player>()
                         .select(Player::getUserId)
                         .eq(Player::getTeamId, teamId)
-                        .eq(Player::getType, PlayerType.PLAYER))
+                        .eq(Player::getType, type))
                 .stream()
                 .map(Player::getUserId)
                 .toList();

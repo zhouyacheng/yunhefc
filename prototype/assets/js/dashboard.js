@@ -34,6 +34,7 @@
     }
 
     const roster = Y.state.players.filter((player) => player.type === 'PLAYER' && player.status === 'ACTIVE');
+    const guests = Y.state.players.filter((player) => player.type === 'GUEST' && player.status === 'ACTIVE');
     const seasonData = Y.DATA.dashboardSeasonGoalsAssists || [];
     const monthlyGoalsData = Y.DATA.dashboardMonthlyGoalsAssists || [];
     const ledger = Y.DATA.dashboardMonthlyLedger || [];
@@ -69,9 +70,22 @@
         </div>
       </header>
       ${cards
-        ? `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px">${cards}</div>`
-        : '<div class="empty-state card"><p class="muted">管理员暂未开放看板图表</p></div>'}
+        ? `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px">${memberCard(roster.length, guests.length)}${cards}</div>`
+        : `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px">${memberCard(roster.length, guests.length)}</div>
+           <div class="empty-state card" style="margin-top:16px"><p class="muted">管理员暂未开放看板图表</p></div>`}
     </section>`;
+  }
+
+  function memberCard(formalCount, guestCount) {
+    const item = (label, count) => `<div style="flex:1;min-width:120px;padding:12px 14px;border-radius:10px;background:#f8fafc">
+        <div class="muted small">${label}</div>
+        <div style="margin-top:4px;font-size:22px;font-weight:600">${count} <span class="muted small">人</span></div>
+      </div>`;
+    return `<div style="grid-column:1/-1">${card('人员统计', '', `
+      <div style="display:flex;gap:12px;flex-wrap:wrap">
+        ${item('正式队员', formalCount)}
+        ${item('外挂', guestCount)}
+      </div>`)}</div>`;
   }
 
   function positionCard(roster) {

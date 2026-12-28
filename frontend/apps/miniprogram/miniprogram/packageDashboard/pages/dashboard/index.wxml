@@ -31,6 +31,22 @@
     <block wx:elif="{{board}}">
       <text class="muted small dashboard-window">近 12 个月统计窗口 {{board.windowText}}</text>
 
+      <view class="dashboard-card">
+        <view class="dashboard-card__head">
+          <text class="dashboard-card__title">人员统计</text>
+        </view>
+        <view class="dashboard-members">
+          <view class="dashboard-members__item">
+            <text class="dashboard-members__label">正式队员</text>
+            <text class="dashboard-members__value">{{board.members.formalCount}} 人</text>
+          </view>
+          <view class="dashboard-members__item">
+            <text class="dashboard-members__label">外挂</text>
+            <text class="dashboard-members__value">{{board.members.guestCount}} 人</text>
+          </view>
+        </view>
+      </view>
+
       <view wx:if="{{!board.anyChart}}" class="state card">
         <van-empty description="管理员暂未开放看板图表" />
       </view>

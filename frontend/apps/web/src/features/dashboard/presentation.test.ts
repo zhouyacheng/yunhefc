@@ -13,6 +13,7 @@ const VIEW: TeamDashboard = {
     regions: true,
     ledger: true,
   },
+  members: { formalCount: 10, guestCount: 3 },
   positions: [
     { position: 0, positionLabel: 'GOALKEEPER', count: 1 },
     { position: 1, positionLabel: 'DEFENDER', count: 2 },
@@ -52,6 +53,7 @@ describe('buildDashboardBoard', () => {
   it('summarizes counts and totals', () => {
     const board = buildDashboardBoard(VIEW);
     expect(board.windowText).toBe('2026-01 至 2026-12');
+    expect(board.members).toEqual({ formalCount: 10, guestCount: 3 });
     expect(board.playerCount).toBe(10);
     expect(board.regionCount).toBe(2);
     expect(board.anyChart).toBe(true);

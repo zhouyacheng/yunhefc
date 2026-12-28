@@ -1,11 +1,16 @@
 /** C19 球队看板的视图派生（02 §5.20、05 §3.22 DBD-01）。 */
-import type { DashboardChartVisibility, TeamDashboard } from '@yunhefc/shared';
+import type {
+  DashboardChartVisibility,
+  DashboardMemberCounts,
+  TeamDashboard,
+} from '@yunhefc/shared';
 import { formatAmount, hasVisibleDashboardChart } from '@yunhefc/shared';
 
 export interface DashboardBoardView {
   windowText: string;
   charts: DashboardChartVisibility;
   anyChart: boolean;
+  members: DashboardMemberCounts;
   playerCount: number;
   regionCount: number;
   matchCount: number;
@@ -25,6 +30,7 @@ export function buildDashboardBoard(view: TeamDashboard): DashboardBoardView {
     windowText: `${window.fromMonth} 至 ${window.toMonth}`,
     charts: view.charts,
     anyChart: hasVisibleDashboardChart(view.charts),
+    members: view.members,
     playerCount: view.positions.reduce((sum, row) => sum + row.count, 0),
     regionCount: view.regions.length,
     matchCount: view.matchRegistrations.length,

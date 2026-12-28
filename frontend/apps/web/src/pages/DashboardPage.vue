@@ -101,120 +101,150 @@ onMounted(boot);
       <template v-else-if="board">
         <p class="muted small dashboard-window">近 12 个月统计窗口 {{ board.windowText }}</p>
 
-        <div v-if="!board.anyChart" class="state" data-testid="dashboard-empty">
-          <Empty description="管理员暂未开放看板图表" />
+        <div class="dashboard-grid">
+          <section
+            class="card dashboard-card dashboard-card--wide"
+            data-testid="dashboard-members"
+          >
+            <header class="dashboard-card__head">
+              <h2>人员统计</h2>
+            </header>
+            <div class="dashboard-members">
+              <div class="dashboard-members__item">
+                <span class="dashboard-members__label">正式队员</span>
+                <strong class="dashboard-members__value"
+                  >{{ board.members.formalCount }}<small> 人</small></strong
+                >
+              </div>
+              <div class="dashboard-members__item">
+                <span class="dashboard-members__label">外挂</span>
+                <strong class="dashboard-members__value"
+                  >{{ board.members.guestCount }}<small> 人</small></strong
+                >
+              </div>
+            </div>
+          </section>
+
+          <template v-if="board.anyChart">
+            <section
+              v-if="board.charts.positions"
+              class="card dashboard-card"
+              data-testid="dashboard-positions"
+            >
+              <header class="dashboard-card__head">
+                <h2>{{ DASHBOARD_CHART_LABELS.positions }}</h2>
+                <span class="muted small">共 {{ board.playerCount }} 名正式球员</span>
+              </header>
+              <Empty v-if="board.playerCount === 0" description="暂无在册正式球员" />
+              <EChart
+                v-else-if="positionOption"
+                :option="positionOption"
+                height="240px"
+                aria-label="位置分布环图"
+              />
+            </section>
+
+            <section
+              v-if="board.charts.goals"
+              class="card dashboard-card"
+              data-testid="dashboard-goals"
+            >
+              <header class="dashboard-card__head">
+                <h2>{{ DASHBOARD_CHART_LABELS.goals }}</h2>
+                <span class="muted small"
+                  >进球 {{ board.totalGoals }} · 助攻 {{ board.totalAssists }}</span
+                >
+              </header>
+              <EChart
+                v-if="goalsOption"
+                :option="goalsOption"
+                height="240px"
+                aria-label="赛季进球与助攻柱状图"
+              />
+            </section>
+
+            <section
+              v-if="board.charts.monthlyGoals"
+              class="card dashboard-card"
+              data-testid="dashboard-monthly-goals"
+            >
+              <header class="dashboard-card__head">
+                <h2>{{ DASHBOARD_CHART_LABELS.monthlyGoals }}</h2>
+                <span class="muted small"
+                  >近 12 个月 · 进球 {{ board.monthlyGoals }} · 助攻
+                  {{ board.monthlyAssists }}</span
+                >
+              </header>
+              <EChart
+                v-if="monthlyGoalsOption"
+                :option="monthlyGoalsOption"
+                height="240px"
+                aria-label="近 12 个月进球与助攻柱状图"
+              />
+            </section>
+
+            <section
+              v-if="board.charts.registrations"
+              class="card dashboard-card"
+              data-testid="dashboard-registrations"
+            >
+              <header class="dashboard-card__head">
+                <h2>{{ DASHBOARD_CHART_LABELS.registrations }}</h2>
+                <span class="muted small">
+                  近 {{ board.matchCount }} 场 · 正式 {{ totalFormal }} / 外挂 {{ totalGuest }}
+                </span>
+              </header>
+              <Empty v-if="board.matchCount === 0" description="暂无已结束比赛" />
+              <EChart
+                v-else-if="registrationsChart"
+                :option="registrationsChart"
+                height="260px"
+                aria-label="每场报名人数堆叠柱状图"
+              />
+            </section>
+
+            <section
+              v-if="board.charts.regions"
+              class="card dashboard-card"
+              data-testid="dashboard-regions"
+            >
+              <header class="dashboard-card__head">
+                <h2>{{ DASHBOARD_CHART_LABELS.regions }}</h2>
+                <span class="muted small">覆盖 {{ board.regionCount }} 个地区</span>
+              </header>
+              <Empty v-if="board.regionCount === 0" description="暂无地区数据" />
+              <EChart
+                v-else-if="regionOption"
+                :option="regionOption"
+                :height="`${Math.max(180, board.regionCount * 32)}px`"
+                aria-label="地区分布横向条形图"
+              />
+            </section>
+
+            <section
+              v-if="board.charts.ledger"
+              class="card dashboard-card dashboard-card--wide"
+              data-testid="dashboard-ledger"
+            >
+              <header class="dashboard-card__head">
+                <h2>{{ DASHBOARD_CHART_LABELS.ledger }}</h2>
+                <span class="muted small">
+                  收入 {{ dashboardMoneyText(board.totalIncome) }} · 支出
+                  {{ dashboardMoneyText(board.totalExpense) }}
+                </span>
+              </header>
+              <EChart
+                v-if="ledgerChart"
+                :option="ledgerChart"
+                height="240px"
+                aria-label="每月收入与支出柱状图"
+              />
+            </section>
+          </template>
         </div>
 
-        <div v-else class="dashboard-grid">
-          <section
-            v-if="board.charts.positions"
-            class="card dashboard-card"
-            data-testid="dashboard-positions"
-          >
-            <header class="dashboard-card__head">
-              <h2>{{ DASHBOARD_CHART_LABELS.positions }}</h2>
-              <span class="muted small">共 {{ board.playerCount }} 名正式球员</span>
-            </header>
-            <Empty v-if="board.playerCount === 0" description="暂无在册正式球员" />
-            <EChart
-              v-else-if="positionOption"
-              :option="positionOption"
-              height="240px"
-              aria-label="位置分布环图"
-            />
-          </section>
-
-          <section v-if="board.charts.goals" class="card dashboard-card" data-testid="dashboard-goals">
-            <header class="dashboard-card__head">
-              <h2>{{ DASHBOARD_CHART_LABELS.goals }}</h2>
-              <span class="muted small"
-                >进球 {{ board.totalGoals }} · 助攻 {{ board.totalAssists }}</span
-              >
-            </header>
-            <EChart
-              v-if="goalsOption"
-              :option="goalsOption"
-              height="240px"
-              aria-label="赛季进球与助攻柱状图"
-            />
-          </section>
-
-          <section
-            v-if="board.charts.monthlyGoals"
-            class="card dashboard-card"
-            data-testid="dashboard-monthly-goals"
-          >
-            <header class="dashboard-card__head">
-              <h2>{{ DASHBOARD_CHART_LABELS.monthlyGoals }}</h2>
-              <span class="muted small"
-                >近 12 个月 · 进球 {{ board.monthlyGoals }} · 助攻 {{ board.monthlyAssists }}</span
-              >
-            </header>
-            <EChart
-              v-if="monthlyGoalsOption"
-              :option="monthlyGoalsOption"
-              height="240px"
-              aria-label="近 12 个月进球与助攻柱状图"
-            />
-          </section>
-
-          <section
-            v-if="board.charts.registrations"
-            class="card dashboard-card"
-            data-testid="dashboard-registrations"
-          >
-            <header class="dashboard-card__head">
-              <h2>{{ DASHBOARD_CHART_LABELS.registrations }}</h2>
-              <span class="muted small">
-                近 {{ board.matchCount }} 场 · 正式 {{ totalFormal }} / 外挂 {{ totalGuest }}
-              </span>
-            </header>
-            <Empty v-if="board.matchCount === 0" description="暂无已结束比赛" />
-            <EChart
-              v-else-if="registrationsChart"
-              :option="registrationsChart"
-              height="260px"
-              aria-label="每场报名人数堆叠柱状图"
-            />
-          </section>
-
-          <section
-            v-if="board.charts.regions"
-            class="card dashboard-card"
-            data-testid="dashboard-regions"
-          >
-            <header class="dashboard-card__head">
-              <h2>{{ DASHBOARD_CHART_LABELS.regions }}</h2>
-              <span class="muted small">覆盖 {{ board.regionCount }} 个地区</span>
-            </header>
-            <Empty v-if="board.regionCount === 0" description="暂无地区数据" />
-            <EChart
-              v-else-if="regionOption"
-              :option="regionOption"
-              :height="`${Math.max(180, board.regionCount * 32)}px`"
-              aria-label="地区分布横向条形图"
-            />
-          </section>
-
-          <section
-            v-if="board.charts.ledger"
-            class="card dashboard-card dashboard-card--wide"
-            data-testid="dashboard-ledger"
-          >
-            <header class="dashboard-card__head">
-              <h2>{{ DASHBOARD_CHART_LABELS.ledger }}</h2>
-              <span class="muted small">
-                收入 {{ dashboardMoneyText(board.totalIncome) }} · 支出
-                {{ dashboardMoneyText(board.totalExpense) }}
-              </span>
-            </header>
-            <EChart
-              v-if="ledgerChart"
-              :option="ledgerChart"
-              height="240px"
-              aria-label="每月收入与支出柱状图"
-            />
-          </section>
+        <div v-if="!board.anyChart" class="state" data-testid="dashboard-empty">
+          <Empty description="管理员暂未开放看板图表" />
         </div>
       </template>
     </template>

@@ -49,9 +49,14 @@ public interface PlayerReadPort {
     List<PlayerPublicSnapshot> findPublicRoster(Long teamId);
 
     /**
-     * 公开名单计数（VOT 应投口径）：口径同 {@link #findPublicRoster}，不构造快照。
+     * 当前在册正式人数：球员类型正式（type=1）且账号 ACTIVE，未删除；口径同 {@link #findPublicRoster}，不构造快照（VOT 应投口径）。
      */
-    int countPublicRoster(Long teamId);
+    int countActiveFormal(Long teamId);
+
+    /**
+     * 当前在册外挂人数：球员类型外挂（type=0）且账号 ACTIVE，未删除。
+     */
+    int countActiveGuests(Long teamId);
 
     /**
      * 季度固定小组的在册名单：正式且账号 ACTIVE；建档时间用于机动池动态补入（P-195）。

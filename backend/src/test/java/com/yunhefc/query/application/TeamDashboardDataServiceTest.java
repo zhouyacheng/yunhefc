@@ -20,6 +20,7 @@ import com.yunhefc.contracts.stats.SeasonGoalsAssists;
 import com.yunhefc.contracts.stats.StatsSeasonReadPort;
 import com.yunhefc.query.dto.TeamDashboardDtos.DashboardDataView;
 import com.yunhefc.query.dto.TeamDashboardDtos.MatchRegistrationView;
+import com.yunhefc.query.dto.TeamDashboardDtos.MemberCountView;
 import com.yunhefc.query.dto.TeamDashboardDtos.MonthlyGoalsAssistsView;
 import com.yunhefc.query.dto.TeamDashboardDtos.MonthlyLedgerView;
 import com.yunhefc.query.dto.TeamDashboardDtos.RegionCountView;
@@ -87,6 +88,23 @@ class TeamDashboardDataServiceTest {
                     assertThat(row.income()).isEqualByComparingTo("0.00");
                     assertThat(row.expense()).isEqualByComparingTo("0.00");
                 });
+    }
+
+    @Test
+    void memberCountsUseActiveFormalRosterAndActiveGuests() {
+        when(playerReadPort.findPublicRoster(TEAM_ID)).thenReturn(List.of(
+                player(0, "上海"),
+                player(1, "上海")));
+        when(playerReadPort.countActiveGuests(TEAM_ID)).thenReturn(3);
+        when(matchReadPort.findRollupMatches(TEAM_ID)).thenReturn(List.of());
+        when(ledgerReadPort.findMonthlyTotals(TEAM_ID, YearMonth.of(2026, 1), CURRENT))
+                .thenReturn(List.of());
+
+        DashboardDataView view = service.load(TEAM_ID, CURRENT);
+
+        assertThat(view.members())
+                .extracting(MemberCountView::formalCount, MemberCountView::guestCount)
+                .containsExactly(2, 3);
     }
 
     @Test

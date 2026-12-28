@@ -923,6 +923,11 @@ export interface DashboardChartVisibility {
   ledger: boolean;
 }
 
+export interface DashboardMemberCounts {
+  formalCount: number;
+  guestCount: number;
+}
+
 /** M11 首页功能菜单显隐（05 §3.12 SET-03）；键与 shared/src/home-menu.ts 同值。 */
 export const HOME_MENU_KEYS = [
   'activities',
@@ -984,6 +989,7 @@ export interface CooperationView {
 export interface TeamDashboard {
   window: TeamDashboardWindow;
   charts: DashboardChartVisibility;
+  members: DashboardMemberCounts;
   positions: DashboardPositionCount[];
   regions: DashboardRegionCount[];
   seasonGoalsAssists: DashboardSeasonGoalsAssists[];

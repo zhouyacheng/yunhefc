@@ -12,6 +12,7 @@ import com.yunhefc.contracts.settings.DashboardChartSettingsPort;
 import com.yunhefc.contracts.team.TeamReadPort;
 import com.yunhefc.query.dto.TeamDashboardDtos.DashboardDataView;
 import com.yunhefc.query.dto.TeamDashboardDtos.DashboardWindowView;
+import com.yunhefc.query.dto.TeamDashboardDtos.MemberCountView;
 import com.yunhefc.query.dto.TeamDashboardDtos.MonthlyGoalsAssistsView;
 import com.yunhefc.query.dto.TeamDashboardDtos.SeasonGoalsAssistsView;
 import com.yunhefc.query.dto.TeamDashboardDtos.TeamDashboardView;
@@ -57,6 +58,8 @@ class TeamDashboardApplicationServiceTest {
                 .containsExactly(5);
         assertThat(view.monthlyGoalsAssists()).extracting(MonthlyGoalsAssistsView::goals)
                 .containsExactly(1);
+        assertThat(view.members()).extracting(MemberCountView::formalCount,
+                MemberCountView::guestCount).containsExactly(2, 1);
         assertThat(view.charts().visible("goals")).isFalse();
         verify(dashboardDataService, never()).load(any(), any());
         verify(dashboardCache, never()).write(any(), any());
@@ -82,6 +85,7 @@ class TeamDashboardApplicationServiceTest {
     private static DashboardDataView data() {
         return new DashboardDataView(
                 new DashboardWindowView("2026-01", "2026-12"),
+                new MemberCountView(2, 1),
                 List.of(),
                 List.of(),
                 List.of(new SeasonGoalsAssistsView("2026", 5, 3)),

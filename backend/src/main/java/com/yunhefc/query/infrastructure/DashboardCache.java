@@ -35,6 +35,7 @@ public class DashboardCache implements DashboardCachePort {
     /** 旧载荷缺字段时按未命中处理，避免把 null 列表透传给前端。 */
     private static boolean complete(DashboardDataView data) {
         return data.window() != null
+                && data.members() != null
                 && data.positions() != null
                 && data.regions() != null
                 && data.seasonGoalsAssists() != null

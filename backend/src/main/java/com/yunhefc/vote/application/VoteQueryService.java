@@ -370,7 +370,7 @@ public class VoteQueryService {
                         selectionMapper.selectActiveOptionIds(vote.getId(), actor.userId())));
             }
         }
-        agg.eligible = playerReadPort.countPublicRoster(actor.teamId());
+        agg.eligible = playerReadPort.countActiveFormal(actor.teamId());
         return agg;
     }
 

@@ -45,6 +45,7 @@ public class TeamDashboardApplicationService {
         return new TeamDashboardView(
                 data.window(),
                 charts,
+                data.members(),
                 data.positions(),
                 data.regions(),
                 data.seasonGoalsAssists(),

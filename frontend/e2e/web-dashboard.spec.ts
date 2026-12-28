@@ -12,6 +12,7 @@ const DASHBOARD_FIXTURE = {
     regions: true,
     ledger: true,
   },
+  members: { formalCount: 12, guestCount: 3 },
   positions: [
     { position: 0, positionLabel: 'GOALKEEPER', count: 2 },
     { position: 1, positionLabel: 'DEFENDER', count: 6 },
@@ -94,6 +95,10 @@ test('C19：正式球员看到六张图表与入口顺序', async ({ page }) => 
   await expect(page).toHaveURL(/\/dashboard$/);
   await expect(page.getByRole('heading', { level: 1, name: '球队看板' })).toBeVisible();
   await expect(page.getByTestId('echart')).toHaveCount(6);
+  await expect(page.getByTestId('dashboard-members')).toContainText('正式队员');
+  await expect(page.getByTestId('dashboard-members')).toContainText(/正式队员\s*\d+ 人/);
+  await expect(page.getByTestId('dashboard-members')).toContainText('外挂');
+  await expect(page.getByTestId('dashboard-members')).toContainText(/外挂\s*\d+ 人/);
   await expect(page.getByTestId('dashboard-positions')).toContainText('位置分布');
   await expect(page.getByTestId('dashboard-monthly-goals')).toContainText('月度进球 / 助攻');
   await expect(page.getByTestId('dashboard-ledger')).toContainText('每月账本收支');
@@ -165,6 +170,7 @@ test('C19：全部图表关闭时展示空态', async ({ page }) => {
 
   await page.goto('/dashboard');
   await expect(page.getByTestId('dashboard-empty')).toContainText('管理员暂未开放看板图表');
+  await expect(page.getByTestId('dashboard-members')).toContainText('12 人');
   await expect(page.getByTestId('echart')).toHaveCount(0);
 
   expect(errors).toEqual([]);

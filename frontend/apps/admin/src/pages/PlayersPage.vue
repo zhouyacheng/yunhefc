@@ -65,7 +65,7 @@ interface AvatarUploadView {
 
 interface PlayerProfilePayload {
   name: string;
-  jersey?: number;
+  jersey: number | null;
   region: string;
   remark: string;
   position: number;
@@ -508,10 +508,6 @@ async function submitEdit(): Promise<void> {
   if (!player) {
     return;
   }
-  if (player.jersey != null && editForm.jersey === null) {
-    editDialog.error = '号码不能清空；留空不会修改原号码';
-    return;
-  }
   const validationError = playerProfileError(editForm);
   if (validationError) {
     editDialog.error = validationError;
@@ -523,6 +519,7 @@ async function submitEdit(): Promise<void> {
   try {
     const payload: PlayerProfilePayload = {
       name: editForm.name.trim(),
+      jersey: editForm.jersey,
       region: editForm.region.trim(),
       remark: editForm.remark.trim(),
       position: editForm.position,
@@ -530,9 +527,6 @@ async function submitEdit(): Promise<void> {
       thirdPosition: editForm.thirdPosition,
       skill: editForm.skill,
     };
-    if (editForm.jersey !== null) {
-      payload.jersey = editForm.jersey;
-    }
     if (avatarObjectKey.value) {
       payload.avatarUrl = avatarObjectKey.value;
     }
@@ -1392,9 +1386,10 @@ onUnmounted(() => {
             :min="0"
             :max="65535"
             :precision="0"
+            :value-on-clear="null"
             controls-position="right"
           />
-          <span class="muted small">无号码球员可留空；已有号码不可清空</span>
+          <span class="muted small">选填；清空后保存将清除号码</span>
         </el-form-item>
         <el-form-item label="地区">
           <el-input v-model="editForm.region" maxlength="64" placeholder="如：上海" />

@@ -612,6 +612,76 @@ class PlayerAdminIT extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.data.thirdPosition").value(nullValue()));
     }
 
+    @Test
+    void explicitNullClearsJerseyAndOmittedJerseyIsPreserved() throws Exception {
+        Cookie admin = adminLogin("13900000494");
+        Long playerRole = roleId("PLAYER");
+        Long guestRole = roleId("GUEST");
+        Long userId = insertUser("13900000495", 1, playerRole);
+        Long playerId = insertPlayer(userId, "M02号码清空", 740, 1, 2, 3, null);
+        Long otherUserId = insertUser("13900000496", 1, playerRole);
+        Long otherPlayerId = insertPlayer(otherUserId, "M02号码接手", 741, 1, 2, 3, null);
+        Long guestUserId = insertUser("13900000497", 1, guestRole);
+        Long guestPlayerId = insertPlayer(guestUserId, "M02外挂号码清空", 742, 0, 2, 3, null);
+
+        mockMvc.perform(patch("/api/v1/b/players/" + playerId)
+                        .cookie(admin)
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"M02号码清空改\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.jersey").value(740));
+
+        mockMvc.perform(patch("/api/v1/b/players/" + playerId)
+                        .cookie(admin)
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"jersey\":null}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.jersey").value(nullValue()));
+
+        assertThat(jdbc.queryForObject("SELECT jersey FROM player WHERE id = ?", Integer.class, playerId))
+                .isNull();
+        assertThat(jdbc.queryForObject("SELECT formal_jersey FROM player WHERE id = ?", Integer.class, playerId))
+                .isNull();
+
+        mockMvc.perform(patch("/api/v1/b/players/" + otherPlayerId)
+                        .cookie(admin)
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"jersey\":740}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.jersey").value(740));
+
+        mockMvc.perform(patch("/api/v1/b/players/" + guestPlayerId)
+                        .cookie(admin)
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"jersey\":null}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.jersey").value(nullValue()));
+        assertThat(jdbc.queryForObject("SELECT jersey FROM player WHERE id = ?", Integer.class, guestPlayerId))
+                .isNull();
+
+        mockMvc.perform(patch("/api/v1/b/players/" + guestPlayerId)
+                        .cookie(admin)
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"jersey\":\"7\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(40001))
+                .andExpect(jsonPath("$.data.details.jersey").value("号码必须为整数"));
+
+        mockMvc.perform(patch("/api/v1/b/players/" + guestPlayerId)
+                        .cookie(admin)
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"jersey\":65536}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(40001))
+                .andExpect(jsonPath("$.data.details.jersey").value("号码必须为 0–65535 的整数"));
+    }
+
     private Long insertUser(String phone, int status, Long roleId) {
         jdbc.update("INSERT INTO app_user (phone, status) VALUES (?, ?)", phone, status);
         Long userId = jdbc.queryForObject("SELECT id FROM app_user WHERE phone = ?", Long.class, phone);

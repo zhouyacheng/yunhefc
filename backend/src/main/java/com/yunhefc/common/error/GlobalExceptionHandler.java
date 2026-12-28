@@ -1,5 +1,6 @@
 package com.yunhefc.common.error;
 
+import com.fasterxml.jackson.databind.JsonMappingException;
 import com.yunhefc.common.api.ApiResponse;
 import com.yunhefc.common.api.RequestContext;
 import jakarta.validation.ConstraintViolationException;
@@ -52,7 +53,27 @@ public class GlobalExceptionHandler {
                         ErrorCode.VALIDATION_FAILED.message(), Map.of("details", details)));
     }
 
-    @ExceptionHandler({HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class,
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ApiResponse<Object>> handleUnreadable(HttpMessageNotReadableException ex) {
+        Map<String, String> details = new LinkedHashMap<>();
+        if (ex.getCause() instanceof JsonMappingException mapping) {
+            String field = mapping.getPath().stream()
+                    .map(JsonMappingException.Reference::getFieldName)
+                    .filter(name -> name != null && !name.isBlank())
+                    .reduce((first, second) -> second)
+                    .orElse(null);
+            String reason = mapping.getOriginalMessage();
+            if (reason != null && !reason.isBlank()) {
+                details.put(field != null ? field : "body", reason);
+            }
+        }
+        return ResponseEntity.badRequest()
+                .body(ApiResponse.error(ErrorCode.VALIDATION_FAILED.code(),
+                        ErrorCode.VALIDATION_FAILED.message(),
+                        details.isEmpty() ? null : Map.of("details", details)));
+    }
+
+    @ExceptionHandler({MethodArgumentTypeMismatchException.class,
             MissingServletRequestParameterException.class, MissingServletRequestPartException.class,
             ConstraintViolationException.class})
     public ResponseEntity<ApiResponse<Object>> handleBadRequest(Exception ex) {

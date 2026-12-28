@@ -16,11 +16,13 @@ import com.yunhefc.contracts.security.UserAccountSnapshot;
 import com.yunhefc.infra.storage.ImageUrlSigner;
 import com.yunhefc.infra.storage.ImageStore;
 import com.yunhefc.player.domain.AvatarObjectKey;
+import com.yunhefc.player.domain.JerseyNumber;
 import com.yunhefc.player.domain.Player;
 import com.yunhefc.player.domain.PlayerPositions;
 import com.yunhefc.player.dto.PlayerDtos.PlayerAdminQuery;
 import com.yunhefc.player.dto.PlayerDtos.PlayerAdminView;
 import com.yunhefc.player.dto.PlayerDtos.PlayerUpdateRequest;
+import com.yunhefc.player.dto.PatchJersey;
 import com.yunhefc.player.infrastructure.PlayerMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DuplicateKeyException;
@@ -123,7 +125,10 @@ public class PlayerAdminApplicationService {
                 : null;
         Position newPosition = position(request.position());
         Position effectivePosition = newPosition == null ? player.getPosition() : newPosition;
-        validateJersey(request.jersey());
+        PatchJersey jerseyPatch = request.jersey();
+        boolean jerseyProvided = jerseyPatch != null;
+        Integer jersey = jerseyProvided ? jerseyPatch.value() : null;
+        JerseyNumber.validate(jersey);
         validateSkill(request.skill());
 
         PlayerPositions.OptionalPosition secondary = request.secondaryPosition() == null
@@ -140,11 +145,11 @@ public class PlayerAdminApplicationService {
                         player.getSecondaryPosition(), player.getThirdPosition())
                 : new PlayerPositions.Resolved(player.getSecondaryPosition(), player.getThirdPosition());
 
-        if (request.jersey() != null && player.getType() == PlayerType.PLAYER) {
-            requireJerseyAvailable(teamId, playerId, request.jersey());
+        if (jersey != null && player.getType() == PlayerType.PLAYER) {
+            requireJerseyAvailable(teamId, playerId, jersey);
         }
 
-        boolean anyChange = name != null || request.jersey() != null || regionProvided || remarkProvided
+        boolean anyChange = name != null || jerseyProvided || regionProvided || remarkProvided
                 || newPosition != null || positionsTouched || request.skill() != null || avatarProvided;
         if (!anyChange) {
             return toView(player, userAccountReadPort.find(player.getUserId()).orElse(null));
@@ -154,7 +159,7 @@ public class PlayerAdminApplicationService {
                 .eq(Player::getId, playerId)
                 .eq(Player::getTeamId, teamId)
                 .set(name != null, Player::getName, name)
-                .set(request.jersey() != null, Player::getJersey, request.jersey())
+                .set(jerseyProvided, Player::getJersey, jersey)
                 .set(newPosition != null, Player::getPosition, newPosition)
                 .set(positionsTouched, Player::getSecondaryPosition, positions.secondary())
                 .set(positionsTouched, Player::getThirdPosition, positions.third())
@@ -400,12 +405,6 @@ public class PlayerAdminApplicationService {
                 || skill.stripTrailingZeros().scale() > 2) {
             throw new BusinessException(ErrorCode.VALIDATION_FAILED,
                     "星级必须为 1.00–5.00，最多两位小数");
-        }
-    }
-
-    private void validateJersey(Integer jersey) {
-        if (jersey != null && (jersey < 0 || jersey > 65535)) {
-            throw new BusinessException(ErrorCode.VALIDATION_FAILED, "号码必须为 0–65535");
         }
     }
 

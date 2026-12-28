@@ -1284,8 +1284,8 @@
         </section>
         <section class="bench-panel">
           <h3>替补</h3>
-          <div class="bench-list">${opponentSide ? '<div class="empty-inline">对手方不录入球员，仅记录阵型和占位槽位</div>' : (benchPlayers.map((player) => `<div class="bench-item ${selectedBenchPlayerId === player.id ? 'selected' : ''}" draggable="true" data-bench-player="${player.id}">${Y.avatar(player, 'xs')}<span>${esc(player.name)}</span><small>#${player.jersey} · ${Y.positionShort(player.position)}</small><button class="icon-btn" type="button" data-bench-remove="${player.id}" title="移出替补">×</button></div>`).join('') || '<div class="empty-inline">暂无替补</div>')}</div>
-          ${opponentSide ? '' : `<h3 style="margin-top:14px">未分配</h3><div class="bench-list">${unassigned.map((player) => `<div class="bench-item"><span>${esc(player.name)}</span><small>#${player.jersey} · ${Y.positionShort(player.position)}</small><button class="btn btn-ghost btn-sm" type="button" data-bench-add="${player.id}">加入替补</button></div>`).join('') || '<div class="empty-inline">名单已全部分配</div>'}</div>`}
+          <div class="bench-list">${opponentSide ? '<div class="empty-inline">对手方不录入球员，仅记录阵型和占位槽位</div>' : (benchPlayers.map((player) => `<div class="bench-item ${selectedBenchPlayerId === player.id ? 'selected' : ''}" draggable="true" data-bench-player="${player.id}">${Y.avatar(player, 'xs')}<span>${esc(player.name)}</span><small>#${player.jersey ?? '—'} · ${Y.positionShort(player.position)}</small><button class="icon-btn" type="button" data-bench-remove="${player.id}" title="移出替补">×</button></div>`).join('') || '<div class="empty-inline">暂无替补</div>')}</div>
+          ${opponentSide ? '' : `<h3 style="margin-top:14px">未分配</h3><div class="bench-list">${unassigned.map((player) => `<div class="bench-item"><span>${esc(player.name)}</span><small>#${player.jersey ?? '—'} · ${Y.positionShort(player.position)}</small><button class="btn btn-ghost btn-sm" type="button" data-bench-add="${player.id}">加入替补</button></div>`).join('') || '<div class="empty-inline">名单已全部分配</div>'}</div>`}
         </section>
       </div>
       <section class="card" style="margin-top:14px">
@@ -1719,10 +1719,20 @@
     }
 
     /* ---------------- Players ---------------- */
+    function hasJerseyConflict(candidateJersey, excludeId, { activeOnly = false } = {}) {
+      if (candidateJersey == null) return false;
+      const jersey = Number(candidateJersey);
+      return Y.state.players.some((item) =>
+        item.id !== excludeId && item.type === 'PLAYER' && item.jersey != null
+        && (!activeOnly || item.status === 'ACTIVE')
+        && Number(item.jersey) === jersey);
+    }
+
     function renderPlayers(host) {
+      const jerseyRank = (player) => (player.jersey == null ? -1 : Number(player.jersey));
       const players = Y.state.players.slice().sort((a, b) => {
         if (a.type !== b.type) return a.type === 'PLAYER' ? -1 : 1;
-        return a.jersey - b.jersey;
+        return jerseyRank(a) - jerseyRank(b);
       });
       const selected = (field, value) => playerFilters[field] === value ? ' selected' : '';
       host.innerHTML = `<div class="admin-section-head">
@@ -1762,14 +1772,14 @@
           return true;
         });
         const [sortKey, sortDir] = playerSort.split(':');
-        if (sortKey === 'jersey') list.sort((a, b) => a.jersey - b.jersey);
+        if (sortKey === 'jersey') list.sort((a, b) => jerseyRank(a) - jerseyRank(b));
         else if (sortKey === 'skill') list.sort((a, b) => a.skill - b.skill || Y.positionRank(a.position) - Y.positionRank(b.position));
         else if (sortKey === 'position') list.sort((a, b) => Y.positionRank(a.position) - Y.positionRank(b.position));
         else if (sortKey === 'region') list.sort((a, b) => (a.region || '').localeCompare(b.region || '', 'zh-CN'));
         else if (sortKey === 'type') list.sort((a, b) => (a.type === 'GUEST' ? 0 : 1) - (b.type === 'GUEST' ? 0 : 1));
         else if (sortKey === 'status') list.sort((a, b) => ['PENDING', 'ACTIVE', 'DISABLED'].indexOf(a.status) - ['PENDING', 'ACTIVE', 'DISABLED'].indexOf(b.status));
         else if (sortKey === 'admin') list.sort((a, b) => Number(Y.rolesOf(a).includes('ADMIN')) - Number(Y.rolesOf(b).includes('ADMIN')));
-        else list.sort((a, b) => a.jersey - b.jersey);
+        else list.sort((a, b) => jerseyRank(a) - jerseyRank(b));
         if (sortDir === 'desc') list.reverse();
         const paged = Y.paginate(list, playerPage, playerPageSize);
         playerPage = paged.page;
@@ -1778,7 +1788,7 @@
         $('[data-players-table]', host).innerHTML = `<table class="data-table">
           <thead><tr><th>号码</th><th>头像</th><th>姓名</th><th>地区</th><th>备注</th><th>类型</th><th>管理员</th><th>状态</th><th>位置</th><th>星级</th><th>微信</th><th>操作</th></tr></thead>
           <tbody>${paged.items.map((player) => `<tr>
-            <td>#${player.jersey}</td>
+            <td>${player.jersey == null ? '—' : `#${player.jersey}`}</td>
             <td>${Y.avatar(player, 'sm')}</td>
             <td><strong>${esc(player.name)}</strong></td>
             <td>${esc(player.region || '—')}</td>
@@ -1834,7 +1844,7 @@
             }
             if (action === 'convert') {
               if (player.status !== 'ACTIVE' || player.type !== 'GUEST') { Y.toast('仅正常状态的外挂球员可转正'); return; }
-              const duplicateJersey = Y.state.players.some((item) => item.id !== player.id && item.status === 'ACTIVE' && item.type === 'PLAYER' && Number(item.jersey) === Number(player.jersey));
+              const duplicateJersey = hasJerseyConflict(player.jersey, player.id, { activeOnly: true });
               if (duplicateJersey) { Y.toast('球衣号已被正式球员占用，请先修改号码'); return; }
               player.type = 'PLAYER';
               player.roles = ['PLAYER'];
@@ -1942,7 +1952,7 @@
         const type = String(data.get('type'));
         const jersey = String(data.get('jersey') || '').trim() === '' ? null : Number(data.get('jersey'));
         const name = String(data.get('name') || '').trim();
-        const duplicate = type === 'PLAYER' && jersey !== null && Y.state.players.some((item) => item.id !== duplicatePhone?.id && item.type === 'PLAYER' && Number(item.jersey) === jersey);
+        const duplicate = type === 'PLAYER' && hasJerseyConflict(jersey, duplicatePhone?.id);
         if (duplicate) { Y.toast('球衣号已被其他正式球员占用，请修改号码'); return; }
         const skill = Number(data.get('skill'));
         if (!(skill >= 1 && skill <= 5) || Number(skill.toFixed(2)) !== skill) { Y.toast('星级必须为 1.00–5.00，最多两位小数'); return; }
@@ -2038,7 +2048,7 @@
         const type = String(data.get('type'));
         const jersey = String(data.get('jersey') || '').trim() === '' ? null : Number(data.get('jersey'));
         const name = String(data.get('name') || '').trim();
-        const duplicate = type === 'PLAYER' && jersey !== null && Y.state.players.some((item) => item.id !== player.id && item.type === 'PLAYER' && Number(item.jersey) === jersey);
+        const duplicate = type === 'PLAYER' && hasJerseyConflict(jersey, player.id);
         if (duplicate) { Y.toast('球衣号已被其他正式球员占用，请修改号码'); return; }
         const skill = Number(data.get('skill'));
         if (!(skill >= 1 && skill <= 5) || Number(skill.toFixed(2)) !== skill) { Y.toast('星级必须为 1.00–5.00，最多两位小数'); return; }
@@ -2082,7 +2092,7 @@
           <span class="muted small">支持 JPG/PNG/WebP，最大 5MB，自动压缩</span>
         </div>
         <label>姓名<input class="input" name="name" value="${esc(player.name)}" required></label>
-        <label>号码<input class="input" type="number" name="jersey" min="0" value="${player.jersey}" required></label>
+        <label>号码<input class="input" type="number" name="jersey" min="0" max="65535" value="${player.jersey ?? ''}" placeholder="选填；留空即清除号码"></label>
         <label>地区<input class="input" name="region" value="${esc(player.region || '')}"></label>
         <label>备注<textarea class="input" name="remark" maxlength="200" rows="2">${esc(player.remark || '')}</textarea></label>
         <label>第一位置<select class="input" name="position">${positions.map(([value, label]) => `<option value="${value}"${player.position === value ? ' selected' : ''}>${label}</option>`).join('')}</select></label>
@@ -2118,8 +2128,9 @@
         const form = modal.querySelector('#player-form');
         if (!form.reportValidity()) return;
         const data = new FormData(form);
-        const jersey = Number(data.get('jersey'));
-        const duplicate = player.type === 'PLAYER' && Y.state.players.some((item) => item.id !== player.id && item.type === 'PLAYER' && Number(item.jersey) === jersey);
+        const rawJersey = String(data.get('jersey') || '').trim();
+        const jersey = rawJersey === '' ? null : Number(rawJersey);
+        const duplicate = player.type === 'PLAYER' && hasJerseyConflict(jersey, player.id);
         if (duplicate) {
           Y.toast('球衣号已被其他正式球员占用，请修改号码');
           return;
@@ -2307,8 +2318,7 @@
           return;
         }
         if (checked.includes('PLAYER')) {
-          const duplicateJersey = Y.state.players.some((item) =>
-            item.id !== user.id && item.status === 'ACTIVE' && item.type === 'PLAYER' && Number(item.jersey) === Number(user.jersey));
+          const duplicateJersey = hasJerseyConflict(user.jersey, user.id, { activeOnly: true });
           if (duplicateJersey) {
             Y.toast('该球员号码已被其他正式球员占用，不能授予 PLAYER 角色');
             return;

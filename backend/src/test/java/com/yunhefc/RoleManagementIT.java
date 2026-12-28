@@ -11,6 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import com.yunhefc.auth.domain.UserStatus;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
@@ -109,12 +110,12 @@ class RoleManagementIT extends IntegrationTestSupport {
         Cookie admin = adminLogin("13900000071");
         Long playerRoleId = jdbc.queryForObject(
                 "SELECT id FROM app_role WHERE code = 'PLAYER' AND team_id = 1", Long.class);
-        Long nameUserId = insertUserWithRole("13900000072", 1, playerRoleId);
+        Long nameUserId = insertUserWithRole("13900000072", UserStatus.ACTIVE.code(), playerRoleId);
         jdbc.update("""
                 INSERT INTO player (team_id, user_id, name, type, position, skill)
                 VALUES (1, ?, '关键字甲', 1, 1, 3)
                 """, nameUserId);
-        Long phoneUserId = insertUserWithRole("13900000083", 1, playerRoleId);
+        Long phoneUserId = insertUserWithRole("13900000083", UserStatus.ACTIVE.code(), playerRoleId);
 
         mockMvc.perform(get("/api/v1/b/users").cookie(admin).param("keyword", "  关键字甲  "))
                 .andExpect(status().isOk())
@@ -154,9 +155,9 @@ class RoleManagementIT extends IntegrationTestSupport {
         Long roleId = jdbc.queryForObject(
                 "SELECT id FROM app_role WHERE code = 'NOTIFY_ROLE' AND team_id = 1", Long.class);
 
-        Long activeId = insertUserWithRole("13900000061", 1, roleId);
-        Long pendingId = insertUserWithRole("13900000062", 0, roleId);
-        Long disabledId = insertUserWithRole("13900000063", 2, roleId);
+        Long activeId = insertUserWithRole("13900000061", UserStatus.ACTIVE.code(), roleId);
+        Long pendingId = insertUserWithRole("13900000062", UserStatus.PENDING.code(), roleId);
+        Long disabledId = insertUserWithRole("13900000063", UserStatus.DISABLED.code(), roleId);
 
         mockMvc.perform(put("/api/v1/b/roles/" + roleId + "/permissions")
                         .cookie(admin)
@@ -178,6 +179,46 @@ class RoleManagementIT extends IntegrationTestSupport {
                 "SELECT id FROM app_user WHERE phone = '13900000052'", Long.class);
         jdbc.update("DELETE FROM user_role WHERE user_id = ?", adminId);
         jdbc.update("DELETE FROM app_user WHERE id = ?", adminId);
+    }
+
+    @Test
+    void nonActiveUsersCannotBeAssignedRoles() throws Exception {
+        Cookie admin = adminLogin("13900000091");
+        Long playerRoleId = jdbc.queryForObject(
+                "SELECT id FROM app_role WHERE code = 'PLAYER' AND team_id = 1", Long.class);
+        jdbc.update("INSERT INTO app_role (team_id, code, name, is_default) VALUES (1, 'ASSIGN_ROLE', '分配测试', 0)");
+        Long customRoleId = jdbc.queryForObject(
+                "SELECT id FROM app_role WHERE code = 'ASSIGN_ROLE' AND team_id = 1", Long.class);
+        Long pendingId = insertUserWithRole("13900000092", UserStatus.PENDING.code(), customRoleId);
+        Long disabledId = insertUserWithRole("13900000093", UserStatus.DISABLED.code(), customRoleId);
+
+        for (Long userId : new Long[] {pendingId, disabledId}) {
+            mockMvc.perform(put("/api/v1/b/users/" + userId + "/roles")
+                            .cookie(admin)
+                            .with(csrf())
+                            .header("Idempotency-Key", "role-user-inactive-" + userId)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"roles\":[" + playerRoleId + "]}"))
+                    .andExpect(status().isUnprocessableEntity())
+                    .andExpect(jsonPath("$.code").value(42201))
+                    .andExpect(jsonPath("$.message").value("仅正常状态的账号可分配角色"));
+            assertThat(jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM user_role WHERE user_id = ? AND role_id = ? AND is_deleted = 0",
+                    Integer.class, userId, customRoleId)).isEqualTo(1);
+            assertThat(jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM user_role WHERE user_id = ? AND role_id = ? AND is_deleted = 0",
+                    Integer.class, userId, playerRoleId)).isZero();
+        }
+
+        Long activeId = insertUserWithRole("13900000094", UserStatus.ACTIVE.code(), customRoleId);
+        mockMvc.perform(put("/api/v1/b/users/" + activeId + "/roles")
+                        .cookie(admin)
+                        .with(csrf())
+                        .header("Idempotency-Key", "role-user-active-" + activeId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"roles\":[" + playerRoleId + "]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.roles[0]").value("PLAYER"));
     }
 
     private Long insertUserWithRole(String phone, int status, Long roleId) {

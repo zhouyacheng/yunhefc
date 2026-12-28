@@ -2150,7 +2150,7 @@
       const roles = Y.state.roles;
       if (!roles.some((role) => role.code === selectedRoleCode)) selectedRoleCode = roles[0].code;
       const role = roles.find((item) => item.code === selectedRoleCode);
-      const users = Y.state.players.filter((player) => player.status !== 'DISABLED');
+      const users = Y.state.players.filter((player) => player.status === 'ACTIVE');
       if (!users.some((user) => String(user.id) === String(selectedUserId))) selectedUserId = String(users[0].id);
       const user = users.find((item) => String(item.id) === String(selectedUserId));
       const userRoles = Y.rolesOf(user);

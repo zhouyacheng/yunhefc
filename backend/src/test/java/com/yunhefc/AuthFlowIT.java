@@ -94,6 +94,13 @@ class AuthFlowIT extends IntegrationTestSupport {
 
         Long registeredUserId = jdbc.queryForObject(
                 "SELECT id FROM app_user WHERE phone = ?", Long.class, phone);
+        Long registeredPlayerId = jdbc.queryForObject(
+                "SELECT id FROM player WHERE user_id = ?", Long.class, registeredUserId);
+        mockMvc.perform(post("/api/v1/b/players/" + registeredPlayerId + "/approve")
+                        .cookie(adminCookie)
+                        .with(csrf())
+                        .header("Idempotency-Key", "test-approve-" + registeredPlayerId))
+                .andExpect(status().isOk());
         Long playerRoleId = jdbc.queryForObject(
                 "SELECT id FROM app_role WHERE code = 'PLAYER' AND team_id = 1", Long.class);
         Long adminRoleId = jdbc.queryForObject(

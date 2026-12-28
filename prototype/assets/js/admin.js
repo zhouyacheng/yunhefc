@@ -1726,7 +1726,7 @@
       });
       const selected = (field, value) => playerFilters[field] === value ? ' selected' : '';
       host.innerHTML = `<div class="admin-section-head">
-        <div><h1>球员</h1><p class="muted">新增、审核、外挂转正、注销与恢复；历史数据保留。</p></div>
+        <div><h1>球员</h1><p class="muted">新增、审核、外挂转正、转为外挂、注销与恢复；历史数据保留。</p></div>
         ${Y.hasPermission('player:edit:any') ? '<button class="btn btn-primary btn-sm" data-player-create>新增球员</button>' : ''}
       </div>
       <form class="schedule-filters" data-player-filter-form>
@@ -1794,6 +1794,7 @@
               ${canEdit && player.wechat ? `<button class="btn btn-ghost btn-sm" data-player-action="wechat-unbind" data-player-id="${player.id}">解绑微信</button>` : ''}
               ${canApprove && player.status === 'PENDING' ? `<button class="btn btn-primary btn-sm" data-player-action="approve" data-player-id="${player.id}">通过</button>` : ''}
               ${canEdit && player.type === 'GUEST' && player.status === 'ACTIVE' ? `<button class="btn btn-ghost btn-sm" data-player-action="convert" data-player-id="${player.id}">转正</button>` : ''}
+              ${canEdit && player.type === 'PLAYER' && player.status === 'ACTIVE' ? `<button class="btn btn-ghost btn-sm" data-player-action="demote" data-player-id="${player.id}">转为外挂</button>` : ''}
               ${canEdit && player.status === 'ACTIVE' ? `<button class="btn btn-ghost btn-sm" data-player-action="disable" data-player-id="${player.id}">注销</button>` : ''}
               ${canEdit && player.status === 'DISABLED' ? `<button class="btn btn-ghost btn-sm" data-player-action="restore" data-player-id="${player.id}">恢复</button>` : ''}
             </div></td>
@@ -1825,6 +1826,7 @@
               openPlayerRestore(player);
               return;
             }
+            let auditDetail = '';
             if (action === 'approve') {
               if (player.status !== 'PENDING') { Y.toast('仅待审核账号可通过审核'); return; }
               player.status = 'ACTIVE';
@@ -1837,6 +1839,20 @@
               player.type = 'PLAYER';
               player.roles = ['PLAYER'];
               player.admin = false;
+            }
+            if (action === 'demote') {
+              if (player.status !== 'ACTIVE' || player.type !== 'PLAYER') { Y.toast('仅正常状态的正式球员可转为外挂'); return; }
+              if (Y.rolesOf(player).includes('ADMIN')) { Y.toast('该账号为管理员，请先在 B08 移除管理员角色'); return; }
+              const reason = window.prompt('请填写转为外挂原因（写入审计）');
+              if (reason === null) return;
+              if (!reason.trim()) { Y.toast('转为外挂原因不能为空'); return; }
+              if (reason.trim().length > 200) { Y.toast('转为外挂原因不能超过 200 字'); return; }
+              const keptRoles = Y.rolesOf(player).filter((code) => code !== 'PLAYER' && code !== 'GUEST' && code !== 'ADMIN');
+              player.type = 'GUEST';
+              player.roles = ['GUEST', ...keptRoles];
+              player.admin = false;
+              auditDetail = reason.trim();
+              Y.notify(player.id, '角色变更', `你的角色已更新：${JSON.stringify(player.roles)}`);
             }
             if (action === 'disable') {
               if (player.status !== 'ACTIVE') { Y.toast('仅正常状态账号可注销'); return; }
@@ -1851,6 +1867,7 @@
               if (!reason.trim()) { Y.toast('注销原因不能为空'); return; }
               player.status = 'DISABLED';
               player.disableReason = reason.trim();
+              auditDetail = player.disableReason;
               player.wechat = false;
               Y.cancelPlayerRegistrations(player.id, Y.currentUser().name);
               Y.notify(player.id, '账号已注销', '你的账号已被注销，不能继续登录或报名。');
@@ -1860,10 +1877,10 @@
               if (!window.confirm('确认解绑该球员的微信？解绑后需重新授权才能绑定。')) return;
               player.wechat = false;
             }
-            const labels = { approve: '审核通过', convert: '外挂转正', disable: '注销球员', restore: '恢复球员', 'wechat-unbind': '解绑微信' };
+            const labels = { approve: '审核通过', convert: '外挂转正', demote: '转为外挂', disable: '注销球员', restore: '恢复球员', 'wechat-unbind': '解绑微信' };
             Y.save();
-            Y.addAudit(Y.currentUser().name, labels[action] || action, player.name + (action === 'disable' ? ` / ${player.disableReason}` : ''));
-            Y.toast('已更新');
+            Y.addAudit(Y.currentUser().name, labels[action] || action, player.name + (auditDetail ? ` / ${auditDetail}` : ''));
+            Y.toast(action === 'demote' ? '已转为外挂' : '已更新');
             render();
           });
         });

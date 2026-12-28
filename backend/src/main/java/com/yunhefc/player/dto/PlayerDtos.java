@@ -70,6 +70,10 @@ public final class PlayerDtos {
             @Min(0) @Max(65535) Integer jersey) {
     }
 
+    public record PlayerDemoteRequest(
+            @NotBlank @Size(max = 200) String reason) {
+    }
+
     public record AvatarUploadView(
             String objectKey,
             String signedUrl) {

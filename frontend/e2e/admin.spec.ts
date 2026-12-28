@@ -2444,6 +2444,165 @@ test('B 端：B07 恢复已注销球员（PLR-12）', async ({ page }) => {
   }
 });
 
+test('B 端：B07 正式球员转为外挂（PLR-13）', async ({ page }) => {
+  const errors = collectConsoleErrors(page);
+  await loginAdmin(page, '13910000022');
+  await page.goto('/admin/players');
+  await expect(page).toHaveURL(/\/admin\/players$/);
+
+  // 管理员账号（持有 ADMIN 角色）不进入原因弹窗，只给出先移除管理员角色的提示。
+  await page.getByPlaceholder('搜索球员姓名').fill('测试管理员02');
+  await page.getByRole('button', { name: '搜索' }).click();
+  const adminRow = page.locator('.el-table__row').filter({ hasText: '测试管理员02' });
+  await expect(adminRow).toHaveCount(1);
+  await openRowMenu(page, adminRow);
+  await page.locator('.el-dropdown-menu__item:visible').filter({ hasText: '转为外挂' }).click();
+  await expect(page.getByText('该账号为管理员，请先在 B08 移除管理员角色')).toBeVisible();
+  await expect(page.locator('.el-dialog').filter({ hasText: '转为外挂' })).toHaveCount(0);
+  await closeRowMenu(page);
+
+  const phone = '13910000091';
+  const maskedPhone = '139****0091';
+  let fixturePlayerId: number | null = null;
+  try {
+    const csrfHeaders = await csrfWriteHeaders(page);
+    const findFixture = async () => {
+      const response = await page.request.get('/api/v1/b/players', {
+        params: { name: 'E2E转外挂', pageSize: 100 },
+      });
+      expect(response.ok()).toBe(true);
+      const body = (await response.json()) as {
+        data: {
+          items: Array<{
+            id: number;
+            type: number;
+            status: number;
+            jersey: number | null;
+            phoneMasked: string | null;
+          }>;
+        };
+      };
+      return body.data.items.find((item) => item.phoneMasked === maskedPhone);
+    };
+
+    let fixture = await findFixture();
+    // 上一轮结束后为外挂：先经 PLR-08 转回正式，保证每轮从正式球员开始。
+    if (fixture && fixture.type === 0) {
+      const converted = await page.request.post(`/api/v1/b/players/${fixture.id}/convert`, {
+        headers: {
+          ...csrfHeaders,
+          'Idempotency-Key': `e2e-player-demote-convert-${Date.now()}`,
+        },
+        data: {},
+      });
+      expect(converted.ok(), 'prepare formal fixture').toBe(true);
+      fixture = await findFixture();
+    }
+    if (!fixture) {
+      const created = await page.request.post('/api/v1/b/players', {
+        headers: {
+          ...csrfHeaders,
+          'Idempotency-Key': `e2e-player-demote-create-${Date.now()}`,
+        },
+        data: {
+          phone,
+          password: 'DemoteE2e1!',
+          type: 1,
+          name: 'E2E转外挂',
+          jersey: 98,
+          region: '上海',
+          remark: 'E2E 转外挂用例',
+          position: 2,
+        },
+      });
+      expect(created.ok()).toBe(true);
+      fixture = await findFixture();
+    }
+    expect(fixture).toBeTruthy();
+    expect(fixture!.type).toBe(1);
+    expect(fixture!.status).toBe(1);
+    fixturePlayerId = fixture!.id;
+
+    await page.getByPlaceholder('搜索球员姓名').fill('E2E转外挂');
+    await page.getByRole('button', { name: '搜索' }).click();
+    const row = page.locator('.el-table__row').filter({ hasText: 'E2E转外挂' });
+    await expect(row).toHaveCount(1);
+    await expect(row).toContainText('正式');
+    await openRowMenu(page, row);
+    await page.locator('.el-dropdown-menu__item:visible').filter({ hasText: '转为外挂' }).click();
+
+    const dialog = page.locator('.el-dialog').filter({ hasText: '转为外挂' });
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('button', { name: '确认转为外挂' }).click();
+    await expect(dialog.locator('.dialog-error')).toContainText('请输入转为外挂原因');
+    await expect(page.locator('.el-message-box')).toHaveCount(0);
+
+    const reasonInput = dialog.getByPlaceholder('转为外挂原因（必填，将记入审计）');
+    await reasonInput.fill(' E2E 转外挂验证 ');
+
+    const demoteRequest = page.waitForRequest(
+      (request) =>
+        new URL(request.url()).pathname === `/api/v1/b/players/${fixturePlayerId}/demote` &&
+        request.method() === 'POST',
+    );
+    await dialog.getByRole('button', { name: '确认转为外挂' }).click();
+    const confirmBox = page.locator('.el-message-box');
+    await expect(confirmBox).toBeVisible();
+    await expect(confirmBox).toContainText('二次确认');
+    await expect(confirmBox).toContainText('确认将正式球员「E2E转外挂」转为外挂？');
+    await expect(confirmBox).toContainText('保留自定义角色');
+    await confirmBox.getByRole('button', { name: '确认转为外挂' }).click();
+
+    const sent = await demoteRequest;
+    expect(sent.headers()['idempotency-key']).toBeTruthy();
+    expect(sent.postDataJSON()).toEqual({ reason: 'E2E 转外挂验证' });
+
+    await expect(page.getByText('已转为外挂')).toBeVisible();
+    await expect(dialog).toBeHidden();
+    const demotedRow = page.locator('.el-table__row').filter({ hasText: 'E2E转外挂' });
+    await expect(demotedRow).toHaveCount(1);
+    await expect(demotedRow).toContainText('外挂');
+    await expect(demotedRow).toContainText('98');
+    await openRowMenu(page, demotedRow);
+    await expect(
+      page.locator('.el-dropdown-menu__item:visible').filter({ hasText: '转为外挂' }),
+    ).toHaveCount(0);
+    await expect(
+      page.locator('.el-dropdown-menu__item:visible').filter({ hasText: '转正' }),
+    ).toBeVisible();
+    await closeRowMenu(page);
+
+    expect(errors).toEqual([]);
+  } finally {
+    // 兜底：若接口成功但页面断言失败，保证夹具回到外挂状态，避免残留正式球员影响球队页口径。
+    if (fixturePlayerId !== null) {
+      const headers = await csrfWriteHeaders(page);
+      const list = await page.request.get('/api/v1/b/players', {
+        params: { name: 'E2E转外挂', pageSize: 100 },
+      });
+      if (list.ok()) {
+        const body = (await list.json()) as {
+          data: { items: Array<{ id: number; type: number }> };
+        };
+        const current = body.data.items.find((item) => item.id === fixturePlayerId);
+        if (current?.type === 1) {
+          const demoted = await page.request.post(
+            `/api/v1/b/players/${fixturePlayerId}/demote`,
+            {
+              headers: {
+                ...headers,
+                'Idempotency-Key': `e2e-player-demote-cleanup-${Date.now()}`,
+              },
+              data: { reason: 'E2E 转外挂用例兜底' },
+            },
+          );
+          expect.soft(demoted.ok(), `cleanup demote player ${fixturePlayerId}`).toBe(true);
+        }
+      }
+    }
+  }
+});
+
 test('B 端：B08 新建角色 → 勾选权限 → 保存 → 重载 → 重命名 → 删除', async ({ page }) => {
   const errors = collectConsoleErrors(page);
   // 复用 1022 管理员，避免与主套件共享 1001 的 AUTH-15 登录限流。

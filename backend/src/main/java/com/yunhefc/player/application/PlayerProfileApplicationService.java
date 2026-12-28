@@ -19,7 +19,7 @@ import java.math.BigDecimal;
 import java.util.Optional;
 
 /**
- * 注册建档与转正编排中供 auth 调用的球员档案写入口。
+ * 注册建档、转正与转外挂编排中供 auth 调用的球员档案写入口。
  */
 @Service
 @RequiredArgsConstructor
@@ -126,6 +126,37 @@ public class PlayerProfileApplicationService {
             return Optional.empty();
         }
         promote(player, jersey);
+        return Optional.of(PlayerReadAdapter.toSnapshot(player));
+    }
+
+    /**
+     * PLR-13 正式转外挂：锁定球员行后仅更新类型，球衣号与档案字段保留；已是外挂返回空，由调用方保持幂等。
+     */
+    @Transactional
+    public Optional<PlayerSnapshot> demoteToGuest(Long teamId, Long playerId) {
+        Player player = playerMapper.selectOne(new LambdaQueryWrapper<Player>()
+                .select(Player::getId, Player::getTeamId, Player::getUserId, Player::getName,
+                        Player::getJersey, Player::getType, Player::getPosition,
+                        Player::getSecondaryPosition, Player::getThirdPosition,
+                        Player::getRegion, Player::getRemark, Player::getAvatarUrl,
+                        Player::getSkill, Player::getCreatedAt)
+                .eq(Player::getId, playerId)
+                .eq(Player::getTeamId, teamId)
+                .last("FOR UPDATE"));
+        if (player == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "球员档案不存在");
+        }
+        if (player.getType() == PlayerType.GUEST) {
+            return Optional.empty();
+        }
+        int updated = playerMapper.update(null, new LambdaUpdateWrapper<Player>()
+                .eq(Player::getId, player.getId())
+                .eq(Player::getType, PlayerType.PLAYER)
+                .set(Player::getType, PlayerType.GUEST));
+        if (updated == 0) {
+            return Optional.empty();
+        }
+        player.setType(PlayerType.GUEST);
         return Optional.of(PlayerReadAdapter.toSnapshot(player));
     }
 

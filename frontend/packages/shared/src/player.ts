@@ -145,6 +145,10 @@ export function playerConvertible(player: { status: number | null; type: number 
   return player.status === USER_STATUS.ACTIVE && player.type === PLAYER_TYPE.GUEST;
 }
 
+export function playerDemotable(player: { status: number | null; type: number }): boolean {
+  return player.status === USER_STATUS.ACTIVE && player.type === PLAYER_TYPE.PLAYER;
+}
+
 export function playerDisableable(player: { status: number | null }): boolean {
   return player.status === USER_STATUS.ACTIVE;
 }

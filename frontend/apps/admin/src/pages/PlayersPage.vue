@@ -4,6 +4,7 @@ import { ERROR_CODES, describeError, isApiError, newIdempotencyKey } from '@yunh
 import { PLAYER_EDIT_ANY, USER_APPROVE_ANY, hasPermission } from '@yunhefc/permissions';
 import type { Page, PlayerAdmin } from '@yunhefc/shared';
 import {
+  ADMIN_ROLE_CODE,
   AVATAR_UPLOAD_ERROR,
   PLAYER_STATUS_TEXT,
   PLAYER_TYPE_TEXT,
@@ -16,6 +17,7 @@ import {
   phoneError,
   playerApprovable,
   playerConvertible,
+  playerDemotable,
   playerDisableable,
   playerProfileError,
   playerRestorable,
@@ -40,6 +42,7 @@ import {
   buildPlayerCreateRequest,
   playerCreateError,
 } from '../features/players/create';
+import { buildPlayerDemoteRequest, playerDemoteError } from '../features/players/demote';
 import { buildPlayerRestoreRequest, playerRestoreError } from '../features/players/restore';
 import { useSessionStore } from '../stores/session';
 
@@ -110,6 +113,7 @@ const createGuard = dialogGuard();
 const editGuard = dialogGuard();
 const phoneGuard = dialogGuard();
 const disableGuard = dialogGuard();
+const demoteGuard = dialogGuard();
 const restoreGuard = dialogGuard();
 
 /** 筛选 token：key 变更触发清空重取；fetchPage 读 live 筛选。 */
@@ -232,6 +236,14 @@ const disableDialog = reactive({
 });
 const disableForm = reactive({ reason: '' });
 
+const demoteDialog = reactive({
+  visible: false,
+  submitting: false,
+  error: '',
+  player: null as PlayerAdmin | null,
+});
+const demoteForm = reactive({ reason: '' });
+
 const restoreDialog = reactive({
   visible: false,
   submitting: false,
@@ -276,7 +288,7 @@ function search(): void {
   void listFeed.refreshKey(filtersKey());
 }
 
-/** 审核/转正/注销会改变账号状态；在状态筛选下回到第 1 页，避免请求越界页。 */
+/** 审核/转正/转外挂/注销会改变账号状态；在状态筛选下回到第 1 页，避免请求越界页。 */
 async function reloadAfterStatusChange(): Promise<void> {
   if (filters.status !== undefined && filters.status !== '') {
     await listFeed.reloadFromFirst();
@@ -694,6 +706,72 @@ async function unbindWechat(row: PlayerAdmin): Promise<void> {
   }
 }
 
+// ---------------------------------------------------------------- demote
+
+function openDemote(row: PlayerAdmin): void {
+  if (!canEdit.value || !playerDemotable(row)) {
+    return;
+  }
+  if (row.roles.includes(ADMIN_ROLE_CODE)) {
+    ElMessage.warning('该账号为管理员，请先在 B08 移除管理员角色');
+    return;
+  }
+  demoteGuard.open();
+  demoteDialog.player = row;
+  demoteForm.reason = '';
+  demoteDialog.error = '';
+  demoteDialog.submitting = false;
+  demoteDialog.visible = true;
+}
+
+async function submitDemote(): Promise<void> {
+  if (demoteDialog.submitting) {
+    return;
+  }
+  const player = demoteDialog.player;
+  if (!player) {
+    return;
+  }
+  const validationError = playerDemoteError(demoteForm.reason);
+  if (validationError) {
+    demoteDialog.error = validationError;
+    return;
+  }
+  const seq = demoteGuard.current();
+  const confirmed = await confirmAction(
+    `确认将正式球员「${player.name}」转为外挂？将移除正式球员角色并授予外挂角色（保留自定义角色），球衣号码保留但不再占用正式号码；历史数据与既有报名保留。`,
+    '确认转为外挂',
+  );
+  if (!confirmed || !demoteGuard.isCurrent(seq)) {
+    return;
+  }
+  demoteDialog.submitting = true;
+  demoteDialog.error = '';
+  try {
+    await api.post<PlayerAdmin>(
+      `/players/${player.id}/demote`,
+      buildPlayerDemoteRequest(demoteForm.reason),
+      { idempotencyKey: newIdempotencyKey() },
+    );
+    if (!demoteGuard.isCurrent(seq)) {
+      void listFeed.reload();
+      return;
+    }
+    demoteDialog.visible = false;
+    ElMessage.success('已转为外挂');
+    await reloadAfterStatusChange();
+  } catch (caught) {
+    if (!demoteGuard.isCurrent(seq)) {
+      return;
+    }
+    demoteDialog.error = describeError(caught, '转为外挂失败，请稍后重试');
+  } finally {
+    if (demoteGuard.isCurrent(seq)) {
+      demoteDialog.submitting = false;
+    }
+  }
+}
+
 // ---------------------------------------------------------------- disable
 
 function openDisable(row: PlayerAdmin): void {
@@ -724,6 +802,9 @@ function onPlayerRowCommand(row: PlayerAdmin, command: number | string): void {
       break;
     case 'convert':
       void convert(row);
+      break;
+    case 'demote':
+      openDemote(row);
       break;
     case 'disable':
       openDisable(row);
@@ -881,7 +962,7 @@ onUnmounted(() => {
     <div class="page-head">
       <div>
         <h2>球员</h2>
-        <p class="muted">新增、审核、外挂转正、注销与恢复；历史数据保留。头像为空时显示姓名首字。</p>
+        <p class="muted">新增、审核、外挂转正、转为外挂、注销与恢复；历史数据保留。头像为空时显示姓名首字。</p>
       </div>
       <el-button v-if="canEdit" type="primary" @click="openCreate">新增球员</el-button>
     </div>
@@ -1071,6 +1152,13 @@ onUnmounted(() => {
                     :disabled="actionBusy !== null"
                   >
                     转正
+                  </el-dropdown-item>
+                  <el-dropdown-item
+                    v-if="canEdit && playerDemotable(row)"
+                    command="demote"
+                    :disabled="actionBusy !== null"
+                  >
+                    转为外挂
                   </el-dropdown-item>
                   <el-dropdown-item
                     v-if="canEdit && playerDisableable(row)"
@@ -1440,6 +1528,46 @@ onUnmounted(() => {
         </el-button>
         <el-button type="danger" :loading="disableDialog.submitting" @click="submitDisable">
           确认注销
+        </el-button>
+      </template>
+    </el-dialog>
+
+    <el-dialog
+      v-model="demoteDialog.visible"
+      title="转为外挂"
+      width="520px"
+      :show-close="!demoteDialog.submitting"
+      :close-on-click-modal="!demoteDialog.submitting"
+      :close-on-press-escape="!demoteDialog.submitting"
+    >
+      <p class="muted small">
+        球员：{{ demoteDialog.player?.name }}（当前类型：正式球员）
+      </p>
+      <el-alert
+        type="warning"
+        :closable="false"
+        show-icon
+        title="转为外挂后将移除正式球员角色并授予外挂角色（保留自定义角色）；球衣号保留但不再占用正式号码；不再进入球队页与排行榜，后续报名按外挂名额且不可候补；历史数据与既有报名不改写。持管理员角色需先在 B08 移除管理员角色。"
+      />
+      <el-form label-width="108px">
+        <el-form-item label="转为外挂原因">
+          <el-input
+            v-model="demoteForm.reason"
+            type="textarea"
+            :rows="3"
+            maxlength="200"
+            show-word-limit
+            placeholder="转为外挂原因（必填，将记入审计）"
+          />
+        </el-form-item>
+      </el-form>
+      <p v-if="demoteDialog.error" class="dialog-error">{{ demoteDialog.error }}</p>
+      <template #footer>
+        <el-button :disabled="demoteDialog.submitting" @click="demoteDialog.visible = false">
+          取消
+        </el-button>
+        <el-button type="warning" :loading="demoteDialog.submitting" @click="submitDemote">
+          确认转为外挂
         </el-button>
       </template>
     </el-dialog>

@@ -49,6 +49,7 @@ import {
   passwordError,
   playerApprovable,
   playerConvertible,
+  playerDemotable,
   playerDisableable,
   playerRestorable,
   normalizePlayerPositions,
@@ -411,6 +412,9 @@ describe('player management rules', () => {
     expect(playerConvertible({ status: 1, type: 0 })).toBe(true);
     expect(playerConvertible({ status: 1, type: 1 })).toBe(false);
     expect(playerConvertible({ status: 0, type: 0 })).toBe(false);
+    expect(playerDemotable({ status: 1, type: 1 })).toBe(true);
+    expect(playerDemotable({ status: 1, type: 0 })).toBe(false);
+    expect(playerDemotable({ status: 2, type: 1 })).toBe(false);
     expect(playerDisableable({ status: 1 })).toBe(true);
     expect(playerDisableable({ status: 2 })).toBe(false);
     expect(playerRestorable({ status: 2 })).toBe(true);
@@ -774,9 +778,10 @@ describe('match deadline validation', () => {
 });
 
 describe('audit labels', () => {
-  it('maps all 76 actions and 21 target types', () => {
-    expect(Object.keys(AUDIT_ACTION_TEXT)).toHaveLength(76);
+  it('maps all 77 actions and 21 target types', () => {
+    expect(Object.keys(AUDIT_ACTION_TEXT)).toHaveLength(77);
     expect(Object.keys(AUDIT_TARGET_TYPE_TEXT)).toHaveLength(21);
+    expect(auditActionText('PLAYER_DEMOTE')).toBe('正式转外挂');
     expect(auditActionText('SETTINGS_UPDATE')).toBe('修改系统设置');
     expect(auditActionText('USER_RESTORE')).toBe('恢复用户');
     expect(auditActionText('ACCOUNT_REACTIVATE')).toBe('账号重新入队');

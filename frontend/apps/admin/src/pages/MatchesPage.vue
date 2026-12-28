@@ -1302,7 +1302,7 @@ onMounted(loadSeasons);
               @command="onMoreCommand(row, $event)"
             >
               <el-button link type="primary" size="small" :disabled="actionBusy !== null">
-                更多
+                编辑
               </el-button>
               <template #dropdown>
                 <el-dropdown-menu>

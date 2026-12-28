@@ -13,6 +13,7 @@ import com.yunhefc.contracts.player.PlayerType;
 import com.yunhefc.contracts.player.Position;
 import com.yunhefc.contracts.security.UserAccountReadPort;
 import com.yunhefc.contracts.security.UserAccountSnapshot;
+import com.yunhefc.contracts.security.UserAccountStatusCodes;
 import com.yunhefc.infra.storage.ImageUrlSigner;
 import com.yunhefc.infra.storage.ImageStore;
 import com.yunhefc.player.domain.AvatarObjectKey;
@@ -44,6 +45,7 @@ public class PlayerAdminApplicationService {
     private static final BigDecimal MAX_SKILL = new BigDecimal("5.00");
     private static final BigDecimal HALF_STAR = new BigDecimal("0.50");
     private static final int MAX_SKILL_LEVEL = 9;
+    private static final String DEFAULT_SORT = "default";
     private static final Set<String> SORT_FIELDS = Set.of(
             "jersey", "skill", "position", "region", "type", "status", "admin");
 
@@ -262,7 +264,7 @@ public class PlayerAdminApplicationService {
     }
 
     /**
-     * 状态与管理员不是 player 列：排序在应用层完成，避免为单队小数据量引入联表排序。
+     * 默认排序（状态分组）、状态与管理员不是 player 列：排序在应用层完成，避免为单队小数据量引入联表排序。
      */
     private PageResponse<PlayerAdminView> listByAccountSort(LambdaQueryWrapper<Player> wrapper,
                                                             String sort, PageQuery page) {
@@ -284,6 +286,12 @@ public class PlayerAdminApplicationService {
 
     private Comparator<Player> accountComparator(String sort,
                                                   Map<Long, UserAccountSnapshot> accounts) {
+        if (DEFAULT_SORT.equals(sort)) {
+            return Comparator.comparingInt(
+                            (Player player) -> defaultGroupRank(player, accounts.get(player.getUserId())))
+                    .thenComparing(Player::getJersey, Comparator.nullsLast(Comparator.naturalOrder()))
+                    .thenComparing(Player::getId);
+        }
         boolean desc = sort.endsWith(":desc");
         Comparator<Player> primary;
         if (sort.startsWith("status:")) {
@@ -302,6 +310,18 @@ public class PlayerAdminApplicationService {
                 .thenComparing(Player::getId);
     }
 
+    /** 默认分组：0 待审核（不论类型）→ 1 正式 → 2 外挂 → 3 已注销/无账号。 */
+    private static int defaultGroupRank(Player player, UserAccountSnapshot account) {
+        Integer status = account == null ? null : account.status();
+        if (status != null && status == UserAccountStatusCodes.PENDING) {
+            return 0;
+        }
+        if (status != null && status == UserAccountStatusCodes.ACTIVE) {
+            return player.getType() == PlayerType.PLAYER ? 1 : 2;
+        }
+        return 3;
+    }
+
     private static Integer accountStatus(UserAccountSnapshot account) {
         return account == null ? null : account.status();
     }
@@ -311,9 +331,9 @@ public class PlayerAdminApplicationService {
     }
 
     private String normalizeSort(String sort) {
-        String value = sort == null || sort.isBlank() ? "jersey:asc" : sort.trim();
-        if ("default".equals(value)) {
-            return "jersey:asc";
+        String value = sort == null || sort.isBlank() ? DEFAULT_SORT : sort.trim();
+        if (DEFAULT_SORT.equals(value)) {
+            return DEFAULT_SORT;
         }
         int colon = value.indexOf(':');
         if (colon <= 0 || colon == value.length() - 1) {
@@ -328,7 +348,7 @@ public class PlayerAdminApplicationService {
     }
 
     private static boolean isAccountSort(String sort) {
-        return sort.startsWith("status:") || sort.startsWith("admin:");
+        return DEFAULT_SORT.equals(sort) || sort.startsWith("status:") || sort.startsWith("admin:");
     }
 
     private void applyDbSort(LambdaQueryWrapper<Player> wrapper, String sort) {

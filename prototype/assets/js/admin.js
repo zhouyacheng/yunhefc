@@ -1748,7 +1748,7 @@
         <label class="filter-field"><span>位置</span><select class="input input-sm" data-player-filter="position"><option value="ALL">全部</option>${Y.GROUP_POSITIONS.map((code) => `<option value="${code}"${selected('position', code)}>${Y.positionLabel(code)}</option>`).join('')}</select></label>
         <label class="filter-field"><span>星级</span><select class="input input-sm" data-player-filter="skill"><option value="ALL">全部</option>${[['1', '1 星'], ['2', '1 星半'], ['3', '2 星'], ['4', '2 星半'], ['5', '3 星'], ['6', '3 星半'], ['7', '4 星'], ['8', '4 星半'], ['9', '5 星']].map(([value, label]) => `<option value="${value}"${selected('skill', value)}>${label}</option>`).join('')}</select></label>
         <label class="filter-field"><span>排序</span><select class="input input-sm" data-player-sort>
-          ${[['default', '默认（号码 ↑）'], ['jersey:asc', '号码 ↑'], ['jersey:desc', '号码 ↓'], ['skill:desc', '星级 ↓'], ['skill:asc', '星级 ↑'], ['position:asc', '位置 ↑'], ['position:desc', '位置 ↓'], ['region:asc', '地区 ↑'], ['region:desc', '地区 ↓'], ['type:asc', '类型 ↑'], ['type:desc', '类型 ↓'], ['status:asc', '状态 ↑'], ['status:desc', '状态 ↓'], ['admin:asc', '管理员 ↑'], ['admin:desc', '管理员 ↓']].map(([value, label]) => `<option value="${value}"${playerSort === value ? ' selected' : ''}>${label}</option>`).join('')}
+          ${[['default', '默认（待审核→正式→外挂）'], ['jersey:asc', '号码 ↑'], ['jersey:desc', '号码 ↓'], ['skill:desc', '星级 ↓'], ['skill:asc', '星级 ↑'], ['position:asc', '位置 ↑'], ['position:desc', '位置 ↓'], ['region:asc', '地区 ↑'], ['region:desc', '地区 ↓'], ['type:asc', '类型 ↑'], ['type:desc', '类型 ↓'], ['status:asc', '状态 ↑'], ['status:desc', '状态 ↓'], ['admin:asc', '管理员 ↑'], ['admin:desc', '管理员 ↓']].map(([value, label]) => `<option value="${value}"${playerSort === value ? ' selected' : ''}>${label}</option>`).join('')}
         </select></label>
         <button class="btn btn-primary btn-sm" type="submit" data-player-search>搜索</button>
         <button class="btn btn-ghost btn-sm" type="button" data-player-reset>重置</button>
@@ -1772,7 +1772,10 @@
           return true;
         });
         const [sortKey, sortDir] = playerSort.split(':');
-        if (sortKey === 'jersey') list.sort((a, b) => jerseyRank(a) - jerseyRank(b));
+        const defaultGroup = (player) => player.status === 'PENDING' ? 0 : player.status === 'ACTIVE' ? (player.type === 'PLAYER' ? 1 : 2) : 3;
+        const jerseyOrder = (a, b) => a.jersey == null ? (b.jersey == null ? 0 : 1) : b.jersey == null ? -1 : Number(a.jersey) - Number(b.jersey);
+        if (sortKey === 'default') list.sort((a, b) => defaultGroup(a) - defaultGroup(b) || jerseyOrder(a, b) || Number(a.id) - Number(b.id));
+        else if (sortKey === 'jersey') list.sort((a, b) => jerseyRank(a) - jerseyRank(b));
         else if (sortKey === 'skill') list.sort((a, b) => a.skill - b.skill || Y.positionRank(a.position) - Y.positionRank(b.position));
         else if (sortKey === 'position') list.sort((a, b) => Y.positionRank(a.position) - Y.positionRank(b.position));
         else if (sortKey === 'region') list.sort((a, b) => (a.region || '').localeCompare(b.region || '', 'zh-CN'));

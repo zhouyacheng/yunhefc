@@ -57,7 +57,8 @@ class PlayerAdminIT extends IntegrationTestSupport {
         Long adminPlayerUserId = insertUser("13900000413", 1, adminRole);
         insertPlayer(adminPlayerUserId, "M02列表丙", 714, 1, 1, 4, "上海");
 
-        mockMvc.perform(get("/api/v1/b/players").cookie(admin).param("name", "M02列表"))
+        mockMvc.perform(get("/api/v1/b/players").cookie(admin)
+                        .param("name", "M02列表").param("sort", "jersey:asc"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.total").value(3))
                 .andExpect(jsonPath("$.data.items[0].name").value("M02列表甲"))
@@ -189,6 +190,43 @@ class PlayerAdminIT extends IntegrationTestSupport {
                         .param("name", "M02档位").param("skillLevel", "9"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.total").value(0));
+    }
+
+    @Test
+    void defaultSortOrdersPendingFormalGuestThenDisabledByJersey() throws Exception {
+        Cookie admin = adminLogin("13900000490");
+        Long playerRole = roleId("PLAYER");
+        Long guestRole = roleId("GUEST");
+
+        insertPlayer(insertUser("13900000491", 2, playerRole), "M02默认注销", 690, 1, 1, 3, null);
+        insertPlayer(insertUser("13900000492", 1, guestRole), "M02默认外挂", 702, 0, 1, 3, null);
+        insertPlayer(insertUser("13900000493", 1, playerRole), "M02默认正式三号", 703, 1, 1, 3, null);
+        insertPlayer(insertUser("13900000494", 0, playerRole), "M02默认待审二号", 704, 1, 1, 3, null);
+        insertPlayer(insertUser("13900000495", 1, playerRole), "M02默认正式五号", 705, 1, 1, 3, null);
+        insertPlayer(insertUser("13900000496", 1, playerRole), "M02默认正式无号", null, 1, 1, 3, null);
+        insertPlayer(insertUser("13900000497", 0, guestRole), "M02默认待审一号", 700, 0, 1, 3, null);
+
+        mockMvc.perform(get("/api/v1/b/players").cookie(admin).param("name", "M02默认"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.total").value(7))
+                .andExpect(jsonPath("$.data.items[0].name").value("M02默认待审一号"))
+                .andExpect(jsonPath("$.data.items[1].name").value("M02默认待审二号"))
+                .andExpect(jsonPath("$.data.items[2].name").value("M02默认正式三号"))
+                .andExpect(jsonPath("$.data.items[3].name").value("M02默认正式五号"))
+                .andExpect(jsonPath("$.data.items[4].name").value("M02默认正式无号"))
+                .andExpect(jsonPath("$.data.items[5].name").value("M02默认外挂"))
+                .andExpect(jsonPath("$.data.items[6].name").value("M02默认注销"));
+
+        mockMvc.perform(get("/api/v1/b/players").cookie(admin)
+                        .param("name", "M02默认").param("sort", "default"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items[0].name").value("M02默认待审一号"));
+
+        mockMvc.perform(get("/api/v1/b/players").cookie(admin)
+                        .param("name", "M02默认").param("sort", "jersey:asc"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items[0].name").value("M02默认正式无号"))
+                .andExpect(jsonPath("$.data.items[1].name").value("M02默认注销"));
     }
 
     @Test

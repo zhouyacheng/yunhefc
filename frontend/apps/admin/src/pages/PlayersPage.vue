@@ -94,7 +94,7 @@ const session = useSessionStore();
 const canEdit = computed(() => hasPermission(session.permissions, PLAYER_EDIT_ANY));
 const canApprove = computed(() => hasPermission(session.permissions, USER_APPROVE_ANY));
 
-const sort = ref('jersey:asc');
+const sort = ref('default');
 const failedAvatars = reactive(new Set<number>());
 const tableRef = ref<TableInstance>();
 const filters = reactive<PlayerFilters>(emptyFilters());
@@ -303,7 +303,7 @@ async function reloadAfterStatusChange(): Promise<void> {
 
 function resetFilters(): void {
   Object.assign(filters, emptyFilters());
-  sort.value = 'jersey:asc';
+  sort.value = 'default';
   tableRef.value?.clearSort();
   void listFeed.refreshKey(filtersKey());
 }

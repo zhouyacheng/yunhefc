@@ -123,7 +123,7 @@ export function skillLevelText(skill: number): string {
   return half ? `${full} 星半` : `${full} 星`;
 }
 
-/** PLR-05 sort 白名单；未知字段回退默认号码升序。 */
+/** PLR-05 sort 白名单；未知字段或清除排序回退默认分组排序（待审核 → 正式 → 外挂 → 已注销）。 */
 export const PLAYER_SORTABLE_FIELDS = [
   'jersey',
   'skill',
@@ -139,7 +139,7 @@ export type PlayerSortOrder = 'ascending' | 'descending' | null | undefined;
 export function playerSort(field: string | null | undefined, order: PlayerSortOrder): string {
   const allowed = (PLAYER_SORTABLE_FIELDS as readonly string[]).includes(field ?? '');
   if (!allowed || !order) {
-    return 'jersey:asc';
+    return 'default';
   }
   return `${field}:${order === 'descending' ? 'desc' : 'asc'}`;
 }

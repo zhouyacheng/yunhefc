@@ -289,6 +289,53 @@ class NotificationIT extends IntegrationTestSupport {
     }
 
     @Test
+    void demoteEmitsSingleRoleChangedNotificationForDemotedUser() throws Exception {
+        Cookie admin = bAdminLogin("13900002011");
+        Long userId = insertUser("13900002012", UserStatus.ACTIVE, "PLAYER");
+        Long playerId = insertPlayer(userId, "转外挂通知甲", 8, PlayerType.PLAYER.code());
+
+        demote(admin, playerId, "{\"reason\":\"通知测试\"}", "notification-demote-1")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.type").value(PlayerType.GUEST.code()));
+
+        List<Map<String, Object>> events = jdbc.queryForList("""
+                SELECT event_id, team_id, aggregate_type, aggregate_id, event_type, payload_json
+                FROM outbox_event
+                WHERE event_type = 'ROLE_CHANGED' AND aggregate_type = 'USER' AND aggregate_id = ?
+                """, userId);
+        assertThat(events).hasSize(1);
+        Map<String, Object> event = events.get(0);
+        String payload = (String) event.get("payload_json");
+        assertThat(JsonPath.<Number>read(payload, "$.userId").longValue()).isEqualTo(userId);
+        assertThat(JsonPath.<List<String>>read(payload, "$.roles")).containsExactly("GUEST");
+
+        OutboxMessage message = toMessage(event);
+        notificationEventHandler.apply(objectMapper.writeValueAsString(message), NOTIFICATION_TOPIC, 0, 711L);
+        notificationEventHandler.apply(objectMapper.writeValueAsString(message), NOTIFICATION_TOPIC, 0, 711L);
+
+        assertThat(notificationCount(userId, NotificationType.ROLE_CHANGED)).isEqualTo(1);
+        assertThat(notificationCount(userIdOf("13900002011"), NotificationType.ROLE_CHANGED)).isZero();
+        Map<String, Object> notification = jdbc.queryForMap("""
+                SELECT type, title, body, ref_type, ref_id FROM notification
+                WHERE user_id = ? AND type = ?
+                """, userId, NotificationType.ROLE_CHANGED.code());
+        assertThat(notification.get("title")).isEqualTo("角色变更");
+        assertThat((String) notification.get("body")).contains("GUEST").doesNotContain("PLAYER");
+        assertThat(notification.get("ref_type")).isEqualTo("USER");
+        assertThat(((Number) notification.get("ref_id")).longValue()).isEqualTo(userId);
+
+        demote(admin, playerId, "{\"reason\":\"重复转外挂\"}", "notification-demote-2")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.type").value(PlayerType.GUEST.code()));
+
+        assertThat(jdbc.queryForObject("""
+                SELECT COUNT(*) FROM outbox_event
+                WHERE event_type = 'ROLE_CHANGED' AND aggregate_type = 'USER' AND aggregate_id = ?
+                """, Integer.class, userId)).isEqualTo(1);
+        assertThat(notificationCount(userId, NotificationType.ROLE_CHANGED)).isEqualTo(1);
+    }
+
+    @Test
     void deleteCreatedBeforePhysicallyRemovesExpiredNotifications() {
         Long userId = insertUser("13900002008", UserStatus.ACTIVE, "PLAYER");
         LocalDateTime now = ShanghaiTime.now();
@@ -309,6 +356,16 @@ class NotificationIT extends IntegrationTestSupport {
     private ResultActions convert(Cookie actor, Long playerId, String body, String idempotencyKey)
             throws Exception {
         return mockMvc.perform(post("/api/v1/b/players/" + playerId + "/convert")
+                .cookie(actor)
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body)
+                .header("Idempotency-Key", idempotencyKey));
+    }
+
+    private ResultActions demote(Cookie actor, Long playerId, String body, String idempotencyKey)
+            throws Exception {
+        return mockMvc.perform(post("/api/v1/b/players/" + playerId + "/demote")
                 .cookie(actor)
                 .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)

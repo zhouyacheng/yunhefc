@@ -6,6 +6,7 @@ import com.yunhefc.common.idempotency.Idempotent;
 import com.yunhefc.player.dto.PlayerDtos.PlayerAdminView;
 import com.yunhefc.player.dto.PlayerDtos.PlayerConvertRequest;
 import com.yunhefc.player.dto.PlayerDtos.PlayerCreateRequest;
+import com.yunhefc.player.dto.PlayerDtos.PlayerDemoteRequest;
 import com.yunhefc.player.dto.PlayerDtos.PlayerDisableRequest;
 import com.yunhefc.player.dto.PlayerDtos.PlayerRestoreRequest;
 import jakarta.validation.Valid;
@@ -47,6 +48,14 @@ public class PlayerAccountAdminController {
     public ApiResponse<PlayerAdminView> convert(@PathVariable Long id,
                                                 @Valid @RequestBody PlayerConvertRequest request) {
         return ApiResponse.ok(accountLifecycleService.convert(id, request.jersey()));
+    }
+
+    @PostMapping("/{id}/demote")
+    @PreAuthorize("hasAuthority('player:edit:any')")
+    @Idempotent("PLR-13")
+    public ApiResponse<PlayerAdminView> demote(@PathVariable Long id,
+                                               @Valid @RequestBody PlayerDemoteRequest request) {
+        return ApiResponse.ok(accountLifecycleService.demote(id, request.reason()));
     }
 
     @PostMapping("/{id}/disable")

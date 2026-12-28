@@ -46,15 +46,17 @@ import java.util.Optional;
 
 /**
  * 账号生命周期编排：建档沿用「注册建档」例外（User + PlayerProfile + UserRole，
- * 含自助/邀请注册与管理员手动新建）；审核、转正、注销、恢复按 P-05 例外编排账号、
- * 球员、角色与报名。其他业务域不得复制这些事务边界。
+ * 含自助/邀请注册与管理员手动新建）；审核、转正、转外挂、注销、恢复按 P-05/P-258 例外编排账号、
+ * 球员、角色与报名（转外挂与恢复不涉及报名）。其他业务域不得复制这些事务边界。
  */
 @Service
 @RequiredArgsConstructor
 public class AccountLifecycleApplicationService {
 
     private static final String TARGET_PLAYER = "PLAYER";
+    private static final String TARGET_USER = "USER";
     private static final String AUDIT_PLAYER_CREATE = "PLAYER_CREATE";
+    private static final String AUDIT_PLAYER_DEMOTE = "PLAYER_DEMOTE";
     private static final String AUDIT_USER_RESTORE = "USER_RESTORE";
 
     private final AppUserMapper userMapper;
@@ -157,7 +159,42 @@ public class AccountLifecycleApplicationService {
         List<String> roles = userRoleMapper.findRoleCodes(user.getId());
         Map<String, Object> after = snapshot(converted.get(), roles);
         auditRecorder.recordCurrent("PLAYER_CONVERT", "PLAYER", playerId, before, after);
-        outboxService.append(actor.teamId(), "USER", user.getId(), EventTypes.ROLE_CHANGED,
+        outboxService.append(actor.teamId(), TARGET_USER, user.getId(), EventTypes.ROLE_CHANGED,
+                new RoleChangedEvent(user.getId(), roles, actor.userId()));
+        return playerAdminService.adminView(actor.teamId(), playerId);
+    }
+
+    /**
+     * PLR-13：仅 ACTIVE 正式球员可转外挂；已是外挂时幂等返回。角色、审计与通知同事务落地。
+     */
+    @Transactional
+    public PlayerAdminView demote(Long playerId, String reason) {
+        AuthPrincipal actor = CurrentUser.principal();
+        PlayerSnapshot player = requirePlayer(actor.teamId(), playerId);
+        if (player.type() == PlayerType.GUEST.code()) {
+            return playerAdminService.adminView(actor.teamId(), playerId);
+        }
+        // 行锁串行化账号状态变更，避免与注销/转正交错
+        AppUser user = UserRowLock.lock(userMapper, player.userId());
+        if (user.getStatus() != UserStatus.ACTIVE) {
+            throw new BusinessException(ErrorCode.BUSINESS_RULE_VIOLATION, "仅正常状态的账号可转为外挂");
+        }
+        List<String> previousRoles = userRoleMapper.findRoleCodes(user.getId());
+        // 冻结业务规则（非权限校验）：外挂与正式互斥且管理员必须叠加正式，故持 ADMIN 角色时须先经 B08 移除
+        if (previousRoles.contains(RoleCodes.ADMIN)) {
+            throw new BusinessException(ErrorCode.BUSINESS_RULE_VIOLATION, "请先在 B08 移除管理员角色");
+        }
+        Map<String, Object> before = snapshot(player, previousRoles);
+        Optional<PlayerSnapshot> demoted = playerProfileService.demoteToGuest(actor.teamId(), playerId);
+        if (demoted.isEmpty()) {
+            return playerAdminService.adminView(actor.teamId(), playerId);
+        }
+        replacePlayerWithGuest(actor.teamId(), user.getId());
+        List<String> roles = userRoleMapper.findRoleCodes(user.getId());
+        Map<String, Object> after = snapshot(demoted.get(), roles);
+        after.put("reason", reason.strip());
+        auditRecorder.recordCurrent(AUDIT_PLAYER_DEMOTE, TARGET_PLAYER, playerId, before, after);
+        outboxService.append(actor.teamId(), TARGET_USER, user.getId(), EventTypes.ROLE_CHANGED,
                 new RoleChangedEvent(user.getId(), roles, actor.userId()));
         return playerAdminService.adminView(actor.teamId(), playerId);
     }
@@ -271,15 +308,24 @@ public class AccountLifecycleApplicationService {
     }
 
     private void replaceGuestWithPlayer(Long teamId, Long userId) {
-        AppRole guestRole = role(teamId, RoleCodes.GUEST);
-        if (guestRole != null) {
-            userRoleMapper.remove(userId, guestRole.getId());
+        replaceDefaultRole(teamId, userId, RoleCodes.GUEST, RoleCodes.PLAYER);
+    }
+
+    private void replacePlayerWithGuest(Long teamId, Long userId) {
+        replaceDefaultRole(teamId, userId, RoleCodes.PLAYER, RoleCodes.GUEST);
+    }
+
+    /** 只替换类型对应的默认角色，保留自定义角色。 */
+    private void replaceDefaultRole(Long teamId, Long userId, String fromCode, String toCode) {
+        AppRole fromRole = role(teamId, fromCode);
+        if (fromRole != null) {
+            userRoleMapper.remove(userId, fromRole.getId());
         }
-        AppRole playerRole = role(teamId, RoleCodes.PLAYER);
-        if (playerRole == null) {
-            throw new BusinessException(ErrorCode.INTERNAL_ERROR, "PLAYER 角色未初始化");
+        AppRole toRole = role(teamId, toCode);
+        if (toRole == null) {
+            throw new BusinessException(ErrorCode.INTERNAL_ERROR, toCode + " 角色未初始化");
         }
-        userRoleMapper.upsert(userId, playerRole.getId());
+        userRoleMapper.upsert(userId, toRole.getId());
     }
 
     private AppRole role(Long teamId, String code) {

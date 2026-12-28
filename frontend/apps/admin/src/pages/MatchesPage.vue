@@ -915,16 +915,6 @@ async function onStatusCommand(row: MatchAdmin, command: number | string): Promi
   await changeStatus(row, targetStatus);
 }
 
-function onMoreCommand(row: MatchAdmin, command: number | string): void {
-  if (command === 'edit') {
-    void openEdit(row);
-    return;
-  }
-  if (command === 'reschedule') {
-    void openSchedule(row, 'reschedule');
-  }
-}
-
 async function deleteMatchRow(row: MatchAdmin): Promise<void> {
   if (!canStatus.value || actionBusy.value !== null) {
     return;
@@ -1295,30 +1285,26 @@ onMounted(loadSeasons);
                 </el-dropdown-menu>
               </template>
             </el-dropdown>
-            <el-dropdown
+            <el-button
               v-if="canEdit"
-              trigger="click"
-              placement="bottom-end"
-              @command="onMoreCommand(row, $event)"
+              link
+              type="primary"
+              size="small"
+              :disabled="actionBusy !== null"
+              @click="openEdit(row)"
             >
-              <el-button link type="primary" size="small" :disabled="actionBusy !== null">
-                更多
-              </el-button>
-              <template #dropdown>
-                <el-dropdown-menu>
-                  <el-dropdown-item command="edit" :disabled="actionBusy !== null">
-                    编辑
-                  </el-dropdown-item>
-                  <el-dropdown-item
-                    v-if="matchReschedulable(row.status)"
-                    command="reschedule"
-                    :disabled="actionBusy !== null"
-                  >
-                    重新排期
-                  </el-dropdown-item>
-                </el-dropdown-menu>
-              </template>
-            </el-dropdown>
+              编辑
+            </el-button>
+            <el-button
+              v-if="canEdit && matchReschedulable(row.status)"
+              link
+              type="primary"
+              size="small"
+              :disabled="actionBusy !== null"
+              @click="openSchedule(row, 'reschedule')"
+            >
+              重新排期
+            </el-button>
             <el-button
               v-if="manualToggleAvailable(row)"
               link

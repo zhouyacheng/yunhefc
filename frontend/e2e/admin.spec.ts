@@ -2335,6 +2335,44 @@ test('B 端：B07 编辑清空球员号码（P-262）', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test('B 端：B07 默认排序与列头/重置（P-263）', async ({ page }) => {
+  const errors = collectConsoleErrors(page);
+  await loginAdmin(page, '13910000022');
+
+  const nextListRequest = () =>
+    page.waitForRequest(
+      (request) =>
+        new URL(request.url()).pathname === '/api/v1/b/players' &&
+        request.method() === 'GET',
+    );
+
+  const initial = nextListRequest();
+  await page.goto('/admin/players');
+  await expect(page).toHaveURL(/\/admin\/players$/);
+  expect(new URL((await initial).url()).searchParams.get('sort')).toBe('default');
+  await expect(page.locator('.el-table__row').first()).toContainText('待审核');
+
+  const jerseyHeader = page
+    .locator('.el-table__header th')
+    .filter({ hasText: '号码' });
+  for (const expected of ['jersey:asc', 'jersey:desc', 'default']) {
+    const sorted = nextListRequest();
+    await jerseyHeader.click({ position: { x: 10, y: 14 } });
+    expect(new URL((await sorted).url()).searchParams.get('sort')).toBe(expected);
+  }
+
+  await page.getByPlaceholder('搜索球员姓名').fill('测试外挂01');
+  const searched = nextListRequest();
+  await page.getByRole('button', { name: '搜索' }).click();
+  expect(new URL((await searched).url()).searchParams.get('sort')).toBe('default');
+  await expect(page.locator('.el-table__row').filter({ hasText: '测试外挂01' })).toBeVisible();
+
+  const reset = nextListRequest();
+  await page.getByRole('button', { name: '重置' }).click();
+  expect(new URL((await reset).url()).searchParams.get('sort')).toBe('default');
+  expect(errors).toEqual([]);
+});
+
 test('B 端：B07 恢复已注销球员（PLR-12）', async ({ page }) => {
   const errors = collectConsoleErrors(page);
   await loginAdmin(page, '13910000022');

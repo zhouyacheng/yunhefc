@@ -46,6 +46,13 @@ public class PlayerAdminApplicationService {
     private static final BigDecimal HALF_STAR = new BigDecimal("0.50");
     private static final int MAX_SKILL_LEVEL = 9;
     private static final String DEFAULT_SORT = "default";
+    private static final int GROUP_PENDING = 0;
+    private static final int GROUP_FORMAL = 1;
+    private static final int GROUP_GUEST = 2;
+    private static final int GROUP_INACTIVE = 3;
+    private static final Comparator<Player> JERSEY_THEN_ID = Comparator
+            .comparing(Player::getJersey, Comparator.nullsLast(Comparator.naturalOrder()))
+            .thenComparing(Player::getId);
     private static final Set<String> SORT_FIELDS = Set.of(
             "jersey", "skill", "position", "region", "type", "status", "admin");
 
@@ -289,8 +296,7 @@ public class PlayerAdminApplicationService {
         if (DEFAULT_SORT.equals(sort)) {
             return Comparator.comparingInt(
                             (Player player) -> defaultGroupRank(player, accounts.get(player.getUserId())))
-                    .thenComparing(Player::getJersey, Comparator.nullsLast(Comparator.naturalOrder()))
-                    .thenComparing(Player::getId);
+                    .thenComparing(JERSEY_THEN_ID);
         }
         boolean desc = sort.endsWith(":desc");
         Comparator<Player> primary;
@@ -305,21 +311,19 @@ public class PlayerAdminApplicationService {
                     (Player player) -> accountAdmin(accounts.get(player.getUserId())),
                     Comparator.nullsLast(order));
         }
-        return primary
-                .thenComparing(Player::getJersey, Comparator.nullsLast(Comparator.naturalOrder()))
-                .thenComparing(Player::getId);
+        return primary.thenComparing(JERSEY_THEN_ID);
     }
 
-    /** 默认分组：0 待审核（不论类型）→ 1 正式 → 2 外挂 → 3 已注销/无账号。 */
+    /** 默认分组：待审核（不论类型）→ 正式 → 外挂 → 已注销/无账号。 */
     private static int defaultGroupRank(Player player, UserAccountSnapshot account) {
-        Integer status = account == null ? null : account.status();
+        Integer status = accountStatus(account);
         if (status != null && status == UserAccountStatusCodes.PENDING) {
-            return 0;
+            return GROUP_PENDING;
         }
         if (status != null && status == UserAccountStatusCodes.ACTIVE) {
-            return player.getType() == PlayerType.PLAYER ? 1 : 2;
+            return player.getType() == PlayerType.PLAYER ? GROUP_FORMAL : GROUP_GUEST;
         }
-        return 3;
+        return GROUP_INACTIVE;
     }
 
     private static Integer accountStatus(UserAccountSnapshot account) {

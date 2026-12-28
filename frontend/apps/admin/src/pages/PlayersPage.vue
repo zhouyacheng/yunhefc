@@ -6,6 +6,7 @@ import type { Page, PlayerAdmin } from '@yunhefc/shared';
 import {
   ADMIN_ROLE_CODE,
   AVATAR_UPLOAD_ERROR,
+  PLAYER_DEFAULT_SORT,
   PLAYER_STATUS_TEXT,
   PLAYER_TYPE,
   PLAYER_TYPE_TEXT,
@@ -94,7 +95,7 @@ const session = useSessionStore();
 const canEdit = computed(() => hasPermission(session.permissions, PLAYER_EDIT_ANY));
 const canApprove = computed(() => hasPermission(session.permissions, USER_APPROVE_ANY));
 
-const sort = ref('default');
+const sort = ref(PLAYER_DEFAULT_SORT);
 const failedAvatars = reactive(new Set<number>());
 const tableRef = ref<TableInstance>();
 const filters = reactive<PlayerFilters>(emptyFilters());
@@ -303,7 +304,7 @@ async function reloadAfterStatusChange(): Promise<void> {
 
 function resetFilters(): void {
   Object.assign(filters, emptyFilters());
-  sort.value = 'default';
+  sort.value = PLAYER_DEFAULT_SORT;
   tableRef.value?.clearSort();
   void listFeed.refreshKey(filtersKey());
 }

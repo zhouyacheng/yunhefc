@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.yunhefc.auth.domain.UserStatus;
 import com.yunhefc.common.error.BusinessException;
 import com.yunhefc.common.error.ErrorCode;
 import com.yunhefc.player.application.PlayerProfileApplicationService;
@@ -198,24 +199,38 @@ class PlayerAdminIT extends IntegrationTestSupport {
         Long playerRole = roleId("PLAYER");
         Long guestRole = roleId("GUEST");
 
-        insertPlayer(insertUser("13900000491", 2, playerRole), "M02默认注销", 690, 1, 1, 3, null);
-        insertPlayer(insertUser("13900000492", 1, guestRole), "M02默认外挂", 702, 0, 1, 3, null);
-        insertPlayer(insertUser("13900000493", 1, playerRole), "M02默认正式三号", 703, 1, 1, 3, null);
-        insertPlayer(insertUser("13900000494", 0, playerRole), "M02默认待审二号", 704, 1, 1, 3, null);
-        insertPlayer(insertUser("13900000495", 1, playerRole), "M02默认正式五号", 705, 1, 1, 3, null);
-        insertPlayer(insertUser("13900000496", 1, playerRole), "M02默认正式无号", null, 1, 1, 3, null);
-        insertPlayer(insertUser("13900000497", 0, guestRole), "M02默认待审一号", 700, 0, 1, 3, null);
+        insertPlayer(insertUser("13900000491", UserStatus.DISABLED.code(), playerRole),
+                "M02默认注销", 690, 1, 1, 3, null);
+        insertPlayer(insertUser("13900000492", UserStatus.ACTIVE.code(), guestRole),
+                "M02默认外挂", 702, 0, 1, 3, null);
+        insertPlayer(insertUser("13900000493", UserStatus.ACTIVE.code(), playerRole),
+                "M02默认正式三号", 703, 1, 1, 3, null);
+        insertPlayer(insertUser("13900000494", UserStatus.PENDING.code(), playerRole),
+                "M02默认待审二号", 704, 1, 1, 3, null);
+        insertPlayer(insertUser("13900000495", UserStatus.ACTIVE.code(), playerRole),
+                "M02默认正式五号", 705, 1, 1, 3, null);
+        insertPlayer(insertUser("13900000496", UserStatus.ACTIVE.code(), playerRole),
+                "M02默认正式无号", null, 1, 1, 3, null);
+        insertPlayer(insertUser("13900000497", UserStatus.PENDING.code(), guestRole),
+                "M02默认待审一号", 700, 0, 1, 3, null);
+        insertPlayer(insertUser("13900000498", UserStatus.ACTIVE.code(), guestRole),
+                "M02默认外挂二号", 702, 0, 1, 3, null);
+        long noAccountUserId = 99_000_001L;
+        createdUserIds.add(noAccountUserId);
+        insertPlayer(noAccountUserId, "M02默认无账号", 800, 1, 1, 3, null);
 
         mockMvc.perform(get("/api/v1/b/players").cookie(admin).param("name", "M02默认"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.total").value(7))
+                .andExpect(jsonPath("$.data.total").value(9))
                 .andExpect(jsonPath("$.data.items[0].name").value("M02默认待审一号"))
                 .andExpect(jsonPath("$.data.items[1].name").value("M02默认待审二号"))
                 .andExpect(jsonPath("$.data.items[2].name").value("M02默认正式三号"))
                 .andExpect(jsonPath("$.data.items[3].name").value("M02默认正式五号"))
                 .andExpect(jsonPath("$.data.items[4].name").value("M02默认正式无号"))
                 .andExpect(jsonPath("$.data.items[5].name").value("M02默认外挂"))
-                .andExpect(jsonPath("$.data.items[6].name").value("M02默认注销"));
+                .andExpect(jsonPath("$.data.items[6].name").value("M02默认外挂二号"))
+                .andExpect(jsonPath("$.data.items[7].name").value("M02默认注销"))
+                .andExpect(jsonPath("$.data.items[8].name").value("M02默认无账号"));
 
         mockMvc.perform(get("/api/v1/b/players").cookie(admin)
                         .param("name", "M02默认").param("sort", "default"))

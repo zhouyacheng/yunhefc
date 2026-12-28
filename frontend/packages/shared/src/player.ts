@@ -29,6 +29,13 @@ export function playerTypeText(code: number | null | undefined): string {
   return code === null || code === undefined ? '—' : (PLAYER_TYPE_TEXT[code] ?? '—');
 }
 
+export type PlayerTypeTone = 'success' | 'info';
+
+/** 类型标签默认色：正式 success、外挂 info；页面可再叠加自定义样式。 */
+export function playerTypeTone(code: number | null | undefined): PlayerTypeTone {
+  return code === PLAYER_TYPE.PLAYER ? 'success' : 'info';
+}
+
 export function playerStatusText(code: number | null | undefined): string {
   return code === null || code === undefined ? '—' : (PLAYER_STATUS_TEXT[code] ?? '—');
 }

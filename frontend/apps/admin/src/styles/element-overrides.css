@@ -275,6 +275,12 @@
   color: var(--yh-slate-ink);
 }
 
+/* 球员类型「正式」：覆盖 success 默认绿色，统一用紫色。 */
+.el-tag.player-type-tag--formal {
+  background: var(--yh-purple-soft);
+  color: var(--yh-purple-ink);
+}
+
 /* ---------- Pagination ---------- */
 .el-pagination {
   /* 窄屏分页换行（总数独占一行）时依赖此处居中对齐。 */

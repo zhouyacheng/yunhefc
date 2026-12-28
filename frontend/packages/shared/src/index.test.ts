@@ -59,6 +59,7 @@ import {
   playerStatusText,
   playerStatusTone,
   playerTypeText,
+  playerTypeTone,
   readLabel,
   REGISTRATION_STATUS,
   roleCodeError,
@@ -317,6 +318,9 @@ describe('player management rules', () => {
   it('maps player type and account status to display text', () => {
     expect(playerTypeText(0)).toBe('外挂');
     expect(playerTypeText(1)).toBe('正式');
+    expect(playerTypeTone(1)).toBe('success');
+    expect(playerTypeTone(0)).toBe('info');
+    expect(playerTypeTone(undefined)).toBe('info');
     expect(playerStatusText(0)).toBe('待审核');
     expect(playerStatusText(1)).toBe('正常');
     expect(playerStatusText(2)).toBe('已注销');

@@ -97,76 +97,76 @@ watch(
         <span class="back-link__arrow" aria-hidden="true">←</span>
         返回球队
       </RouterLink>
-
-      <label class="team-season">
-        <span>赛季</span>
-        <select aria-label="赛季" :value="season" @change="changeSeason">
-          <option v-for="option in seasonOptions" :key="option" :value="option">
-            {{ option }}
-          </option>
-        </select>
-      </label>
     </div>
 
-    <div v-if="loading" class="state">
-      <Loading size="24">加载中…</Loading>
-    </div>
+    <header v-if="view" class="player-detail-card">
+      <div class="player-card__top">
+        <img
+          v-if="avatar"
+          class="player-card__avatar player-card__avatar--lg"
+          :src="avatar"
+          alt=""
+          loading="lazy"
+          decoding="async"
+          @error="avatarFailed = true"
+        />
+        <span
+          v-else
+          class="player-card__avatar player-card__avatar--fallback player-card__avatar--lg"
+        >
+          {{ initial }}
+        </span>
+        <span class="player-card__jersey player-card__jersey--lg">
+          #{{ view.player.jersey ?? '—' }}
+        </span>
+      </div>
 
-    <div v-else-if="error" class="state card">
-      <p class="muted">{{ error }}</p>
-      <Button size="small" type="primary" @click="load()">重试</Button>
-    </div>
+      <div class="player-card__body">
+        <h1 class="player-card__name player-card__name--lg">{{ view.player.name }}</h1>
+        <div class="player-card__meta muted small">
+          <span>{{ positionText(view.player.position) }}</span>
+          <span v-if="view.player.region">{{ view.player.region }}</span>
+        </div>
+        <p v-if="view.player.remark" class="player-card__remark">{{ view.player.remark }}</p>
+        <div class="player-card__stars">
+          <SkillStars :skill="view.player.skill" />
+        </div>
+        <div class="player-card__stats small">
+          <span>出场 {{ rows.length }}</span>
+          <span>进球 {{ summary.goals }}</span>
+          <span>助攻 {{ summary.assists }}</span>
+        </div>
+      </div>
+    </header>
 
-    <template v-else-if="view">
-      <header class="player-detail-card">
-        <div class="player-card__top">
-          <img
-            v-if="avatar"
-            class="player-card__avatar player-card__avatar--lg"
-            :src="avatar"
-            alt=""
-            loading="lazy"
-            decoding="async"
-            @error="avatarFailed = true"
-          />
-          <span
-            v-else
-            class="player-card__avatar player-card__avatar--fallback player-card__avatar--lg"
-          >
-            {{ initial }}
+    <section class="player-log" aria-labelledby="player-log-title">
+      <div class="section-head player-log__head">
+        <h2 id="player-log-title">比赛信息</h2>
+        <div class="season-switch">
+          <label class="season-switch__label" for="player-season">赛季</label>
+          <span class="season-switch__control">
+            <select id="player-season" :value="season" @change="changeSeason">
+              <option v-for="option in seasonOptions" :key="option" :value="option">
+                {{ option }}
+              </option>
+            </select>
+            <span class="season-switch__chevron" aria-hidden="true"></span>
           </span>
-          <span class="player-card__jersey player-card__jersey--lg">
-            #{{ view.player.jersey ?? '—' }}
-          </span>
         </div>
+      </div>
 
-        <div class="player-card__body">
-          <h1 class="player-card__name player-card__name--lg">{{ view.player.name }}</h1>
-          <div class="player-card__meta muted small">
-            <span>{{ positionText(view.player.position) }}</span>
-            <span v-if="view.player.region">{{ view.player.region }}</span>
-          </div>
-          <p v-if="view.player.remark" class="player-card__remark">{{ view.player.remark }}</p>
-          <div class="player-card__stars">
-            <SkillStars :skill="view.player.skill" />
-          </div>
-          <div class="player-card__stats small">
-            <span>出场 {{ rows.length }}</span>
-            <span>进球 {{ summary.goals }}</span>
-            <span>助攻 {{ summary.assists }}</span>
-          </div>
-        </div>
-      </header>
+      <div v-if="loading" class="state">
+        <Loading size="24">加载中…</Loading>
+      </div>
 
-      <section class="player-log" aria-labelledby="player-log-title">
-        <div class="section-head">
-          <h2 id="player-log-title">比赛信息</h2>
-          <p class="muted small">{{ season }} 赛季，共 {{ rows.length }} 场</p>
-        </div>
+      <div v-else-if="error" class="state card">
+        <p class="muted">{{ error }}</p>
+        <Button size="small" type="primary" @click="load()">重试</Button>
+      </div>
 
-        <ol v-if="rows.length > 0" class="player-match-list">
-          <li v-for="row in rows" :key="row.matchId">
-            <RouterLink class="player-match-row" :to="`/matches/${row.matchId}`">
+      <ol v-else-if="rows.length > 0" class="player-match-list">
+        <li v-for="row in rows" :key="row.matchId">
+          <RouterLink class="player-match-row" :to="`/matches/${row.matchId}`">
             <div class="player-match-row__when">
               <time :datetime="row.startAt">{{ row.dateText }}</time>
               <span class="muted small">{{ row.seasonText }}</span>
@@ -189,11 +189,10 @@ watch(
                 <small>助攻</small>
               </span>
             </div>
-            </RouterLink>
-          </li>
-        </ol>
-      </section>
-    </template>
+          </RouterLink>
+        </li>
+      </ol>
+    </section>
   </section>
 </template>
 
@@ -208,9 +207,6 @@ watch(
 
 .player-toolbar {
   display: flex;
-  gap: 12px;
-  align-items: flex-end;
-  justify-content: space-between;
 }
 
 .back-link {
@@ -234,30 +230,86 @@ watch(
   text-decoration: underline;
 }
 
-/* 与 C04 球队页球员卡同源：头像 + 号码 + 姓名/位置/星级/统计。 */
-.team-season {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+.player-log__head {
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.season-switch {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  height: 44px;
+  padding: 0 12px 0 14px;
   color: var(--yh-muted);
   font-size: 12px;
   font-weight: 600;
-}
-
-.team-season select {
-  min-height: 34px;
-  padding: 6px 9px;
-  color: var(--yh-ink);
-  font-size: 13px;
+  cursor: pointer;
   background: var(--yh-surface);
   border: 1px solid var(--yh-line);
-  border-radius: 9px;
+  border-radius: 999px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
-.team-season select:focus {
+.season-switch:hover {
   border-color: var(--yh-green);
+}
+
+.season-switch:focus-within {
+  border-color: var(--yh-green);
+  box-shadow: var(--yh-focus-shadow);
+}
+
+.season-switch__label {
+  padding-right: 8px;
+  line-height: 1;
+  cursor: pointer;
+  border-right: 1px solid var(--yh-line);
+}
+
+.season-switch__control {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.season-switch select {
+  height: 44px;
+  padding: 0 20px 0 0;
+  color: var(--yh-ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: 999px;
   outline: none;
-  box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.14);
+  appearance: none;
+}
+
+.season-switch:hover select,
+.season-switch:focus-within select {
+  color: var(--yh-green);
+}
+
+.season-switch__chevron {
+  position: absolute;
+  right: 2px;
+  width: 6px;
+  height: 6px;
+  margin-top: -3px;
+  pointer-events: none;
+  border-right: 1.5px solid var(--yh-muted);
+  border-bottom: 1.5px solid var(--yh-muted);
+  transform: rotate(45deg);
+}
+
+.season-switch:hover .season-switch__chevron,
+.season-switch:focus-within .season-switch__chevron {
+  border-color: var(--yh-green);
 }
 
 .player-detail-card {

@@ -52,6 +52,7 @@
     const totalExpense = ledger.reduce((sum, row) => sum + row.expense, 0);
     const charts = (Y.state.settings && Y.state.settings.dashboardCharts) || {};
     const show = (key) => charts[key] !== false;
+    const membersCard = show('members') ? memberCard(roster.length, guests.length) : '';
     const cards = [
       ['positions', () => positionCard(roster)],
       ['goals', () => monthlyCard('赛季进球 / 助攻', `进球 ${totalGoals} · 助攻 ${totalAssists}`, seasonData, 'goals', 'assists', '进球', '助攻', false, (row) => `${row.season}赛季`)],
@@ -60,6 +61,7 @@
       ['regions', () => regionCard(roster)],
       ['ledger', () => monthlyCard('每月账本收支', `收入 ¥${money(totalIncome)} · 支出 ¥${money(totalExpense)}`, ledger, 'income', 'expense', '收入', '支出', true)]
     ].filter(([key]) => show(key)).map(([, render]) => render()).join('');
+    const emptyCard = '<div class="empty-state card" style="margin-top:16px"><p class="muted">管理员暂未开放看板图表</p></div>';
 
     host.innerHTML = `<section class="container section">
       <header class="section-head">
@@ -69,10 +71,10 @@
           <p class="muted small">原型用 CSS 近似图表；Web C19 与小程序 MP21 使用 ECharts。</p>
         </div>
       </header>
-      ${cards
-        ? `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px">${memberCard(roster.length, guests.length)}${cards}</div>`
-        : `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px">${memberCard(roster.length, guests.length)}</div>
-           <div class="empty-state card" style="margin-top:16px"><p class="muted">管理员暂未开放看板图表</p></div>`}
+      ${cards || membersCard
+        ? `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px">${membersCard}${cards}</div>`
+        : ''}
+      ${cards ? '' : emptyCard}
     </section>`;
   }
 

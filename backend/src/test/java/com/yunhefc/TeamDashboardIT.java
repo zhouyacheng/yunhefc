@@ -56,6 +56,7 @@ class TeamDashboardIT extends AccountITSupport {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.window.toMonth")
                         .value(YearMonth.now(ShanghaiTime.ZONE).format(MONTH)))
+                .andExpect(jsonPath("$.data.charts.members").value(true))
                 .andExpect(jsonPath("$.data.charts.positions").value(true))
                 .andExpect(jsonPath("$.data.charts.goals").value(true))
                 .andExpect(jsonPath("$.data.charts.monthlyGoals").value(true))
@@ -77,6 +78,7 @@ class TeamDashboardIT extends AccountITSupport {
         Cookie player = cLogin("13900000851", PASSWORD);
         mockMvc.perform(get(PATH).cookie(player))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.charts.members").value(true))
                 .andExpect(jsonPath("$.data.charts.positions").value(false))
                 .andExpect(jsonPath("$.data.charts.goals").value(true))
                 .andExpect(jsonPath("$.data.charts.monthlyGoals").value(false))
@@ -92,12 +94,13 @@ class TeamDashboardIT extends AccountITSupport {
         jdbc.update("""
                 INSERT INTO system_setting (team_id, setting_key, setting_value, value_type)
                 VALUES (1, 'dashboard.chartVisibility',
-                    JSON_OBJECT('positions', 'x', 'goals', FALSE, 'ledger', TRUE), 'JSON')
+                    JSON_OBJECT('positions', 'x', 'goals', FALSE, 'ledger', TRUE, 'members', 'bad'), 'JSON')
                 """);
 
         Cookie player = cLogin("13900000852", PASSWORD);
         mockMvc.perform(get(PATH).cookie(player))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.charts.members").value(true))
                 .andExpect(jsonPath("$.data.charts.positions").value(true))
                 .andExpect(jsonPath("$.data.charts.goals").value(false))
                 .andExpect(jsonPath("$.data.charts.monthlyGoals").value(true))
@@ -111,6 +114,7 @@ class TeamDashboardIT extends AccountITSupport {
                 """);
         mockMvc.perform(get(PATH).cookie(player))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.charts.members").value(true))
                 .andExpect(jsonPath("$.data.charts.positions").value(true))
                 .andExpect(jsonPath("$.data.charts.goals").value(true))
                 .andExpect(jsonPath("$.data.charts.monthlyGoals").value(true))
@@ -258,6 +262,15 @@ class TeamDashboardIT extends AccountITSupport {
         mockMvc.perform(get(PATH).cookie(playerCookie))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.charts.goals").value(false));
+
+        jdbc.update("""
+                UPDATE system_setting SET setting_value = JSON_OBJECT('members', FALSE)
+                WHERE team_id = 1 AND setting_key = 'dashboard.chartVisibility'
+                """);
+        mockMvc.perform(get(PATH).cookie(playerCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.charts.members").value(false))
+                .andExpect(jsonPath("$.data.members.formalCount").value(1));
     }
 
     @Test

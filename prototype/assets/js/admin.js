@@ -2448,7 +2448,7 @@
       };
       const templateSetting = (key) => settings[key] ?? templateDefaults[key];
       const charts = settings.dashboardCharts || {};
-      const chartLabels = { positions: '位置分布', goals: '赛季进球 / 助攻', monthlyGoals: '月度进球 / 助攻', registrations: '每场报名人数', regions: '地区分布', ledger: '每月账本收支' };
+      const chartLabels = { members: '人员统计', positions: '位置分布', goals: '赛季进球 / 助攻', monthlyGoals: '月度进球 / 助攻', registrations: '每场报名人数', regions: '地区分布', ledger: '每月账本收支' };
       const chartRow = (key) => `<label style="display:flex;align-items:center;gap:8px"><input type="checkbox" data-chart="${key}" ${charts[key] !== false ? 'checked' : ''}> ${chartLabels[key]}</label>`;
       const menus = settings.homeMenus || {};
       const menuLabels = { activities: '活动', ledger: '账本', posts: '动态', sponsors: '赞助', votes: '投票', dashboard: '看板', leaderboards: '排行榜', cooperation: '相互配合', fixedGroups: '固定小组', groupingRules: '分组规则' };
@@ -2512,8 +2512,10 @@
           ${menuRow('fixedGroups')}
           ${menuRow('groupingRules')}
         </div>
-        <p class="muted small" style="margin-top:14px">球队看板图表（全部关闭时页面显示空态，首页入口保留）</p>
+        <p class="muted small" style="margin-top:14px">球队看板图表</p>
+        <p class="muted small">人员统计与 6 张图表独立开关；6 张图表全部关闭时图表区显示「管理员暂未开放看板图表」空态，首页入口保留</p>
         <div class="admin-form-row" style="margin-top:8px">
+          ${chartRow('members')}
           ${chartRow('positions')}
           ${chartRow('goals')}
           ${chartRow('monthlyGoals')}

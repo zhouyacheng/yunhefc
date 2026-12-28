@@ -5,6 +5,7 @@ import { collectConsoleErrors, loginAs } from './support';
 const DASHBOARD_FIXTURE = {
   window: { fromMonth: '2026-01', toMonth: '2026-12' },
   charts: {
+    members: true,
     positions: true,
     goals: true,
     monthlyGoals: true,
@@ -119,6 +120,7 @@ test('C19：按配置只渲染开启的图表', async ({ page }) => {
         data: {
           ...DASHBOARD_FIXTURE,
           charts: {
+            members: true,
             positions: false,
             goals: true,
             monthlyGoals: false,
@@ -156,6 +158,7 @@ test('C19：全部图表关闭时展示空态', async ({ page }) => {
         data: {
           ...DASHBOARD_FIXTURE,
           charts: {
+            members: true,
             positions: false,
             goals: false,
             monthlyGoals: false,
@@ -171,6 +174,76 @@ test('C19：全部图表关闭时展示空态', async ({ page }) => {
   await page.goto('/dashboard');
   await expect(page.getByTestId('dashboard-empty')).toContainText('管理员暂未开放看板图表');
   await expect(page.getByTestId('dashboard-members')).toContainText('12 人');
+  await expect(page.getByTestId('echart')).toHaveCount(0);
+
+  expect(errors).toEqual([]);
+});
+
+test('C19：人员统计关闭时隐藏卡片且不影响图表', async ({ page }) => {
+  const errors = collectConsoleErrors(page);
+  await loginAs(page);
+
+  await page.route('**/api/v1/c/team/dashboard', async (route) => {
+    await route.fulfill({
+      status: 200,
+      json: {
+        code: 0,
+        message: 'success',
+        data: {
+          ...DASHBOARD_FIXTURE,
+          charts: {
+            members: false,
+            positions: true,
+            goals: true,
+            monthlyGoals: false,
+            registrations: false,
+            regions: false,
+            ledger: false,
+          },
+        },
+      },
+    });
+  });
+
+  await page.goto('/dashboard');
+  await expect(page.getByTestId('dashboard-members')).toHaveCount(0);
+  await expect(page.getByTestId('dashboard-positions')).toBeVisible();
+  await expect(page.getByTestId('dashboard-goals')).toBeVisible();
+  await expect(page.getByTestId('echart')).toHaveCount(2);
+  await expect(page.getByTestId('dashboard-empty')).toHaveCount(0);
+
+  expect(errors).toEqual([]);
+});
+
+test('C19：7 项全部关闭时仅显示空态', async ({ page }) => {
+  const errors = collectConsoleErrors(page);
+  await loginAs(page);
+
+  await page.route('**/api/v1/c/team/dashboard', async (route) => {
+    await route.fulfill({
+      status: 200,
+      json: {
+        code: 0,
+        message: 'success',
+        data: {
+          ...DASHBOARD_FIXTURE,
+          charts: {
+            members: false,
+            positions: false,
+            goals: false,
+            monthlyGoals: false,
+            registrations: false,
+            regions: false,
+            ledger: false,
+          },
+        },
+      },
+    });
+  });
+
+  await page.goto('/dashboard');
+  await expect(page.getByTestId('dashboard-members')).toHaveCount(0);
+  await expect(page.getByTestId('dashboard-empty')).toContainText('管理员暂未开放看板图表');
   await expect(page.getByTestId('echart')).toHaveCount(0);
 
   expect(errors).toEqual([]);

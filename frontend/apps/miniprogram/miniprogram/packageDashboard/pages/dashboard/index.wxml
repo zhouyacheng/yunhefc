@@ -31,7 +31,7 @@
     <block wx:elif="{{board}}">
       <text class="muted small dashboard-window">近 12 个月统计窗口 {{board.windowText}}</text>
 
-      <view class="dashboard-card">
+      <view wx:if="{{board.showMembers}}" class="dashboard-card">
         <view class="dashboard-card__head">
           <text class="dashboard-card__title">人员统计</text>
         </view>

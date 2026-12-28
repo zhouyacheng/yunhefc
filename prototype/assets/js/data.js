@@ -701,6 +701,7 @@
     cancelLockTime: '20:01',
     miniprogramMinVersion: '',
     dashboardCharts: {
+      members: true,
       positions: true,
       goals: true,
       monthlyGoals: true,

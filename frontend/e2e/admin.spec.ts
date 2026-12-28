@@ -2946,6 +2946,13 @@ async function fillSettingsNumber(page: Page, label: string, value: number): Pro
   await expect(input).toHaveValue(String(value));
 }
 
+function patchedMembers(response: Response): boolean {
+  const body = response.request().postDataJSON() as {
+    settings: { dashboardCharts: { members: boolean } };
+  };
+  return body.settings.dashboardCharts.members;
+}
+
 test('B 端：B09 修改报名上限并保存，刷新仍生效', async ({ page }) => {
   const errors = collectConsoleErrors(page);
   // 1022 为管理端专用管理员，避开 1001 在整套用例中的 AUTH-15 限流。
@@ -2978,6 +2985,58 @@ test('B 端：B09 修改报名上限并保存，刷新仍生效', async ({ page 
   await reloaded;
   await expect(settingsNumberInput(page, '正式球员报名上限')).toHaveValue('31');
   await expect(settingsNumberInput(page, '外挂球员报名上限')).toHaveValue('6');
+
+  expect(errors).toEqual([]);
+});
+
+test('B 端：B09 人员统计开关保存后刷新仍生效', async ({ page }) => {
+  const errors = collectConsoleErrors(page);
+  await loginAdmin(page, '13910000022');
+
+  const loaded = waitSettingsGet(page);
+  await page.goto('/admin/settings');
+  await expect(page.getByRole('heading', { level: 2, name: '系统设置' })).toBeVisible();
+  await loaded;
+
+  const membersSwitch = settingsFormItem(page, '人员统计').locator('.el-switch');
+  await expect(membersSwitch).toHaveClass(/is-checked/);
+
+  const disabled = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === '/api/v1/b/settings' &&
+      response.request().method() === 'PATCH',
+  );
+  await membersSwitch.click();
+  await expect(membersSwitch).not.toHaveClass(/is-checked/);
+  await page.getByRole('button', { name: '保存设置' }).click();
+  const disabledResponse = await disabled;
+  expect(disabledResponse.status()).toBe(200);
+  expect(patchedMembers(disabledResponse)).toBe(false);
+  await expect(page.getByText('设置已保存')).toBeVisible();
+
+  const afterDisable = waitSettingsGet(page);
+  await page.reload();
+  await afterDisable;
+  const persistedOff = settingsFormItem(page, '人员统计').locator('.el-switch');
+  await expect(persistedOff).not.toHaveClass(/is-checked/);
+
+  const enabled = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === '/api/v1/b/settings' &&
+      response.request().method() === 'PATCH',
+  );
+  await persistedOff.click();
+  await expect(persistedOff).toHaveClass(/is-checked/);
+  await page.getByRole('button', { name: '保存设置' }).click();
+  const enabledResponse = await enabled;
+  expect(enabledResponse.status()).toBe(200);
+  expect(patchedMembers(enabledResponse)).toBe(true);
+  await expect(page.getByText('设置已保存')).toBeVisible();
+
+  const afterEnable = waitSettingsGet(page);
+  await page.reload();
+  await afterEnable;
+  await expect(settingsFormItem(page, '人员统计').locator('.el-switch')).toHaveClass(/is-checked/);
 
   expect(errors).toEqual([]);
 });

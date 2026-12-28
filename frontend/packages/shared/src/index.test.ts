@@ -612,6 +612,7 @@ describe('system settings', () => {
     signupDeadlineTime: '20:00',
     cancelLockTime: '20:01',
     dashboardCharts: {
+      members: true,
       positions: true,
       goals: true,
       monthlyGoals: true,

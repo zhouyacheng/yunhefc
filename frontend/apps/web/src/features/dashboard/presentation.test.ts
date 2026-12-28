@@ -6,6 +6,7 @@ import { buildDashboardBoard, dashboardMoneyText } from './presentation';
 const VIEW: TeamDashboard = {
   window: { fromMonth: '2026-01', toMonth: '2026-12' },
   charts: {
+    members: true,
     positions: true,
     goals: true,
     monthlyGoals: true,
@@ -57,6 +58,7 @@ describe('buildDashboardBoard', () => {
     expect(board.playerCount).toBe(10);
     expect(board.regionCount).toBe(2);
     expect(board.anyChart).toBe(true);
+    expect(board.showMembers).toBe(true);
     expect(board.charts.goals).toBe(true);
     expect(board.matchCount).toBe(1);
     expect(board.totalGoals).toBe(5);
@@ -69,5 +71,30 @@ describe('buildDashboardBoard', () => {
 
   it('formats money with two decimals', () => {
     expect(dashboardMoneyText(1200)).toBe('¥1,200.00');
+  });
+
+  it('keeps anyChart based on the six charts, excluding members', () => {
+    const onlyMembers: TeamDashboard = {
+      ...VIEW,
+      charts: {
+        members: true,
+        positions: false,
+        goals: false,
+        monthlyGoals: false,
+        registrations: false,
+        regions: false,
+        ledger: false,
+      },
+    };
+    expect(buildDashboardBoard(onlyMembers).anyChart).toBe(false);
+    expect(buildDashboardBoard(onlyMembers).charts.members).toBe(true);
+    expect(buildDashboardBoard(onlyMembers).showMembers).toBe(true);
+
+    const membersOff: TeamDashboard = {
+      ...onlyMembers,
+      charts: { ...onlyMembers.charts, members: false, goals: true },
+    };
+    expect(buildDashboardBoard(membersOff).anyChart).toBe(true);
+    expect(buildDashboardBoard(membersOff).showMembers).toBe(false);
   });
 });

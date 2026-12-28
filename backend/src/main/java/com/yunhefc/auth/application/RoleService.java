@@ -6,6 +6,7 @@ import com.yunhefc.auth.domain.AppUser;
 import com.yunhefc.auth.domain.Permission;
 import com.yunhefc.auth.domain.RoleCodes;
 import com.yunhefc.auth.domain.Team;
+import com.yunhefc.auth.domain.UserStatus;
 import com.yunhefc.auth.dto.RoleDtos.PermissionView;
 import com.yunhefc.auth.dto.RoleDtos.RoleCreateRequest;
 import com.yunhefc.auth.dto.RoleDtos.RoleView;
@@ -146,6 +147,9 @@ public class RoleService {
         AppUser user = userMapper.selectById(userId);
         if (user == null) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "账号不存在");
+        }
+        if (user.getStatus() != UserStatus.ACTIVE) {
+            throw new BusinessException(ErrorCode.BUSINESS_RULE_VIOLATION, "仅正常状态的账号可分配角色");
         }
         List<AppRole> roles = roleMapper.selectBatchIds(request.roles());
         if (roles.size() != request.roles().size()) {

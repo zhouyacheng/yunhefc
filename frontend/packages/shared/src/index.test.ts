@@ -51,6 +51,7 @@ import {
   playerConvertible,
   playerDemotable,
   playerDisableable,
+  isAccountActive,
   playerRestorable,
   normalizePlayerPositions,
   playerProfileError,
@@ -424,6 +425,10 @@ describe('player management rules', () => {
     expect(playerRestorable({ status: 2 })).toBe(true);
     expect(playerRestorable({ status: 1 })).toBe(false);
     expect(playerRestorable({ status: 0 })).toBe(false);
+    expect(isAccountActive(1)).toBe(true);
+    expect(isAccountActive(0)).toBe(false);
+    expect(isAccountActive(2)).toBe(false);
+    expect(isAccountActive(null)).toBe(false);
   });
 
   it('validates AUTH-11 phone format', () => {

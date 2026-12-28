@@ -5,6 +5,7 @@
 
 ## 当前批次（已实施，待人工走查后并入下一次发布）
 
+- P-261 角色分配仅限正常状态账号（2026-12-28）：ROL-07 `PUT /b/users/{id}/roles` 目标用户须为 ACTIVE，否则 42201；管理端 B08「分配角色」仅对 ACTIVE 用户可用（待审核/已注销禁用，刷新后状态变化清空编辑区），删除未选用户「请选择用户」占位文案；原型同步 — 待走查 B08 正常用户分配、待审核/已注销禁用与原型。06 §311
 - P-260 球队看板人员统计显隐配置（2026-12-28）：`DashboardChartVisibility`/`dashboard.chartVisibility`/SET-01/02 `dashboardCharts`/DBD-01 `charts` 新增第 7 个布尔键 `members`（人员统计，默认 true，缺失/非法按 true，PATCH 子集合并）；B09「球队看板图表」增加首位「人员统计」开关；C19/MP21 人员统计卡按 `charts.members` 显隐（前端缺省按展示兜底），空态仍按 6 张图表判断（仅人员统计开启保留卡 + 图表空态，7 项全关仅空态）；SET-03 不变；原型同步 — 待走查 B09 人员统计开关保存、C19/MP21 显隐与空态、原型；Playwright C19 8 条、B09 4 条用例通过。06 §310
 - P-259 球队看板人员统计（2026-12-28）：DBD-01 新增 `members:{formalCount,guestCount}`（当前在册正式队员/外挂人数：未删除且账号 ACTIVE，随数据部分缓存 10 分钟、旧缓存缺字段按未命中）；Web C19 与小程序 MP21 顶部新增通栏「人员统计」卡展示正式队员与外挂人数，不受 B09 图表显隐控制，6 张图表全部关闭时仍展示并保留图表区空态；原型同步 — 待走查 Web C19、小程序 MP21 与原型；Playwright C19 6 条用例通过。06 §309
 - P-258 正式球员转外挂（2026-12-28）：新增 B 端接口 PLR-13 `POST /b/players/{id}/demote`（`player:edit:any`，`{reason}` + `Idempotency-Key`，仅 ACTIVE 正式球员；移除 PLAYER 授予 GUEST 并保留自定义角色，持 ADMIN 拒绝 42201；球衣号保留、`formal_jersey` 自动释放正式号码唯一约束；既有报名/考勤/事件/阵容/分组不改写；写 `PLAYER_DEMOTE` 审计并通知本人 `ROLE_CHANGED`）；管理端 B07「更多」新增「转为外挂」原因弹窗与二次确认，操作日志标签补「正式转外挂」，原型同步 — 待走查 B07 转为外挂（含管理员拦截提示）与原型；Playwright B07 4 条用例通过。06 §308

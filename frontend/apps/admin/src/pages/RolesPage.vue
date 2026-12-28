@@ -8,6 +8,7 @@ import {
   PLAYER_STATUS_TEXT,
   PLAYER_TYPE,
   groupPermissions,
+  isAccountActive,
   playerStatusText,
   playerStatusTone,
   playerTypeText,
@@ -88,9 +89,13 @@ const {
   loading: usersLoading,
   error: usersError,
 } = usersFeed;
-// 新一页数据提交后，选中用户不在当前页时清空编辑器。
+// 新一页数据提交后，选中用户不在当前页或状态不可分配时清空编辑器。
 watch(userRows, (items) => {
-  if (selectedUserId.value !== null && !items.some((user) => user.id === selectedUserId.value)) {
+  if (selectedUserId.value === null) {
+    return;
+  }
+  const selected = items.find((user) => user.id === selectedUserId.value);
+  if (!selected || !isAccountActive(selected.status)) {
     selectedUserId.value = null;
   }
 });
@@ -363,6 +368,9 @@ function onUserPageSizeChange(next: number): void {
 }
 
 function selectUser(user: UserSummary): void {
+  if (!isAccountActive(user.status)) {
+    return;
+  }
   selectedUserId.value = user.id;
   checkedRoleIds.value = roleIdsFor(user.roles);
 }
@@ -404,6 +412,9 @@ function validateUserRoles(): string | null {
   if (!user) {
     return '请选择用户';
   }
+  if (!isAccountActive(user.status)) {
+    return '仅正常状态的账号可分配角色';
+  }
   if (checkedRoleIds.value.length === 0) {
     return '至少选择一个角色';
   }
@@ -436,6 +447,11 @@ function reportUserRoleError(caught: unknown): void {
   }
   if (isApiError(caught) && caught.code === ERROR_CODES.NOT_FOUND) {
     ElMessage.warning('用户不存在，已刷新列表');
+    void usersFeed.reload();
+    return;
+  }
+  if (isApiError(caught) && caught.code === ERROR_CODES.BUSINESS_RULE_VIOLATION) {
+    ElMessage.error(caught.message);
     void usersFeed.reload();
     return;
   }
@@ -641,7 +657,7 @@ onMounted(() => {
               link
               type="primary"
               size="small"
-              :disabled="!roles.length"
+              :disabled="!roles.length || !isAccountActive(row.status)"
               @click="selectUser(row)"
             >
               分配角色
@@ -677,7 +693,6 @@ onMounted(() => {
           </el-checkbox>
         </el-checkbox-group>
       </div>
-      <p v-else class="muted user-role-empty">请选择用户</p>
     </section>
 
     <el-dialog
@@ -935,11 +950,6 @@ onMounted(() => {
   margin-left: 4px;
   color: var(--yh-muted);
   font-size: 11px;
-}
-
-.user-role-empty {
-  margin: 16px 0 0;
-  font-size: 13px;
 }
 
 @media (max-width: 1000px) {

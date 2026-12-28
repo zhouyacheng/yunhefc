@@ -164,6 +164,11 @@ export function playerRestorable(player: { status: number | null }): boolean {
   return player.status === USER_STATUS.DISABLED;
 }
 
+/** 账号是否正常（ACTIVE）；仅正常状态账号可被分配角色等。 */
+export function isAccountActive(status: number | null | undefined): boolean {
+  return status === USER_STATUS.ACTIVE;
+}
+
 export interface PlayerPositions {
   secondary: number | null;
   third: number | null;

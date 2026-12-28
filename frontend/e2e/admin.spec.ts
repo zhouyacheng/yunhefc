@@ -1643,7 +1643,7 @@ test('B 端：B02 创建 → 编辑 → 延期 → 重新排期 → 取消', asy
   await expect(createdRow).toBeVisible();
   await expect(createdRow.getByText('报名中')).toBeVisible();
 
-  await chooseRowAction(page, createdRow, '编辑');
+  await createdRow.getByRole('button', { name: '编辑' }).click();
   const editDialog = page.locator('.el-dialog').filter({ hasText: '编辑比赛' });
   await expect(editDialog).toBeVisible();
   await editDialog.getByPlaceholder('例如 橙队VS兰队').fill(`${title}-改`);
@@ -1673,7 +1673,7 @@ test('B 端：B02 创建 → 编辑 → 延期 → 重新排期 → 取消', asy
   ).toHaveCount(0);
 
   // 已延期仍可编辑基本信息，保存后状态保持已延期。
-  await chooseRowAction(page, matchRow(page, editedTitle), '编辑');
+  await matchRow(page, editedTitle).getByRole('button', { name: '编辑' }).click();
   const postponedEditDialog = page.locator('.el-dialog').filter({ hasText: '编辑比赛' });
   await expect(postponedEditDialog).toBeVisible();
   await expect(
@@ -1684,7 +1684,7 @@ test('B 端：B02 创建 → 编辑 → 延期 → 重新排期 → 取消', asy
   await expect(matchRow(page, editedTitle).getByText('E2E延期球场')).toBeVisible();
   await expect(matchRow(page, editedTitle).getByText('已延期')).toBeVisible();
 
-  await chooseRowAction(page, matchRow(page, editedTitle), '重新排期');
+  await matchRow(page, editedTitle).getByRole('button', { name: '重新排期' }).click();
   const rescheduleDialog = page.locator('.el-dialog').filter({ hasText: '确认重新排期' });
   await expect(rescheduleDialog).toBeVisible();
   const rescheduledStart = futureInstant(12);
@@ -1713,7 +1713,7 @@ test('B 端：B02 创建 → 编辑 → 延期 → 重新排期 → 取消', asy
   ).toHaveCount(0);
 
   // 已取消仍可编辑名称，保存后状态保持已取消。
-  await chooseRowAction(page, matchRow(page, editedTitle), '编辑');
+  await matchRow(page, editedTitle).getByRole('button', { name: '编辑' }).click();
   const cancelledEditDialog = page.locator('.el-dialog').filter({ hasText: '编辑比赛' });
   await expect(cancelledEditDialog).toBeVisible();
   const cancelledTitle = `${title}-取消后编辑`;
@@ -1727,11 +1727,8 @@ test('B 端：B02 创建 → 编辑 → 延期 → 重新排期 → 取消', asy
     .locator('.el-table__row')
     .filter({ hasText: '橙队VS兰队' })
     .filter({ hasText: '已结束' });
-  await openRowMenu(page, finishedRow);
-  await expect(
-    page.locator('.el-dropdown-menu__item:visible').filter({ hasText: '编辑' }).first(),
-  ).not.toHaveClass(/is-disabled/);
-  await closeRowMenu(page);
+  await expect(finishedRow.getByRole('button', { name: '编辑' })).toBeEnabled();
+  await expect(finishedRow.getByRole('button', { name: '重新排期' })).toHaveCount(0);
 
   await finishedRow.getByRole('button', { name: '状态' }).click();
   const postponedItem = page
@@ -1817,7 +1814,7 @@ test('B 端：B02 比赛列表字段与赛季编辑', async ({ page }) => {
   await baselineDialog.getByRole('button', { name: '创建比赛' }).click();
   await expect(matchRow(page, baselineTitle)).toBeVisible();
 
-  await chooseRowAction(page, createdRow, '编辑');
+  await createdRow.getByRole('button', { name: '编辑' }).click();
   const editDialog = page.locator('.el-dialog').filter({ hasText: '编辑比赛' });
   await expect(editDialog).toBeVisible();
   await expect(editDialog.locator('.el-form-item').filter({ hasText: /^场次/ })).toHaveCount(0);
@@ -2050,7 +2047,8 @@ test('B 端：B02 只读权限不显示写操作', async ({ page }) => {
   await expect(page.locator('.el-table__row').first()).toBeVisible();
   await expect(page.getByRole('button', { name: '新建比赛' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: '状态' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: '更多' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '编辑' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '重新排期' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: /转为手动|转为自动/ })).toHaveCount(0);
   await expect(page.locator('.el-table__header th').filter({ hasText: '操作' })).toHaveCount(0);
   await expect(page.getByRole('menuitem', { name: '比赛管理' })).toBeVisible();
@@ -2076,8 +2074,8 @@ test('B 端：B02 无 match:status:any 不显示自动/手动切换，无 regist
 
   await expect(page).toHaveURL(/\/admin\/matches$/);
   await expect(page.locator('.el-table__row').first()).toBeVisible();
-  // 有编辑权时操作列与「状态/更多」可用，但切换按钮需 match:status:any。
-  await expect(page.getByRole('button', { name: '更多' }).first()).toBeVisible();
+  // 有编辑权时操作列与「状态/编辑」可用，但切换按钮需 match:status:any。
+  await expect(page.getByRole('button', { name: '编辑' }).first()).toBeVisible();
   await expect(page.getByRole('button', { name: '状态' }).first()).toBeVisible();
   await expect(page.getByRole('button', { name: /转为手动|转为自动/ })).toHaveCount(0);
 

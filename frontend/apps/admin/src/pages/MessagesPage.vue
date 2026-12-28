@@ -221,7 +221,6 @@ onMounted(load);
         <p class="muted">公共消息发布后会出现在 C 端与小程序首页顶部公告条；仅登录用户可见，不弹窗、不记录已读。</p>
       </div>
       <div class="page-actions">
-        <el-button :loading="loading" @click="load">刷新</el-button>
         <el-button v-if="canManage" type="primary" @click="openCreate">新建消息</el-button>
       </div>
     </div>

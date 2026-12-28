@@ -338,9 +338,9 @@ describe('player management rules', () => {
     expect(playerSort('type', 'ascending')).toBe('type:asc');
     expect(playerSort('status', 'descending')).toBe('status:desc');
     expect(playerSort('admin', 'descending')).toBe('admin:desc');
-    expect(playerSort('name', 'ascending')).toBe('jersey:asc');
-    expect(playerSort('jersey', null)).toBe('jersey:asc');
-    expect(playerSort(undefined, 'descending')).toBe('jersey:asc');
+    expect(playerSort('name', 'ascending')).toBe('default');
+    expect(playerSort('jersey', null)).toBe('default');
+    expect(playerSort(undefined, 'descending')).toBe('default');
   });
 
   it('validates the PLR-06 profile form', () => {

@@ -74,6 +74,8 @@ interface PlayerProfilePayload {
 }
 
 const POSITION_CODES = [0, 1, 2, 3];
+const DEMOTE_NOTICE =
+  '将移除正式球员角色并授予外挂角色（保留自定义角色），球衣号保留但不占正式号码；不再进入球队页与排行榜，后续报名占外挂名额且不可候补；历史数据与既有报名不改写。';
 const TYPE_OPTIONS = Object.entries(PLAYER_TYPE_TEXT).map(([value, label]) => ({
   value,
   label,
@@ -739,7 +741,7 @@ async function submitDemote(): Promise<void> {
   }
   const seq = demoteGuard.current();
   const confirmed = await confirmAction(
-    `确认将正式球员「${player.name}」转为外挂？将移除正式球员角色并授予外挂角色（保留自定义角色），球衣号码保留但不再占用正式号码；历史数据与既有报名保留。`,
+    `确认将正式球员「${player.name}」转为外挂？${DEMOTE_NOTICE}`,
     '确认转为外挂',
   );
   if (!confirmed || !demoteGuard.isCurrent(seq)) {
@@ -1547,7 +1549,7 @@ onUnmounted(() => {
         type="warning"
         :closable="false"
         show-icon
-        title="转为外挂后将移除正式球员角色并授予外挂角色（保留自定义角色）；球衣号保留但不再占用正式号码；不再进入球队页与排行榜，后续报名按外挂名额且不可候补；历史数据与既有报名不改写。持管理员角色需先在 B08 移除管理员角色。"
+        :title="`转为外挂后${DEMOTE_NOTICE}持管理员角色需先在角色权限中移除管理员角色。`"
       />
       <el-form label-width="108px">
         <el-form-item label="转为外挂原因">

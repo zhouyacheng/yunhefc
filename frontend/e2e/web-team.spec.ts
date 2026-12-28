@@ -390,7 +390,8 @@ test('C18 球员个人比赛数据：切换赛季无比赛时列表留空', asyn
   await page.getByLabel('赛季', { exact: true }).selectOption('2025');
   await expect(page).toHaveURL(/season=2025/);
   await expect(page.locator('.player-match-row')).toHaveCount(0);
-  await expect(page.getByText('2025 赛季，共 0 场')).toBeVisible();
+  await expect(page.getByLabel('赛季', { exact: true })).toHaveValue('2025');
+  await expect(page.getByText(/赛季，共/)).toHaveCount(0);
   await expect(page.getByText('该赛季还没有已结束的比赛。')).toHaveCount(0);
   expect(errors).toEqual([]);
 });

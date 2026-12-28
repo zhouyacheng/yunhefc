@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
 import { describe, expect, it } from 'vitest';
 
 import type { AuthUser, TeamDashboard } from '../miniprogram/types/api';
@@ -24,6 +27,7 @@ function user(status: number): AuthUser {
 const VIEW: TeamDashboard = {
   window: { fromMonth: '2026-01', toMonth: '2026-12' },
   charts: {
+    members: true,
     positions: true,
     goals: true,
     monthlyGoals: true,
@@ -95,12 +99,14 @@ describe('dashboard view', () => {
     expect(board.incomeText).toBe('¥1,200.00');
     expect(board.expenseText).toBe('¥800.50');
     expect(board.anyChart).toBe(true);
+    expect(board.showMembers).toBe(true);
   });
 
   it('marks the board empty when every chart is hidden', () => {
     const board = buildDashboardBoard({
       ...VIEW,
       charts: {
+        members: true,
         positions: false,
         goals: false,
         monthlyGoals: false,
@@ -111,6 +117,37 @@ describe('dashboard view', () => {
     });
     expect(board.anyChart).toBe(false);
     expect(board.charts.ledger).toBe(false);
+    expect(board.charts.members).toBe(true);
+    expect(board.showMembers).toBe(true);
+  });
+
+  it('excludes members from the chart empty-state check', () => {
+    const membersOff = buildDashboardBoard({
+      ...VIEW,
+      charts: {
+        members: false,
+        positions: true,
+        goals: false,
+        monthlyGoals: false,
+        registrations: false,
+        regions: false,
+        ledger: false,
+      },
+    });
+    expect(membersOff.anyChart).toBe(true);
+    expect(membersOff.charts.members).toBe(false);
+    expect(membersOff.showMembers).toBe(false);
+  });
+
+  it('binds the members card visibility to showMembers in the template', () => {
+    const wxml = readFileSync(
+      fileURLToPath(
+        new URL('../miniprogram/packageDashboard/pages/dashboard/index.wxml', import.meta.url),
+      ),
+      'utf8',
+    );
+    expect(wxml).toMatch(/<view\b[^>]*\bwx:if="\{\{\s*board\.showMembers\s*\}\}"[^>]*>/);
+    expect(wxml).toContain('人员统计');
   });
 
   it('builds six ECharts options with fixed series and zero fill', () => {

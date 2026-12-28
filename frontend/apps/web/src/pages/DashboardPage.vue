@@ -103,6 +103,7 @@ onMounted(boot);
 
         <div class="dashboard-grid">
           <section
+            v-if="board.showMembers"
             class="card dashboard-card dashboard-card--wide"
             data-testid="dashboard-members"
           >

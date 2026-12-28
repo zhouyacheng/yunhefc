@@ -10,6 +10,7 @@ export interface DashboardBoardView {
   windowText: string;
   charts: DashboardChartVisibility;
   anyChart: boolean;
+  showMembers: boolean;
   members: DashboardMemberCounts;
   playerCount: number;
   regionCount: number;
@@ -30,6 +31,7 @@ export function buildDashboardBoard(view: TeamDashboard): DashboardBoardView {
     windowText: `${window.fromMonth} 至 ${window.toMonth}`,
     charts: view.charts,
     anyChart: hasVisibleDashboardChart(view.charts),
+    showMembers: view.charts.members !== false,
     members: view.members,
     playerCount: view.positions.reduce((sum, row) => sum + row.count, 0),
     regionCount: view.regions.length,

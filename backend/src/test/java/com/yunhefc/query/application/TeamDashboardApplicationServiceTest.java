@@ -61,6 +61,7 @@ class TeamDashboardApplicationServiceTest {
         assertThat(view.members()).extracting(MemberCountView::formalCount,
                 MemberCountView::guestCount).containsExactly(2, 1);
         assertThat(view.charts().visible("goals")).isFalse();
+        assertThat(view.charts().visible("members")).isTrue();
         verify(dashboardDataService, never()).load(any(), any());
         verify(dashboardCache, never()).write(any(), any());
     }
@@ -79,6 +80,7 @@ class TeamDashboardApplicationServiceTest {
         assertThat(view.seasonGoalsAssists()).extracting(SeasonGoalsAssistsView::goals)
                 .containsExactly(5);
         assertThat(view.charts().visible("goals")).isTrue();
+        assertThat(view.charts().visible("members")).isTrue();
         verify(dashboardCache).write(TEAM_ID, loaded);
     }
 

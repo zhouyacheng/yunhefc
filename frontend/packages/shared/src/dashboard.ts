@@ -57,8 +57,9 @@ export interface DashboardMonthlyLedger {
   expense: number;
 }
 
-/** 管理后台配置的图表显隐（P-211/P-223）。 */
+/** 管理后台配置的看板显隐（人员统计 + 6 张图表，P-211/P-223/P-260）。 */
 export interface DashboardChartVisibility {
+  members: boolean;
   positions: boolean;
   goals: boolean;
   monthlyGoals: boolean;
@@ -67,8 +68,9 @@ export interface DashboardChartVisibility {
   ledger: boolean;
 }
 
-/** 图表键与展示名；B09 表单与 C19 标题共用。 */
+/** 看板项键与展示名（人员统计在首位）；B09 表单与 C19 标题共用。 */
 export const DASHBOARD_CHART_KEYS = [
+  'members',
   'positions',
   'goals',
   'monthlyGoals',
@@ -80,6 +82,7 @@ export const DASHBOARD_CHART_KEYS = [
 export type DashboardChartKey = (typeof DASHBOARD_CHART_KEYS)[number];
 
 export const DASHBOARD_CHART_LABELS: Record<DashboardChartKey, string> = {
+  members: '人员统计',
   positions: '位置分布',
   goals: '赛季进球 / 助攻',
   monthlyGoals: '月度进球 / 助攻',
@@ -88,8 +91,11 @@ export const DASHBOARD_CHART_LABELS: Record<DashboardChartKey, string> = {
   ledger: '每月账本收支',
 };
 
+/** 决定图表区空态的键（排除人员统计卡）；缺失按展示处理（P-260）。 */
+const DASHBOARD_EMPTY_STATE_KEYS = DASHBOARD_CHART_KEYS.filter((key) => key !== 'members');
+
 export function hasVisibleDashboardChart(charts: DashboardChartVisibility): boolean {
-  return Object.values(charts).some(Boolean);
+  return DASHBOARD_EMPTY_STATE_KEYS.some((key) => charts[key] !== false);
 }
 
 export interface TeamDashboard {

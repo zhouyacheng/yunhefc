@@ -13,6 +13,7 @@ import {
 const EMPTY: TeamDashboard = {
   window: { fromMonth: '2026-01', toMonth: '2026-12' },
   charts: {
+    members: true,
     positions: true,
     goals: true,
     monthlyGoals: true,

@@ -915,6 +915,7 @@ export interface DashboardMonthlyLedger {
 }
 
 export interface DashboardChartVisibility {
+  members: boolean;
   positions: boolean;
   goals: boolean;
   monthlyGoals: boolean;

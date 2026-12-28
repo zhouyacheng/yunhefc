@@ -2,6 +2,7 @@
 import { isApiError, newIdempotencyKey } from '@yunhefc/api-client';
 import { SETTINGS_MANAGE_ANY, hasPermission } from '@yunhefc/permissions';
 import type {
+  DashboardChartKey,
   DashboardChartVisibility,
   SettingsErrors,
   SettingsForm,
@@ -45,12 +46,16 @@ interface SettingsResponse {
 const session = useSessionStore();
 const canManage = computed(() => hasPermission(session.permissions, SETTINGS_MANAGE_ANY));
 
-function allChartsVisible(): DashboardChartVisibility {
+function chartVisibility(isVisible: (key: DashboardChartKey) => boolean): DashboardChartVisibility {
   const charts = {} as DashboardChartVisibility;
   for (const key of DASHBOARD_CHART_KEYS) {
-    charts[key] = true;
+    charts[key] = isVisible(key);
   }
   return charts;
+}
+
+function allChartsVisible(): DashboardChartVisibility {
+  return chartVisibility(() => true);
 }
 
 function emptyForm(): SettingsForm {
@@ -93,7 +98,7 @@ function applySettings(settings: SystemSettings): void {
   Object.assign(form, autoCreateMatchTemplateOf(settings));
   form.signupDeadlineTime = settings.signupDeadlineTime ?? DEFAULT_SIGNUP_DEADLINE_TIME;
   form.cancelLockTime = settings.cancelLockTime ?? DEFAULT_CANCEL_LOCK_TIME;
-  form.dashboardCharts = { ...settings.dashboardCharts };
+  form.dashboardCharts = chartVisibility((key) => settings.dashboardCharts[key] !== false);
   form.homeMenus = { ...settings.homeMenus };
   form.miniprogramMinVersion = settings.miniprogramMinVersion ?? '';
   errors.value = {};
@@ -375,7 +380,7 @@ onBeforeUnmount(() => {
           <el-switch v-model="form.dashboardCharts[key]" :disabled="!canManage" />
         </el-form-item>
         <p class="muted small auto-hint">
-          全部关闭时页面显示空态，首页入口保留。
+          人员统计与 6 张图表独立开关；6 张图表全部关闭时图表区显示「管理员暂未开放看板图表」空态，首页入口保留。
         </p>
       </el-card>
 

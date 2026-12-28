@@ -324,6 +324,7 @@ class SettingsIT extends IntegrationTestSupport {
                 {"settings":{"dashboardCharts":{"positions":false,"ledger":false}}}
                 """, UUID.randomUUID().toString())
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.settings.dashboardCharts.members").value(true))
                 .andExpect(jsonPath("$.data.settings.dashboardCharts.positions").value(false))
                 .andExpect(jsonPath("$.data.settings.dashboardCharts.goals").value(true))
                 .andExpect(jsonPath("$.data.settings.dashboardCharts.monthlyGoals").value(true))
@@ -331,10 +332,20 @@ class SettingsIT extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.data.settings.dashboardCharts.regions").value(true))
                 .andExpect(jsonPath("$.data.settings.dashboardCharts.ledger").value(false));
 
+        patchSettings(admin, """
+                {"settings":{"dashboardCharts":{"members":false}}}
+                """, UUID.randomUUID().toString())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.settings.dashboardCharts.members").value(false))
+                .andExpect(jsonPath("$.data.settings.dashboardCharts.positions").value(false))
+                .andExpect(jsonPath("$.data.settings.dashboardCharts.goals").value(true))
+                .andExpect(jsonPath("$.data.settings.dashboardCharts.ledger").value(false));
+
         patchSettings(admin,
                 "{\"settings\":{\"dashboardCharts\":{\"goals\":false,\"monthlyGoals\":false}}}",
                 UUID.randomUUID().toString())
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.settings.dashboardCharts.members").value(false))
                 .andExpect(jsonPath("$.data.settings.dashboardCharts.positions").value(false))
                 .andExpect(jsonPath("$.data.settings.dashboardCharts.goals").value(false))
                 .andExpect(jsonPath("$.data.settings.dashboardCharts.monthlyGoals").value(false))
@@ -359,11 +370,31 @@ class SettingsIT extends IntegrationTestSupport {
                 "{\"settings\":{\"dashboardCharts\":null}}",
                 "{\"settings\":{\"dashboardCharts\":{\"positions\":1}}}",
                 "{\"settings\":{\"dashboardCharts\":{\"positions\":null}}}",
+                "{\"settings\":{\"dashboardCharts\":{\"members\":1}}}",
+                "{\"settings\":{\"dashboardCharts\":{\"members\":\"true\"}}}",
+                "{\"settings\":{\"dashboardCharts\":{\"members\":null}}}",
                 "{\"settings\":{\"dashboardCharts\":{\"goals\":\"true\"}}}")) {
             patchSettings(admin, body, UUID.randomUUID().toString())
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.code").value(40001));
         }
+    }
+
+    @Test
+    void readsLegacyDashboardChartsWithoutMembersAsVisible() throws Exception {
+        Cookie viewer = loginWithPermissions("13900003022", "SETTINGS_LEGACY", "settings:view:any");
+        jdbc.update("""
+                INSERT INTO system_setting (team_id, setting_key, setting_value, value_type)
+                VALUES (1, 'dashboard.chartVisibility',
+                        JSON_OBJECT('positions', FALSE, 'goals', TRUE, 'monthlyGoals', FALSE,
+                                'registrations', FALSE, 'regions', TRUE, 'ledger', FALSE), 'JSON')
+                """);
+
+        mockMvc.perform(get("/api/v1/b/settings").cookie(viewer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.settings.dashboardCharts.members").value(true))
+                .andExpect(jsonPath("$.data.settings.dashboardCharts.positions").value(false))
+                .andExpect(jsonPath("$.data.settings.dashboardCharts.goals").value(true));
     }
 
     @Test
@@ -629,12 +660,14 @@ class SettingsIT extends IntegrationTestSupport {
         Long adminId = userIdOf("13900003007");
         String idempotencyKey = UUID.randomUUID().toString();
 
-        patchSettings(admin, "{\"settings\":{\"maxPlayers\":42}}", idempotencyKey)
+        patchSettings(admin, "{\"settings\":{\"maxPlayers\":42,\"dashboardCharts\":{\"members\":false}}}", idempotencyKey)
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.settings.maxPlayers").value(42));
-        patchSettings(admin, "{\"settings\":{\"maxPlayers\":42}}", idempotencyKey)
+                .andExpect(jsonPath("$.data.settings.maxPlayers").value(42))
+                .andExpect(jsonPath("$.data.settings.dashboardCharts.members").value(false));
+        patchSettings(admin, "{\"settings\":{\"maxPlayers\":42,\"dashboardCharts\":{\"members\":false}}}", idempotencyKey)
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.settings.maxPlayers").value(42));
+                .andExpect(jsonPath("$.data.settings.maxPlayers").value(42))
+                .andExpect(jsonPath("$.data.settings.dashboardCharts.members").value(false));
 
         assertThat(settingsUpdateAuditCount()).isEqualTo(1);
         assertThat(jdbc.queryForObject("""
@@ -664,6 +697,20 @@ class SettingsIT extends IntegrationTestSupport {
                 WHERE event_type = 'AUDIT_RECORDED'
                   AND JSON_UNQUOTE(JSON_EXTRACT(payload_json, '$.action')) = 'SETTINGS_UPDATE'
                 """, String.class)).isEqualTo("OBJECT");
+        assertThat(jdbc.queryForObject("""
+                SELECT JSON_UNQUOTE(JSON_EXTRACT(
+                    JSON_UNQUOTE(JSON_EXTRACT(payload_json, '$.beforeJson')), '$.dashboardCharts.members'))
+                FROM outbox_event
+                WHERE event_type = 'AUDIT_RECORDED'
+                  AND JSON_UNQUOTE(JSON_EXTRACT(payload_json, '$.action')) = 'SETTINGS_UPDATE'
+                """, String.class)).isEqualTo("true");
+        assertThat(jdbc.queryForObject("""
+                SELECT JSON_UNQUOTE(JSON_EXTRACT(
+                    JSON_UNQUOTE(JSON_EXTRACT(payload_json, '$.afterJson')), '$.dashboardCharts.members'))
+                FROM outbox_event
+                WHERE event_type = 'AUDIT_RECORDED'
+                  AND JSON_UNQUOTE(JSON_EXTRACT(payload_json, '$.action')) = 'SETTINGS_UPDATE'
+                """, String.class)).isEqualTo("false");
         assertThat(snapshotNumber("beforeJson", "maxPlayers")).isEqualTo(30);
         assertThat(snapshotNumber("afterJson", "maxPlayers")).isEqualTo(42);
         assertThat(jdbc.queryForObject("""
@@ -735,6 +782,7 @@ class SettingsIT extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.data.settings.autoGrouping").value(true))
                 .andExpect(jsonPath("$.data.settings.signupDeadlineTime").value("20:00"))
                 .andExpect(jsonPath("$.data.settings.cancelLockTime").value("20:01"))
+                .andExpect(jsonPath("$.data.settings.dashboardCharts.members").value(true))
                 .andExpect(jsonPath("$.data.settings.dashboardCharts.positions").value(true))
                 .andExpect(jsonPath("$.data.settings.dashboardCharts.goals").value(true))
                 .andExpect(jsonPath("$.data.settings.dashboardCharts.registrations").value(true))

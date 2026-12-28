@@ -17,6 +17,16 @@ import { ledgerAmountText } from './ledger-view';
 import { DASHBOARD_VIEW_ANY, hasPermission, isPending } from './permissions';
 import { positionText } from './presentation';
 
+// 与 shared/src/dashboard.ts 同口径：空态只看 6 张图表（不含人员统计），缺失按展示处理。
+const DASHBOARD_EMPTY_STATE_KEYS = [
+  'positions',
+  'goals',
+  'monthlyGoals',
+  'registrations',
+  'regions',
+  'ledger',
+] as const;
+
 export type DashboardAccessState = 'guest' | 'pending' | 'blocked' | 'ok';
 
 export function dashboardAccessState(
@@ -44,6 +54,7 @@ export interface DashboardBoardView {
   windowText: string;
   charts: DashboardChartVisibility;
   anyChart: boolean;
+  showMembers: boolean;
   members: DashboardMemberCounts;
   playerCount: number;
   regionCount: number;
@@ -64,7 +75,8 @@ export function buildDashboardBoard(view: TeamDashboard): DashboardBoardView {
   return {
     windowText: `${view.window.fromMonth} 至 ${view.window.toMonth}`,
     charts: view.charts,
-    anyChart: Object.values(view.charts).some(Boolean),
+    anyChart: DASHBOARD_EMPTY_STATE_KEYS.some((key) => view.charts[key] !== false),
+    showMembers: view.charts.members !== false,
     members: view.members,
     playerCount: view.positions.reduce((sum, row) => sum + row.count, 0),
     regionCount: view.regions.length,

@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonAnySetter;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.yunhefc.common.security.PhonePolicy;
+import com.yunhefc.player.domain.JerseyNumber;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Max;
@@ -67,7 +68,7 @@ public final class PlayerDtos {
     }
 
     public record PlayerConvertRequest(
-            @Min(0) @Max(65535) Integer jersey) {
+            @Min(JerseyNumber.MIN) @Max(JerseyNumber.MAX) Integer jersey) {
     }
 
     public record PlayerDemoteRequest(
@@ -88,7 +89,7 @@ public final class PlayerDtos {
             @NotBlank @Size(min = 8, max = 64, message = "密码需为 8–64 位") String password,
             @NotNull @Min(0) @Max(1) Integer type,
             @NotBlank @Size(max = 32) String name,
-            @Min(0) @Max(65535) Integer jersey,
+            @Min(JerseyNumber.MIN) @Max(JerseyNumber.MAX) Integer jersey,
             @Size(max = 64) String region,
             @Size(max = 200) String remark,
             @NotNull @Min(0) @Max(3) Integer position,
@@ -104,7 +105,7 @@ public final class PlayerDtos {
             String password,
             @NotBlank @Size(max = 200) String reason,
             @NotBlank @Size(max = 32) String name,
-            @Min(0) @Max(65535) Integer jersey,
+            @Min(JerseyNumber.MIN) @Max(JerseyNumber.MAX) Integer jersey,
             @Size(max = 64) String region,
             @Size(max = 200) String remark,
             @NotNull @Min(0) @Max(3) Integer position,
@@ -117,7 +118,7 @@ public final class PlayerDtos {
 
     public record PlayerUpdateRequest(
             @Size(max = 32) String name,
-            @Min(0) @Max(65535) Integer jersey,
+            PatchJersey jersey,
             @Size(max = 64) String region,
             @Min(0) @Max(3) Integer position,
             PatchPosition secondaryPosition,

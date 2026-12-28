@@ -2171,8 +2171,8 @@ test('B 端：B07 筛选 → 编辑 → 头像', async ({ page }) => {
   // 种子为 1021 预置三级位置（2/3/0，供 z-invite-accept 转正后固定小组可公示）；编辑姓名/地区/星级/头像不改动位置。
   expect(body.secondaryPosition).toBe(3);
   expect(body.thirdPosition).toBe(0);
-  // 1021 无号码；未填写时不提交 jersey，后端保留 NULL。
-  expect(body.jersey).toBeUndefined();
+  // 1021 无号码；提交显式 null 表示保持/清空号码。
+  expect(body.jersey).toBeNull();
   expect(String(body.avatarUrl)).toMatch(/^avatar\/1021\/[0-9A-HJKMNP-TV-Z]{26}\.jpg$/);
   await expect(page.getByText('球员已更新')).toBeVisible();
 
@@ -2249,6 +2249,89 @@ test('B 端：B07 筛选 → 编辑 → 头像', async ({ page }) => {
   await expect(page.getByRole('button', { name: '更多' })).toHaveCount(0);
   await expect(page.locator('.el-table__header th').filter({ hasText: '操作' })).toHaveCount(0);
 
+  expect(errors).toEqual([]);
+});
+
+test('B 端：B07 编辑清空球员号码（P-262）', async ({ page }) => {
+  const errors = collectConsoleErrors(page);
+  await loginAdmin(page, '13910000022');
+  await page.goto('/admin/players');
+  await expect(page).toHaveURL(/\/admin\/players$/);
+
+  const headers = await csrfWriteHeaders(page);
+  const phone = '13910000092';
+  const maskedPhone = '139****0092';
+  const findFixture = async () => {
+    const response = await page.request.get('/api/v1/b/players', {
+      params: { name: 'E2E清号', pageSize: 100 },
+    });
+    expect(response.ok()).toBe(true);
+    const body = (await response.json()) as {
+      data: { items: Array<{ id: number; jersey: number | null; phoneMasked: string | null }> };
+    };
+    return body.data.items.find((item) => item.phoneMasked === maskedPhone);
+  };
+
+  let fixture = await findFixture();
+  if (!fixture) {
+    const created = await page.request.post('/api/v1/b/players', {
+      headers: { ...headers, 'Idempotency-Key': `e2e-player-clear-create-${Date.now()}` },
+      data: {
+        phone,
+        password: 'ClearE2e1!',
+        type: 1,
+        name: 'E2E清号',
+        jersey: 88,
+        region: '上海',
+        position: 2,
+      },
+    });
+    expect(created.ok()).toBe(true);
+    fixture = await findFixture();
+  }
+  expect(fixture).toBeTruthy();
+  const fixturePlayerId = fixture!.id;
+  try {
+    // 每轮先恢复号码，保证用例可重复。
+    const reset = await page.request.patch(`/api/v1/b/players/${fixturePlayerId}`, {
+      headers,
+      data: { jersey: 88 },
+    });
+    expect(reset.ok()).toBe(true);
+
+    await page.getByPlaceholder('搜索球员姓名').fill('E2E清号');
+    await page.getByRole('button', { name: '搜索' }).click();
+    const row = page.locator('.el-table__row').filter({ hasText: 'E2E清号' });
+    await expect(row).toHaveCount(1);
+    await expect(row).toContainText('88');
+    await chooseRowAction(page, row, '编辑');
+    const dialog = page.locator('.el-dialog').filter({ hasText: '编辑球员' });
+    await expect(dialog).toBeVisible();
+    const jerseyInput = dialog
+      .locator('.el-form-item')
+      .filter({ hasText: '号码' })
+      .locator('.el-input-number input');
+    await expect(jerseyInput).toHaveValue('88');
+    await expect(dialog.getByText('选填；清空后保存将清除号码')).toBeVisible();
+
+    await jerseyInput.fill('');
+    await jerseyInput.blur();
+    const patched = page.waitForRequest(
+      (request) =>
+        new URL(request.url()).pathname === `/api/v1/b/players/${fixturePlayerId}` &&
+        request.method() === 'PATCH',
+    );
+    await dialog.getByRole('button', { name: '保存修改' }).click();
+    const body = (await patched).postDataJSON() as Record<string, unknown>;
+    expect(body.jersey).toBeNull();
+    await expect(page.getByText('球员已更新')).toBeVisible();
+    await expect(row).toContainText('—');
+  } finally {
+    await page.request.patch(`/api/v1/b/players/${fixturePlayerId}`, {
+      headers,
+      data: { jersey: 88 },
+    });
+  }
   expect(errors).toEqual([]);
 });
 

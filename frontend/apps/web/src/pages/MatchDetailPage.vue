@@ -2082,7 +2082,7 @@ onBeforeUnmount(() => {
             <select v-model.number="form.inPlayerId">
               <option :value="null">请选择</option>
               <option v-for="player in eventTeamPlayers" :key="player.id" :value="player.id">
-                {{ player.name }} #{{ player.jersey }}
+                {{ player.name }}{{ player.jersey == null ? '' : ' #' + player.jersey }}
               </option>
             </select>
           </label>
@@ -2091,7 +2091,7 @@ onBeforeUnmount(() => {
             <select v-model.number="form.outPlayerId">
               <option :value="null">请选择</option>
               <option v-for="player in eventTeamPlayers" :key="player.id" :value="player.id">
-                {{ player.name }} #{{ player.jersey }}
+                {{ player.name }}{{ player.jersey == null ? '' : ' #' + player.jersey }}
               </option>
             </select>
           </label>
@@ -2103,7 +2103,7 @@ onBeforeUnmount(() => {
             <select v-model.number="form.playerId">
               <option :value="null">请选择</option>
               <option v-for="player in playerOptions" :key="player.id" :value="player.id">
-                {{ player.name }} #{{ player.jersey }}
+                {{ player.name }}{{ player.jersey == null ? '' : ' #' + player.jersey }}
               </option>
             </select>
           </label>
@@ -2112,7 +2112,7 @@ onBeforeUnmount(() => {
             <select v-model.number="form.assistPlayerId">
               <option :value="null">无</option>
               <option v-for="player in eventTeamPlayers" :key="player.id" :value="player.id">
-                {{ player.name }} #{{ player.jersey }}
+                {{ player.name }}{{ player.jersey == null ? '' : ' #' + player.jersey }}
               </option>
             </select>
           </label>

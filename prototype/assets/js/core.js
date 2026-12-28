@@ -500,8 +500,8 @@
       if (name !== player.name) { before.name = player.name; player.name = name; after.name = name; }
     }
     if (patch.jersey !== undefined && hasPermission('player:edit:any')) {
-      const jersey = Number(patch.jersey);
-      if (!Number.isInteger(jersey) || jersey < 0) return { ok: false, message: '号码必须是非负整数' };
+      const jersey = patch.jersey === null ? null : Number(patch.jersey);
+      if (jersey !== null && (!Number.isInteger(jersey) || jersey < 0 || jersey > 65535)) return { ok: false, message: '号码必须为 0–65535 的整数' };
       if (jersey !== player.jersey) { before.jersey = player.jersey; player.jersey = jersey; after.jersey = jersey; }
     }
     if (patch.region !== undefined) {

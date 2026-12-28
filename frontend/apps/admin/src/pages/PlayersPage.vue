@@ -7,6 +7,7 @@ import {
   ADMIN_ROLE_CODE,
   AVATAR_UPLOAD_ERROR,
   PLAYER_STATUS_TEXT,
+  PLAYER_TYPE,
   PLAYER_TYPE_TEXT,
   POSITION_TEXT,
   SKILL_LEVELS,
@@ -25,6 +26,7 @@ import {
   playerStatusText,
   playerStatusTone,
   playerTypeText,
+  playerTypeTone,
   positionText,
   skillAriaLabel,
   skillLevelText,
@@ -1087,7 +1089,15 @@ onUnmounted(() => {
         <template #default="{ row }">{{ row.remark || '—' }}</template>
       </el-table-column>
       <el-table-column prop="type" label="类型" width="90" sortable="custom">
-        <template #default="{ row }">{{ playerTypeText(row.type) }}</template>
+        <template #default="{ row }">
+          <el-tag
+            :type="playerTypeTone(row.type)"
+            :class="{ 'player-type-tag--formal': row.type === PLAYER_TYPE.PLAYER }"
+            effect="light"
+          >
+            {{ playerTypeText(row.type) }}
+          </el-tag>
+        </template>
       </el-table-column>
       <el-table-column prop="admin" label="管理员" width="112" sortable="custom">
         <template #default="{ row }">{{ row.admin ? '是' : '' }}</template>

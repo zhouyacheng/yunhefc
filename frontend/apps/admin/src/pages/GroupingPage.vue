@@ -32,6 +32,7 @@ import {
   groupingStrategyText,
   groupingTeamName,
   playerLabel,
+  playerTypeTone,
   positionText,
   skillAriaLabel,
 } from '@yunhefc/shared';
@@ -1283,7 +1284,7 @@ function retryGrouping(): void {
                       :title="skillAriaLabel(row.player.skill)"
                     />
                     <span class="skill-value">{{ formatSkill(row.player.skill) }}</span>
-                    <el-tag size="small" :type="row.type === 1 ? 'success' : 'info'" effect="light">
+                    <el-tag size="small" :type="playerTypeTone(row.type)" effect="light">
                       {{ row.type === 1 ? '正式球员' : '外挂' }}
                     </el-tag>
                   </span>

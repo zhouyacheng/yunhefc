@@ -1783,7 +1783,7 @@
             <td><strong>${esc(player.name)}</strong></td>
             <td>${esc(player.region || '—')}</td>
             <td>${esc(player.remark || '—')}</td>
-            <td>${player.type === 'PLAYER' ? '正式' : '外挂'}</td>
+            <td><span class="badge ${player.type === 'PLAYER' ? 'badge-formal' : 'badge-muted'}">${player.type === 'PLAYER' ? '正式' : '外挂'}</span></td>
             <td>${Y.rolesOf(player).includes('ADMIN') ? '是' : ''}</td>
             <td><span class="badge ${player.status === 'ACTIVE' ? 'badge-open' : player.status === 'PENDING' ? 'badge-postponed' : 'badge-cancelled'}">${player.status === 'ACTIVE' ? '正常' : player.status === 'PENDING' ? '待审核' : '已注销'}</span></td>
             <td>${Y.positionLabel(player.position)}</td>

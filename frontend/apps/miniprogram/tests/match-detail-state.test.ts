@@ -167,7 +167,7 @@ describe('deriveMatchDetailState 签到窗口', () => {
       }),
     );
     expect(patch.checkInOpen).toBe(false);
-    expect(patch.checkInHint).toContain('签到未开始');
+    expect(patch.checkInHint).toBe('签到未开始：比赛当天 00:00 开放');
   });
 
   it('keeps check-in closed without the own permission', () => {

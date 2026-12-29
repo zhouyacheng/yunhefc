@@ -66,7 +66,7 @@ function checkInHintOf(
     return '仅确认报名的球员可以签到';
   }
   if (windowState === 'before') {
-    return '签到未开始：比赛当天 00:00 开放（且不早于报名截止与锁定）';
+    return '签到未开始：比赛当天 00:00 开放';
   }
   if (windowState === 'after') {
     return '签到已结束：比赛当天 23:59 截止';

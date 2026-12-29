@@ -651,6 +651,157 @@ test('C03 报名冲突：40902 行内提示后端文案并重新拉取详情', a
   expect(errors).toEqual([]);
 });
 
+test('C03 报名成功：不展示成功提示，仅静默刷新详情', async ({ page }) => {
+  const errors = collectConsoleErrors(page);
+
+  // 报名截止随种子执行时间滚动，mock 详情保持可报名窗口。
+  await page.route('**/api/v1/c/matches/1005', async (route) => {
+    if (route.request().method() !== 'GET') {
+      await route.fallback();
+      return;
+    }
+    const response = await route.fetch();
+    const body = await response.json();
+    const future = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+    body.data.signupDeadline = future;
+    body.data.cancelLock = future;
+    body.data.startAt = future;
+    await route.fulfill({ response, json: body });
+  });
+
+  await loginAs(page, '13910000023', 'Passw0rd!');
+  await page.goto('/matches/1005');
+  await expect(page.getByTestId('signup-button')).toBeVisible();
+
+  // 拦截报名 POST 返回成功 envelope，不落库；随后前端应静默重取详情。
+  await page.route('**/api/v1/c/matches/1005/registrations', async (route) => {
+    if (route.request().method() === 'POST') {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          code: 0,
+          message: 'ok',
+          data: { registration: { id: 1, status: 0 } },
+          requestId: 'e2e-match-signup-ok',
+        }),
+      });
+      return;
+    }
+    await route.fallback();
+  });
+
+  const detailReload = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === '/api/v1/c/matches/1005' &&
+      response.request().method() === 'GET',
+  );
+  await page.getByTestId('signup-button').click();
+
+  expect((await detailReload).ok()).toBe(true);
+  await expect(page.getByTestId('action-message')).toHaveCount(0);
+  await expect(page.getByTestId('action-error')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('C03 候补报名成功：同样不展示成功提示', async ({ page }) => {
+  const errors = collectConsoleErrors(page);
+
+  await page.route('**/api/v1/c/matches/1005', async (route) => {
+    if (route.request().method() !== 'GET') {
+      await route.fallback();
+      return;
+    }
+    const response = await route.fetch();
+    const body = await response.json();
+    const future = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+    body.data.signupDeadline = future;
+    body.data.cancelLock = future;
+    body.data.startAt = future;
+    await route.fulfill({ response, json: body });
+  });
+
+  await loginAs(page, '13910000023', 'Passw0rd!');
+  await page.goto('/matches/1005');
+  await expect(page.getByTestId('signup-button')).toBeVisible();
+
+  await page.route('**/api/v1/c/matches/1005/registrations', async (route) => {
+    if (route.request().method() === 'POST') {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          code: 0,
+          message: 'ok',
+          data: { registration: { id: 1, status: 1 } },
+          requestId: 'e2e-match-signup-waitlist',
+        }),
+      });
+      return;
+    }
+    await route.fallback();
+  });
+
+  await page.getByTestId('signup-button').click();
+
+  await expect(page.getByTestId('action-message')).toHaveCount(0);
+  await expect(page.getByTestId('action-error')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('C03 签到未开始提示不含报名锁定后缀', async ({ page }) => {
+  const errors = collectConsoleErrors(page);
+
+  await page.route('**/api/v1/c/matches/1005', async (route) => {
+    if (route.request().method() !== 'GET') {
+      await route.fallback();
+      return;
+    }
+    const response = await route.fetch();
+    const body = await response.json();
+    const future = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+    body.data.status = 0;
+    body.data.statusLabel = 'OPEN';
+    body.data.startAt = future;
+    body.data.endAt = new Date(Date.now() + 26 * 60 * 60 * 1000).toISOString();
+    await route.fulfill({ response, json: body });
+  });
+  await page.route('**/api/v1/c/matches/1005/registrations/me', async (route) => {
+    if (route.request().method() !== 'GET') {
+      await route.fallback();
+      return;
+    }
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        code: 0,
+        message: 'ok',
+        data: {
+          registration: {
+            id: 1,
+            playerId: 1,
+            type: 1,
+            status: 0,
+            registeredAt: '2026-01-01T09:00:00Z',
+            active: true,
+          },
+          attendance: null,
+        },
+        requestId: 'e2e-match-checkin-before',
+      }),
+    });
+  });
+
+  await loginAs(page, '13910000023', 'Passw0rd!');
+  await page.goto('/matches/1005');
+
+  await expect(page.locator('.hint').filter({ hasText: '签到未开始' })).toHaveText(
+    '签到未开始：比赛当天 00:00 开放',
+  );
+  expect(errors).toEqual([]);
+});
+
 test('C03 管理员：状态合法集、延期与取消并恢复', async ({ page }) => {
   const errors = collectConsoleErrors(page);
 

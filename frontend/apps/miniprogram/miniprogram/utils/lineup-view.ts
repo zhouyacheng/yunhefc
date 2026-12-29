@@ -8,9 +8,6 @@ export type LineupMarkerKind = 'goal' | 'penalty' | 'own-goal' | 'assist';
 export interface LineupMarkerIcon {
   key: string;
   kind: LineupMarkerKind;
-  icon: string;
-  /** 图标角标短字（点球=点、乌龙球=乌）；普通进球/助攻为空字符串。 */
-  text: string;
 }
 
 /** 与 packages/shared/src/lineup.ts 的 LineupPlayerMarkers 同口径。 */
@@ -122,21 +119,16 @@ function lineupEventMarkers(
   for (const [playerId, { goals, penalties, ownGoals, assists }] of counts) {
     const icons: LineupMarkerIcon[] = [];
     for (let index = 0; index < goals; index += 1) {
-      icons.push({ key: `goal-${index}`, kind: 'goal', icon: '⚽', text: '' });
+      icons.push({ key: `goal-${index}`, kind: 'goal' });
     }
     for (let index = 0; index < penalties; index += 1) {
-      icons.push({ key: `penalty-${index}`, kind: 'penalty', icon: '⚽', text: '点' });
+      icons.push({ key: `penalty-${index}`, kind: 'penalty' });
     }
     for (let index = 0; index < ownGoals; index += 1) {
-      icons.push({
-        key: `own-goal-${index}`,
-        kind: 'own-goal',
-        icon: '⚽',
-        text: '乌',
-      });
+      icons.push({ key: `own-goal-${index}`, kind: 'own-goal' });
     }
     for (let index = 0; index < assists; index += 1) {
-      icons.push({ key: `assist-${index}`, kind: 'assist', icon: '👟', text: '' });
+      icons.push({ key: `assist-${index}`, kind: 'assist' });
     }
     const parts: string[] = [];
     if (goals) {

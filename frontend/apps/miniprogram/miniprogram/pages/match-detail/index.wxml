@@ -537,12 +537,12 @@
     aria-role="img"
     aria-label="{{markerLabel}}"
   >
-    <text
+    <view
       wx:for="{{markerIcons}}"
       wx:for-item="marker"
       wx:key="key"
       class="lineup-marker lineup-marker--{{marker.kind}}"
-    >{{marker.icon}}<text wx:if="{{marker.text}}" class="lineup-marker__text">{{marker.text}}</text></text>
+    ></view>
   </view>
 </template>
 

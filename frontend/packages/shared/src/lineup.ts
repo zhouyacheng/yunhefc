@@ -137,9 +137,6 @@ export type LineupMarkerKind = 'goal' | 'penalty' | 'own-goal' | 'assist';
 export interface LineupMarkerIcon {
   key: string;
   kind: LineupMarkerKind;
-  icon: string;
-  /** 图标角标短字（点球=点、乌龙球=乌）；普通进球/助攻为空字符串。 */
-  text: string;
 }
 
 export interface LineupPlayerMarkers {
@@ -151,9 +148,6 @@ export interface LineupPlayerMarkers {
   /** 无障碍/提示文案，仅列有值的类型（如「进球 2 次，点球 1 次，助攻 1 次」）；无标识时为空字符串。 */
   label: string;
 }
-
-export const LINEUP_GOAL_ICON = '⚽';
-export const LINEUP_ASSIST_ICON = '👟';
 
 type MarkerCounts = Omit<LineupPlayerMarkers, 'icons' | 'label'>;
 
@@ -167,8 +161,7 @@ export function lineupEventMarkers(
 ): Map<number, LineupPlayerMarkers> {
   const counts = new Map<number, MarkerCounts>();
   const bump = (playerId: number, kind: keyof MarkerCounts) => {
-    const current =
-      counts.get(playerId) ?? { goals: 0, penalties: 0, ownGoals: 0, assists: 0 };
+    const current = counts.get(playerId) ?? { goals: 0, penalties: 0, ownGoals: 0, assists: 0 };
     current[kind] += 1;
     counts.set(playerId, current);
   };
@@ -194,31 +187,16 @@ export function lineupEventMarkers(
   for (const [playerId, { goals, penalties, ownGoals, assists }] of counts) {
     const icons: LineupMarkerIcon[] = [];
     for (let index = 0; index < goals; index += 1) {
-      icons.push({ key: `goal-${index}`, kind: 'goal', icon: LINEUP_GOAL_ICON, text: '' });
+      icons.push({ key: `goal-${index}`, kind: 'goal' });
     }
     for (let index = 0; index < penalties; index += 1) {
-      icons.push({
-        key: `penalty-${index}`,
-        kind: 'penalty',
-        icon: LINEUP_GOAL_ICON,
-        text: '点',
-      });
+      icons.push({ key: `penalty-${index}`, kind: 'penalty' });
     }
     for (let index = 0; index < ownGoals; index += 1) {
-      icons.push({
-        key: `own-goal-${index}`,
-        kind: 'own-goal',
-        icon: LINEUP_GOAL_ICON,
-        text: '乌',
-      });
+      icons.push({ key: `own-goal-${index}`, kind: 'own-goal' });
     }
     for (let index = 0; index < assists; index += 1) {
-      icons.push({
-        key: `assist-${index}`,
-        kind: 'assist',
-        icon: LINEUP_ASSIST_ICON,
-        text: '',
-      });
+      icons.push({ key: `assist-${index}`, kind: 'assist' });
     }
     const parts: string[] = [];
     if (goals) {

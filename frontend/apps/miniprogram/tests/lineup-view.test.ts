@@ -155,15 +155,12 @@ describe('buildLineupBoard', () => {
       }),
     ]);
 
-    expect(board.slots[0].markers.map((marker) => [marker.kind, marker.icon, marker.text])).toEqual([
-      ['goal', '⚽', ''],
-      ['penalty', '⚽', '点'],
-    ]);
+    expect(board.slots[0].markers.map((marker) => marker.kind)).toEqual(['goal', 'penalty']);
     expect(board.slots[0].markerLabel).toBe('进球 1 次，点球 1 次');
     expect(board.slots[0].ariaLabel).toBe('门神 的比赛数据，进球 1 次，点球 1 次');
-    expect(board.bench[0].markers.map((marker) => [marker.kind, marker.icon, marker.text])).toEqual([
-      ['own-goal', '⚽', '乌'],
-      ['assist', '👟', ''],
+    expect(board.bench[0].markers.map((marker) => marker.kind)).toEqual([
+      'own-goal',
+      'assist',
     ]);
     expect(board.bench[0].markerLabel).toBe('乌龙球 1 次，助攻 1 次');
     expect(board.bench[0].ariaLabel).toBe('替补甲 #9 的比赛数据，乌龙球 1 次，助攻 1 次');

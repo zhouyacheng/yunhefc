@@ -37,10 +37,10 @@
   function markersHtml(markers) {
     if (!markers || (!markers.goals && !markers.penalties && !markers.ownGoals && !markers.assists)) return '';
     const icons = [
-      '<span class="lineup-marker lineup-marker--goal">⚽</span>'.repeat(markers.goals || 0),
-      '<span class="lineup-marker lineup-marker--penalty">⚽<small class="lineup-marker__text">点</small></span>'.repeat(markers.penalties || 0),
-      '<span class="lineup-marker lineup-marker--own-goal">⚽<small class="lineup-marker__text">乌</small></span>'.repeat(markers.ownGoals || 0),
-      '<span class="lineup-marker lineup-marker--assist">👟</span>'.repeat(markers.assists || 0)
+      '<span class="lineup-marker lineup-marker--goal"></span>'.repeat(markers.goals || 0),
+      '<span class="lineup-marker lineup-marker--penalty"></span>'.repeat(markers.penalties || 0),
+      '<span class="lineup-marker lineup-marker--own-goal"></span>'.repeat(markers.ownGoals || 0),
+      '<span class="lineup-marker lineup-marker--assist"></span>'.repeat(markers.assists || 0)
     ].join('');
     const parts = [];
     if (markers.goals) parts.push(`进球 ${markers.goals} 次`);

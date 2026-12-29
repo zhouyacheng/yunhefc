@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { LINEUP_ASSIST_ICON, LINEUP_GOAL_ICON, lineupEventMarkers, type MatchEvent } from './index';
+import { lineupEventMarkers, type MatchEvent } from './index';
 
 function event(overrides: Partial<MatchEvent>): MatchEvent {
   return {
@@ -53,13 +53,9 @@ describe('lineupEventMarkers', () => {
       assists: 0,
       label: '进球 1 次，点球 1 次，乌龙球 1 次',
     });
-    expect(markers.get(1)?.icons.map((icon) => [icon.kind, icon.icon, icon.text])).toEqual([
-      ['goal', LINEUP_GOAL_ICON, ''],
-      ['penalty', LINEUP_GOAL_ICON, '点'],
-      ['own-goal', LINEUP_GOAL_ICON, '乌'],
-    ]);
+    expect(markers.get(1)?.icons.map((icon) => icon.kind)).toEqual(['goal', 'penalty', 'own-goal']);
     expect(markers.get(2)).toMatchObject({ goals: 0, assists: 1, label: '助攻 1 次' });
-    expect(markers.get(2)?.icons.map((icon) => icon.icon)).toEqual([LINEUP_ASSIST_ICON]);
+    expect(markers.get(2)?.icons.map((icon) => icon.kind)).toEqual(['assist']);
   });
 
   it('orders scoring markers before assists and supports multiple types on the same player', () => {
@@ -85,11 +81,7 @@ describe('lineupEventMarkers', () => {
       assists: 1,
       label: '进球 1 次，点球 1 次，助攻 1 次',
     });
-    expect(markers.get(1)?.icons.map((icon) => icon.kind)).toEqual([
-      'goal',
-      'penalty',
-      'assist',
-    ]);
+    expect(markers.get(1)?.icons.map((icon) => icon.kind)).toEqual(['goal', 'penalty', 'assist']);
   });
 
   it('returns an empty map without events', () => {

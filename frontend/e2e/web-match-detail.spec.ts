@@ -477,9 +477,9 @@ test('C03 阵容：首发与替补按本场进球事件展示进球/助攻标识
   const keeperMarkers = keeper.locator('.lineup-slot__markers .lineup-marker');
   await expect(keeperMarkers).toHaveCount(2);
   await expect(keeperMarkers.nth(0)).toHaveClass(/lineup-marker--goal/);
-  await expect(keeperMarkers.nth(0)).toHaveText('⚽');
+  await expect(keeperMarkers.nth(0).locator('img')).toHaveAttribute('src', /goal[^/]*\.svg/);
   await expect(keeperMarkers.nth(1)).toHaveClass(/lineup-marker--penalty/);
-  await expect(keeperMarkers.nth(1)).toHaveText('⚽点');
+  await expect(keeperMarkers.nth(1).locator('img')).toHaveAttribute('src', /penalty[^/]*\.svg/);
 
   const guestStarter = page.locator('.lineup-slot').filter({ hasText: '测试外挂01' });
   await expect(guestStarter).toHaveJSProperty('tagName', 'SPAN');
@@ -487,11 +487,14 @@ test('C03 阵容：首发与替补按本场进球事件展示进球/助攻标识
     'aria-label',
     '乌龙球 1 次',
   );
-  await expect(guestStarter.locator('.lineup-marker--own-goal')).toHaveText('⚽乌');
+  const ownGoal = guestStarter.locator('.lineup-marker--own-goal');
+  await expect(ownGoal.locator('img')).toHaveAttribute('src', /owgoal[^/]*\.svg/);
 
   const defender = page.locator('.lineup-bench-item').filter({ hasText: '测试后卫01' });
   await expect(defender).toHaveAttribute('aria-label', '测试后卫01 的比赛数据，助攻 1 次');
-  await expect(defender.locator('.lineup-bench-markers')).toHaveText('👟');
+  const assist = defender.locator('.lineup-bench-markers .lineup-marker--assist');
+  await expect(assist).toHaveCount(1);
+  await expect(assist.locator('img')).toHaveAttribute('src', /assist[^/]*\.svg/);
 
   const guestBench = page.locator('.lineup-bench-item').filter({ hasText: '测试外挂02' });
   await expect(guestBench.locator('.lineup-bench-markers')).toHaveCount(0);

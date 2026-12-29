@@ -1820,38 +1820,34 @@ textarea {
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 1px;
+  gap: 2px;
   line-height: 1;
 }
 
 .lineup-marker {
   display: inline-flex;
-  align-items: center;
+  width: 11px;
+  height: 11px;
 }
 
-.lineup-marker__text {
-  margin-left: -1px;
-  font-size: 0.72em;
-  font-weight: 800;
-  line-height: 1;
-}
-
-.lineup-marker--penalty .lineup-marker__text {
-  color: #b45309;
-}
-
-.lineup-marker--own-goal .lineup-marker__text {
-  color: #b91c1c;
+.lineup-marker__img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
 }
 
 .lineup-slot__markers {
   margin-top: 1px;
-  font-size: 10px;
 }
 
 .lineup-bench-markers {
   margin-left: 4px;
-  font-size: 11px;
+}
+
+.lineup-bench-markers .lineup-marker {
+  width: 12px;
+  height: 12px;
 }
 
 @media (max-width: 760px) {
@@ -1873,10 +1869,6 @@ textarea {
 
   .lineup-slot small {
     max-width: 48px;
-  }
-
-  .lineup-slot__markers {
-    font-size: 9px;
   }
 }
 

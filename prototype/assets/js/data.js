@@ -587,7 +587,7 @@
   ];
 
   const guestPermissions = ['player:edit:own', 'registration:create:own', 'attendance:checkin:own', 'attendance:view:any', 'lineup:view:any', 'grouping:view:any'];
-  const playerPermissions = guestPermissions.concat(['event:create:own', 'event:edit:own', 'event:edit:any', 'event:delete:any', 'invite:create:match', 'activity:signup:own', 'activity:view:any', 'ledger:view:any', 'content:view:any', 'content:create:own', 'vote:view:any', 'fixedgroup:view:any', 'dashboard:view:any']);
+  const playerPermissions = guestPermissions.concat(['event:create:own', 'event:edit:own', 'event:edit:any', 'event:delete:any', 'lineup:edit:any', 'invite:create:match', 'activity:signup:own', 'activity:view:any', 'ledger:view:any', 'content:view:any', 'content:create:own', 'vote:view:any', 'fixedgroup:view:any', 'dashboard:view:any']);
 
   const roles = [
     { code: 'GUEST', name: '外挂球员', isDefault: true, permissions: guestPermissions },

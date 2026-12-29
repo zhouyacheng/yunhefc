@@ -34,16 +34,24 @@ class FormationTemplateIT extends IntegrationTestSupport {
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value(40101));
 
+        // P-269：正式球员默认持有 lineup:edit:any，可读取与维护模板。
         insertUser("13900003101", roleId("PLAYER"));
-        Cookie readOnly = backendLogin("13900003101");
-        list(readOnly).andExpect(status().isForbidden())
+        Cookie player = backendLogin("13900003101");
+        list(player).andExpect(status().isOk()).andExpect(jsonPath("$.code").value(0));
+        create(player, presetId(), "正式球员模板").andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(0));
+
+        // 仅持 lineup:view:any 的自定义角色不能调用模板接口（模板接口要求 lineup:edit:any）。
+        insertUser("13900003103", createRoleWithPermission("TEMPLATE_VIEWER", "lineup:view:any"));
+        Cookie viewer = backendLogin("13900003103");
+        list(viewer).andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value(40301));
-        create(readOnly, presetId(), "无权模板").andExpect(status().isForbidden())
+        create(viewer, presetId(), "无权模板").andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value(40301));
-        rename(readOnly, presetId(), "无权改名").andExpect(status().isForbidden())
+        rename(viewer, presetId(), "无权改名").andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value(40301));
         mockMvc.perform(delete("/api/v1/b/formation-templates/" + presetId())
-                        .cookie(readOnly).with(csrf()))
+                        .cookie(viewer).with(csrf()))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value(40301));
 

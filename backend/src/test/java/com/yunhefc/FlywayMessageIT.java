@@ -45,7 +45,7 @@ class FlywayMessageIT {
         assertThat(repeat.migrationsExecuted).as("重复 migrate 应为空转").isZero();
 
         try (Connection connection = connect()) {
-            assertThat(schemaVersion(connection)).isEqualTo("46");
+            assertThat(schemaVersion(connection)).isEqualTo("47");
             assertThat(countOf(connection, """
                     SELECT COUNT(*) FROM flyway_schema_history
                     WHERE success = 1 AND version IN ('37', '38', '39', '40', '41', '42')
@@ -78,7 +78,7 @@ class FlywayMessageIT {
                     """)).isEqualTo(1);
 
             assertThat(countOf(connection, "SELECT COUNT(*) FROM permission")).isEqualTo(47);
-            assertThat(countOf(connection, "SELECT COUNT(*) FROM role_permission")).isEqualTo(72);
+            assertThat(countOf(connection, "SELECT COUNT(*) FROM role_permission")).isEqualTo(73);
             assertThat(countOf(connection, """
                     SELECT COUNT(*) FROM permission WHERE code = 'message:manage:any'
                     """)).isEqualTo(1);

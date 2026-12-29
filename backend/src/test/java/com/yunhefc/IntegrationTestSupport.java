@@ -82,7 +82,8 @@ abstract class IntegrationTestSupport {
             new ClassPathResource("db/migration/V35__seed_dashboard_permissions.sql"),
             new ClassPathResource("db/migration/V38__seed_message_permissions.sql"),
             new ClassPathResource("db/migration/V41__seed_stats_import_permissions.sql"),
-            new ClassPathResource("db/migration/V42__clear_disabled_mp_openid.sql"));
+            new ClassPathResource("db/migration/V42__clear_disabled_mp_openid.sql"),
+            new ClassPathResource("db/migration/V47__grant_player_lineup_permissions.sql"));
 
     static {
         RESET_DB.setSqlScriptEncoding(StandardCharsets.UTF_8.name());
@@ -261,5 +262,17 @@ abstract class IntegrationTestSupport {
                                 {"phone":"%s","purpose":"BIND"}
                                 """.formatted(phone)))
                 .andExpect(status().isOk());
+    }
+
+    protected Long createRoleWithPermission(String code, String permissionCode) {
+        jdbc.update("INSERT INTO app_role (team_id, code, name, is_default) VALUES (1, ?, ?, 0)",
+                code, code);
+        jdbc.update("""
+                INSERT INTO role_permission (role_id, permission_id)
+                SELECT r.id, p.id FROM app_role r JOIN permission p ON p.code = ?
+                WHERE r.team_id = 1 AND r.code = ?
+                """, permissionCode, code);
+        return jdbc.queryForObject(
+                "SELECT id FROM app_role WHERE team_id = 1 AND code = ?", Long.class, code);
     }
 }

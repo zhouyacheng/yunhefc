@@ -693,7 +693,7 @@
       const opponentLineup = Y.isOpponentLineup(match, side);
       const markers = opponentLineup ? {} : Y.lineupEventMarkers(match, side);
       return `<div class="card">
-        <div class="card-head"><h2>阵容</h2>${Y.hasPermission('lineup:edit:any') ? `<a class="link" href="admin.html?section=lineup&match=${match.id}&side=${side}">去编辑 →</a>` : '<span class="muted">仅管理员可编辑</span>'}</div>
+        <div class="card-head"><h2>阵容</h2>${Y.hasPermission('lineup:edit:any') ? `<a class="link" href="admin.html?section=lineup&match=${match.id}&side=${side}">去编辑 →</a>` : '<span class="muted">无编辑权限</span>'}</div>
         <div class="chip-row">${sides.map((item) => `<button class="chip ${item === side ? 'active' : ''}" data-public-side="${item}">${item === 'HOME' ? sideNames.home : sideNames.away}</button>`).join('')}</div>
         ${lineup
           ? `<p class="muted">${Y.currentFormation(lineup).name} · ${opponentLineup ? '对手方仅记录阵型与占位槽位，不录入球员姓名' : `首发 ${Object.keys(lineup.starters || {}).length}/8`}</p>${Y.pitchHtml(lineup, opponentLineup ? {} : Y.playerMap(), false, opponentLineup ? null : playerDetailHref, markers)}${opponentLineup ? '' : `<div class="bench"><strong>替补</strong>${(lineup.bench || []).map((id) => playerChip(Y.playerById(id), playerDetailHref, Y.markersHtml(markers[id]))).join('') || '<span class="muted">暂无替补</span>'}</div>`}`

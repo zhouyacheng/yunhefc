@@ -7,6 +7,7 @@ import { computed, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 
 import { api } from '../api/client';
+import SeasonSwitch from '../components/SeasonSwitch.vue';
 import SkillStars from '../components/SkillStars.vue';
 import {
   avatarInitial,
@@ -104,14 +105,12 @@ function showAvatar(player: TeamPlayer): boolean {
         <h1>球队</h1>
       </div>
       <div class="team-head__side">
-        <label class="team-season">
-          <span>赛季</span>
-          <select aria-label="赛季" :value="season" @change="changeSeason">
-            <option v-for="option in seasonOptions" :key="option" :value="option">
-              {{ option }}
-            </option>
-          </select>
-        </label>
+        <SeasonSwitch
+          id="team-season"
+          :value="season"
+          :options="seasonOptions"
+          @change="changeSeason"
+        />
       </div>
     </header>
 
@@ -202,31 +201,6 @@ function showAvatar(player: TeamPlayer): boolean {
   flex-direction: column;
   gap: 8px;
   align-items: flex-end;
-}
-
-.team-season {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  color: var(--yh-muted);
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.team-season select {
-  min-height: 34px;
-  padding: 6px 9px;
-  color: var(--yh-ink);
-  font-size: 13px;
-  background: var(--yh-surface);
-  border: 1px solid var(--yh-line);
-  border-radius: 9px;
-}
-
-.team-season select:focus {
-  border-color: var(--yh-green);
-  outline: none;
-  box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.14);
 }
 
 .team-groups {

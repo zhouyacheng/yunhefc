@@ -218,7 +218,7 @@ test('C10 排行榜：访客默认出场榜、7 榜切换不重新请求', async
 
   await expect(page).toHaveURL(/\/leaderboards$/);
   await expect(page.getByRole('heading', { name: '排行榜' })).toBeVisible();
-  await expect(page.getByLabel('赛季筛选')).toHaveValue(CURRENT);
+  await expect(page.getByLabel('赛季', { exact: true })).toHaveValue(CURRENT);
 
   const tabs = page.locator('.detail-tab');
   await expect(tabs).toHaveText(['出场', '进球', '助攻', '场均进球', '场均助攻', '胜率', '乌龙']);
@@ -295,7 +295,7 @@ test('C10 排行榜：URL 中的 scope=all 被忽略', async ({ page }) => {
   await expect(page.locator('.lb-stat--career')).toHaveCount(5);
   await expect(page.locator('.lb-stat--history')).toHaveCount(5);
 
-  const select = page.getByLabel('赛季筛选');
+  const select = page.getByLabel('赛季', { exact: true });
   await expect(select).toHaveValue(CURRENT);
   await expect(select.locator('option', { hasText: '生涯累计' })).toHaveCount(0);
   await expect(select.locator('option', { hasText: '请选择赛季' })).toHaveCount(0);
@@ -319,7 +319,7 @@ test('C10 排行榜：赛季切换写入 URL 并按窗口重新请求', async ({
   await page.goto('/leaderboards');
   await expect(page.locator('.lb-row')).toHaveCount(5);
 
-  const select = page.getByLabel('赛季筛选');
+  const select = page.getByLabel('赛季', { exact: true });
   await select.selectOption('2025');
   await expect(page).toHaveURL(/\/leaderboards\?season=2025$/);
   await expect(names(page).first()).toHaveText('排行甲');
@@ -365,12 +365,12 @@ test('C10 排行榜：直链恢复与非法参数静默回退', async ({ page })
   await mockSeasons(page);
 
   await page.goto('/leaderboards?season=2025&board=assists');
-  await expect(page.getByLabel('赛季筛选')).toHaveValue('2025');
+  await expect(page.getByLabel('赛季', { exact: true })).toHaveValue('2025');
   await expect(activeTab(page)).toHaveText('助攻');
   await expect(page.locator('.lb-row')).toHaveCount(5);
 
   await page.goto('/leaderboards?season=26&scope=career&board=shirt');
-  await expect(page.getByLabel('赛季筛选')).toHaveValue(CURRENT);
+  await expect(page.getByLabel('赛季', { exact: true })).toHaveValue(CURRENT);
   await expect(activeTab(page)).toHaveText('出场');
   await expect(page.locator('.lb-row')).toHaveCount(5);
   expect(requests.at(-1)?.get('season')).toBe(CURRENT);
@@ -430,7 +430,7 @@ test('C10 排行榜：赛季选项失败不阻塞榜单且保留当前选择', a
   await page.goto('/leaderboards?season=2025');
 
   await expect(page.locator('.lb-row')).toHaveCount(5);
-  const select = page.getByLabel('赛季筛选');
+  const select = page.getByLabel('赛季', { exact: true });
   await expect(select).toHaveValue('2025');
   await expect(select.locator('option')).toHaveText([CURRENT, '2025']);
 

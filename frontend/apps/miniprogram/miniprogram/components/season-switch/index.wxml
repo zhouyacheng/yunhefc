@@ -1,0 +1,14 @@
+<picker
+  class="season-picker"
+  mode="selector"
+  range="{{options}}"
+  range-key="{{rangeKey}}"
+  value="{{value}}"
+  bindchange="onPickerChange"
+>
+  <view class="season-switch" hover-class="season-switch--pressed">
+    <text class="season-switch__label">赛季</text>
+    <text class="season-switch__value">{{display || '—'}}</text>
+    <view class="season-switch__chevron" aria-hidden="true"></view>
+  </view>
+</picker>

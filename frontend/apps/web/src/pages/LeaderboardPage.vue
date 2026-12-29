@@ -7,6 +7,7 @@ import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
 import { api } from '../api/client';
+import SeasonSwitch from '../components/SeasonSwitch.vue';
 import {
   parseLeaderboardQuery,
   serializeLeaderboardQuery,
@@ -136,14 +137,12 @@ onMounted(() => {
         <p v-if="summary" class="muted small">{{ summary }}</p>
       </div>
       <div class="lb-side">
-        <label class="lb-season">
-          <span>赛季</span>
-          <select aria-label="赛季筛选" :value="query.season" @change="changeSeason">
-            <option v-for="option in seasonOptions" :key="option" :value="option">
-              {{ option }}
-            </option>
-          </select>
-        </label>
+        <SeasonSwitch
+          id="leaderboard-season"
+          :value="query.season"
+          :options="seasonOptions"
+          @change="changeSeason"
+        />
         <RouterLink class="ghost-link" :to="teamLink">← 返回球队</RouterLink>
       </div>
     </header>
@@ -267,31 +266,6 @@ onMounted(() => {
   gap: 8px;
   align-items: flex-end;
   margin-left: auto;
-}
-
-.lb-season {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  color: var(--yh-muted);
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.lb-season select {
-  min-height: 34px;
-  padding: 6px 9px;
-  color: var(--yh-ink);
-  font-size: 13px;
-  background: var(--yh-surface);
-  border: 1px solid var(--yh-line);
-  border-radius: 9px;
-}
-
-.lb-season select:focus {
-  border-color: var(--yh-green);
-  outline: none;
-  box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.14);
 }
 
 .lb-board {

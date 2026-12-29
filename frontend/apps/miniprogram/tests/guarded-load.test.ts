@@ -2,8 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   createGuardedLoads,
-  type GuardedLoads,
+  refreshGuard,
   type GuardedLoadSpec,
+  type GuardedLoads,
 } from '../miniprogram/utils/guarded-load';
 
 const sessionReady = vi.hoisted(() => vi.fn());
@@ -680,5 +681,90 @@ describe('ready 前置门禁与 invalidate 单键', () => {
 
     expect(calls.patches).not.toContainEqual({ roster: 1 });
     expect(calls.patches).toContainEqual({ events: 2 });
+  });
+
+  it('refreshGuard 静默刷新时保留原 loading/error 与 keep 字段', () => {
+    const guard = refreshGuard({
+      silent: true,
+      loaded: true,
+      state: { loading: false, error: '旧错误' },
+      keep: () => ({ summary: '旧摘要' }),
+      reset: { summary: '' },
+      notify: () => undefined,
+    });
+
+    expect(guard.begin?.()).toEqual({ loading: false, error: '旧错误', summary: '旧摘要' });
+  });
+
+  it('refreshGuard 未加载或首次失败后按普通加载开始，不保留旧错误', () => {
+    const guard = refreshGuard({
+      silent: true,
+      loaded: false,
+      state: { loading: false, error: '旧错误' },
+      reset: { summary: '' },
+      fallback: { rows: [] },
+      notify: () => undefined,
+    });
+
+    expect(guard.begin?.()).toEqual({ summary: '' });
+    expect(guard.fallback).toEqual({ rows: [] });
+  });
+
+  it('refreshGuard 静默刷新失败保留旧内容并提示，不应用空态回退', async () => {
+    const calls = recorder();
+    const loads = createGuardedLoads(calls.setData);
+    const notify = vi.fn();
+    const onReset = vi.fn();
+
+    await loads.run(
+      spec({
+        fetch: async () => Promise.reject(new Error('网络抖动')),
+        map: () => ({ roster: 1 }),
+        ...refreshGuard({
+          silent: true,
+          loaded: true,
+          state: { loading: false, error: '' },
+          notify,
+          onReset,
+          fallback: { roster: [] },
+        }),
+      }),
+    );
+
+    expect(notify).toHaveBeenCalledWith('网络抖动');
+    expect(onReset).not.toHaveBeenCalled();
+    expect(calls.patches).toEqual([
+      { rosterLoading: true, rosterError: '', loading: false, error: '' },
+      {},
+      { rosterLoading: false },
+    ]);
+  });
+
+  it('refreshGuard 非保留失败时复位页面状态并写入 error 与 fallback', async () => {
+    const calls = recorder();
+    const loads = createGuardedLoads(calls.setData);
+    const onReset = vi.fn();
+
+    await loads.run(
+      spec({
+        fetch: async () => Promise.reject(new Error('首次失败')),
+        map: () => ({ roster: 1 }),
+        ...refreshGuard({
+          silent: false,
+          loaded: false,
+          state: { loading: false, error: '' },
+          notify: () => undefined,
+          onReset,
+          fallback: { roster: [] },
+        }),
+      }),
+    );
+
+    expect(onReset).toHaveBeenCalledTimes(1);
+    expect(calls.patches).toEqual([
+      { rosterLoading: true, rosterError: '' },
+      { roster: [], rosterError: '首次失败' },
+      { rosterLoading: false },
+    ]);
   });
 });

@@ -25,3 +25,48 @@ describe('相互配合页注册', () => {
     expect(dashboardPackage?.pages).toContain('pages/cooperation/index');
   });
 });
+
+describe('页面导航栏配置', () => {
+  const appJson = JSON.parse(
+    readFileSync(fileURLToPath(new URL('../miniprogram/app.json', import.meta.url)), 'utf8'),
+  ) as {
+    pages: string[];
+    subPackages: Array<{ root: string; pages: string[] }>;
+    window: {
+      navigationBarBackgroundColor: string;
+      navigationBarTextStyle: string;
+      backgroundColor: string;
+      backgroundColorContent: string;
+    };
+  };
+
+  const pagePaths = [
+    ...appJson.pages,
+    ...appJson.subPackages.flatMap((item) => item.pages.map((page) => `${item.root}/${page}`)),
+  ];
+
+  it('全部已注册页面显式声明与全局一致的深色导航栏，避免切页首帧闪白', () => {
+    expect(pagePaths.length).toBe(23);
+    for (const pagePath of pagePaths) {
+      const pageJson = JSON.parse(
+        readFileSync(
+          fileURLToPath(new URL(`../miniprogram/${pagePath}.json`, import.meta.url)),
+          'utf8',
+        ),
+      ) as {
+        navigationBarBackgroundColor?: string;
+        navigationBarTextStyle?: string;
+        backgroundColor?: string;
+        backgroundColorContent?: string;
+      };
+      expect(pageJson.navigationBarBackgroundColor, pagePath).toBe(
+        appJson.window.navigationBarBackgroundColor,
+      );
+      expect(pageJson.navigationBarTextStyle, pagePath).toBe(appJson.window.navigationBarTextStyle);
+      expect(pageJson.backgroundColorContent, pagePath).toBe(appJson.window.backgroundColorContent);
+      if (pageJson.backgroundColor !== undefined) {
+        expect(pageJson.backgroundColor, pagePath).toBe(appJson.window.backgroundColor);
+      }
+    }
+  });
+});

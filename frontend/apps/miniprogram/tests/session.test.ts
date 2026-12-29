@@ -19,6 +19,7 @@ import {
   sessionReady,
 } from '../miniprogram/utils/session';
 import { MATCH_STATUS_ANY, REGISTRATION_CREATE_OWN } from '../miniprogram/utils/permissions';
+import { cachedNoticeFor, storeNotice } from '../miniprogram/utils/notice-cache';
 
 type WxOptions = {
   url: string;
@@ -400,7 +401,8 @@ describe('session', () => {
     expect((await sessionReady())?.id).toBe(8);
   });
 
-  it('clears the cached player on logout', async () => {
+  it('clears the cached player and notice cache on logout', async () => {
+    storeNotice(7, [{ id: 11, title: '公告', content: '内容', publishedAt: null }]);
     responder = respond({
       code: 0,
       data: { user: { id: 7, name: '球员' }, player: { id: 1, type: 1 } },
@@ -411,6 +413,7 @@ describe('session', () => {
 
     expect(getUser()).toBeNull();
     expect(getPlayer()).toBeNull();
+    expect(cachedNoticeFor(7)).toEqual([]);
   });
 
   it('does not silently sign in again after an explicit logout', async () => {

@@ -2,7 +2,7 @@
 import type { Player } from '@yunhefc/shared';
 import { positionText } from '@yunhefc/shared';
 import { Button, Tag, showConfirmDialog } from 'vant';
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, onActivated, onDeactivated, onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 
 import MyRegistrations from '../components/MyRegistrations.vue';
@@ -18,6 +18,8 @@ const ROLE_TEXT: Readonly<Record<string, string>> = {
   PLAYER: '正式球员',
   GUEST: '外挂球员',
 };
+
+defineOptions({ name: 'ProfilePage' });
 
 const session = useSessionStore();
 const router = useRouter();
@@ -65,9 +67,25 @@ watch(avatarSrc, () => {
   avatarBroken.value = false;
 });
 
+let activatedOnce = false;
+
 onMounted(() => {
   // 进入个人中心即刷新 /me，保证 wechatBound、角色与未读数为最新。
   void session.refresh().catch(() => undefined);
+});
+
+onActivated(() => {
+  if (!activatedOnce) {
+    activatedOnce = true;
+    return;
+  }
+  // Tab 保活返回个人中心：静默刷新会话信息，列表由子组件在激活时各自刷新。
+  void session.refresh().catch(() => undefined);
+});
+
+onDeactivated(() => {
+  // 离开个人中心时关闭资料编辑弹窗，避免切页返回后仍停留在弹窗。
+  editing.value = false;
 });
 </script>
 

@@ -1,5 +1,8 @@
 {
   "navigationBarTitleText": "隐私政策",
+  "navigationBarBackgroundColor": "#0b1220",
+  "navigationBarTextStyle": "white",
+  "backgroundColorContent": "#0b1220",
   "usingComponents": {
     "notice-bar": "../../components/notice-bar/index"
   }

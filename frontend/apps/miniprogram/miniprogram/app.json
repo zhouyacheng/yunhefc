@@ -36,9 +36,10 @@
   },
   "window": {
     "navigationBarTitleText": "云河FC",
-    "navigationBarBackgroundColor": "#ffffff",
-    "navigationBarTextStyle": "black",
-    "backgroundColor": "#f4f6fa",
+    "navigationBarBackgroundColor": "#0b1220",
+    "navigationBarTextStyle": "white",
+    "backgroundColor": "#0b1220",
+    "backgroundColorContent": "#0b1220",
     "backgroundTextStyle": "light"
   },
   "tabBar": {

@@ -1,5 +1,8 @@
 {
   "navigationBarTitleText": "邀请",
+  "navigationBarBackgroundColor": "#0b1220",
+  "navigationBarTextStyle": "white",
+  "backgroundColorContent": "#0b1220",
   "usingComponents": {
     "van-loading": "@vant/weapp/loading/index",
     "notice-bar": "../../components/notice-bar/index"

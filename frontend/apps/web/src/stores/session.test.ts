@@ -3,6 +3,7 @@ import { createPinia, setActivePinia } from 'pinia';
 import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 
 import { api } from '../api/client';
+import { cachedNoticeFor, storeNotice } from '../features/message/notice-cache';
 import { useSessionStore } from './session';
 
 vi.mock('../api/client', () => ({
@@ -120,5 +121,23 @@ describe('session store', () => {
 
     expect(store.unreadCount).toBe(0);
     expect(store.isAuthenticated).toBe(false);
+  });
+
+  it('clears notice cache on logout and account switch', async () => {
+    const notice = { id: 11, title: '公告', content: '内容', publishedAt: null };
+    getMock.mockResolvedValueOnce(me);
+    const store = useSessionStore();
+    await store.refresh();
+
+    storeNotice(user.id, [notice]);
+    store.clearSession();
+    expect(cachedNoticeFor(user.id)).toEqual([]);
+
+    getMock.mockResolvedValueOnce(me);
+    await store.refresh();
+    storeNotice(user.id, [notice]);
+    getMock.mockResolvedValueOnce({ ...me, user: { ...user, id: 2001, name: '另一人' } });
+    await store.refresh();
+    expect(cachedNoticeFor(user.id)).toEqual([]);
   });
 });

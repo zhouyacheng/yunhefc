@@ -5,7 +5,11 @@ import {
   type FixedGroupAccessState,
   type FixedGroupBoardView,
 } from '../../utils/fixedgroup';
-import { createGuardedLoads, type GuardedLoads } from '../../utils/guarded-load';
+import {
+  createGuardedLoads,
+  refreshGuard,
+  type GuardedLoads,
+} from '../../utils/guarded-load';
 import { getPermissions, getUser } from '../../utils/session';
 
 /** MP19 季度固定小组只读公示（02 §5.18/§5.8、05 §3.21 FGR-01）：无写操作与分享入口。 */
@@ -60,10 +64,15 @@ Page({
     await this.guardedLoads().run({
       key: '',
       errorText: '固定小组加载失败，请稍后重试',
-      begin: () => (silent ? { loading: this.data.loading, error: this.data.error } : {}),
+      ...refreshGuard({
+        silent,
+        loaded: this.data.board !== null,
+        state: this.data,
+        notify: (message) => wx.showToast({ title: message, icon: 'none' }),
+        fallback: { board: null },
+      }),
       fetch: () => fetchCurrentFixedGroups(),
-      map: (view) => ({ board: buildFixedGroupBoard(view) }),
-      fallback: { board: null },
+      map: (view) => ({ board: buildFixedGroupBoard(view), error: '' }),
     });
   },
 

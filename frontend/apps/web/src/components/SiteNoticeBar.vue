@@ -4,6 +4,11 @@ import { computed, onUnmounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 
 import { listHomeMessages } from '../features/message/api';
+import {
+  cachedNoticeFor,
+  noticeOnEnter,
+  storeNotice,
+} from '../features/message/notice-cache';
 import { useSessionStore } from '../stores/session';
 
 const session = useSessionStore();
@@ -37,18 +42,27 @@ function resetTimer(): void {
   }, 5_000);
 }
 
-/** 登录后在每个页面进入时拉取（MSC-01）；未登录不请求；失败静默。 */
+function currentUserId(): number | null {
+  return session.user?.id ?? null;
+}
+
+/** 登录后在每个页面进入时拉取（MSC-01）；未登录不请求；失败静默保留已渲染缓存。 */
 async function loadMessages(): Promise<void> {
   const seq = ++messageSeq;
+  const userId = currentUserId();
+  if (userId === null) {
+    return;
+  }
   try {
     const result = await listHomeMessages();
-    if (seq !== messageSeq) {
+    if (seq !== messageSeq || currentUserId() !== userId) {
       return;
     }
     messages.value = result.items;
+    storeNotice(userId, result.items);
   } catch {
     if (seq === messageSeq) {
-      messages.value = [];
+      messages.value = cachedNoticeFor(currentUserId());
     }
   }
 }
@@ -63,24 +77,29 @@ function dismissAll(): void {
 function enterPage(): void {
   hidden.value = false;
   messageSeq += 1;
-  messages.value = [];
+  const userId = currentUserId();
+  if (userId === null) {
+    messages.value = [];
+    return;
+  }
+  // 先用缓存渲染首帧，请求返回后再静默更新，避免公告条消失再出现。
+  messages.value = noticeOnEnter(userId, route.name === 'login');
   if (route.name === 'login') {
     return;
   }
-  if (session.isAuthenticated) {
-    void loadMessages();
-  }
+  void loadMessages();
 }
 
 watch(
-  () => session.isAuthenticated,
-  (authenticated) => {
-    if (!authenticated) {
+  () => currentUserId(),
+  (userId) => {
+    if (userId === null) {
       messageSeq += 1;
       messages.value = [];
       hidden.value = false;
       return;
     }
+    // 登出与换号的公告缓存清理由 session store 统一负责。
     enterPage();
   },
   { immediate: true },

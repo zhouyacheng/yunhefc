@@ -4,6 +4,7 @@ import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
 
 import { api } from '../api/client';
+import { clearNoticeCache } from '../features/message/notice-cache';
 import { clearSessionHint, markSessionHint } from './session-hint';
 
 export interface RegisterPayload {
@@ -40,6 +41,10 @@ export const useSessionStore = defineStore('session', () => {
     permissions: string[];
     unreadCount?: number;
   }): void {
+    const previousId = user.value?.id ?? null;
+    if (previousId !== null && previousId !== payload.user.id) {
+      clearNoticeCache();
+    }
     user.value = payload.user;
     player.value = payload.player ?? null;
     permissions.value = [...payload.permissions];
@@ -53,6 +58,7 @@ export const useSessionStore = defineStore('session', () => {
     permissions.value = [];
     unreadCount.value = 0;
     loaded.value = true;
+    clearNoticeCache();
     clearSessionHint();
   }
 

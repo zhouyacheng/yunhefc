@@ -18,7 +18,11 @@ import {
 } from '../../utils/content';
 import { dashboardVisible } from '../../utils/dashboard';
 import { fixedGroupVisible } from '../../utils/fixedgroup';
-import { createGuardedLoads, type GuardedLoads } from '../../utils/guarded-load';
+import {
+  createGuardedLoads,
+  refreshGuard,
+  type GuardedLoads,
+} from '../../utils/guarded-load';
 import { buildHero, type HeroView } from '../../utils/home-view';
 import { buildMatchCard, type MatchCardView } from '../../utils/match-view';
 import {
@@ -30,10 +34,8 @@ import {
 import { signup } from '../../utils/registration-writes';
 import { getPermissions, getPlayer, getUser, sessionReady } from '../../utils/session';
 import { enableShareMenu, staticPageShare } from '../../utils/share';
+import { flushWebviewPreload, scheduleWebviewPreload } from '../../utils/webview-preload';
 import { PAGE_PATHS } from '../../utils/routes';
-
-let heroDetail: MatchDetail | null = null;
-let hasLoaded = false;
 
 function heroView(detail: MatchDetail, now: number): HeroView {
   return buildHero(detail, getUser(), getPlayer(), getPermissions(), now);
@@ -62,6 +64,9 @@ Page({
     adminBusy: false,
   },
 
+  heroDetail: null as MatchDetail | null,
+  /** 是否已成功加载过首页内容；静默刷新失败时据此保留旧内容。 */
+  hasLoaded: false,
   /** 主加载 + 30 秒 CTA 周期共用的代次登记表；随页面实例回收。 */
   loadRegistry: null as GuardedLoads | null,
   /** 最近动态请求代次：避免慢响应覆盖新结果。 */
@@ -81,18 +86,20 @@ Page({
   },
 
   onShow() {
+    scheduleWebviewPreload();
     void this.bootstrap();
     this.guardedLoads().show();
   },
 
   onHide() {
+    flushWebviewPreload();
     this.guardedLoads().hide();
   },
 
   onUnload() {
     this.guardedLoads().dispose();
-    heroDetail = null;
-    hasLoaded = false;
+    this.heroDetail = null;
+    this.hasLoaded = false;
   },
 
   onPullDownRefresh() {
@@ -112,7 +119,7 @@ Page({
     // 动态不再作为入口：可查看内容的账号在「最近比赛」下方直接看到最近 3 条动态（受首页功能菜单「动态」开关控制）。
     const user = getUser();
     const menusPromise = fetchHomeMenus();
-    const matchesPromise = this.load(true);
+    const matchesPromise = this.load(this.hasLoaded);
     const menus = await menusPromise;
     const quickEntries: QuickEntryView[] = [];
     if (menus.activities) {
@@ -168,8 +175,18 @@ Page({
     await this.guardedLoads().run({
       key: '',
       errorText: '加载失败，请稍后重试',
-      // 静默刷新保留旧内容,不把整页打回 loading 骨架。
-      begin: () => (silent ? { loading: this.data.loading, error: this.data.error } : {}),
+      // 静默刷新保留旧内容，不把整页打回 loading 骨架；失败时保留旧内容并 toast。
+      ...refreshGuard({
+        silent,
+        loaded: this.hasLoaded,
+        state: this.data,
+        notify: (message) => wx.showToast({ title: message, icon: 'none' }),
+        onReset: () => {
+          this.heroDetail = null;
+          this.hasLoaded = false;
+        },
+        fallback: { hero: null, recent: [] },
+      }),
       fetch: async () => {
         const page = await listRecentMatches();
         const [first] = page.items;
@@ -181,8 +198,8 @@ Page({
         return { hero: detail, recent };
       },
       map: (result) => {
-        heroDetail = result.hero;
-        hasLoaded = true;
+        this.heroDetail = result.hero;
+        this.hasLoaded = true;
         const now = Date.now();
         return {
           hero: result.hero ? heroView(result.hero, now) : null,
@@ -190,22 +207,14 @@ Page({
           error: '',
         };
       },
-      fail: (_error, message) => {
-        if (silent && hasLoaded) {
-          wx.showToast({ title: message, icon: 'none' });
-          return {};
-        }
-        heroDetail = null;
-        return { error: message, hero: null, recent: [] };
-      },
     });
   },
 
   syncCta() {
-    if (!heroDetail) {
+    if (!this.heroDetail) {
       return;
     }
-    this.setData({ hero: heroView(heroDetail, Date.now()) });
+    this.setData({ hero: heroView(this.heroDetail, Date.now()) });
   },
 
   /** 最近动态：仅取第一页前 3 条；未授权、开关关闭或失败时静默隐藏，不影响首页其余内容。 */

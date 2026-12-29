@@ -6,7 +6,11 @@ import {
   type LeaderboardBoardKey,
   type LeaderboardRowView,
 } from '../../utils/leaderboard-view';
-import { createGuardedLoads, type GuardedLoads } from '../../utils/guarded-load';
+import {
+  createGuardedLoads,
+  refreshGuard,
+  type GuardedLoads,
+} from '../../utils/guarded-load';
 import { playerMatchesUrl } from '../../utils/player-matches';
 import { leaderboardUrl } from '../../utils/routes';
 import { currentSeason, mergeSeasonOptions } from '../../utils/season';
@@ -49,6 +53,8 @@ Page({
   initialSeason: '',
   /** 榜单主加载的代次登记表；随页面实例回收。 */
   loadRegistry: null as GuardedLoads | null,
+  /** 是否已成功加载过榜单；静默刷新失败时据此保留旧内容。 */
+  hasLoaded: false,
   entries: [] as LeaderboardEntry[],
   failedAvatars: [] as number[],
 
@@ -87,12 +93,12 @@ Page({
   },
 
   onShow() {
-    void this.load();
+    void this.load(this.hasLoaded);
   },
 
-  async load() {
+  async load(silent = false) {
     await this.loadWindows();
-    await this.loadBoards();
+    await this.loadBoards(silent);
   },
 
   /** MAT-14 赛季选项；失败不阻塞榜单，至少保留当前与已选赛季。 */
@@ -115,13 +121,26 @@ Page({
   },
 
   /** 每个窗口只请求一次 STA-03；榜单切换仅在前端重排。 */
-  async loadBoards() {
+  async loadBoards(silent = false) {
     const windowKey = this.data.windowKey;
     this.failedAvatars = [];
     await this.guardedLoads().run({
       key: '',
       errorText: '加载失败，请稍后重试',
-      begin: { summary: '' },
+      // onShow 静默刷新保留旧榜单与摘要，避免切页先闪成加载态；失败时也保留旧内容并 toast。
+      ...refreshGuard({
+        silent,
+        loaded: this.hasLoaded,
+        state: this.data,
+        keep: () => ({ summary: this.data.summary }),
+        reset: { summary: '' },
+        notify: (message) => wx.showToast({ title: message, icon: 'none' }),
+        onReset: () => {
+          this.entries = [];
+          this.hasLoaded = false;
+        },
+        fallback: { rows: [], summary: '' },
+      }),
       fetch: () =>
         fetchLeaderboards({
           season: windowKey,
@@ -130,15 +149,13 @@ Page({
       map: (data) => {
         this.entries = Array.isArray(data.items) ? data.items : [];
         const rows = this.renderRows(this.data.boardKey);
+        this.hasLoaded = true;
         return {
           rows,
           summary: this.summaryFor(rows.length),
           mainLabel: mainLabel(windowKey),
+          error: '',
         };
-      },
-      fallback: () => {
-        this.entries = [];
-        return { rows: [], summary: '' };
       },
     });
   },

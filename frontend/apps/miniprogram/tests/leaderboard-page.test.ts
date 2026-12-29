@@ -19,11 +19,14 @@ interface PageInstance {
     windowKey: string;
     mainLabel: string;
     summary: string;
+    rows: unknown[];
+    loading: boolean;
+    error: string;
   };
   setData: (patch: Record<string, unknown>) => void;
   onLoad: (query: Record<string, string | undefined>) => void;
   loadWindows: () => Promise<void>;
-  loadBoards: () => Promise<void>;
+  loadBoards: (silent?: boolean) => Promise<void>;
   onPlayerTap: (event: { currentTarget: { dataset: { id: number } } }) => void;
 }
 
@@ -165,5 +168,37 @@ describe('MP09 排行榜页', () => {
     expect(captured.navigateTo).toHaveBeenCalledWith({
       url: '/pages/team-player/index?playerId=1036&season=2025',
     });
+  });
+
+  it('静默刷新保留旧榜单与摘要，不闪回加载态', async () => {
+    mocks.listMatchSeasons.mockResolvedValue(['2026']);
+    mocks.fetchLeaderboards.mockResolvedValueOnce({
+      season: '2026',
+      scope: 'season',
+      items: [entry({ playerId: 1036, name: '排行甲' })],
+    });
+    const page = pageInstance();
+
+    page.onLoad({});
+    await page.loadWindows();
+    await page.loadBoards();
+    expect(page.data.rows).toHaveLength(1);
+    expect(page.data.loading).toBe(false);
+
+    let resolveNext!: (value: unknown) => void;
+    mocks.fetchLeaderboards.mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveNext = resolve;
+      }),
+    );
+    const pending = page.loadBoards(true);
+    expect(page.data.loading).toBe(false);
+    expect(page.data.rows).toHaveLength(1);
+    expect(page.data.summary).toContain('点击球员姓名查看个人比赛数据');
+
+    resolveNext({ season: '2026', scope: 'season', items: [] });
+    await pending;
+    expect(page.data.loading).toBe(false);
+    expect(page.data.rows).toEqual([]);
   });
 });

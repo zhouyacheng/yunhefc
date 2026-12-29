@@ -20,7 +20,7 @@ import {
   seasonMatchText,
 } from '@yunhefc/shared';
 import { Button, Empty, Loading, Tag } from 'vant';
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
+import { computed, onActivated, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 
 import crestUrl from '../assets/crest.png';
@@ -266,11 +266,29 @@ function onCtaClick(): void {
   }
 }
 
+defineOptions({ name: 'HomePage' });
+
+let activatedOnce = false;
+
 onMounted(() => {
   void load();
   deadlineTimer = setInterval(() => {
     now.value = Date.now();
   }, 30_000);
+});
+
+onActivated(() => {
+  if (!activatedOnce) {
+    activatedOnce = true;
+    return;
+  }
+  // 首次加载仍在途时不重复发起，避免快速切页反复打断首屏请求。
+  if (hero.value === null && loading.value) {
+    return;
+  }
+  // Tab 保活返回首页：保留当前 Hero 静默刷新，避免整页回到加载态。
+  void load(hero.value !== null);
+  void loadRecentPosts();
 });
 
 onUnmounted(() => {

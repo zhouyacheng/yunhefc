@@ -1,3 +1,4 @@
+import { errorMessage } from '../../utils/api-errors';
 import { currentShanghaiMonth } from '../../utils/datetime';
 import { filterDrawerHandlers } from '../../utils/filter-drawer';
 import { listMatches } from '../../utils/api-client';
@@ -12,11 +13,12 @@ import {
 } from '../../utils/time-filter';
 import { buildMatchCard, type MatchCardView } from '../../utils/match-view';
 import {
-  createPagedFeed,
-  emptyPagedFeedState,
-  type PagedFeed,
-  type PagedFeedState,
-} from '../../utils/paged-feed';
+  PAGE_SIZE_LABELS,
+  PAGE_SIZE_OPTIONS,
+  createPagerState,
+  pageNumbersOf,
+  type PagerState,
+} from '../../utils/pager';
 import {
   DEFAULT_PAGE_SIZE,
   STATUS_OPTIONS,
@@ -31,6 +33,7 @@ import {
 } from '../../utils/schedule-query';
 
 const AUTO_APPLY_DELAY = 300;
+const ERROR_TEXT = '加载失败，请稍后重试';
 
 type ScheduleFormExtras = Partial<{
   typeIndex: number;
@@ -42,11 +45,14 @@ type ScheduleFormExtras = Partial<{
   filtersOpen: boolean;
 }>;
 
-let feed: PagedFeed<MatchCardView> | null = null;
+/** replace 清空列表展示加载态；refresh 保留下拉刷新前的列表，失败时仅提示并可重试。 */
+type PageLoadMode = 'replace' | 'refresh';
+
+let requestSeq = 0;
 let unloading = false;
 let autoTimer: ReturnType<typeof setTimeout> | undefined;
-/** 最近一次失败请求的语义，决定页脚重试是重载第 1 页还是续拉下一页。 */
-let lastAction: 'reload' | 'more' = 'reload';
+/** 当前列表对应的已生效筛选串；用于同筛选重复应用时避免多余请求。 */
+let appliedFilterKey = '';
 
 function cancelAutoApply(): void {
   if (autoTimer !== undefined) {
@@ -60,7 +66,8 @@ Page({
   ...staticPageShare('赛程 · 云河FC', PAGE_PATHS.schedule),
 
   data: {
-    feed: emptyPagedFeedState<MatchCardView>('') as PagedFeedState<MatchCardView>,
+    pager: createPagerState<MatchCardView>(DEFAULT_PAGE_SIZE) as PagerState<MatchCardView>,
+    pageSizeLabels: PAGE_SIZE_LABELS as readonly string[],
     form: toScheduleForm(emptyScheduleFilters()) as ScheduleForm,
     appliedForm: toAppliedForm(emptyScheduleFilters()) as ScheduleForm,
     typeOptions: TYPE_OPTIONS,
@@ -80,52 +87,90 @@ Page({
   onLoad() {
     enableShareMenu();
     unloading = false;
+    requestSeq += 1;
     const filters = emptyScheduleFilters();
     const form = toScheduleForm(filters);
+    const applied = toAppliedForm(filters);
+    appliedFilterKey = scheduleFeedKey(fromScheduleForm(applied));
     this.setData({
       form,
-      appliedForm: toAppliedForm(filters),
+      appliedForm: applied,
       monthPickerValue: `${form.month}-01`,
     });
-
-    feed = createPagedFeed<MatchCardView>({
-      pageSize: DEFAULT_PAGE_SIZE,
-      initialKey: scheduleFeedKey(filters),
-      // appliedForm 是筛选的唯一来源；feed 只在 key 变化时重载，两者同步更新。
-      fetchPage: async ({ page, pageSize }) => {
-        const result = await listMatches({
-          filters: fromScheduleForm(this.data.appliedForm),
-          page,
-          pageSize,
-        });
-        return { ...result, items: result.items.map(buildMatchCard) };
-      },
-      // 已有列表时刷新失败的 toast 去重由 paged-feed 统一保证；首屏失败由空态展示 error。
-      onChange: (state) => {
-        if (unloading) {
-          return;
-        }
-        this.setData({ feed: state });
-      },
-    });
-    void feed.load();
+    void this.fetchPage(1, 'replace');
   },
 
   onPullDownRefresh() {
-    lastAction = 'reload';
-    const loading = feed?.load();
-    void (loading ?? Promise.resolve()).then(() => wx.stopPullDownRefresh());
-  },
-
-  onReachBottom() {
-    this.loadMore();
+    void this.fetchPage(this.pager().page, 'refresh').then(() => wx.stopPullDownRefresh());
   },
 
   onUnload() {
     cancelAutoApply();
     unloading = true;
-    feed?.reset();
-    feed = null;
+    requestSeq += 1;
+  },
+
+  pager(): PagerState<MatchCardView> {
+    return this.data.pager as PagerState<MatchCardView>;
+  },
+
+  async fetchPage(page: number, mode: PageLoadMode) {
+    const seq = ++requestSeq;
+    const current = this.pager();
+    const filters = fromScheduleForm(this.data.appliedForm as ScheduleForm);
+    const targetPage = Math.max(1, Math.floor(page) || 1);
+    this.setData({
+      pager: {
+        ...current,
+        loading: true,
+        error: '',
+        page: targetPage,
+        ...(mode === 'replace' ? { items: [], loaded: false } : {}),
+      },
+    });
+    try {
+      const result = await listMatches({
+        filters,
+        page: targetPage,
+        pageSize: current.pageSize,
+      });
+      if (seq !== requestSeq || unloading) {
+        return;
+      }
+      if (result.totalPages > 0 && targetPage > result.totalPages) {
+        await this.fetchPage(result.totalPages, mode);
+        return;
+      }
+      this.setData({
+        pager: {
+          ...this.pager(),
+          items: result.items.map(buildMatchCard),
+          page: result.page,
+          total: result.total,
+          totalPages: result.totalPages,
+          pageNumbers: pageNumbersOf(result.page, result.totalPages),
+          loading: false,
+          loaded: true,
+          error: '',
+        },
+      });
+    } catch (error) {
+      if (seq !== requestSeq || unloading) {
+        return;
+      }
+      const message = errorMessage(error, ERROR_TEXT);
+      this.setData({
+        pager: {
+          ...this.pager(),
+          loading: false,
+          loaded: true,
+          error: message,
+        },
+      });
+      if (mode === 'refresh' && this.pager().items.length > 0) {
+        wx.showToast({ title: message, icon: 'none' });
+      }
+    }
   },
 
   patchForm(patch: Partial<ScheduleForm>, extra: ScheduleFormExtras = {}) {
@@ -154,12 +199,16 @@ Page({
     const filters = fromScheduleForm(form);
     const key = scheduleFeedKey(filters);
     this.setData({ appliedForm: { ...form } });
-    if (key === feed?.state.key) {
+    if (key === appliedFilterKey) {
+      if (this.pager().page > 1) {
+        void wx.pageScrollTo({ scrollTop: 0 });
+        void this.fetchPage(1, 'replace');
+      }
       return;
     }
-    lastAction = 'reload';
+    appliedFilterKey = key;
     void wx.pageScrollTo({ scrollTop: 0 });
-    feed?.setKey(key);
+    void this.fetchPage(1, 'replace');
   },
 
   onTypeChange(event: WechatMiniprogram.PickerChange) {
@@ -254,37 +303,55 @@ Page({
       rangeDraftEnd: '',
     });
     void wx.pageScrollTo({ scrollTop: 0 });
-    if (!feed) {
+    const pager = this.pager();
+    const canKeepCurrent =
+      key === appliedFilterKey &&
+      pager.page === 1 &&
+      pager.loaded &&
+      !pager.error &&
+      pager.items.length > 0;
+    if (canKeepCurrent) {
       return;
     }
-    lastAction = 'reload';
-    if (key === feed.state.key) {
-      if (!feed.state.loaded || feed.state.error || feed.state.items.length === 0) {
-        void feed.load();
-      }
-      return;
-    }
-    feed.setKey(key);
+    appliedFilterKey = key;
+    void this.fetchPage(1, 'replace');
   },
 
   retry() {
-    lastAction = 'reload';
-    void feed?.load();
+    void this.fetchPage(this.pager().page, 'replace');
   },
 
-  loadMore() {
-    lastAction = 'more';
-    void feed?.loadMore();
-  },
-
-  retryFooter() {
-    if (lastAction === 'more') {
-      this.loadMore();
+  goToPage(event: WechatMiniprogram.BaseEvent) {
+    const pager = this.pager();
+    const page = Number(event.currentTarget.dataset.page);
+    if (
+      !Number.isInteger(page) ||
+      page < 1 ||
+      page > pager.totalPages ||
+      page === pager.page ||
+      pager.loading
+    ) {
       return;
     }
-    this.retry();
+    void wx.pageScrollTo({ scrollTop: 0 });
+    void this.fetchPage(page, 'replace');
   },
 
+  onPageSizeChange(event: WechatMiniprogram.PickerChange) {
+    const index = Number(event.detail.value);
+    const size = PAGE_SIZE_OPTIONS[index];
+    const pager = this.pager();
+    if (!size || size === pager.pageSize) {
+      return;
+    }
+    this.setData({
+      pager: { ...pager, pageSize: size, pageSizeIndex: index, page: 1 },
+    });
+    void wx.pageScrollTo({ scrollTop: 0 });
+    void this.fetchPage(1, 'replace');
+  },
+
+  /** wx.navigateTo 返回时页面实例保留当前页与筛选，不设 onShow 重载。 */
   goDetail(event: WechatMiniprogram.BaseEvent) {
     const id = event.currentTarget.dataset.id as number;
     void wx.navigateTo({ url: `/pages/match-detail/index?id=${id}` });

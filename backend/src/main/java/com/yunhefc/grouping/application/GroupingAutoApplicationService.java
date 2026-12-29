@@ -35,7 +35,7 @@ public class GroupingAutoApplicationService {
     public int generateLockedMatches() {
         Long teamId = teamReadPort.currentTeamId();
         if (!settingsPort.isEnabled(teamId)) {
-            log.info("auto grouping disabled, skip, teamId={}", teamId);
+            log.info("自动分组未开启，跳过, teamId={}", teamId);
             return 0;
         }
         LocalDateTime now = ShanghaiTime.now();
@@ -54,7 +54,7 @@ public class GroupingAutoApplicationService {
         }
         int suppressed = failed - MAX_FAILURE_WARNINGS;
         if (suppressed > 0) {
-            log.warn("auto grouping failures suppressed, teamId={}, failed={}, suppressed={}, generated={}",
+            log.warn("自动分组失败过多，已折叠日志, teamId={}, failed={}, suppressed={}, generated={}",
                     teamId, failed, suppressed, generated);
         }
         return generated;
@@ -62,9 +62,9 @@ public class GroupingAutoApplicationService {
 
     private void logFailure(Long matchId, int failureCount, RuntimeException ex) {
         if (failureCount <= MAX_FAILURE_WARNINGS) {
-            log.warn("auto grouping failed, matchId={}, failureCount={}", matchId, failureCount, ex);
+            log.warn("自动分组失败, matchId={}, failureCount={}", matchId, failureCount, ex);
         } else {
-            log.debug("auto grouping failed, matchId={}, failureCount={}",
+            log.debug("自动分组失败, matchId={}, failureCount={}",
                     matchId, failureCount, ex);
         }
     }

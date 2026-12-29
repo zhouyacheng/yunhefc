@@ -83,7 +83,7 @@ public final class GroupingPositions {
                 counts[target]++;
                 positions.put(pick.playerId(), target);
                 reassigned.add(pick.playerId());
-                log.info("grouping position reassigned, playerId={}, fromPosition={}, "
+                log.info("分组位置改派, playerId={}, fromPosition={}, "
                                 + "toPosition={}, basisRank={}",
                         pick.playerId(), from, target, rankOf(pick, target));
             }

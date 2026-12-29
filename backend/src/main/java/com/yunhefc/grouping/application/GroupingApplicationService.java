@@ -166,7 +166,7 @@ public class GroupingApplicationService {
         }
         auditRecorder.recordCurrent(AUDIT_ACTION_GENERATE, "team_match", matchId,
                 before, auditSnapshot(grouping, generated.rows()));
-        log.info("grouping generated, matchId={}, candidates={}, strategy={}, warnings={}, operator={}",
+        log.info("分组已生成, matchId={}, candidates={}, strategy={}, warnings={}, operator={}",
                 matchId, candidates.size(), strategy, warnings.size(), principal.userId());
 
         if (fixedSelection != null) {
@@ -203,7 +203,7 @@ public class GroupingApplicationService {
                 .map(candidate -> new AssignedPlayer(candidate, scoreByPlayer.get(candidate.playerId())))
                 .toList();
         long seed = SECURE_RANDOM.nextLong();
-        log.info("grouping generate, matchId={}, strategy={}, seed={}", matchId, strategy, seed);
+        log.info("开始生成分组, matchId={}, strategy={}, seed={}", matchId, strategy, seed);
         return GroupingAlgorithm.assign(players, GroupingRandom.seeded(seed), strategy);
     }
 
@@ -238,7 +238,7 @@ public class GroupingApplicationService {
         grouping.setSavedAt(now);
         auditRecorder.record(match.teamId(), null, AuditRecorder.SYSTEM_ACTOR_NAME, AUDIT_ACTION_GENERATE,
                 "team_match", matchId, null, auditSnapshot(grouping, generated.rows()));
-        log.info("grouping auto generated, matchId={}, candidates={}, warnings={}",
+        log.info("自动分组已生成, matchId={}, candidates={}, warnings={}",
                 matchId, candidates.size(), generated.warnings().size());
         return true;
     }
@@ -423,7 +423,7 @@ public class GroupingApplicationService {
         List<MatchGroupingPlayer> newRows = groupingPlayerMapper.selectByGroupingId(grouping.getId());
         auditRecorder.recordCurrent("grouping.adjust", "team_match", matchId,
                 before, auditSnapshot(grouping, newRows));
-        log.info("grouping adjusted, matchId={}, operator={}",
+        log.info("分组已调整, matchId={}, operator={}",
                 matchId, CurrentUser.principal().userId());
         return adminView(matchId);
     }
@@ -464,7 +464,7 @@ public class GroupingApplicationService {
         grouping.setSavedAt(now);
         auditRecorder.recordCurrent("grouping.save", "team_match", matchId,
                 before, auditSnapshot(grouping, rows));
-        log.info("grouping saved, matchId={}, operator={}",
+        log.info("分组已保存, matchId={}, operator={}",
                 matchId, CurrentUser.principal().userId());
         GroupingStrategy strategy = GroupingStrategy.fromStoredCode(grouping.getStrategy());
         FixedGroupDetail fixedGroupDetail = strategy == GroupingStrategy.FIXED_GROUPS
@@ -493,7 +493,7 @@ public class GroupingApplicationService {
         groupingMapper.deletePhysical(grouping.getId());
         if (before != null) {
             auditRecorder.recordCurrent("grouping.clear", "team_match", matchId, before, null);
-            log.info("grouping cleared, matchId={}, operator={}",
+            log.info("分组已清空, matchId={}, operator={}",
                     matchId, CurrentUser.principal().userId());
         }
         return new GroupingClearResponse(true);
@@ -528,7 +528,7 @@ public class GroupingApplicationService {
         boolean removed = groupingPlayerMapper.deleteByGroupingAndPlayer(
                 grouping.getId(), playerId) > 0;
         if (removed) {
-            log.info("player removed from match grouping, matchId={}, playerId={}",
+            log.info("球员已移出比赛分组, matchId={}, playerId={}",
                     matchId, playerId);
         }
         return removed;

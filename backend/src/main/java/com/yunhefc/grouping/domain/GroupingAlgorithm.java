@@ -80,7 +80,7 @@ public final class GroupingAlgorithm {
         // 有效位置：默认策略等于第一位置；位置均衡策略会按第二/第三位置补位。
         Map<Long, Integer> positions = GroupingPositions.effective(
                 sorted.stream().map(AssignedPlayer::candidate).toList(), strategy);
-        log.info("grouping assign start, strategy={}, players={}", strategy, sorted.size());
+        log.info("分组分配开始, strategy={}, players={}", strategy, sorted.size());
 
         // 阶段 1：逐位置蛇形分配。
         // 位置顺序固定为 0→3，位置之间互不影响，因此每个位置只需在本位置内做均衡。
@@ -103,7 +103,7 @@ public final class GroupingAlgorithm {
             // 位置内按"星级 + 噪声"降序排列，形成强弱交替的序列，再用蛇形分配到两队。
             List<AssignedPlayer> ordered = new ArrayList<>(group);
             ordered.sort(withinPositionOrder(noise));
-            log.info("grouping snake start, position={}, count={}, startTeam={}",
+            log.info("蛇形分配开始, position={}, count={}, startTeam={}",
                     position, ordered.size(), teamLabel(startWithTeamA));
             // 蛇形：A,B,B,A 循环。相邻强弱名次交替落入不同队，
             // 使两队在每个位置上的平均星级接近；起始队随机以增加结果变化。
@@ -112,14 +112,14 @@ public final class GroupingAlgorithm {
                 boolean toTeamA = startWithTeamA == startsSlot;
                 AssignedPlayer player = ordered.get(index);
                 double sortScore = effectiveScore(player, noise.get(player.candidate().playerId()));
-                log.info("grouping snake assigned, playerId={}, position={}, rank={}, "
+                log.info("蛇形分配球员, playerId={}, position={}, rank={}, "
                                 + "finalScore={}, sortScore={}, team={}",
                         player.candidate().playerId(), position, index + 1,
                         player.score().finalScore(), sortScore, teamLabel(toTeamA));
                 (toTeamA ? teamA : teamB).add(player);
             }
         }
-        log.info("grouping snake done, teamA={}, teamB={}, scoreA={}, scoreB={}",
+        log.info("蛇形分配完成, teamA={}, teamB={}, scoreA={}, scoreB={}",
                 teamA.size(), teamB.size(),
                 GroupingObjective.sumFinal(teamA), GroupingObjective.sumFinal(teamB));
 
@@ -133,7 +133,7 @@ public final class GroupingAlgorithm {
         repairGoalkeeper(teamA, teamB, goalkeeperPool, positions);
         // 阶段 4：以目标函数为准做跨队交换，进一步压缩分差与位置差。
         localSearch(teamA, teamB, goalkeeperPool, positions, strategy);
-        log.info("grouping assign done, strategy={}, teamA={}, teamB={}, scoreA={}, scoreB={}",
+        log.info("分组分配完成, strategy={}, teamA={}, teamB={}, scoreA={}, scoreB={}",
                 strategy, teamA.size(), teamB.size(),
                 GroupingObjective.sumFinal(teamA), GroupingObjective.sumFinal(teamB));
         return new GroupingAssignment(sortedById(teamA), sortedById(teamB));
@@ -199,7 +199,7 @@ public final class GroupingAlgorithm {
             boolean fromTeamA = larger == teamA;
             larger.remove(moved);
             smaller.add(moved);
-            log.info("grouping count repaired, playerId={}, fromTeam={}, toTeam={}, "
+            log.info("人数修平, playerId={}, fromTeam={}, toTeam={}, "
                             + "teamA={}, teamB={}",
                     moved.candidate().playerId(), teamLabel(fromTeamA),
                     teamLabel(!fromTeamA), teamA.size(), teamB.size());
@@ -261,7 +261,7 @@ public final class GroupingAlgorithm {
         receiver.remove(outfield);
         donor.add(outfield);
         receiver.add(goalkeeper);
-        log.info("grouping goalkeeper swapped, goalkeeperId={}, outfieldId={}, "
+        log.info("门将交换, goalkeeperId={}, outfieldId={}, "
                         + "fromTeam={}, toTeam={}",
                 goalkeeper.candidate().playerId(), outfield.candidate().playerId(),
                 teamLabel(donorIsTeamA), teamLabel(!donorIsTeamA));
@@ -297,7 +297,7 @@ public final class GroupingAlgorithm {
         int rounds = Math.max(MIN_ROUNDS, (teamA.size() + teamB.size()) * (teamA.size() + teamB.size()));
         GroupingObjective current = GroupingObjective.evaluate(
                 teamA, teamB, goalkeeperPool, positions, strategy);
-        log.info("grouping local search start, strategy={}, maxRounds={}, "
+        log.info("局部搜索开始, strategy={}, maxRounds={}, "
                         + "missingGoalkeeper={}, countGap={}, scoreGap={}, positionGap={}",
                 strategy, rounds, current.missingGoalkeeper(), current.countGap(),
                 current.scoreGap(), current.positionGap());
@@ -325,7 +325,7 @@ public final class GroupingAlgorithm {
                 }
             }
             if (bestA < 0) {
-                log.info("grouping local search done, acceptedSwaps={}, hitRoundLimit={}, "
+                log.info("局部搜索完成, acceptedSwaps={}, hitRoundLimit={}, "
                                 + "scoreGap={}, positionGap={}",
                         round, false, current.scoreGap(), current.positionGap());
                 return;
@@ -337,12 +337,12 @@ public final class GroupingAlgorithm {
             current = best;
             sortById(teamA);
             sortById(teamB);
-            log.info("grouping swap accepted, round={}, playerAOut={}, playerBOut={}, "
+            log.info("局部搜索接受交换, round={}, playerAOut={}, playerBOut={}, "
                             + "scoreGap={}, positionGap={}",
                     round + 1, fromA.candidate().playerId(), fromB.candidate().playerId(),
                     best.scoreGap(), best.positionGap());
         }
-        log.info("grouping local search done, acceptedSwaps={}, hitRoundLimit={}, "
+        log.info("局部搜索完成, acceptedSwaps={}, hitRoundLimit={}, "
                         + "scoreGap={}, positionGap={}",
                 rounds, true, current.scoreGap(), current.positionGap());
     }

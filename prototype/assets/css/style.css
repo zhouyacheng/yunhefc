@@ -1609,6 +1609,54 @@ h3 {
   font-weight: 700;
 }
 
+/* 标识素材来源：项目根目录 goal.svg / penalty.svg / owgoal.svg / assist.svg，副本位于 assets/lineup/（P-268）。 */
+.lineup-markers {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  line-height: 1;
+}
+
+.pitch-slot .lineup-markers {
+  margin-top: 1px;
+}
+
+.lineup-marker {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: contain;
+}
+
+.lineup-marker--goal {
+  background-image: url("../lineup/goal.svg");
+}
+
+.lineup-marker--penalty {
+  background-image: url("../lineup/penalty.svg");
+}
+
+.lineup-marker--own-goal {
+  background-image: url("../lineup/owgoal.svg");
+}
+
+.lineup-marker--assist {
+  background-image: url("../lineup/assist.svg");
+}
+
+.player-chip .lineup-markers {
+  margin-left: 2px;
+}
+
+.player-chip .lineup-marker {
+  width: 12px;
+  height: 12px;
+}
+
 .pitch-empty {
   font-size: 10px;
   font-weight: 800;

@@ -343,7 +343,7 @@
                 bindtap="onPlayerTap"
                 hover-class="is-pressed"
                 aria-role="button"
-                aria-label="{{item.name}} 的比赛数据"
+                aria-label="{{item.ariaLabel}}"
               >
                 <template is="lineup-slot-content" data="{{...item}}" />
               </view>
@@ -375,7 +375,7 @@
                   bindtap="onPlayerTap"
                   hover-class="is-pressed"
                   aria-role="button"
-                  aria-label="{{item.label}} 的比赛数据"
+                  aria-label="{{item.ariaLabel}}"
                 >
                   <template is="lineup-bench-content" data="{{...item}}" />
                 </view>
@@ -530,16 +530,34 @@
   <text class="roster-attendance">{{attendanceText}}</text>
 </template>
 
+<template name="lineup-markers">
+  <view
+    wx:if="{{markerIcons.length}}"
+    class="lineup-markers {{markerClass}}"
+    aria-role="img"
+    aria-label="{{markerLabel}}"
+  >
+    <view
+      wx:for="{{markerIcons}}"
+      wx:for-item="marker"
+      wx:key="key"
+      class="lineup-marker lineup-marker--{{marker.kind}}"
+    ></view>
+  </view>
+</template>
+
 <template name="lineup-slot-content">
   <block wx:if="{{filled}}">
     <text class="lineup-slot__jersey">{{jerseyText}}</text>
     <text class="lineup-slot__name">{{name}}</text>
+    <template is="lineup-markers" data="{{markerIcons: markers, markerLabel: markerLabel, markerClass: 'lineup-slot__markers'}}" />
   </block>
   <text wx:else class="lineup-slot__empty">{{roleText}}</text>
 </template>
 
 <template name="lineup-bench-content">
   <text>{{label}}</text>
+  <template is="lineup-markers" data="{{markerIcons: markers, markerLabel: markerLabel, markerClass: 'lineup-bench-markers'}}" />
 </template>
 
 <template name="grouping-player-content">

@@ -3,6 +3,7 @@ import {
   MATCH_STATUS_FINISHED,
   MATCH_STATUS_POSTPONED,
   isInternalMatchType,
+  type MatchEvent,
   type MatchSide,
   type MatchStatus,
   type MatchType,
@@ -128,4 +129,96 @@ export function lineupEditable(status: MatchStatus | null | undefined): boolean 
     status !== MATCH_STATUS_POSTPONED &&
     status !== MATCH_STATUS_CANCELLED
   );
+}
+
+/** 阵容球员的比赛事件标识（P-266/P-267）：进球、点球、乌龙球、助攻使用不同标识。 */
+export type LineupMarkerKind = 'goal' | 'penalty' | 'own-goal' | 'assist';
+
+export interface LineupMarkerIcon {
+  key: string;
+  kind: LineupMarkerKind;
+}
+
+export interface LineupPlayerMarkers {
+  goals: number;
+  penalties: number;
+  ownGoals: number;
+  assists: number;
+  icons: LineupMarkerIcon[];
+  /** 无障碍/提示文案，仅列有值的类型（如「进球 2 次，点球 1 次，助攻 1 次」）；无标识时为空字符串。 */
+  label: string;
+}
+
+type MarkerCounts = Omit<LineupPlayerMarkers, 'icons' | 'label'>;
+
+/**
+ * 按球员汇总本场标识：GOAL 分普通进球/点球，乌龙球单列，助攻只随 GOAL；
+ * 按事件 team 归属到对应侧别；牌与换人不计。与小程序 utils/lineup-view.ts 同口径。
+ */
+export function lineupEventMarkers(
+  events: readonly MatchEvent[] | null | undefined,
+  side: LineupSide,
+): Map<number, LineupPlayerMarkers> {
+  const counts = new Map<number, MarkerCounts>();
+  const bump = (playerId: number, kind: keyof MarkerCounts) => {
+    const current = counts.get(playerId) ?? { goals: 0, penalties: 0, ownGoals: 0, assists: 0 };
+    current[kind] += 1;
+    counts.set(playerId, current);
+  };
+  for (const event of events ?? []) {
+    if (event.team !== side) {
+      continue;
+    }
+    if (event.type === 1 && event.player) {
+      bump(event.player.id, 'ownGoals');
+      continue;
+    }
+    if (event.type !== 0) {
+      continue;
+    }
+    if (event.player) {
+      bump(event.player.id, event.penalty ? 'penalties' : 'goals');
+    }
+    if (event.assistPlayer) {
+      bump(event.assistPlayer.id, 'assists');
+    }
+  }
+  const result = new Map<number, LineupPlayerMarkers>();
+  for (const [playerId, { goals, penalties, ownGoals, assists }] of counts) {
+    const icons: LineupMarkerIcon[] = [];
+    for (let index = 0; index < goals; index += 1) {
+      icons.push({ key: `goal-${index}`, kind: 'goal' });
+    }
+    for (let index = 0; index < penalties; index += 1) {
+      icons.push({ key: `penalty-${index}`, kind: 'penalty' });
+    }
+    for (let index = 0; index < ownGoals; index += 1) {
+      icons.push({ key: `own-goal-${index}`, kind: 'own-goal' });
+    }
+    for (let index = 0; index < assists; index += 1) {
+      icons.push({ key: `assist-${index}`, kind: 'assist' });
+    }
+    const parts: string[] = [];
+    if (goals) {
+      parts.push(`进球 ${goals} 次`);
+    }
+    if (penalties) {
+      parts.push(`点球 ${penalties} 次`);
+    }
+    if (ownGoals) {
+      parts.push(`乌龙球 ${ownGoals} 次`);
+    }
+    if (assists) {
+      parts.push(`助攻 ${assists} 次`);
+    }
+    result.set(playerId, {
+      goals,
+      penalties,
+      ownGoals,
+      assists,
+      icons,
+      label: parts.join('，'),
+    });
+  }
+  return result;
 }

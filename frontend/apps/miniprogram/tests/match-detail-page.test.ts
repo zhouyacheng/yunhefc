@@ -82,3 +82,25 @@ describe('MP04 比赛详情：球员点击跳转 MP20', () => {
     expect(captured.navigateTo).not.toHaveBeenCalled();
   });
 });
+
+describe('MP04 比赛详情：阵容标识事件来源', () => {
+  it('事件加载中或失败时返回空数组，加载完成后返回 rawEvents', () => {
+    const rawEvents = [{ id: 1 }];
+    const make = (data: Record<string, unknown>) => {
+      const instance = Object.create(captured.page as Record<string, unknown>) as {
+        data: Record<string, unknown>;
+        lineupEvents: () => unknown[];
+      };
+      instance.data = data;
+      return instance;
+    };
+
+    expect(make({ eventsLoading: true, eventsError: '', rawEvents }).lineupEvents()).toEqual([]);
+    expect(make({ eventsLoading: false, eventsError: '失败', rawEvents }).lineupEvents()).toEqual(
+      [],
+    );
+    expect(make({ eventsLoading: false, eventsError: '', rawEvents }).lineupEvents()).toEqual(
+      rawEvents,
+    );
+  });
+});

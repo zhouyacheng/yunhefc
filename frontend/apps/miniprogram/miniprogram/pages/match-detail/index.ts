@@ -501,7 +501,8 @@ Page({
         const guestIds = loaded.guestsResolved ? guestIdsOf(roster) : null;
         const lineup =
           detail && this.data.lineupRaw
-            ? buildLineupBoard(this.data.lineupRaw, detail, guestIds)
+            ? (this.buildLineupFor(this.data.lineupRaw, this.lineupEvents(), guestIds) ??
+              this.data.lineup)
             : this.data.lineup;
         const groupingBoard =
           detail && this.data.grouping
@@ -522,17 +523,57 @@ Page({
     });
   },
 
+  /** 供阵容标识使用的事件：事件加载中或失败时返回空数组，按无标识展示（P-266）。 */
+  lineupEvents(): readonly MatchEvent[] {
+    return this.data.eventsLoading || this.data.eventsError ? [] : this.data.rawEvents;
+  },
+
+  /** 用给定事件重建阵容视图（P-266 进球/助攻标识）；guestIds 缺省按当前名单状态解析。 */
+  buildLineupFor(
+    raw: LineupView,
+    events: readonly MatchEvent[],
+    guestIds?: ReadonlySet<number> | null,
+  ): LineupBoardView | null {
+    const detail = this.data.detail;
+    if (!detail) {
+      return null;
+    }
+    const resolvedGuests =
+      guestIds === undefined
+        ? this.data.guestsResolved
+          ? guestIdsOf(this.data.roster)
+          : null
+        : guestIds;
+    return buildLineupBoard(raw, detail, resolvedGuests, events);
+  },
+
   async loadEvents(): Promise<void> {
     await this.guardedLoads().run({
       key: 'events',
       errorText: '事件加载失败，请稍后重试',
+      begin: () => {
+        const raw = this.data.lineupRaw;
+        const lineup = raw ? this.buildLineupFor(raw, []) : null;
+        return lineup ? { lineup } : {};
+      },
       fetch: () => fetchEvents(this.data.id),
+      fail: (_error, message) => {
+        const raw = this.data.lineupRaw;
+        const lineup = raw ? this.buildLineupFor(raw, []) : null;
+        return {
+          eventsError: message,
+          ...(lineup ? { lineup } : {}),
+        };
+      },
       map: (timeline) => {
         const derived = timeline.derivedScore ?? null;
         const detail = this.data.detail;
+        const raw = this.data.lineupRaw;
+        const lineup = raw ? this.buildLineupFor(raw, timeline.items) : null;
         return {
           rawEvents: timeline.items,
           derivedScore: derived,
+          ...(lineup ? { lineup } : {}),
           eventStats: {
             goals: timeline.items.filter((event) => event.type === 0).length,
             cards: timeline.items.filter((event) => event.type === 3 || event.type === 4).length,
@@ -884,11 +925,7 @@ Page({
       fetch: () => fetchLineup(this.data.id, side),
       map: (view) => ({
         lineupRaw: view,
-        lineup: buildLineupBoard(
-          view,
-          detail,
-          this.data.guestsResolved ? guestIdsOf(this.data.roster) : null,
-        ),
+        lineup: this.buildLineupFor(view, this.lineupEvents()) ?? this.data.lineup,
       }),
     });
   },

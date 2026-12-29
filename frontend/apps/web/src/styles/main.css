@@ -1785,7 +1785,7 @@ textarea {
   align-items: center;
   justify-content: center;
   width: 70px;
-  height: 52px;
+  min-height: 52px;
   padding: 2px;
   overflow: hidden;
   font-size: 10px;
@@ -1815,10 +1815,45 @@ textarea {
   white-space: nowrap;
 }
 
+.lineup-markers {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  line-height: 1;
+}
+
+.lineup-marker {
+  display: inline-flex;
+  width: 11px;
+  height: 11px;
+}
+
+.lineup-marker__img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.lineup-slot__markers {
+  margin-top: 1px;
+}
+
+.lineup-bench-markers {
+  margin-left: 4px;
+}
+
+.lineup-bench-markers .lineup-marker {
+  width: 12px;
+  height: 12px;
+}
+
 @media (max-width: 760px) {
   .lineup-slot {
     width: 58px;
-    height: 46px;
+    min-height: 46px;
   }
 
   .lineup-slot small {
@@ -1829,7 +1864,7 @@ textarea {
 @media (max-width: 420px) {
   .lineup-slot {
     width: 52px;
-    height: 42px;
+    min-height: 42px;
   }
 
   .lineup-slot small {
@@ -1852,6 +1887,8 @@ textarea {
 }
 
 .lineup-bench-item {
+  display: inline-flex;
+  align-items: center;
   padding: 6px 12px;
   font-size: 12px;
   color: inherit;

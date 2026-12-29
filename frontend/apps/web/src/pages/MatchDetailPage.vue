@@ -12,7 +12,6 @@ import {
   EVENT_DELETE_ANY,
   EVENT_EDIT_ANY,
   EVENT_EDIT_OWN,
-  GROUPING_GENERATE_ANY,
   GROUPING_VIEW_ANY,
   INVITE_CREATE_MATCH,
   INVITE_MANAGE_ANY,
@@ -398,7 +397,6 @@ const canViewGrouping = computed(
     session.isAuthenticated &&
     hasPermission(session.permissions, GROUPING_VIEW_ANY),
 );
-const canManageGrouping = computed(() => hasPermission(session.permissions, GROUPING_GENERATE_ANY));
 const hasGrouping = computed(() =>
   Boolean(grouping.value && (grouping.value.teams.A.length || grouping.value.teams.B.length)),
 );
@@ -1972,17 +1970,18 @@ onBeforeUnmount(() => {
         <section class="card grouping-summary">
           <div class="card-head">
             <h2>队内分组</h2>
-            <span class="muted small">
-              {{ grouping?.savedAt ? '已保存' : hasGrouping ? '草稿' : '尚未生成' }}
-              <template
-                v-if="
-                  hasGrouping && grouping?.strategy !== null && grouping?.strategy !== undefined
-                "
-              >
-                · 策略：{{ groupingStrategyText(grouping.strategy, grouping.strategyLabel) }}
-              </template>
-            </span>
+            <RouterLink class="ghost-link" to="/grouping-rules">查看分组规则</RouterLink>
           </div>
+          <p class="grouping-summary__status muted small">
+            {{ grouping?.savedAt ? '已保存' : hasGrouping ? '草稿' : '尚未生成' }}
+            <template
+              v-if="
+                hasGrouping && grouping?.strategy !== null && grouping?.strategy !== undefined
+              "
+            >
+              · 策略：{{ groupingStrategyText(grouping.strategy, grouping.strategyLabel) }}
+            </template>
+          </p>
           <div class="stat-grid">
             <div>
               <b>{{ groupingTotal('A') }}</b
@@ -1993,21 +1992,13 @@ onBeforeUnmount(() => {
               ><span>{{ groupingTeamLabel('B') }}</span>
             </div>
             <div>
-              <b>{{ (grouping?.diff ?? 0).toFixed(2) }}</b
+              <b>{{ (hasGrouping ? (grouping?.diff ?? 0) : 0).toFixed(2) }}</b
               ><span>分差</span>
             </div>
           </div>
           <p v-for="side in groupingFixedSides" :key="side" class="grouping-fixed-side small">
             {{ side }}
           </p>
-          <a
-            v-if="canManageGrouping"
-            class="ghost-link"
-            :href="adminGroupingUrl"
-            @click.prevent="openAdminTarget('/grouping')"
-          >
-            去管理后台
-          </a>
         </section>
 
         <section class="card grouping-panel">

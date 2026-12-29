@@ -4,29 +4,6 @@
   gap: 32rpx;
 }
 
-.player-toolbar {
-  display: flex;
-}
-
-.back-link {
-  display: inline-flex;
-  gap: 8rpx;
-  align-items: center;
-  min-height: 88rpx;
-  color: var(--yh-green);
-  font-size: 28rpx;
-  font-weight: 600;
-}
-
-.back-link__arrow {
-  font-size: 32rpx;
-  line-height: 1;
-}
-
-.back-link--pressed {
-  opacity: 0.7;
-}
-
 /* 与 MP05 球员卡同源：头像 + 号码 + 姓名/位置/星级/统计。 */
 .player-detail-card {
   display: flex;

@@ -2,6 +2,7 @@
   padding-bottom: calc(var(--yh-page-pad-y) + env(safe-area-inset-bottom));
 }
 
+
 /* C03 头部：深色渐变，与首页 Hero 同一视觉语言。 */
 
 .detail-hero {

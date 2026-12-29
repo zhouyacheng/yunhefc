@@ -15,6 +15,19 @@
     <view class="btn btn--primary btn--small" bindtap="retry" hover-class="btn--pressed">重试</view>
   </view>
 
+  <view class="back-toolbar">
+    <view
+      class="back-link"
+      bindtap="goHome"
+      hover-class="back-link--pressed"
+      aria-role="button"
+      aria-label="回到首页"
+    >
+      <text class="back-link__arrow">←</text>
+      <text>回到首页</text>
+    </view>
+  </view>
+
   <block wx:if="{{detail && header}}">
     <view class="detail-hero">
       <view class="detail-hero__top">

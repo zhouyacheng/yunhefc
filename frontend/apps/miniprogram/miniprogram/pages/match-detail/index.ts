@@ -1101,4 +1101,8 @@ Page({
     }
     void wx.switchTab({ url: '/pages/schedule/index' });
   },
+
+  goHome() {
+    void wx.switchTab({ url: '/pages/home/index' });
+  },
 });

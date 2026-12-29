@@ -1,7 +1,7 @@
 <notice-bar />
 
 <view class="container player-page">
-  <view class="player-toolbar">
+  <view class="back-toolbar">
     <view class="back-link" bindtap="goBack" hover-class="back-link--pressed">
       <text class="back-link__arrow">←</text>
       <text>返回球队</text>

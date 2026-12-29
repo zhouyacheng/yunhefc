@@ -55,11 +55,11 @@ public final class FixedGroupFillPlanner {
         List<Member> remaining = new ArrayList<>(pool);
         Map<Long, Integer> fillCounts = new HashMap<>();
         List<Fill> fills = new ArrayList<>();
-        log.info("grouping fixed fill start, seedA={}, seedB={}, targetA={}, targetB={}, pool={}",
+        log.info("固定小组补位开始, seedA={}, seedB={}, targetA={}, targetB={}, pool={}",
                 seedA.size(), seedB.size(), targetA, targetB, pool.size());
         fill(sideA, targetA, 0, remaining, fillCounts, fills);
         fill(sideB, targetB, 1, remaining, fillCounts, fills);
-        log.info("grouping fixed fill done, sideA={}, sideB={}, fills={}",
+        log.info("固定小组补位完成, sideA={}, sideB={}, fills={}",
                 sideA.size(), sideB.size(), fills.size());
         return new Selection(
                 sideA.stream().map(Member::playerId).toList(),
@@ -88,7 +88,7 @@ public final class FixedGroupFillPlanner {
             fillCounts.merge(pick.playerId(), 1, Integer::sum);
             String reason = positionMatch ? POSITION_MATCH : LEAST_FILLED;
             fills.add(new Fill(pick.playerId(), sideCode, reason));
-            log.info("grouping fixed fill pick, playerId={}, side={}, reason={}, sideSize={}",
+            log.info("固定小组补位选中球员, playerId={}, side={}, reason={}, sideSize={}",
                     pick.playerId(), sideLabel(sideCode), reason, side.size());
         }
     }

@@ -1,3 +1,5 @@
+<notice-bar />
+
 <view class="container team-page">
   <view class="page-head team-head">
     <view>

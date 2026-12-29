@@ -1,0 +1,19 @@
+<view wx:if="{{!hidden && messages[index]}}" class="site-notice">
+  <view class="site-notice__head">
+    <view class="site-notice__label">
+      <view class="site-notice__rule"></view>
+      <text>公告</text>
+    </view>
+    <view class="site-notice__actions">
+      <text wx:if="{{messages.length > 1}}" class="site-notice__counter">
+        {{index + 1}} / {{messages.length}}
+      </text>
+      <view
+        class="site-notice__close"
+        catchtap="closeNotice"
+        hover-class="site-notice__close--pressed"
+      >✕</view>
+    </view>
+  </view>
+  <view class="site-notice__text">{{messages[index].content}}</view>
+</view>

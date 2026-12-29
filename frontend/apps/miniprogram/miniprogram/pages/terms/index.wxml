@@ -1,2 +1,4 @@
 <import src="../../templates/legal-page.wxml" />
+<notice-bar />
+
 <template is="legal-page" data="{{title, updatedAt, effectiveAt, sections}}" />

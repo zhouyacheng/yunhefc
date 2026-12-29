@@ -4,6 +4,7 @@
   "usingComponents": {
     "ec-canvas": "../../components/ec-canvas/ec-canvas",
     "van-empty": "@vant/weapp/empty/index",
-    "van-loading": "@vant/weapp/loading/index"
+    "van-loading": "@vant/weapp/loading/index",
+    "notice-bar": "../../../components/notice-bar/index"
   }
 }

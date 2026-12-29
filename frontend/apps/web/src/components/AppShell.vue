@@ -9,6 +9,7 @@ import { useNotificationPolling } from '../composables/useNotificationPolling';
 import { adminUrl, openAdmin } from '../features/admin-handoff/admin-handoff';
 import { useSessionStore } from '../stores/session';
 import { hasSessionHint } from '../stores/session-hint';
+import SiteNoticeBar from './SiteNoticeBar.vue';
 import SiteFooter from './SiteFooter.vue';
 
 type TabName = 'home' | 'matches' | 'team' | 'profile';
@@ -112,6 +113,8 @@ onMounted(() => {
       </RouterLink>
       <RouterLink v-else class="c-user" to="/login">登录</RouterLink>
     </header>
+
+    <SiteNoticeBar />
 
     <main class="c-main">
       <RouterView />

@@ -1,3 +1,6 @@
 {
-  "navigationBarTitleText": "分组规则"
+  "navigationBarTitleText": "分组规则",
+  "usingComponents": {
+    "notice-bar": "../../components/notice-bar/index"
+  }
 }

@@ -2076,23 +2076,22 @@ textarea {
   align-self: center;
 }
 
-/* 公告带与 Hero 同属深色区：全幅、贴顶、靠金色标记与分隔发丝区分层。
-   与小程序 pages/home/index.wxss、prototype style.css 同口径，按 CLAUDE.md §1 同步规则三处同步。 */
-.home-notice {
-  width: 100vw;
-  margin: calc(-1 * var(--yh-page-pad-y)) 0 0 calc(50% - 50vw);
+/* 全站公告带：位于站点页头下方、主内容上方，全宽贴顶；与 Hero 同属深色区，靠金色标记与分隔发丝区分层。
+   与小程序 components/notice-bar/index.wxss、prototype style.css 同口径，按 CLAUDE.md §1 同步规则三处同步。 */
+.site-notice {
+  width: 100%;
   padding: 16px var(--yh-page-pad-x) 18px;
   color: #fff;
   background: linear-gradient(150deg, #0b1220 0%, var(--yh-navy-2) 100%);
   border-bottom: 1px solid rgb(255 255 255 / 8%);
 }
 
-.home-notice__inner {
+.site-notice__inner {
   width: min(1180px, 100%);
   margin: 0 auto;
 }
 
-.home-notice__head {
+.site-notice__head {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -2100,7 +2099,7 @@ textarea {
   margin-bottom: 6px;
 }
 
-.home-notice__label {
+.site-notice__label {
   display: flex;
   gap: 5px;
   align-items: center;
@@ -2110,26 +2109,26 @@ textarea {
   letter-spacing: 0.08em;
 }
 
-.home-notice__rule {
+.site-notice__rule {
   width: 2px;
   height: 10px;
   background: var(--yh-gold);
   border-radius: 1px;
 }
 
-.home-notice__actions {
+.site-notice__actions {
   display: flex;
   gap: 12px;
   align-items: center;
 }
 
-.home-notice__counter {
+.site-notice__counter {
   color: rgb(245 196 81 / 85%);
   font-size: 11px;
   letter-spacing: 0.06em;
 }
 
-.home-notice__text {
+.site-notice__text {
   display: -webkit-box;
   overflow: hidden;
   font-size: 13px;
@@ -2139,7 +2138,7 @@ textarea {
   -webkit-line-clamp: 2;
 }
 
-.home-notice__close {
+.site-notice__close {
   flex: none;
   padding: 0;
   color: rgb(255 255 255 / 50%);
@@ -2150,14 +2149,9 @@ textarea {
   cursor: pointer;
 }
 
-.home-notice__close:hover,
-.home-notice__close:focus-visible {
+.site-notice__close:hover,
+.site-notice__close:focus-visible {
   color: #fff;
-}
-
-/* 公告带已贴顶，Hero 不再重复抵消页面内边距。 */
-.home-notice + .home-hero {
-  margin-top: 0;
 }
 
 .home-section {

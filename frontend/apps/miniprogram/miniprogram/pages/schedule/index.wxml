@@ -1,6 +1,8 @@
 <import src="../../templates/match-card.wxml" />
 <import src="../../templates/filter-drawer.wxml" />
 
+<notice-bar />
+
 <view class="container schedule">
   <view class="page-head">
     <text class="page-head__eyebrow">MATCHDAY</text>

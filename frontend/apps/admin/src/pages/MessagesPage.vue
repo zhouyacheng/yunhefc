@@ -162,7 +162,7 @@ async function togglePublished(row: MessageAdminSummary): Promise<void> {
   const target = row.status === 1 ? 2 : 1;
   if (target === 2) {
     try {
-      await ElMessageBox.confirm(`下架后「${row.title}」将从首页公告条移除。`, '下架消息', {
+      await ElMessageBox.confirm(`下架后「${row.title}」将从全站公告条移除。`, '下架消息', {
         type: 'warning',
         confirmButtonText: '下架',
         cancelButtonText: '取消',
@@ -218,7 +218,7 @@ onMounted(load);
     <div class="page-head">
       <div>
         <h2>消息中心</h2>
-        <p class="muted">公共消息发布后会出现在 C 端与小程序首页顶部公告条；仅登录用户可见，不弹窗、不记录已读。</p>
+        <p class="muted">公共消息发布后会出现在 C 端与小程序全部页面顶部公告条；仅登录用户可见，不弹窗、不记录已读。</p>
       </div>
       <div class="page-actions">
         <el-button v-if="canManage" type="primary" @click="openCreate">新建消息</el-button>
@@ -320,7 +320,7 @@ onMounted(load);
             :rows="6"
             :maxlength="MESSAGE_CONTENT_MAX"
             show-word-limit
-            placeholder="消息正文，首页公告条展示标题与正文摘要"
+            placeholder="消息正文，全站公告条展示标题与正文摘要"
           />
         </el-form-item>
         <el-form-item label="状态" :error="fieldErrors.status">

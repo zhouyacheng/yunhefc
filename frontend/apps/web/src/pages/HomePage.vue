@@ -7,7 +7,6 @@ import type {
   HomeMenuVisibility,
   MatchDetail,
   MatchSummary,
-  MessagePublic,
   Page,
   Registration,
 } from '@yunhefc/shared';
@@ -27,7 +26,6 @@ import { useRouter } from 'vue-router';
 import crestUrl from '../assets/crest.png';
 import { api } from '../api/client';
 import ContentPostItem from '../components/ContentPostItem.vue';
-import HomeNoticeBar from '../components/HomeNoticeBar.vue';
 import MatchCard from '../components/MatchCard.vue';
 import { adminUrl, openAdmin } from '../features/admin-handoff/admin-handoff';
 import { isPending } from '../features/auth/user-status';
@@ -37,7 +35,6 @@ import { dashboardVisible } from '../features/dashboard/access';
 import { fixedGroupVisible } from '../features/fixedgroup/access';
 import { homeCta, type HomeCtaResult } from '../features/home/cta';
 import { loadHomeMenus } from '../features/home/menus';
-import { listHomeMessages } from '../features/message/api';
 import { queuePercent, scoreText, statusTone, winnerSide } from '../features/matches/presentation';
 import { voteVisible } from '../features/vote/access';
 import { useSessionStore } from '../stores/session';
@@ -115,8 +112,6 @@ const registering = ref(false);
 const now = ref(Date.now());
 let requestSeq = 0;
 let deadlineTimer: ReturnType<typeof setInterval> | null = null;
-const messages = ref<MessagePublic[]>([]);
-let messageSeq = 0;
 const recentPosts = ref<ContentPost[]>([]);
 let postSeq = 0;
 
@@ -144,35 +139,6 @@ watch(
   () => [homeMenusLoaded.value, canViewContent.value, homeMenus.value.posts] as const,
   () => {
     void loadRecentPosts();
-  },
-  { immediate: true },
-);
-
-/** 公告条仅登录可见：会话就绪后拉取，未登录不请求；失败静默。 */
-async function loadMessages(): Promise<void> {
-  const seq = ++messageSeq;
-  try {
-    const result = await listHomeMessages();
-    if (seq !== messageSeq) {
-      return;
-    }
-    messages.value = result.items;
-  } catch {
-    if (seq === messageSeq) {
-      messages.value = [];
-    }
-  }
-}
-
-watch(
-  () => session.isAuthenticated,
-  (authenticated) => {
-    if (!authenticated) {
-      messageSeq += 1;
-      messages.value = [];
-      return;
-    }
-    void loadMessages();
   },
   { immediate: true },
 );
@@ -316,8 +282,6 @@ onUnmounted(() => {
 
 <template>
   <section class="page">
-    <HomeNoticeBar v-if="messages.length > 0" :messages="messages" />
-
     <div v-if="loading" class="state"><Loading size="24">加载中…</Loading></div>
 
     <div v-else-if="error" class="state">

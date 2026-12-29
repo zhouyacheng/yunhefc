@@ -1,3 +1,5 @@
+<notice-bar />
+
 <view class="login">
   <view class="pitch">
     <view class="pitch__ring"></view>

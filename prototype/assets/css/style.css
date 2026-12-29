@@ -3798,7 +3798,7 @@ a.player-match-row:focus-visible {
 }
 
 /* 公告带与 Hero 同属深色区：全幅、贴顶、靠金色标记与分隔发丝区分层。
-   与 Web main.css、小程序 index.wxss 同口径，按 CLAUDE.md §1 同步规则三处同步。 */
+   与 Web main.css、小程序 components/notice-bar/index.wxss 同口径，按 CLAUDE.md §1 同步规则三处同步。 */
 .notice-band {
   padding: 16px 0 18px;
   color: #ffffff;

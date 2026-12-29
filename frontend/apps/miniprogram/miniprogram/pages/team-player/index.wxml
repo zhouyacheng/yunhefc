@@ -1,3 +1,5 @@
+<notice-bar />
+
 <view class="container player-page">
   <view class="player-toolbar">
     <view class="back-link" bindtap="goBack" hover-class="back-link--pressed">

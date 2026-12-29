@@ -1,3 +1,6 @@
 {
-  "navigationBarTitleText": "用户服务协议"
+  "navigationBarTitleText": "用户服务协议",
+  "usingComponents": {
+    "notice-bar": "../../components/notice-bar/index"
+  }
 }

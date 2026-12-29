@@ -111,13 +111,7 @@
         </div>
         <div class="section-head player-log__head">
           <h2>比赛信息</h2>
-          <div class="season-switch">
-            <label class="season-switch__label" for="player-season">赛季</label>
-            <span class="season-switch__control">
-              <select id="player-season">${seasonOptions().map((item) => `<option value="${item}"${item === season ? ' selected' : ''}>${item}</option>`).join('')}</select>
-              <span class="season-switch__chevron" aria-hidden="true"></span>
-            </span>
-          </div>
+          ${Y.renderSeasonSwitch({ id: 'player-season', options: seasonOptions(), season })}
         </div>
         ${items.length ? `<div class="player-match-table">
           <div class="player-match-table__head muted small" aria-hidden="true"><span>日期</span><span>对阵</span><span>进球</span><span>助攻</span></div>

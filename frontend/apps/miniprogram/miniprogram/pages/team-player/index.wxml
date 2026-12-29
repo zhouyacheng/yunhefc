@@ -54,13 +54,12 @@
   <view wx:else class="player-log">
     <view class="section-head">
       <text class="section-head__title">比赛信息</text>
-      <picker mode="selector" range="{{seasons}}" value="{{seasonIndex}}" bindchange="onSeasonChange">
-        <view class="season-switch" hover-class="season-switch--pressed">
-          <text class="season-switch__label">赛季</text>
-          <text class="season-switch__value">{{seasons[seasonIndex] || '—'}}</text>
-          <view class="season-switch__chevron" aria-hidden="true"></view>
-        </view>
-      </picker>
+      <season-switch
+        options="{{seasons}}"
+        value="{{seasonIndex}}"
+        display="{{seasons[seasonIndex]}}"
+        bind:change="onSeasonChange"
+      />
     </view>
 
     <view wx:if="{{loading}}" class="state">

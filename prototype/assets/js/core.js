@@ -1145,6 +1145,18 @@
     </a>`;
   }
 
+  function renderSeasonSwitch({ id, options, season }) {
+    const optionHtml = options.map((item) =>
+      `<option value="${item}"${item === season ? ' selected' : ''}>${escapeHtml(String(item))}</option>`).join('');
+    return `<div class="season-switch">
+      <label class="season-switch__label" for="${id}">赛季</label>
+      <span class="season-switch__control">
+        <select id="${id}">${optionHtml}</select>
+        <span class="season-switch__chevron" aria-hidden="true"></span>
+      </span>
+    </div>`;
+  }
+
   function rosterFingerprint(ids) {
     return Array.from(new Set((ids || []).map(Number).filter(Number.isFinite)))
       .sort((a, b) => a - b)
@@ -1255,6 +1267,7 @@
     openModal,
     closeModal,
     renderMatchCard,
+    renderSeasonSwitch,
     rosterFingerprint,
     renderProtoPanel
   };

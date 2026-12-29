@@ -971,8 +971,7 @@ render();
         <div class="page-head">
           <div><span class="eyebrow">SQUAD</span><h1>球队</h1><p class="muted">${formal.length} 名正式球员 · 按位置分组 · 组内${season}赛季出场（列表场次数）降序 → 号码升序</p></div>
           <div class="team-season">
-            <label class="muted small" for="team-season">赛季</label>
-            <select id="team-season" aria-label="赛季">${seasonOptions().map((item) => `<option value="${item}"${item === season ? ' selected' : ''}>${item}</option>`).join('')}</select>
+            ${Y.renderSeasonSwitch({ id: 'team-season', options: seasonOptions(), season })}
             <span class="badge badge-open">${season} 赛季数据 · 最多延迟 1 分钟</span>
           </div>
         </div>
@@ -1137,10 +1136,7 @@ render();
         <div class="page-head">
           <div><span class="eyebrow">LEADERBOARD</span><h1>排行榜</h1><p class="muted">${formal.length} 名正式球员 · ${season} 赛季 · 最多延迟 1 分钟 · 点击球员姓名查看个人比赛数据</p></div>
           <div class="team-season">
-            <label class="muted small" for="leaderboard-season">赛季</label>
-            <select id="leaderboard-season" aria-label="赛季筛选">
-              ${seasonOptions().map((item) => `<option value="${item}"${item === season ? ' selected' : ''}>${item}</option>`).join('')}
-            </select>
+            ${Y.renderSeasonSwitch({ id: 'leaderboard-season', options: seasonOptions(), season })}
             <a class="link" href="team.html?season=${season}">← 返回球队</a>
           </div>
         </div>

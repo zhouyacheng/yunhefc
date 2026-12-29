@@ -2,6 +2,7 @@
   "navigationBarTitleText": "球员数据",
   "usingComponents": {
     "van-empty": "@vant/weapp/empty/index",
-    "van-loading": "@vant/weapp/loading/index"
+    "van-loading": "@vant/weapp/loading/index",
+    "season-switch": "../../components/season-switch/index"
   }
 }

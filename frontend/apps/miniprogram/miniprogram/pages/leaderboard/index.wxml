@@ -6,16 +6,13 @@
       <text wx:if="{{summary}}" class="muted">{{summary}}</text>
     </view>
     <view class="lb-window">
-      <text class="lb-window__label">赛季</text>
-      <picker
-        mode="selector"
-        range="{{windows}}"
+      <season-switch
+        options="{{windows}}"
         range-key="label"
         value="{{windowIndex}}"
-        bindchange="onWindowChange"
-      >
-        <view class="lb-window__select">{{windows[windowIndex].label}} ▾</view>
-      </picker>
+        display="{{windows[windowIndex].label}}"
+        bind:change="onWindowChange"
+      />
     </view>
   </view>
 

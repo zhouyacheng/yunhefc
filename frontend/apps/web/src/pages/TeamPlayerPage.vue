@@ -7,6 +7,7 @@ import { computed, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
 import { api } from '../api/client';
+import SeasonSwitch from '../components/SeasonSwitch.vue';
 import SkillStars from '../components/SkillStars.vue';
 import { toPositiveId } from '../features/common/ids';
 import {
@@ -142,17 +143,12 @@ watch(
     <section class="player-log" aria-labelledby="player-log-title">
       <div class="section-head player-log__head">
         <h2 id="player-log-title">比赛信息</h2>
-        <div class="season-switch">
-          <label class="season-switch__label" for="player-season">赛季</label>
-          <span class="season-switch__control">
-            <select id="player-season" :value="season" @change="changeSeason">
-              <option v-for="option in seasonOptions" :key="option" :value="option">
-                {{ option }}
-              </option>
-            </select>
-            <span class="season-switch__chevron" aria-hidden="true"></span>
-          </span>
-        </div>
+        <SeasonSwitch
+          id="player-season"
+          :value="season"
+          :options="seasonOptions"
+          @change="changeSeason"
+        />
       </div>
 
       <div v-if="loading" class="state">
@@ -233,83 +229,6 @@ watch(
 .player-log__head {
   flex-wrap: wrap;
   align-items: center;
-}
-
-.season-switch {
-  display: inline-flex;
-  gap: 8px;
-  align-items: center;
-  height: 44px;
-  padding: 0 12px 0 14px;
-  color: var(--yh-muted);
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-  background: var(--yh-surface);
-  border: 1px solid var(--yh-line);
-  border-radius: 999px;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
-}
-
-.season-switch:hover {
-  border-color: var(--yh-green);
-}
-
-.season-switch:focus-within {
-  border-color: var(--yh-green);
-  box-shadow: var(--yh-focus-shadow);
-}
-
-.season-switch__label {
-  padding-right: 8px;
-  line-height: 1;
-  cursor: pointer;
-  border-right: 1px solid var(--yh-line);
-}
-
-.season-switch__control {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-}
-
-.season-switch select {
-  height: 44px;
-  padding: 0 20px 0 0;
-  color: var(--yh-ink);
-  font: inherit;
-  font-size: 13px;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-  cursor: pointer;
-  background: transparent;
-  border: 0;
-  border-radius: 999px;
-  outline: none;
-  appearance: none;
-}
-
-.season-switch:hover select,
-.season-switch:focus-within select {
-  color: var(--yh-green);
-}
-
-.season-switch__chevron {
-  position: absolute;
-  right: 2px;
-  width: 6px;
-  height: 6px;
-  margin-top: -3px;
-  pointer-events: none;
-  border-right: 1.5px solid var(--yh-muted);
-  border-bottom: 1.5px solid var(--yh-muted);
-  transform: rotate(45deg);
-}
-
-.season-switch:hover .season-switch__chevron,
-.season-switch:focus-within .season-switch__chevron {
-  border-color: var(--yh-green);
 }
 
 .player-detail-card {

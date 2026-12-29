@@ -64,6 +64,16 @@ Component({
   },
 
   lifetimes: {
+    attached() {
+      // 首帧直接渲染缓存公告，避免切页后公告条晚一帧出现露出页面浅色背景。
+      if (isLoginRoute()) {
+        return;
+      }
+      const rendered = cachedNoticeFor(getUser()?.id ?? null);
+      if (rendered.length > 0) {
+        this.setData({ messages: rendered, index: 0, hidden: false });
+      }
+    },
     detached() {
       const runtime = runtimeOf(this);
       runtime.seq += 1;
@@ -85,16 +95,15 @@ Component({
       const runtime = runtimeOf(this);
       const seq = ++runtime.seq;
       stopTimer(this);
-      this.setData({ hidden: false });
       if (isLoginRoute()) {
         stopTimer(this);
-        this.setData({ messages: [], index: 0 });
+        this.setData({ hidden: false, messages: [], index: 0 });
         return;
       }
       // 先用缓存渲染首帧，请求返回后再静默更新；登出清理由 session.clearSession 负责。
       const entryUserId = getUser()?.id ?? null;
       const rendered = cachedNoticeFor(entryUserId);
-      this.setData({ messages: rendered, index: 0 });
+      this.setData({ hidden: false, messages: rendered, index: 0 });
       startTimer(this);
       try {
         await sessionReady();

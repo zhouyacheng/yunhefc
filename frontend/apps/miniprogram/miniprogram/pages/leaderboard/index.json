@@ -1,6 +1,8 @@
 {
   "navigationBarTitleText": "排行榜",
-  "backgroundColorContent": "#f4f6fa",
+  "navigationBarBackgroundColor": "#0b1220",
+  "navigationBarTextStyle": "white",
+  "backgroundColorContent": "#0b1220",
   "usingComponents": {
     "van-empty": "@vant/weapp/empty/index",
     "van-loading": "@vant/weapp/loading/index",

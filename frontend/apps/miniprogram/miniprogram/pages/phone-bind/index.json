@@ -1,6 +1,8 @@
 {
   "navigationBarTitleText": "绑定手机号",
-  "backgroundColorContent": "#f4f6fa",
+  "navigationBarBackgroundColor": "#0b1220",
+  "navigationBarTextStyle": "white",
+  "backgroundColorContent": "#0b1220",
   "usingComponents": {
     "van-button": "@vant/weapp/button/index",
     "agreement-consent": "../../components/agreement-consent/index",

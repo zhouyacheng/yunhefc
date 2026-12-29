@@ -1,5 +1,7 @@
 {
   "navigationBarTitleText": "登录",
+  "navigationBarBackgroundColor": "#0b1220",
+  "navigationBarTextStyle": "white",
   "backgroundColor": "#0b1220",
   "backgroundColorContent": "#0b1220",
   "usingComponents": {

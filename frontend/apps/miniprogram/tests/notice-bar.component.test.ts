@@ -42,7 +42,10 @@ interface NoticeInstance {
 
 interface NoticeConfig {
   data: NoticeData;
-  lifetimes: { detached(this: NoticeInstance): void };
+  lifetimes: {
+    attached(this: NoticeInstance): void;
+    detached(this: NoticeInstance): void;
+  };
   pageLifetimes: { show(this: NoticeInstance): void; hide(this: NoticeInstance): void };
   methods: {
     loadNotice(this: NoticeInstance): Promise<void>;
@@ -90,6 +93,17 @@ function visibleMessage(instance: NoticeInstance): MessagePublic | null {
 }
 
 describe('公共消息公告条组件', () => {
+  it('页面首次创建时先用缓存渲染公告，避免首帧缺失闪白', () => {
+    mocks.getUser.mockReturnValue({ id: 1, status: 1, roles: ['PLAYER'] });
+    storeNotice(1, [{ id: 11, title: '公告 A', content: '内容 A', publishedAt: null }]);
+
+    const instance = createInstance();
+    config.lifetimes.attached.call(instance);
+
+    expect(visibleMessage(instance)?.content).toBe('内容 A');
+    expect(instance.data.hidden).toBe(false);
+  });
+
   it('未登录不请求、不展示', async () => {
     const instance = createInstance();
     await instance.loadNotice();

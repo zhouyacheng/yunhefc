@@ -1,9 +1,9 @@
 {
   "navigationBarTitleText": "首页",
-  "backgroundColor": "#f4f6fa",
-  "backgroundColorContent": "#f4f6fa",
+  "navigationBarBackgroundColor": "#0b1220",
+  "navigationBarTextStyle": "white",
+  "backgroundColorContent": "#0b1220",
   "enablePullDownRefresh": true,
-  "backgroundTextStyle": "dark",
   "usingComponents": {
     "van-empty": "@vant/weapp/empty/index",
     "van-loading": "@vant/weapp/loading/index",

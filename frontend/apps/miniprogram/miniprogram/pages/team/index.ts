@@ -7,6 +7,7 @@ import {
 import { playerMatchesUrl } from '../../utils/player-matches';
 import { currentSeason, fetchSeasonOptions } from '../../utils/season';
 import { enableShareMenu, staticPageShare } from '../../utils/share';
+import { flushWebviewPreload, scheduleWebviewPreload } from '../../utils/webview-preload';
 import { PAGE_PATHS } from '../../utils/routes';
 import { buildTeamGroups, type TeamGroupView } from '../../utils/team-view';
 
@@ -42,7 +43,12 @@ Page({
   },
 
   onShow() {
+    scheduleWebviewPreload();
     void this.load(this.hasLoaded);
+  },
+
+  onHide() {
+    flushWebviewPreload();
   },
 
   onSeasonChange(event: PickerEvent) {

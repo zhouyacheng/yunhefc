@@ -9,7 +9,7 @@ import {
   seasonMatchText,
 } from '@yunhefc/shared';
 import { Button, Empty, Loading, Pagination, Tag } from 'vant';
-import { computed, onMounted, reactive, ref, watch } from 'vue';
+import { computed, onActivated, onMounted, reactive, ref, watch } from 'vue';
 
 import { api } from '../api/client';
 import { statusTone as matchStatusTone } from '../features/matches/presentation';
@@ -51,13 +51,15 @@ function emptyState(): ScopeState {
   };
 }
 
-async function load(target: Scope = scope.value): Promise<void> {
+async function load(target: Scope = scope.value, silent = false): Promise<void> {
   if (props.pending) {
     return;
   }
   const current = states[target];
-  current.loading = true;
-  current.error = '';
+  if (!silent) {
+    current.loading = true;
+    current.error = '';
+  }
   try {
     const result = await api.get<Page<MyRegistration>>('/me/registrations', {
       query: { scope: target, page: current.page, pageSize: current.pageSize },
@@ -67,11 +69,17 @@ async function load(target: Scope = scope.value): Promise<void> {
     current.totalPages = result.totalPages;
     current.page = result.page;
     current.loaded = true;
+    current.error = '';
   } catch (caught) {
-    current.items = [];
-    current.error = isApiError(caught) ? caught.message : '报名记录加载失败，请稍后重试';
+    // 静默刷新失败保留已展示列表。
+    if (!silent) {
+      current.items = [];
+      current.error = isApiError(caught) ? caught.message : '报名记录加载失败，请稍后重试';
+    }
   } finally {
-    current.loading = false;
+    if (!silent) {
+      current.loading = false;
+    }
   }
 }
 
@@ -126,6 +134,18 @@ function emptyText(): string {
 onMounted(() => {
   if (!props.pending) {
     void load();
+  }
+});
+
+let activatedOnce = false;
+
+onActivated(() => {
+  if (!activatedOnce) {
+    activatedOnce = true;
+    return;
+  }
+  if (!props.pending && state.value.loaded) {
+    void load(scope.value, true);
   }
 });
 

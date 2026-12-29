@@ -1,5 +1,6 @@
 {
   "navigationBarTitleText": "分组规则",
+  "backgroundColorContent": "#f4f6fa",
   "usingComponents": {
     "notice-bar": "../../components/notice-bar/index"
   }

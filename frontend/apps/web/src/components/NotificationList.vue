@@ -8,7 +8,7 @@ import type {
 } from '@yunhefc/shared';
 import { formatDateTime, notificationTarget } from '@yunhefc/shared';
 import { Empty, Loading } from 'vant';
-import { computed, onMounted, reactive, ref } from 'vue';
+import { computed, onActivated, onMounted, reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
 
 import { api } from '../api/client';
@@ -65,13 +65,15 @@ function errorText(caught: unknown, fallback: string): string {
   return isApiError(caught) ? caught.message : fallback;
 }
 
-async function load(key: FilterKey = filterKey.value): Promise<void> {
+async function load(key: FilterKey = filterKey.value, silent = false): Promise<void> {
   const state = lists[key];
   const seq = ++state.requestSeq;
-  state.loading = true;
-  state.error = '';
-  if (key === filterKey.value) {
-    actionError.value = '';
+  if (!silent) {
+    state.loading = true;
+    state.error = '';
+    if (key === filterKey.value) {
+      actionError.value = '';
+    }
   }
   try {
     const result = await api.get<Page<Notification>>('/notifications', {
@@ -89,15 +91,19 @@ async function load(key: FilterKey = filterKey.value): Promise<void> {
     state.totalPages = result.totalPages;
     state.total = result.total;
     state.loaded = true;
+    state.error = '';
   } catch (caught) {
     if (seq !== state.requestSeq) {
       return;
     }
-    state.items = [];
-    state.error = errorText(caught, '通知加载失败，请稍后重试');
-    state.loaded = true;
+    // 静默刷新失败保留已展示列表。
+    if (!silent) {
+      state.items = [];
+      state.error = errorText(caught, '通知加载失败，请稍后重试');
+      state.loaded = true;
+    }
   } finally {
-    if (seq === state.requestSeq) {
+    if (seq === state.requestSeq && !silent) {
       state.loading = false;
     }
   }
@@ -266,6 +272,19 @@ function notificationLinkText(item: Notification): string {
 
 onMounted(() => {
   void load();
+});
+
+let activatedOnce = false;
+
+onActivated(() => {
+  if (!activatedOnce) {
+    activatedOnce = true;
+    return;
+  }
+  const key = filterKey.value;
+  if (lists[key].loaded) {
+    void load(key, true);
+  }
 });
 </script>
 

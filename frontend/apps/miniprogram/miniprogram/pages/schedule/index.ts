@@ -3,6 +3,7 @@ import { currentShanghaiMonth } from '../../utils/datetime';
 import { filterDrawerHandlers } from '../../utils/filter-drawer';
 import { listMatches } from '../../utils/api-client';
 import { enableShareMenu, staticPageShare } from '../../utils/share';
+import { flushWebviewPreload, scheduleWebviewPreload } from '../../utils/webview-preload';
 import { PAGE_PATHS } from '../../utils/routes';
 import {
   TIME_FILTER_MAX,
@@ -98,6 +99,14 @@ Page({
       monthPickerValue: `${form.month}-01`,
     });
     void this.fetchPage(1, 'replace');
+  },
+
+  onShow() {
+    scheduleWebviewPreload();
+  },
+
+  onHide() {
+    flushWebviewPreload();
   },
 
   onPullDownRefresh() {

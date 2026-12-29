@@ -34,6 +34,7 @@ import {
 import { signup } from '../../utils/registration-writes';
 import { getPermissions, getPlayer, getUser, sessionReady } from '../../utils/session';
 import { enableShareMenu, staticPageShare } from '../../utils/share';
+import { flushWebviewPreload, scheduleWebviewPreload } from '../../utils/webview-preload';
 import { PAGE_PATHS } from '../../utils/routes';
 
 function heroView(detail: MatchDetail, now: number): HeroView {
@@ -85,11 +86,13 @@ Page({
   },
 
   onShow() {
+    scheduleWebviewPreload();
     void this.bootstrap();
     this.guardedLoads().show();
   },
 
   onHide() {
+    flushWebviewPreload();
     this.guardedLoads().hide();
   },
 

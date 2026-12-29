@@ -3,7 +3,7 @@ import { isApiError } from '@yunhefc/api-client';
 import type { PlayerStats, TeamStats } from '@yunhefc/shared';
 import { positionText } from '@yunhefc/shared';
 import { Button, Empty, Loading } from 'vant';
-import { computed, ref, watch } from 'vue';
+import { computed, onActivated, onDeactivated, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 
 import { api } from '../api/client';
@@ -20,6 +20,8 @@ import {
 import { playerMatchesPath } from '../features/team/query';
 import { useTeamSeason } from '../features/team/use-season';
 
+defineOptions({ name: 'TeamPage' });
+
 const route = useRoute();
 const { season, seasonOptions, syncSeason, changeSeason } = useTeamSeason();
 const roster = ref<TeamPlayer[]>([]);
@@ -28,16 +30,21 @@ const loading = ref(true);
 const error = ref('');
 const failedAvatars = ref<number[]>([]);
 let requestSeq = 0;
+let hasLoaded = false;
+let active = true;
+let activatedOnce = false;
 
 const groups = computed(() => groupByPosition(mergeTeamStats(roster.value, stats.value)));
 
-async function load(): Promise<void> {
+async function load(silent = false): Promise<void> {
   const seq = ++requestSeq;
   const requestedSeason = season.value;
-  loading.value = true;
-  error.value = '';
-  failedAvatars.value = [];
-  stats.value = [];
+  if (!silent) {
+    loading.value = true;
+    error.value = '';
+    failedAvatars.value = [];
+    stats.value = [];
+  }
 
   // 统计允许延迟：不参与首屏等待，缺失时降级为 PLR-01 场次数与「—」。
   const statsRequest = api
@@ -56,6 +63,7 @@ async function load(): Promise<void> {
       return;
     }
     roster.value = players.items;
+    hasLoaded = true;
     loading.value = false;
     void statsRequest.then((view) => {
       if (seq === requestSeq && requestedSeason === season.value && view) {
@@ -66,9 +74,12 @@ async function load(): Promise<void> {
     if (seq !== requestSeq || requestedSeason !== season.value) {
       return;
     }
-    roster.value = [];
-    stats.value = [];
-    error.value = isApiError(caught) ? caught.message : '加载失败，请稍后重试';
+    // 静默刷新失败保留已展示名单；首次加载或切赛季失败进入错误态。
+    if (!silent) {
+      roster.value = [];
+      stats.value = [];
+      error.value = isApiError(caught) ? caught.message : '加载失败，请稍后重试';
+    }
   } finally {
     if (seq === requestSeq) {
       loading.value = false;
@@ -79,11 +90,39 @@ async function load(): Promise<void> {
 watch(
   () => route.query.season,
   (raw) => {
+    if (!active || route.path !== '/team') {
+      return;
+    }
     syncSeason(raw);
     void load();
   },
   { immediate: true },
 );
+
+onActivated(() => {
+  active = true;
+  const first = !activatedOnce;
+  activatedOnce = true;
+  if (first || route.path !== '/team') {
+    return;
+  }
+  // 首次加载仍在途时不重复发起，让首屏请求正常完成。
+  if (!hasLoaded && loading.value) {
+    return;
+  }
+  // Tab 保活返回球队页：保留已展示名单静默刷新；赛季变化时正常加载新赛季。
+  const previousSeason = season.value;
+  syncSeason(route.query.season);
+  if (season.value !== previousSeason) {
+    void load();
+  } else {
+    void load(hasLoaded);
+  }
+});
+
+onDeactivated(() => {
+  active = false;
+});
 
 function onAvatarError(playerId: number): void {
   if (!failedAvatars.value.includes(playerId)) {

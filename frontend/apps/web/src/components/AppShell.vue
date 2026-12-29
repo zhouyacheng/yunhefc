@@ -33,6 +33,9 @@ const TABS: readonly TabEntry[] = [
 /** 桌面顶部导航只放内容入口；「我的」由右侧用户入口承担（02 §2.4）。 */
 const NAV_TABS = TABS.filter((tab) => tab.name !== 'profile');
 
+/** 四个 Tab 页保活：快速切页时恢复已渲染页面，避免每次重挂载回到加载态闪白。 */
+const KEEP_ALIVE_PAGES = ['HomePage', 'SchedulePage', 'TeamPage', 'ProfilePage'];
+
 const session = useSessionStore();
 const route = useRoute();
 const router = useRouter();
@@ -117,7 +120,11 @@ onMounted(() => {
     <SiteNoticeBar />
 
     <main class="c-main">
-      <RouterView />
+      <RouterView v-slot="{ Component }">
+        <KeepAlive :include="KEEP_ALIVE_PAGES">
+          <component :is="Component" />
+        </KeepAlive>
+      </RouterView>
     </main>
 
     <SiteFooter />

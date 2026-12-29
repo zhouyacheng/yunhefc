@@ -13,6 +13,7 @@ import { clearUnreadBadge, refreshUnreadBadge } from '../../utils/notifications'
 import { currentAppVersion } from '../../utils/version';
 import { createPagedFeed, emptyPagedFeedState, type PagedFeed } from '../../utils/paged-feed';
 import { invalidate, subscribe } from '../../utils/invalidation';
+import { flushWebviewPreload, scheduleWebviewPreload } from '../../utils/webview-preload';
 import {
   decorateNotification,
   decorateRegistration,
@@ -103,7 +104,12 @@ Page({
   },
 
   onShow() {
+    scheduleWebviewPreload();
     void this.bootstrap();
+  },
+
+  onHide() {
+    flushWebviewPreload();
   },
 
   onPullDownRefresh() {

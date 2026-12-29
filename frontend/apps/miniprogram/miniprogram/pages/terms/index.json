@@ -1,5 +1,6 @@
 {
   "navigationBarTitleText": "用户服务协议",
+  "backgroundColorContent": "#f4f6fa",
   "usingComponents": {
     "notice-bar": "../../components/notice-bar/index"
   }

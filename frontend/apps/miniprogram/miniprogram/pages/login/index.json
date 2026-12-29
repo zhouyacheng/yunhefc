@@ -1,6 +1,7 @@
 {
   "navigationBarTitleText": "登录",
   "backgroundColor": "#0b1220",
+  "backgroundColorContent": "#0b1220",
   "usingComponents": {
     "agreement-consent": "../../components/agreement-consent/index",
     "notice-bar": "../../components/notice-bar/index"

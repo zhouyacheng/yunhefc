@@ -1,6 +1,7 @@
 {
   "navigationBarTitleText": "比赛详情",
   "backgroundColor": "#f4f6fa",
+  "backgroundColorContent": "#f4f6fa",
   "enablePullDownRefresh": true,
   "usingComponents": {
     "van-empty": "@vant/weapp/empty/index",

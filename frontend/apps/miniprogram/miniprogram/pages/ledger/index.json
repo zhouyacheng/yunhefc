@@ -1,5 +1,6 @@
 {
   "navigationBarTitleText": "账本",
+  "backgroundColorContent": "#f4f6fa",
   "usingComponents": {
     "van-empty": "@vant/weapp/empty/index",
     "van-icon": "@vant/weapp/icon/index",

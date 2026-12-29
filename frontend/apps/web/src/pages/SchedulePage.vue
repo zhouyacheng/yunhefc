@@ -2,7 +2,7 @@
 import type { MatchSummary, Page } from '@yunhefc/shared';
 import { usePagedFeed } from '@yunhefc/shared/use-paged-feed';
 import { Button, Empty, Icon, Loading, Pagination, Popup } from 'vant';
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue';
 import type { LocationQuery } from 'vue-router';
 import { useRoute, useRouter } from 'vue-router';
 
@@ -22,6 +22,8 @@ import {
   withPageSize,
   withScheduleFilters,
 } from '../features/schedule/query';
+
+defineOptions({ name: 'SchedulePage' });
 
 const route = useRoute();
 const router = useRouter();
@@ -113,18 +115,54 @@ function changePageSize(event: Event): void {
   navigate(withPageSize(appliedQuery.value, Number((event.target as HTMLSelectElement).value)));
 }
 
+let active = true;
+let activatedOnce = false;
+
+function syncFromRoute(raw: Record<string, unknown>): void {
+  cancelAutoSearch();
+  appliedQuery.value = parseScheduleQuery(raw);
+  const nextForm = toScheduleForm(appliedQuery.value);
+  appliedForm = nextForm;
+  form.value = { ...nextForm };
+  void listFeed.reload();
+}
+
+function sameRouteQuery(raw: Record<string, unknown>): boolean {
+  return (
+    JSON.stringify(serializeScheduleQuery(parseScheduleQuery(raw))) ===
+    JSON.stringify(serializeScheduleQuery(appliedQuery.value))
+  );
+}
+
 watch(
   () => route.query,
   (raw) => {
-    cancelAutoSearch();
-    appliedQuery.value = parseScheduleQuery(raw);
-    const nextForm = toScheduleForm(appliedQuery.value);
-    appliedForm = nextForm;
-    form.value = { ...nextForm };
-    void listFeed.reload();
+    if (!active || route.path !== '/matches') {
+      return;
+    }
+    syncFromRoute(raw);
   },
   { immediate: true },
 );
+
+onActivated(() => {
+  active = true;
+  const first = !activatedOnce;
+  activatedOnce = true;
+  if (first || route.path !== '/matches') {
+    return;
+  }
+  // Tab 保活返回比赛页：URL 条件未变时直接复用已渲染列表，避免回到加载态。
+  if (!sameRouteQuery(route.query)) {
+    syncFromRoute(route.query);
+  }
+});
+
+onDeactivated(() => {
+  active = false;
+  cancelAutoSearch();
+  drawerOpen.value = false;
+});
 
 // 只有用户改动草稿才自动搜索；路由回写与重置只更新基线，不触发查询。
 watch(

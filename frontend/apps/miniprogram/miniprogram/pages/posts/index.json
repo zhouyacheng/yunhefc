@@ -1,5 +1,6 @@
 {
   "navigationBarTitleText": "动态",
+  "backgroundColorContent": "#f4f6fa",
   "enablePullDownRefresh": true,
   "usingComponents": {
     "van-empty": "@vant/weapp/empty/index",

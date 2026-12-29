@@ -475,19 +475,36 @@ class LineupBoardIT extends IntegrationTestSupport {
     void backendPermissionsSeparateViewAndEdit() throws Exception {
         Cookie admin = adminLogin("13900004191", "阵容权限管理员");
         Long matchId = insertMatch("M07权限赛", 1, 2, null, 1);
-        insertPlayers(matchId, 8, 491);
+        List<Long> players = insertPlayers(matchId, 8, 491);
         Long templateId = presetId();
         List<String> slots = slotKeys(templateId);
 
+        // P-269：正式球员默认持有 lineup:edit:any，可编辑阵容与另存模板。
         insertUser("13900004921", roleId("PLAYER"));
         Cookie backendPlayer = backendLogin("13900004921");
         getAdmin(backendPlayer, matchId, HOME)
                 .andExpect(status().isOk());
-        save(backendPlayer, matchId, HOME, templateId, slots, emptyPlayers(8), List.of(), 0)
+        save(backendPlayer, matchId, HOME, templateId, slots, players, List.of(), 0)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(0));
+        mockMvc.perform(post("/api/v1/b/matches/" + matchId + "/lineups/0/template")
+                        .cookie(backendPlayer).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"正式球员模板"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(0));
+
+        // 仅持 lineup:view:any 的自定义角色只读可进，写操作 40301。
+        insertUser("13900004922", createRoleWithPermission("LINEUP_VIEWER", "lineup:view:any"));
+        Cookie viewer = backendLogin("13900004922");
+        getAdmin(viewer, matchId, HOME).andExpect(status().isOk());
+        save(viewer, matchId, HOME, templateId, slots, emptyPlayers(8), List.of(), 0)
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value(40301));
         mockMvc.perform(post("/api/v1/b/matches/" + matchId + "/lineups/0/template")
-                        .cookie(backendPlayer).with(csrf())
+                        .cookie(viewer).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"name":"无权模板"}

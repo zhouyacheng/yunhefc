@@ -155,6 +155,11 @@ async function mockSession(page: Page, permissions: string[]): Promise<void> {
     (url) => url.pathname === '/api/v1/c/notifications/unread-count',
     (route) => fulfill(route, { count: 0 }),
   );
+  // 登录后公告条拉取公共消息（MSC-01），未 mock 会打到真实后端并因无会话 401。
+  await page.route(
+    (url) => url.pathname === '/api/v1/c/messages',
+    (route) => fulfill(route, { items: [] }),
+  );
 }
 
 async function mockLedger(page: Page) {

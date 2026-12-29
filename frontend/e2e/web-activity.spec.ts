@@ -161,6 +161,11 @@ async function mockSession(page: Page, me: typeof ME = ME): Promise<void> {
     (url) => url.pathname === '/api/v1/c/notifications/unread-count',
     (route) => fulfill(route, { count: 0 }),
   );
+  // 登录后公告条拉取公共消息（MSC-01），未 mock 会打到真实后端并因无会话 401。
+  await page.route(
+    (url) => url.pathname === '/api/v1/c/messages',
+    (route) => fulfill(route, { items: [] }),
+  );
 }
 
 test('C11 活动列表：筛选、最近活动与状态矩阵', async ({ page }) => {

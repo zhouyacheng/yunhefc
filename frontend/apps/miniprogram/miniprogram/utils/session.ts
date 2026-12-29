@@ -9,6 +9,7 @@ import {
   type SessionResult,
 } from './api-client';
 import { hasAgreedToAgreements } from './agreement';
+import { clearNoticeCache } from './notice-cache';
 import { hasPermission as hasGrantedPermission } from './permissions';
 import { resetAuth, setCsrf, setUnauthorizedHandler } from './request';
 import { isShareSinglePage } from './single-page';
@@ -23,6 +24,10 @@ let silentLoginSuppressed = false;
 
 /** 登录/绑定成功后的共享会话写入；只有成功建立会话才解除静默登录抑制。 */
 function applySession(result: SessionResult): AuthUser {
+  const previousId = currentUser?.id ?? null;
+  if (previousId !== null && previousId !== result.user.id) {
+    clearNoticeCache();
+  }
   silentLoginSuppressed = false;
   setCsrf(result.csrfToken);
   currentUser = result.user;
@@ -108,6 +113,7 @@ export function clearSession(): void {
   bindTicket = null;
   sessionPromise = null;
   silentLoginSuppressed = false;
+  clearNoticeCache();
   resetAuth();
 }
 

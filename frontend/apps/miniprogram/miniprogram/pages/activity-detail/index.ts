@@ -49,7 +49,11 @@ import {
   openInviteSheet,
   submitInviteSheet,
 } from '../../utils/invite-share';
-import { createGuardedLoads, type GuardedLoads } from '../../utils/guarded-load';
+import {
+  createGuardedLoads,
+  refreshGuard,
+  type GuardedLoads,
+} from '../../utils/guarded-load';
 import { invalidate } from '../../utils/invalidation';
 import {
   ACTIVITY_MANAGE_ANY,
@@ -76,8 +80,6 @@ interface ActivitySignupRowView extends ActivitySignup {
   isMine: boolean;
 }
 
-let hasLoaded = false;
-
 const RESTRICTED_SIGNUP_HINT = '仅正式球员可报名';
 const SIGNUP_PAGE_SIZE = 100;
 
@@ -93,6 +95,9 @@ function confirmDialog(title: string, content: string): Promise<boolean> {
 }
 
 Page({
+  /** 是否已成功加载过详情；静默刷新失败时据此保留旧内容。 */
+  hasLoaded: false,
+
   data: {
     id: 0,
     loading: true,
@@ -165,15 +170,15 @@ Page({
 
   onShow() {
     // 从登录页返回后刷新登录态与 mySignup；首次 onShow 早于首次请求完成，不会重复加载。
-    if (hasLoaded) {
-      void this.load(true);
+    if (this.hasLoaded) {
+      void this.load(this.hasLoaded);
     }
   },
 
   onUnload() {
     this.guardedLoads().dispose();
     this.loadRegistry = null;
-    hasLoaded = false;
+    this.hasLoaded = false;
   },
 
   shareTitle(): string {
@@ -270,21 +275,22 @@ Page({
     await this.guardedLoads().run<ActivityDetail>({
       key: '',
       errorText: '加载失败，请稍后重试',
-      // 静默刷新保留旧详情，不把整页打回骨架。
-      begin: () => (silent ? { loading: this.data.loading, error: this.data.error } : {}),
+      // 静默刷新保留旧详情，不把整页打回骨架；失败时保留旧内容并 toast。
+      ...refreshGuard({
+        silent,
+        loaded: this.hasLoaded,
+        state: this.data,
+        notify: (message) => wx.showToast({ title: message, icon: 'none' }),
+        onReset: () => {
+          this.hasLoaded = false;
+        },
+      }),
       // 等启动静默登录结束再取详情；被取代的运行在发请求前即中止（旧版 seq 检查等价）。
       ready: () => sessionReady(),
       fetch: () => fetchActivity(id),
       map: (activity) => {
-        hasLoaded = true;
+        this.hasLoaded = true;
         return this.activityPatch(activity);
-      },
-      fail: (_error, message) => {
-        if (silent && this.data.activity) {
-          wx.showToast({ title: message, icon: 'none' });
-          return {};
-        }
-        return { error: message };
       },
       after: () => {
         void this.prepareShareCover();
@@ -569,7 +575,7 @@ Page({
   },
 
   retry() {
-    hasLoaded = false;
+    this.hasLoaded = false;
     void this.load(false);
   },
 

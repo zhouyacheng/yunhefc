@@ -68,6 +68,61 @@ export interface GuardedLoads {
 /** boot 门禁的 loader 标识；与业务 loader 共用代次登记表。 */
 const BOOT_KEY = '@boot';
 
+/** 静默刷新时保留已有 loading/error 展示，不把页面打回加载骨架；成功 map 需写 `error: ''` 清除错误。 */
+function silentRefreshBegin(
+  silent: boolean,
+  state: { loading: boolean; error: string },
+  keep?: Record<string, unknown>,
+): Record<string, unknown> {
+  return silent ? { loading: state.loading, error: state.error, ...keep } : {};
+}
+
+export interface RefreshGuardOptions {
+  /** 是否本次为静默刷新（如 onShow 返回）；仅当已成功加载过内容时生效。 */
+  silent: boolean;
+  /** 是否已成功加载过内容；首次加载与失败后的再次进入按普通加载展示 loading 与错误态。 */
+  loaded: boolean;
+  /** 当前页面 data 中的 loading/error 与静默刷新时要保留的字段。 */
+  state: { loading: boolean; error: string };
+  /** 静默刷新开始时额外保留的字段（如榜单摘要）。 */
+  keep?: () => Record<string, unknown>;
+  /** 非静默刷新开始时额外写入/清理的字段（如清空摘要）。 */
+  reset?: Record<string, unknown> | (() => Record<string, unknown>);
+  /** 非保留失败时复位页面内部状态（如清空已加载列表与标记）。 */
+  onReset?: () => void;
+  /** 非保留失败时的空态回退字段。 */
+  fallback?: Record<string, unknown> | (() => Record<string, unknown>);
+  /** 静默刷新失败提示（如 toast）。 */
+  notify: (message: string) => void;
+}
+
+/**
+ * 页面主加载的静默刷新守卫：已加载内容时保留旧内容与 loading/error，失败仅提示不回退空态；
+ * 首次加载/失败后再进入按普通加载展示 loading 与错误态。返回 begin/fail/fallback 三段。
+ */
+export function refreshGuard(options: RefreshGuardOptions): {
+  begin: () => Record<string, unknown>;
+  fail: (error: unknown, message: string) => Record<string, unknown> | null;
+  fallback: Record<string, unknown> | (() => Record<string, unknown>);
+} {
+  const preserving = options.silent && options.loaded;
+  return {
+    begin: () => ({
+      ...silentRefreshBegin(preserving, options.state, options.keep?.()),
+      ...(preserving ? {} : patchOf(options.reset)),
+    }),
+    fail: (_error, message) => {
+      if (preserving) {
+        options.notify(message);
+        return {};
+      }
+      options.onReset?.();
+      return null;
+    },
+    fallback: options.fallback ?? {},
+  };
+}
+
 function patchOf(
   value: Record<string, unknown> | (() => Record<string, unknown>) | undefined,
 ): Record<string, unknown> {

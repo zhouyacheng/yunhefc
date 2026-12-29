@@ -5,6 +5,11 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { MessagePublic } from '../miniprogram/types/api';
+import {
+  cachedNoticeFor,
+  clearNoticeCache,
+  storeNotice,
+} from '../miniprogram/utils/notice-cache';
 
 const mocks = vi.hoisted(() => ({
   sessionReady: vi.fn(),
@@ -67,6 +72,8 @@ afterEach(() => {
   for (const instance of created.splice(0)) {
     config.lifetimes.detached.call(instance);
   }
+  clearNoticeCache();
+  vi.unstubAllGlobals();
   vi.useRealTimers();
 });
 
@@ -201,6 +208,80 @@ describe('公共消息公告条组件', () => {
     await vi.waitFor(() => expect(visibleMessage(instance)?.content).toBe('内容 A'));
     expect(instance.data.hidden).toBe(false);
     expect(mocks.listHomeMessages).toHaveBeenCalledTimes(2);
+  });
+
+  it('切页再次显示时先用缓存渲染，刷新返回前不清空公告条', async () => {
+    mocks.getUser.mockReturnValue({ id: 1, status: 1, roles: ['PLAYER'] });
+    mocks.listHomeMessages.mockResolvedValueOnce({
+      items: [{ id: 11, title: '公告 A', content: '内容 A', publishedAt: null }],
+    });
+
+    const instance = createInstance();
+    await instance.loadNotice();
+    expect(visibleMessage(instance)?.content).toBe('内容 A');
+
+    let resolveNext!: (value: { items: MessagePublic[] }) => void;
+    mocks.listHomeMessages.mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveNext = resolve;
+      }),
+    );
+    config.pageLifetimes.show.call(instance);
+    // 首帧同步渲染缓存，公告条不消失
+    expect(visibleMessage(instance)?.content).toBe('内容 A');
+
+    resolveNext({ items: [{ id: 12, title: '公告 B', content: '内容 B', publishedAt: null }] });
+    await vi.waitFor(() => expect(visibleMessage(instance)?.content).toBe('内容 B'));
+  });
+
+  it('刷新失败时保留已展示的缓存公告', async () => {
+    mocks.getUser.mockReturnValue({ id: 1, status: 1, roles: ['PLAYER'] });
+    mocks.listHomeMessages.mockResolvedValueOnce({
+      items: [{ id: 11, title: '公告 A', content: '内容 A', publishedAt: null }],
+    });
+
+    const instance = createInstance();
+    await instance.loadNotice();
+    expect(visibleMessage(instance)?.content).toBe('内容 A');
+
+    mocks.listHomeMessages.mockRejectedValueOnce(new Error('network'));
+    await instance.loadNotice();
+
+    expect(visibleMessage(instance)?.content).toBe('内容 A');
+  });
+
+  it('请求返回前已登出则丢弃结果、不回填缓存且不渲染', async () => {
+    mocks.getUser.mockReturnValue({ id: 1, status: 1, roles: ['PLAYER'] });
+    storeNotice(1, [{ id: 10, title: '旧公告', content: '旧内容', publishedAt: null }]);
+    let resolveNext!: (value: { items: MessagePublic[] }) => void;
+    mocks.listHomeMessages.mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveNext = resolve;
+      }),
+    );
+
+    const instance = createInstance();
+    const pending = instance.loadNotice();
+    await Promise.resolve();
+    mocks.getUser.mockReturnValue(null);
+    clearNoticeCache();
+    resolveNext({ items: [{ id: 12, title: '新公告', content: '新内容', publishedAt: null }] });
+    await pending;
+
+    expect(visibleMessage(instance)).toBeNull();
+    expect(cachedNoticeFor(1)).toEqual([]);
+  });
+
+  it('登录页不展示公告且不请求', async () => {
+    vi.stubGlobal('getCurrentPages', () => [{ route: 'pages/login/index' }]);
+    mocks.getUser.mockReturnValue({ id: 1, status: 1, roles: ['PLAYER'] });
+    storeNotice(1, [{ id: 10, title: '旧公告', content: '旧内容', publishedAt: null }]);
+
+    const instance = createInstance();
+    await instance.loadNotice();
+
+    expect(visibleMessage(instance)).toBeNull();
+    expect(mocks.listHomeMessages).not.toHaveBeenCalled();
   });
 });
 

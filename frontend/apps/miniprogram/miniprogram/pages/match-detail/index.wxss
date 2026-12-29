@@ -592,7 +592,7 @@
   align-items: center;
   justify-content: center;
   width: 116rpx;
-  height: 92rpx;
+  min-height: 92rpx;
   padding: 4rpx;
   overflow: hidden;
   color: #ffffff;
@@ -626,6 +626,45 @@
   color: rgba(248, 250, 252, 0.85);
 }
 
+.lineup-markers {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 2rpx;
+  line-height: 1;
+}
+
+.lineup-marker {
+  display: inline-flex;
+  align-items: center;
+}
+
+.lineup-marker__text {
+  margin-left: -2rpx;
+  font-size: 0.72em;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.lineup-marker--penalty .lineup-marker__text {
+  color: #b45309;
+}
+
+.lineup-marker--own-goal .lineup-marker__text {
+  color: #b91c1c;
+}
+
+.lineup-slot__markers {
+  margin-top: 2rpx;
+  font-size: 18rpx;
+}
+
+.lineup-bench-markers {
+  margin-left: 6rpx;
+  font-size: 22rpx;
+}
+
 .lineup-bench {
   margin-top: 28rpx;
 }
@@ -637,6 +676,8 @@
 }
 
 .lineup-bench-item {
+  display: inline-flex;
+  align-items: center;
   padding: 12rpx 24rpx;
   font-size: 24rpx;
   background: var(--yh-surface-soft);

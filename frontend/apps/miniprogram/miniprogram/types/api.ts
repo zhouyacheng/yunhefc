@@ -489,7 +489,7 @@ export interface LineupStarter {
 
 /** LIN-01 只读阵容；对手方 starters 仅空槽位、bench 为空。 */
 export interface LineupView {
-  side: number;
+  side: 0 | 1;
   formation: FormationTemplate;
   starters: LineupStarter[];
   bench: LineupPlayer[];

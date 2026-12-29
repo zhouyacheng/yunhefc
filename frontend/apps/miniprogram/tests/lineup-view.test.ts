@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { LineupView, MatchSummary } from '../miniprogram/types/api';
+import type { LineupView, MatchEvent, MatchSummary } from '../miniprogram/types/api';
 import { buildLineupBoard } from '../miniprogram/utils/lineup-view';
 
 function match(overrides: Partial<MatchSummary> = {}): MatchSummary {
@@ -49,6 +49,24 @@ const lineup: LineupView = {
   ],
   bench: [{ id: 9, name: '替补甲', jersey: 9, position: 3 }],
 };
+
+function event(overrides: Partial<MatchEvent> = {}): MatchEvent {
+  return {
+    id: 1,
+    type: 0,
+    team: 0,
+    player: { id: 1, name: '门神', jersey: 1, position: 0 },
+    assistPlayer: null,
+    inPlayer: null,
+    outPlayer: null,
+    minute: 10,
+    half: 0,
+    penalty: false,
+    updatedAt: '2026-01-01T00:00:00+08:00',
+    version: 0,
+    ...overrides,
+  };
+}
 
 describe('buildLineupBoard', () => {
   it('maps formation slots to filled and empty rows', () => {
@@ -106,5 +124,57 @@ describe('buildLineupBoard', () => {
 
     expect(board.slots[0].clickable).toBe(false);
     expect(board.bench[0].clickable).toBe(false);
+  });
+
+  it('attaches distinct markers for goal, penalty, own goal and assist on the viewed side', () => {
+    const board = buildLineupBoard(lineup, match(), new Set(), [
+      event({
+        id: 1,
+        player: { id: 1, name: '门神', jersey: 1, position: 0 },
+        assistPlayer: { id: 9, name: '替补甲', jersey: 9, position: 3 },
+      }),
+      event({
+        id: 2,
+        player: { id: 1, name: '门神', jersey: 1, position: 0 },
+        penalty: true,
+      }),
+      event({
+        id: 3,
+        team: 1,
+        player: { id: 1, name: '门神', jersey: 1, position: 0 },
+      }),
+      event({
+        id: 4,
+        type: 1,
+        player: { id: 9, name: '替补甲', jersey: 9, position: 3 },
+      }),
+      event({
+        id: 5,
+        type: 2,
+        inPlayer: { id: 9, name: '替补甲', jersey: 9, position: 3 },
+      }),
+    ]);
+
+    expect(board.slots[0].markers.map((marker) => [marker.kind, marker.icon, marker.text])).toEqual([
+      ['goal', '⚽', ''],
+      ['penalty', '⚽', '点'],
+    ]);
+    expect(board.slots[0].markerLabel).toBe('进球 1 次，点球 1 次');
+    expect(board.slots[0].ariaLabel).toBe('门神 的比赛数据，进球 1 次，点球 1 次');
+    expect(board.bench[0].markers.map((marker) => [marker.kind, marker.icon, marker.text])).toEqual([
+      ['own-goal', '⚽', '乌'],
+      ['assist', '👟', ''],
+    ]);
+    expect(board.bench[0].markerLabel).toBe('乌龙球 1 次，助攻 1 次');
+    expect(board.bench[0].ariaLabel).toBe('替补甲 #9 的比赛数据，乌龙球 1 次，助攻 1 次');
+    expect(board.slots[1]).toMatchObject({ markers: [], markerLabel: '', ariaLabel: '' });
+  });
+
+  it('keeps markers empty when there are no events', () => {
+    const board = buildLineupBoard(lineup, match());
+
+    expect(board.slots[0].markers).toEqual([]);
+    expect(board.slots[0].ariaLabel).toBe('门神 的比赛数据');
+    expect(board.bench[0].markers).toEqual([]);
   });
 });

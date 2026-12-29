@@ -11,7 +11,47 @@
     return allFormations().find((formation) => formation.id === id) || DATA.formations[0];
   }
 
-  function pitchHtml(lineup, playerMap, editable, playerHref) {
+  /** 当前侧别的比赛事件标识：GOAL 分进球/点球，乌龙球单列，助攻只随 GOAL；牌/换人不计（P-266/P-267）。 */
+  function lineupEventMarkers(match, side) {
+    const events = Y.activeEvents(match);
+    const markers = {};
+    const bump = (playerId, kind) => {
+      if (!playerId) return;
+      const current = markers[playerId] || { goals: 0, penalties: 0, ownGoals: 0, assists: 0 };
+      current[kind] += 1;
+      markers[playerId] = current;
+    };
+    for (const event of events) {
+      if (event.team !== side) continue;
+      if (event.type === 'OWN_GOAL') {
+        bump(event.playerId, 'ownGoals');
+        continue;
+      }
+      if (event.type !== 'GOAL') continue;
+      bump(event.playerId, event.penalty ? 'penalties' : 'goals');
+      bump(event.assistId, 'assists');
+    }
+    return markers;
+  }
+
+  function markersHtml(markers) {
+    if (!markers || (!markers.goals && !markers.penalties && !markers.ownGoals && !markers.assists)) return '';
+    const icons = [
+      '<span class="lineup-marker lineup-marker--goal">⚽</span>'.repeat(markers.goals || 0),
+      '<span class="lineup-marker lineup-marker--penalty">⚽<small class="lineup-marker__text">点</small></span>'.repeat(markers.penalties || 0),
+      '<span class="lineup-marker lineup-marker--own-goal">⚽<small class="lineup-marker__text">乌</small></span>'.repeat(markers.ownGoals || 0),
+      '<span class="lineup-marker lineup-marker--assist">👟</span>'.repeat(markers.assists || 0)
+    ].join('');
+    const parts = [];
+    if (markers.goals) parts.push(`进球 ${markers.goals} 次`);
+    if (markers.penalties) parts.push(`点球 ${markers.penalties} 次`);
+    if (markers.ownGoals) parts.push(`乌龙球 ${markers.ownGoals} 次`);
+    if (markers.assists) parts.push(`助攻 ${markers.assists} 次`);
+    const label = escapeHtml(parts.join('，'));
+    return `<span class="lineup-markers" role="img" aria-label="${label}" title="${label}">${icons}</span>`;
+  }
+
+  function pitchHtml(lineup, playerMap, editable, playerHref, eventMarkers) {
     const data = lineup || {};
     const formation = formationById(data.formationId);
     const starters = data.starters || {};
@@ -22,8 +62,9 @@
       <div class="pitch-box pitch-box-bottom"></div>
       ${formation.slots.map((slot) => {
         const player = starters[slot.id] ? playerMap[starters[slot.id]] : null;
+        const markerHtml = player && eventMarkers ? markersHtml(eventMarkers[player.id]) : '';
         const content = player
-          ? `<span class="pitch-num">${player.jersey}</span><span class="pitch-name">${escapeHtml(player.name)}</span>`
+          ? `<span class="pitch-num">${player.jersey}</span><span class="pitch-name">${escapeHtml(player.name)}</span>${markerHtml}`
           : `<span class="pitch-empty">${positionShort(slot.role)}</span>`;
         const href = player && playerHref ? playerHref(player.id) : null;
         return `<div class="pitch-slot ${player ? 'filled' : ''}" data-slot="${slot.id}"
@@ -129,5 +170,5 @@
     return team === 'B' ? Y.teamNames(match).away : Y.teamNames(match).home;
   }
 
-  Object.assign(Y, { allFormations, formationById, pitchHtml, currentFormation, persistedLineupVersion, lineupEligiblePlayers, commitLineup, addToBench, removeFromBench , isOpponentLineup, ourLineupSide, groupingTeamForSide, groupingTeamName });
+  Object.assign(Y, { allFormations, formationById, pitchHtml, lineupEventMarkers, markersHtml, currentFormation, persistedLineupVersion, lineupEligiblePlayers, commitLineup, addToBench, removeFromBench , isOpponentLineup, ourLineupSide, groupingTeamForSide, groupingTeamName });
 })();

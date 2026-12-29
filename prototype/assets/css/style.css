@@ -1609,6 +1609,41 @@ h3 {
   font-weight: 700;
 }
 
+.lineup-markers {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  font-size: 10px;
+  line-height: 1;
+}
+
+.lineup-marker {
+  display: inline-flex;
+  align-items: center;
+}
+
+.lineup-marker__text {
+  margin-left: -1px;
+  font-size: 0.72em;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.lineup-marker--penalty .lineup-marker__text {
+  color: #b45309;
+}
+
+.lineup-marker--own-goal .lineup-marker__text {
+  color: #b91c1c;
+}
+
+.player-chip .lineup-markers {
+  margin-left: 2px;
+  font-size: 11px;
+}
+
 .pitch-empty {
   font-size: 10px;
   font-weight: 800;

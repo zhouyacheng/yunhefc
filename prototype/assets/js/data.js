@@ -207,10 +207,10 @@
       events: [
         { id: 'e1', type: 'GOAL', playerId: 10, assistId: 3, minute: 12, half: 'FIRST', team: 'HOME' },
         { id: 'e2', type: 'YELLOW_CARD', playerId: 5, minute: 28, half: 'FIRST', team: 'HOME' },
-        { id: 'e3', type: 'GOAL', playerId: 11, assistId: 10, minute: 44, half: 'FIRST', team: 'HOME' },
+        { id: 'e3', type: 'GOAL', playerId: 11, minute: 44, half: 'FIRST', team: 'HOME', penalty: true },
         { id: 'e4', type: 'SUBSTITUTION', inId: 13, outId: 6, minute: 60, half: 'SECOND', team: 'HOME' },
-        { id: 'e5', type: 'GOAL', playerId: 10, assistId: 8, minute: 75, half: 'SECOND', team: 'HOME' },
-        { id: 'e6', type: 'OWN_GOAL', playerId: 16, minute: 82, half: 'SECOND', team: 'HOME' }
+        { id: 'e5', type: 'GOAL', playerId: 10, assistId: 7, minute: 75, half: 'SECOND', team: 'HOME' },
+        { id: 'e6', type: 'OWN_GOAL', playerId: 6, minute: 82, half: 'SECOND', team: 'HOME' }
       ],
       lineups: {
         MAIN: {

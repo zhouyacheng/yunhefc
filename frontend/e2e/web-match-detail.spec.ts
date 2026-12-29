@@ -49,6 +49,47 @@ function trackApiPaths(page: Page): string[] {
   return paths;
 }
 
+const lineup1001Data = {
+  side: 0,
+  formation: {
+    id: 1,
+    name: '测试阵型',
+    isPreset: true,
+    slots: [
+      { slotKey: 'GK', role: 0, roleLabel: 'GOALKEEPER', x: 50, y: 90 },
+      { slotKey: 'ST', role: 3, roleLabel: 'FORWARD', x: 50, y: 20 },
+    ],
+  },
+  starters: [
+    {
+      slotKey: 'GK',
+      player: { id: 1001, name: '测试门将01', jersey: 21, position: 0 },
+    },
+    {
+      slotKey: 'ST',
+      player: { id: 1016, name: '测试外挂01', jersey: 36, position: 3 },
+    },
+  ],
+  bench: [
+    { id: 1002, name: '测试后卫01', jersey: 22, position: 1 },
+    { id: 1017, name: '测试外挂02', jersey: 37, position: 2 },
+  ],
+};
+
+async function mockLineup1001(page: Page): Promise<void> {
+  await page.route('**/api/v1/c/matches/1001/lineups/0', async (route) => {
+    if (route.request().method() !== 'GET') {
+      await route.continue();
+      return;
+    }
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ code: 0, message: 'ok', data: lineup1001Data, requestId: 'test' }),
+    });
+  });
+}
+
 test('C03 访客：登录引导且不探测会话', async ({ page }) => {
   const errors = collectConsoleErrors(page);
   const paths = trackApiPaths(page);
@@ -349,6 +390,144 @@ test('C03 阵容与分组：正式球员跳转球员个人比赛数据页，外�
     'tagName',
     'DIV',
   );
+  expect(errors).toEqual([]);
+});
+
+test('C03 阵容：首发与替补按本场进球事件展示进球/助攻标识', async ({ page }) => {
+  const errors = collectConsoleErrors(page);
+
+  await mockLineup1001(page);
+
+  await page.route('**/api/v1/c/matches/1001/events', async (route) => {
+    if (route.request().method() !== 'GET') {
+      await route.continue();
+      return;
+    }
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        code: 0,
+        message: 'ok',
+        data: {
+          items: [
+            {
+              id: 9001,
+              type: 0,
+              team: 0,
+              player: { id: 1001, name: '测试门将01', jersey: 21, position: 0 },
+              assistPlayer: { id: 1002, name: '测试后卫01', jersey: 22, position: 1 },
+              minute: 12,
+              half: 0,
+              penalty: false,
+              updatedAt: '2026-01-01T00:00:00+08:00',
+              version: 0,
+            },
+            {
+              id: 9002,
+              type: 0,
+              team: 0,
+              player: { id: 1001, name: '测试门将01', jersey: 21, position: 0 },
+              minute: 80,
+              half: 1,
+              penalty: true,
+              updatedAt: '2026-01-01T00:00:00+08:00',
+              version: 0,
+            },
+            {
+              id: 9003,
+              type: 0,
+              team: 1,
+              player: { id: 1001, name: '测试门将01', jersey: 21, position: 0 },
+              minute: 30,
+              half: 0,
+              penalty: false,
+              updatedAt: '2026-01-01T00:00:00+08:00',
+              version: 0,
+            },
+            {
+              id: 9004,
+              type: 1,
+              team: 0,
+              player: { id: 1016, name: '测试外挂01', jersey: 36, position: 3 },
+              minute: 55,
+              half: 1,
+              penalty: false,
+              updatedAt: '2026-01-01T00:00:00+08:00',
+              version: 0,
+            },
+          ],
+          derivedScore: { scoreHome: 2, scoreAway: 1 },
+        },
+        requestId: 'test',
+      }),
+    });
+  });
+
+  await loginAs(page, '13910000023', 'Passw0rd!');
+  await page.goto('/matches/1001');
+  await page.getByRole('button', { name: '阵容' }).click();
+
+  const keeper = page.locator('.lineup-slot').filter({ hasText: '测试门将01' });
+  await expect(keeper).toHaveAttribute('aria-label', '测试门将01 的比赛数据，进球 1 次，点球 1 次');
+  await expect(keeper.locator('.lineup-slot__markers')).toHaveAttribute(
+    'aria-label',
+    '进球 1 次，点球 1 次',
+  );
+  const keeperMarkers = keeper.locator('.lineup-slot__markers .lineup-marker');
+  await expect(keeperMarkers).toHaveCount(2);
+  await expect(keeperMarkers.nth(0)).toHaveClass(/lineup-marker--goal/);
+  await expect(keeperMarkers.nth(0)).toHaveText('⚽');
+  await expect(keeperMarkers.nth(1)).toHaveClass(/lineup-marker--penalty/);
+  await expect(keeperMarkers.nth(1)).toHaveText('⚽点');
+
+  const guestStarter = page.locator('.lineup-slot').filter({ hasText: '测试外挂01' });
+  await expect(guestStarter).toHaveJSProperty('tagName', 'SPAN');
+  await expect(guestStarter.locator('.lineup-slot__markers')).toHaveAttribute(
+    'aria-label',
+    '乌龙球 1 次',
+  );
+  await expect(guestStarter.locator('.lineup-marker--own-goal')).toHaveText('⚽乌');
+
+  const defender = page.locator('.lineup-bench-item').filter({ hasText: '测试后卫01' });
+  await expect(defender).toHaveAttribute('aria-label', '测试后卫01 的比赛数据，助攻 1 次');
+  await expect(defender.locator('.lineup-bench-markers')).toHaveText('👟');
+
+  const guestBench = page.locator('.lineup-bench-item').filter({ hasText: '测试外挂02' });
+  await expect(guestBench.locator('.lineup-bench-markers')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('C03 阵容：事件加载失败时不展示标识', async ({ page }) => {
+  const errors = collectConsoleErrors(page);
+
+  await mockLineup1001(page);
+  await page.route('**/api/v1/c/matches/1001/events', async (route) => {
+    if (route.request().method() !== 'GET') {
+      await route.continue();
+      return;
+    }
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        code: 50000,
+        message: '事件加载失败，请稍后重试',
+        data: null,
+        requestId: 'test',
+      }),
+    });
+  });
+
+  await loginAs(page, '13910000023', 'Passw0rd!');
+  await page.goto('/matches/1001');
+  await page.getByRole('button', { name: '阵容' }).click();
+
+  await expect(
+    page.locator('.lineup-slot--filled').filter({ hasText: '测试门将01' }),
+  ).toBeVisible();
+  await expect(page.locator('.lineup-slot__markers')).toHaveCount(0);
+  await expect(page.locator('.lineup-bench-markers')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 

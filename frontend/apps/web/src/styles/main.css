@@ -1785,7 +1785,7 @@ textarea {
   align-items: center;
   justify-content: center;
   width: 70px;
-  height: 52px;
+  min-height: 52px;
   padding: 2px;
   overflow: hidden;
   font-size: 10px;
@@ -1815,10 +1815,49 @@ textarea {
   white-space: nowrap;
 }
 
+.lineup-markers {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  line-height: 1;
+}
+
+.lineup-marker {
+  display: inline-flex;
+  align-items: center;
+}
+
+.lineup-marker__text {
+  margin-left: -1px;
+  font-size: 0.72em;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.lineup-marker--penalty .lineup-marker__text {
+  color: #b45309;
+}
+
+.lineup-marker--own-goal .lineup-marker__text {
+  color: #b91c1c;
+}
+
+.lineup-slot__markers {
+  margin-top: 1px;
+  font-size: 10px;
+}
+
+.lineup-bench-markers {
+  margin-left: 4px;
+  font-size: 11px;
+}
+
 @media (max-width: 760px) {
   .lineup-slot {
     width: 58px;
-    height: 46px;
+    min-height: 46px;
   }
 
   .lineup-slot small {
@@ -1829,11 +1868,15 @@ textarea {
 @media (max-width: 420px) {
   .lineup-slot {
     width: 52px;
-    height: 42px;
+    min-height: 42px;
   }
 
   .lineup-slot small {
     max-width: 48px;
+  }
+
+  .lineup-slot__markers {
+    font-size: 9px;
   }
 }
 
@@ -1852,6 +1895,8 @@ textarea {
 }
 
 .lineup-bench-item {
+  display: inline-flex;
+  align-items: center;
   padding: 6px 12px;
   font-size: 12px;
   color: inherit;

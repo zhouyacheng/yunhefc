@@ -38,6 +38,7 @@ import type {
   GroupingTeam,
   GroupingView,
   InviteCreated,
+  LineupPlayerMarkers,
   LineupSide,
   LineupView,
   MatchAdmin,
@@ -71,6 +72,7 @@ import {
   groupingTeamName,
   isInternalMatchType,
   isOpponentLineupSide,
+  lineupEventMarkers,
   matchStatusText,
   matchTypeText,
   positionText,
@@ -87,6 +89,7 @@ import { isPending } from '../features/auth/user-status';
 import { confirmAction } from '../features/common/confirm';
 import { usePhotoEntry } from '../features/content/usePhotoEntry';
 import EventCard from '../features/match-detail/EventCard.vue';
+import LineupMarkers from '../features/match-detail/LineupMarkers.vue';
 import { eventDeleteAllowed, eventEditAllowed } from '../features/match-detail/event-edit';
 import { groupingFillRows, groupingSideRefs } from '../features/match-detail/grouping';
 import InviteDialog from '../features/invite/InviteDialog.vue';
@@ -1306,34 +1309,54 @@ function lineupStarter(slotKey: string) {
 const guestPlayerIds = computed(() => guestPlayerIdSet(overviewRoster.value));
 
 /** 比赛详情内的球员统一跳 C18 并携带本场赛季；外挂或外挂集合未解析时返回空对象保持纯展示。 */
-function playerLinkProps(player: { id: number; name: string }): MatchPlayerLinkProps {
+function playerLinkProps(
+  player: { id: number; name: string },
+  markers: LineupPlayerMarkers | null = null,
+): MatchPlayerLinkProps {
   if (!guestIdsResolved.value) {
     return {};
   }
-  return matchPlayerLinkProps(player, {
+  const props = matchPlayerLinkProps(player, {
     season: match.value?.season ?? '',
     guestIds: guestPlayerIds.value,
   });
+  if (!markers || !props['aria-label']) {
+    return props;
+  }
+  return { ...props, 'aria-label': `${props['aria-label']}，${markers.label}` };
 }
+
+/** 当前查看侧别的阵容球员进球/助攻标识；事件加载中或失败时按无标识展示（P-266）。 */
+const lineupEventMarkersMap = computed(() =>
+  eventsLoading.value || eventsError.value
+    ? new Map<number, LineupPlayerMarkers>()
+    : lineupEventMarkers(events.value, lineupSide.value),
+);
 
 /** 阵型槽位视图：已落位正式球员带 C18 链接属性，空槽位与外挂保持纯展示。 */
 const lineupSlots = computed(() =>
   (lineup.value?.formation.slots ?? []).map((slot) => {
     const player = lineupStarter(slot.slotKey);
+    const markers = player ? (lineupEventMarkersMap.value.get(player.id) ?? null) : null;
     return {
       ...slot,
       player,
-      linkProps: player ? playerLinkProps(player) : {},
+      markers,
+      linkProps: player ? playerLinkProps(player, markers) : {},
     };
   }),
 );
 
 const lineupBenchRows = computed(() =>
-  (lineup.value?.bench ?? []).map((player) => ({
-    player,
-    label: lineupPlayerLabel(player),
-    linkProps: playerLinkProps(player),
-  })),
+  (lineup.value?.bench ?? []).map((player) => {
+    const markers = lineupEventMarkersMap.value.get(player.id) ?? null;
+    return {
+      player,
+      label: lineupPlayerLabel(player),
+      markers,
+      linkProps: playerLinkProps(player, markers),
+    };
+  }),
 );
 
 function lineupPlayerLabel(player: { name: string; jersey?: number | null }): string {
@@ -1905,6 +1928,11 @@ onBeforeUnmount(() => {
                   <template v-if="slot.player">
                     <b>{{ slot.player.jersey ?? '—' }}</b>
                     <small>{{ slot.player.name }}</small>
+                    <LineupMarkers
+                      v-if="slot.markers"
+                      class="lineup-slot__markers"
+                      :markers="slot.markers"
+                    />
                   </template>
                   <span v-else class="lineup-slot__empty">{{ positionText(slot.role) }}</span>
                 </component>
@@ -1927,6 +1955,11 @@ onBeforeUnmount(() => {
                   v-bind="row.linkProps"
                 >
                   {{ row.label }}
+                  <LineupMarkers
+                    v-if="row.markers"
+                    class="lineup-bench-markers"
+                    :markers="row.markers"
+                  />
                 </component>
               </div>
               <p v-else class="muted small">暂无替补</p>

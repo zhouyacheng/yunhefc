@@ -1,3 +1,5 @@
+<notice-bar />
+
 <view class="container leaderboard-page">
   <view class="page-head lb-head">
     <view>

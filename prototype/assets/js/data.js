@@ -679,7 +679,7 @@
     { id: 2101, title: '本周六比赛改到周日 14:00', content: '因场地原因，本周六队内赛调整到周日 14:00，请留意报名截止时间。', status: 1, publishedAt: '2026-12-13 10:00', createdBy: 1, createdByName: '管理员', createdAt: '2026-12-12 20:00', updatedAt: '2026-12-13 10:00' },
     { id: 2102, title: '队服订购截止本周五', content: '新赛季队服订购本周五 20:00 截止，需要订购的队友请在群内接龙。', status: 1, publishedAt: '2026-12-12 18:00', createdBy: 1, createdByName: '管理员', createdAt: '2026-12-12 09:00', updatedAt: '2026-12-12 18:00' },
     { id: 2103, title: '草稿：年度总结会', content: '年度总结会时间待定。', status: 0, publishedAt: null, createdBy: 1, createdByName: '管理员', createdAt: '2026-12-11 16:00', updatedAt: '2026-12-11 16:00' },
-    { id: 2104, title: '已下架示例', content: '该消息已下架，不应出现在首页公告条。', status: 2, publishedAt: '2026-12-10 10:00', createdBy: 1, createdByName: '管理员', createdAt: '2026-12-10 09:00', updatedAt: '2026-12-11 09:00' }
+    { id: 2104, title: '已下架示例', content: '该消息已下架，不应出现在全站公告条。', status: 2, publishedAt: '2026-12-10 10:00', createdBy: 1, createdByName: '管理员', createdAt: '2026-12-10 09:00', updatedAt: '2026-12-11 09:00' }
   ];
 
   const settings = {

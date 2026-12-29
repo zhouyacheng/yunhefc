@@ -2696,7 +2696,7 @@
           <button class="btn btn-ghost btn-sm" data-message-delete="${message.id}">删除</button>` : '<span class="muted small">只读</span>'}</td>
       </tr>`).join('');
       host.innerHTML = `<div class="admin-section-head">
-        <div><h1>消息中心</h1><p class="muted">公共消息发布后出现在 C 端与小程序首页顶部公告条；仅登录用户可见，不弹窗、不记录已读。</p></div>
+        <div><h1>消息中心</h1><p class="muted">公共消息发布后出现在 C 端与小程序全部页面顶部公告条；仅登录用户可见，不弹窗、不记录已读。</p></div>
         ${canManage ? '<button class="btn btn-primary btn-sm" data-message-create>新建消息</button>' : ''}
       </div>
       <div class="table-wrap"><table class="data-table">
@@ -2768,7 +2768,7 @@
         const message = Y.state.messages.find((item) => Number(item.id) === Number(button.dataset.messageToggle));
         if (!message) return;
         const target = message.status === 1 ? 2 : 1;
-        if (target === 2 && !window.confirm(`下架「${message.title}」？下架后将从首页公告条移除。`)) return;
+        if (target === 2 && !window.confirm(`下架「${message.title}」？下架后将从全站公告条移除。`)) return;
         message.status = target;
         if (target === 1) message.publishedAt = now();
         message.updatedAt = now();

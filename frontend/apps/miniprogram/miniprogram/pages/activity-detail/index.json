@@ -6,6 +6,7 @@
     "van-popup": "@vant/weapp/popup/index",
     "van-switch": "@vant/weapp/switch/index",
     "status-sheet": "../../components/status-sheet/index",
-    "invite-sheet": "../../components/invite-sheet/index"
+    "invite-sheet": "../../components/invite-sheet/index",
+    "notice-bar": "../../components/notice-bar/index"
   }
 }

@@ -1,3 +1,5 @@
+<notice-bar />
+
 <view class="container detail">
   <view wx:if="{{loading}}" class="state">
     <van-loading size="20px">加载中…</van-loading>

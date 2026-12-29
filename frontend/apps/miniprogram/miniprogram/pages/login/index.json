@@ -4,6 +4,7 @@
   "navigationBarTextStyle": "white",
   "backgroundColor": "#0b1220",
   "usingComponents": {
-    "agreement-consent": "../../components/agreement-consent/index"
+    "agreement-consent": "../../components/agreement-consent/index",
+    "notice-bar": "../../components/notice-bar/index"
   }
 }

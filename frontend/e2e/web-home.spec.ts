@@ -257,7 +257,7 @@ test('C01 首页：无比赛显示空态', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test('C01 首页：公共消息仅登录可见、轮播、失败静默', async ({ page }) => {
+test('C 端公告条：全站页面仅登录可见、轮播、失败静默', async ({ page }) => {
   const errors = collectConsoleErrors(page);
   const messageRequests: string[] = [];
   page.on('request', (request) => {
@@ -267,7 +267,7 @@ test('C01 首页：公共消息仅登录可见、轮播、失败静默', async (
   });
 
   await page.goto('/');
-  await expect(page.locator('.home-notice')).toHaveCount(0);
+  await expect(page.locator('.site-notice')).toHaveCount(0);
   expect(messageRequests).toEqual([]);
 
   await loginAs(page);
@@ -300,24 +300,30 @@ test('C01 首页：公共消息仅登录可见、轮播、失败静默', async (
   );
 
   await page.locator('.van-tabbar-item').filter({ hasText: '首页' }).click();
-  await expect(page.locator('.home-notice__text')).toContainText('内容 A');
-  await expect(page.locator('.home-notice__title')).toHaveCount(0);
-  await expect(page.locator('.home-notice__counter')).toHaveText('1 / 2');
+  await expect(page.locator('.site-notice__text')).toContainText('内容 A');
+  await expect(page.locator('.site-notice__title')).toHaveCount(0);
+  await expect(page.locator('.site-notice__counter')).toHaveText('1 / 2');
   await expect(page.getByRole('button', { name: '关闭公告' })).toBeVisible();
-  await expect(page.locator('.home-notice')).toBeVisible();
+  await expect(page.locator('.site-notice')).toBeVisible();
   expect(messageRequests.length).toBeGreaterThan(0);
 
   await page.waitForTimeout(4_500);
-  await expect(page.locator('.home-notice__text')).toContainText('内容 B');
-  await expect(page.locator('.home-notice__counter')).toHaveText('2 / 2');
+  await expect(page.locator('.site-notice__text')).toContainText('内容 B');
+  await expect(page.locator('.site-notice__counter')).toHaveText('2 / 2');
 
-  // 关闭只对本次页面会话生效；重新进入首页再次展示。
+  // 关闭只对本次页面会话生效；切换页面与重新进入首页再次展示（P-270 全站公告条）。
   await page.getByRole('button', { name: '关闭公告' }).click();
-  await expect(page.locator('.home-notice')).toHaveCount(0);
+  await expect(page.locator('.site-notice')).toHaveCount(0);
+  await page.locator('.van-tabbar-item').filter({ hasText: '比赛' }).click();
+  await expect(page).toHaveURL(/\/matches$/);
+  await expect(page.locator('.site-notice__text')).toContainText('内容 A');
+  await expect(page.locator('.site-notice__counter')).toHaveText('1 / 2');
+  await page.locator('.van-tabbar-item').filter({ hasText: '首页' }).click();
+  await expect(page.locator('.home-hero__teams')).toContainText(/橙队.*兰队/);
   await page.reload();
   await expect(page.locator('.home-hero__teams')).toContainText(/橙队.*兰队/);
-  await expect(page.locator('.home-notice__text')).toContainText('内容 A');
-  await expect(page.locator('.home-notice__counter')).toHaveText('1 / 2');
+  await expect(page.locator('.site-notice__text')).toContainText('内容 A');
+  await expect(page.locator('.site-notice__counter')).toHaveText('1 / 2');
 
   // 无已发布消息时整条隐藏。
   await page.unroute('**/api/v1/c/messages');
@@ -335,14 +341,14 @@ test('C01 首页：公共消息仅登录可见、轮播、失败静默', async (
   );
   await page.reload();
   await expect(page.locator('.home-hero__teams')).toContainText(/橙队.*兰队/);
-  await expect(page.locator('.home-notice')).toHaveCount(0);
+  await expect(page.locator('.site-notice')).toHaveCount(0);
 
   // 失败静默：不展示公告条，首页其余内容正常。
   await page.unroute('**/api/v1/c/messages');
   await page.route('**/api/v1/c/messages', (route) => route.fulfill({ status: 500, body: '{}' }));
   await page.reload();
   await expect(page.locator('.home-hero__teams')).toContainText(/橙队.*兰队/);
-  await expect(page.locator('.home-notice')).toHaveCount(0);
+  await expect(page.locator('.site-notice')).toHaveCount(0);
 
   // 失败场景会由浏览器记录一次 500 资源错误，属预期；其余 console error 仍需为零。
   expect(errors.filter((line) => !line.includes('status of 500'))).toEqual([]);

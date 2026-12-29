@@ -1,10 +1,9 @@
-import type { MatchDetail, MatchSummary, MessagePublic } from '../../types/api';
+import type { MatchDetail, MatchSummary } from '../../types/api';
 import { adminEntryUrl } from '../../utils/admin-entry';
 import {
   fetchHomeMenus,
   fetchMatchDetail,
   issueAdminTicket,
-  listHomeMessages,
   listPosts,
   listRecentMatches,
 } from '../../utils/api-client';
@@ -61,9 +60,6 @@ Page({
     canEnterAdmin: false,
     quickEntries: [] as QuickEntryView[],
     adminBusy: false,
-    noticeMessages: [] as MessagePublic[],
-    noticeIndex: 0,
-    noticeClosed: false,
   },
 
   /** 主加载 + 30 秒 CTA 周期共用的代次登记表；随页面实例回收。 */
@@ -82,8 +78,6 @@ Page({
     enableShareMenu();
     // CTA 截止随时间漂移：30 秒同步一次，由 show/hide/dispose 统一管生命周期。
     this.guardedLoads().every(30_000, () => this.syncCta());
-    // 公共消息公告条：多条每 5 秒轮播；单条或空态由 rotateNotice 自行跳过。
-    this.guardedLoads().every(5_000, () => this.rotateNotice());
   },
 
   onShow() {
@@ -109,8 +103,6 @@ Page({
   },
 
   async bootstrap() {
-    // 每次进入首页重新展示公告：关闭仅对本次进入有效（onShow 每次都会走到这里）。
-    this.setData({ noticeClosed: false });
     // 等启动静默登录结束再加载，保证 myRegistration 与 CTA 使用当前身份。
     await sessionReady();
     const permissions = getPermissions();
@@ -169,11 +161,6 @@ Page({
       quickEntries,
       showPosts,
     });
-    if (user) {
-      await this.loadNotice();
-    } else {
-      this.setData({ noticeMessages: [], noticeIndex: 0 });
-    }
     await Promise.all([matchesPromise, this.loadPosts(showPosts)]);
   },
 
@@ -268,36 +255,6 @@ Page({
     if (postId) {
       this.goPostById(postId);
     }
-  },
-
-  async loadNotice() {
-    if (this.data.noticeClosed) {
-      return;
-    }
-    try {
-      const { items } = await listHomeMessages();
-      const messages = items ?? [];
-      this.setData({
-        noticeMessages: messages,
-        noticeIndex: 0,
-      });
-    } catch {
-      // 公告条失败静默，不影响首页比赛内容。
-    }
-  },
-
-  rotateNotice() {
-    const messages = this.data.noticeMessages;
-    if (messages.length <= 1) {
-      return;
-    }
-    const index = (this.data.noticeIndex + 1) % messages.length;
-    this.setData({ noticeIndex: index });
-  },
-
-  /** 关闭公告条：仅本次进入隐藏，不落本地。 */
-  closeNotice() {
-    this.setData({ noticeClosed: true, noticeMessages: [], noticeIndex: 0 });
   },
 
   retry() {

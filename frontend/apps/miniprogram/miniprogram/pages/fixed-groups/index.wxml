@@ -1,3 +1,5 @@
+<notice-bar />
+
 <template name="fixed-member">
   <view class="fixed-member">
     <view class="fixed-member__head">

@@ -2,25 +2,7 @@
 <import src="../../templates/post-card.wxml" />
 
 <view class="home">
-  <view wx:if="{{noticeMessages[noticeIndex]}}" class="home-notice">
-    <view class="home-notice__head">
-      <view class="home-notice__label">
-        <view class="home-notice__rule"></view>
-        <text>公告</text>
-      </view>
-      <view class="home-notice__actions">
-        <text wx:if="{{noticeMessages.length > 1}}" class="home-notice__counter">
-          {{noticeIndex + 1}} / {{noticeMessages.length}}
-        </text>
-        <view
-          class="home-notice__close"
-          catchtap="closeNotice"
-          hover-class="home-notice__close--pressed"
-        >✕</view>
-      </view>
-    </view>
-    <view class="home-notice__text">{{noticeMessages[noticeIndex].content}}</view>
-  </view>
+  <notice-bar />
 
   <view wx:if="{{loading && !hero}}" class="state">
     <van-loading size="20px">加载中…</van-loading>

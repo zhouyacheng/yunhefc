@@ -3,8 +3,6 @@ import { fileURLToPath } from 'node:url';
 
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { MessagePublic } from '../miniprogram/types/api';
-
 const mocks = vi.hoisted(() => ({
   sessionReady: vi.fn(),
   getUser: vi.fn(),
@@ -13,7 +11,6 @@ const mocks = vi.hoisted(() => ({
   listRecentMatches: vi.fn(),
   listPosts: vi.fn(),
   fetchMatchDetail: vi.fn(),
-  listHomeMessages: vi.fn(),
   fetchHomeMenus: vi.fn(),
   issueAdminTicket: vi.fn(),
   signupMatch: vi.fn(),
@@ -24,7 +21,6 @@ const mocks = vi.hoisted(() => ({
 vi.mock('../miniprogram/utils/api-client', () => ({
   fetchMatchDetail: mocks.fetchMatchDetail,
   issueAdminTicket: mocks.issueAdminTicket,
-  listHomeMessages: mocks.listHomeMessages,
   fetchHomeMenus: mocks.fetchHomeMenus,
   listRecentMatches: mocks.listRecentMatches,
   listPosts: mocks.listPosts,
@@ -47,8 +43,6 @@ interface HomePage {
     recentPosts: Array<{ id: number; authorName: string; content: string }>;
     showPosts: boolean;
     canEnterAdmin: boolean;
-    noticeMessages: MessagePublic[];
-    noticeIndex: number;
   };
   setData(patch: Record<string, unknown>): void;
   bootstrap(): Promise<void>;
@@ -77,8 +71,6 @@ beforeEach(() => {
     pageSize: 10,
     totalPages: 0,
   });
-  mocks.listHomeMessages.mockResolvedValue({ items: [] });
-  mocks.listHomeMessages.mockClear();
   mocks.listPosts.mockResolvedValue({
     items: [],
     total: 0,
@@ -453,95 +445,6 @@ describe('MP06 首页入口', () => {
     const hiddenAll = pageInstance();
     await hiddenAll.bootstrap();
     expect(hiddenAll.data.quickEntries).toEqual([]);
-  });
-});
-
-/** 公告条当前展示的消息：由列表与轮播下标派生。 */
-function visibleNotice(page: HomePage): MessagePublic | null {
-  return page.data.noticeMessages[page.data.noticeIndex] ?? null;
-}
-
-describe('MP06 公共消息公告条', () => {
-  it('未登录不请求、不展示', async () => {
-    const page = pageInstance();
-    await page.bootstrap();
-
-    expect(mocks.listHomeMessages).not.toHaveBeenCalled();
-    expect(visibleNotice(page)).toBeNull();
-  });
-
-  it('登录后展示第一条并按 5 秒轮播顺序切换', async () => {
-    mocks.getUser.mockReturnValue({ id: 1, status: 1, roles: ['PLAYER'] });
-    mocks.listHomeMessages.mockResolvedValue({
-      items: [
-        { id: 11, title: '公告 A', content: '内容 A', publishedAt: null },
-        { id: 12, title: '公告 B', content: '内容 B', publishedAt: null },
-      ],
-    });
-
-    const page = pageInstance();
-    await page.bootstrap();
-    expect(visibleNotice(page)?.content).toBe('内容 A');
-
-    page.rotateNotice();
-    expect(visibleNotice(page)?.content).toBe('内容 B');
-    page.rotateNotice();
-    expect(visibleNotice(page)?.content).toBe('内容 A');
-  });
-
-  it('待审核与外挂登录后同样可见', async () => {
-    for (const user of [
-      { id: 2, status: 0, roles: ['GUEST'] },
-      { id: 3, status: 1, roles: ['GUEST'] },
-    ]) {
-      mocks.getUser.mockReturnValue(user);
-      mocks.listHomeMessages.mockResolvedValue({
-        items: [{ id: 21, title: '队内公告', content: '内容', publishedAt: null }],
-      });
-      const page = pageInstance();
-      await page.bootstrap();
-      expect(visibleNotice(page)?.title).toBe('队内公告');
-      expect(visibleNotice(page)?.content).toBe('内容');
-    }
-  });
-
-  it('关闭后本次进入隐藏，再次进入首页重新展示', async () => {
-    mocks.getUser.mockReturnValue({ id: 1, status: 1, roles: ['PLAYER'] });
-    mocks.listHomeMessages.mockResolvedValue({
-      items: [{ id: 11, title: '公告 A', content: '内容 A', publishedAt: null }],
-    });
-
-    const page = pageInstance();
-    await page.bootstrap();
-    page.closeNotice();
-    expect(visibleNotice(page)).toBeNull();
-
-    // 再次进入首页（onShow 会重新 bootstrap）。
-    await page.bootstrap();
-    expect(visibleNotice(page)?.content).toBe('内容 A');
-    expect(mocks.listHomeMessages).toHaveBeenCalledTimes(2);
-  });
-
-  it('无已发布消息时隐藏', async () => {
-    mocks.getUser.mockReturnValue({ id: 1, status: 1, roles: ['PLAYER'] });
-    mocks.listHomeMessages.mockResolvedValue({ items: [] });
-
-    const page = pageInstance();
-    await page.bootstrap();
-
-    expect(page.data.noticeMessages).toEqual([]);
-    expect(visibleNotice(page)).toBeNull();
-  });
-
-  it('加载失败静默，不影响首页', async () => {
-    mocks.getUser.mockReturnValue({ id: 1, status: 1, roles: ['PLAYER'] });
-    mocks.listHomeMessages.mockRejectedValue(new Error('network'));
-
-    const page = pageInstance();
-    await page.bootstrap();
-
-    expect(visibleNotice(page)).toBeNull();
-    expect(page.data.quickEntries.length).toBeGreaterThan(0);
   });
 });
 

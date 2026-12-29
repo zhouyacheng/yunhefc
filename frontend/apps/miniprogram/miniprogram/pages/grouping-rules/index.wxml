@@ -1,3 +1,5 @@
+<notice-bar />
+
 <view class="container grouping-rules-page">
   <view class="page-head">
     <text class="page-head__eyebrow">GROUPING RULES</text>

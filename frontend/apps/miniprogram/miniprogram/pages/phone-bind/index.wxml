@@ -1,3 +1,5 @@
+<notice-bar />
+
 <view class="container">
   <view class="card">
     <view class="title">绑定手机号</view>

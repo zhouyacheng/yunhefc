@@ -1064,6 +1064,15 @@
     const user = currentUser();
     const role = userRole(user);
     const loggedIn = Boolean(user.id);
+    const noticeMessages = (state.messages || [])
+      .filter((message) => message.status === 1 && message.publishedAt)
+      .sort((a, b) => new Date(b.publishedAt) - new Date(a.publishedAt))
+      .slice(0, 10);
+    // P-224/P-270：公共消息公告条仅登录可见，全站页面位于站点页头下方；多条 5 秒轮播，不弹窗、无已读。
+    // 关闭仅对本次页面生效，不落本地，切换页面或重新进入后再次展示。
+    const noticeBar = active !== 'login' && loggedIn && noticeMessages.length
+      ? `<section class="notice-band" id="site-notice"><div class="container notice-band__inner"><div class="notice-band__head"><span class="notice-band__label"><span class="notice-band__rule"></span>公告</span><span class="notice-band__actions">${noticeMessages.length > 1 ? `<span class="notice-band__counter" id="site-notice-counter">1 / ${noticeMessages.length}</span>` : ''}<button class="notice-band__close" type="button" data-close-notice aria-label="关闭公告">✕</button></span></div><div class="muted" id="site-notice-text">${escapeHtml(noticeMessages[0].content)}</div></div></section>`
+      : '';
     host.innerHTML = `<header class="site-header">
       <div class="container header-inner">
         <a class="brand" href="index.html">
@@ -1085,7 +1094,41 @@
             : `<a class="btn btn-primary btn-sm" href="login.html">登录</a>`}
         </div>
       </div>
-    </header>`;
+    </header>${noticeBar}`;
+    initNotice(noticeMessages);
+    bindNoticeClose();
+  }
+
+  let noticeRotationTimer = null;
+
+  function initNotice(messages) {
+    if (noticeRotationTimer) {
+      clearInterval(noticeRotationTimer);
+      noticeRotationTimer = null;
+    }
+    if (!messages || messages.length <= 1) return;
+    const text = document.getElementById('site-notice-text');
+    const counter = document.getElementById('site-notice-counter');
+    if (!text) return;
+    let index = 0;
+    noticeRotationTimer = setInterval(() => {
+      index = (index + 1) % messages.length;
+      text.textContent = messages[index].content;
+      if (counter) counter.textContent = `${index + 1} / ${messages.length}`;
+    }, 5000);
+  }
+
+  function bindNoticeClose() {
+    const close = document.querySelector('[data-close-notice]');
+    if (!close) return;
+    close.addEventListener('click', () => {
+      if (noticeRotationTimer) {
+        clearInterval(noticeRotationTimer);
+        noticeRotationTimer = null;
+      }
+      const section = close.closest('.notice-band');
+      if (section) section.remove();
+    });
   }
 
   function renderProtoPanel() {

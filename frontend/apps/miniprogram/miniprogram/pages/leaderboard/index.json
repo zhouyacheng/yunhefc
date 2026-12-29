@@ -3,6 +3,7 @@
   "usingComponents": {
     "van-empty": "@vant/weapp/empty/index",
     "van-loading": "@vant/weapp/loading/index",
-    "season-switch": "../../components/season-switch/index"
+    "season-switch": "../../components/season-switch/index",
+    "notice-bar": "../../components/notice-bar/index"
   }
 }

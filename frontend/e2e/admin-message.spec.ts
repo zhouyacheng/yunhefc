@@ -21,7 +21,7 @@ test('B18：公共消息新建、编辑、发布、下架与删除', async ({ pa
   await expect(dialog.getByText('新建消息')).toBeVisible();
   await dialog.getByPlaceholder('消息标题').fill(title);
   await dialog
-    .getByPlaceholder('消息正文，首页公告条展示标题与正文摘要')
+    .getByPlaceholder('消息正文，全站公告条展示标题与正文摘要')
     .fill('E2E 公共消息正文，用于验证发布与下架。');
   await dialog.getByRole('button', { name: '保存' }).click();
   await expect(dialog).toBeHidden();
@@ -36,7 +36,7 @@ test('B18：公共消息新建、编辑、发布、下架与删除', async ({ pa
   const editDialog = page.locator('.el-dialog');
   await expect(editDialog.getByText('编辑消息')).toBeVisible();
   await editDialog
-    .getByPlaceholder('消息正文，首页公告条展示标题与正文摘要')
+    .getByPlaceholder('消息正文，全站公告条展示标题与正文摘要')
     .fill('E2E 编辑后的公共消息正文。');
   await editDialog.getByRole('button', { name: '保存' }).click();
   await expect(editDialog).toBeHidden();
@@ -56,7 +56,7 @@ test('B18：公共消息新建、编辑、发布、下架与删除', async ({ pa
   const offlineEdit = page.locator('.el-dialog');
   await expect(offlineEdit.getByText('编辑消息')).toBeVisible();
   await offlineEdit
-    .getByPlaceholder('消息正文，首页公告条展示标题与正文摘要')
+    .getByPlaceholder('消息正文，全站公告条展示标题与正文摘要')
     .fill('E2E 下架后编辑的正文。');
   await offlineEdit.getByRole('button', { name: '保存' }).click();
   await expect(offlineEdit).toBeHidden();

@@ -16,6 +16,7 @@ interface PageInstance {
   };
   onPlayerTap: (event: { currentTarget: { dataset: { id?: number | string | null } } }) => void;
   goHome: () => void;
+  goGroupingRules: () => void;
 }
 
 beforeAll(async () => {
@@ -53,6 +54,13 @@ describe('MP04 比赛详情：回到首页快捷入口', () => {
   it('点击后切换回首页 tab', () => {
     pageInstance().goHome();
     expect(captured.switchTab).toHaveBeenCalledWith({ url: '/pages/home/index' });
+  });
+});
+
+describe('MP04 比赛详情：分组规则入口', () => {
+  it('点击后进入 MP23 分组规则页', () => {
+    pageInstance().goGroupingRules();
+    expect(captured.navigateTo).toHaveBeenCalledWith({ url: '/pages/grouping-rules/index' });
   });
 });
 

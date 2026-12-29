@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { GroupingView, MatchSummary } from '../miniprogram/types/api';
-import { buildGroupingBoard } from '../miniprogram/utils/grouping-view';
+import { buildGroupingBoard, groupingSummaryOf } from '../miniprogram/utils/grouping-view';
 
 function match(): Pick<MatchSummary, 'homeTeamName' | 'awayTeamName'> {
   return { homeTeamName: '橙队', awayTeamName: '兰队' };
@@ -69,9 +69,17 @@ describe('buildGroupingBoard', () => {
 
   it('shows a draft when savedAt is missing and handles empty grouping', () => {
     expect(buildGroupingBoard({ ...grouping, savedAt: null }, match()).statusText).toBe('草稿');
-    expect(
-      buildGroupingBoard({ ...grouping, teams: { A: [], B: [] }, savedAt: null }, match()),
-    ).toMatchObject({ hasGrouping: false, statusText: '尚未生成', strategyText: '' });
+    const empty = buildGroupingBoard(
+      { ...grouping, teams: { A: [], B: [] }, savedAt: null },
+      match(),
+    );
+    expect(empty).toMatchObject({
+      hasGrouping: false,
+      statusText: '尚未生成',
+      strategyText: '',
+      diffText: '0.00',
+    });
+    expect(empty.columns.map((column) => column.totalText)).toEqual(['0.00', '0.00']);
     expect(
       buildGroupingBoard({ ...grouping, strategy: 0, strategyLabel: 'STAR_BALANCED' }, match())
         .strategyText,
@@ -122,5 +130,35 @@ describe('buildGroupingBoard', () => {
   it('keeps side refs and fills empty for strategies 0/1', () => {
     expect(buildGroupingBoard(grouping, match()).sideRefs).toEqual([]);
     expect(buildGroupingBoard(grouping, match()).fills).toEqual([]);
+  });
+});
+
+describe('groupingSummaryOf', () => {
+  it('defaults to 0.00 and home/away fallback names when the board is missing', () => {
+    expect(groupingSummaryOf(null, null)).toEqual({
+      aTotalText: '0.00',
+      aTeamName: '主队',
+      bTotalText: '0.00',
+      bTeamName: '客队',
+      diffText: '0.00',
+    });
+    expect(groupingSummaryOf(null, { homeTeamName: '橙队', awayTeamName: '' })).toEqual({
+      aTotalText: '0.00',
+      aTeamName: '橙队',
+      bTotalText: '0.00',
+      bTeamName: '客队',
+      diffText: '0.00',
+    });
+  });
+
+  it('reuses totals and names from an existing board', () => {
+    const board = buildGroupingBoard(grouping, match());
+    expect(groupingSummaryOf(board, match())).toEqual({
+      aTotalText: '11.00',
+      aTeamName: '橙队',
+      bTotalText: '5.50',
+      bTeamName: '兰队',
+      diffText: '0.50',
+    });
   });
 });

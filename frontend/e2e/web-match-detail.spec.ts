@@ -38,6 +38,12 @@ async function chooseStatus(page: Page, matchId: number, value: string): Promise
   return { ok: response.ok() };
 }
 
+async function expectGroupingRulesLink(page: Page): Promise<void> {
+  await expect(
+    page.locator('.grouping-summary .card-head a[href="/grouping-rules"]'),
+  ).toBeVisible();
+}
+
 function trackApiPaths(page: Page): string[] {
   const paths: string[] = [];
   page.on('request', (request) => {
@@ -383,6 +389,7 @@ test('C03 阵容与分组：正式球员跳转球员个人比赛数据页，外�
   ).toHaveJSProperty('tagName', 'SPAN');
 
   await page.getByRole('button', { name: '分组' }).click();
+  await expectGroupingRulesLink(page);
   await expect(
     page.locator('.grouping-row--link').filter({ hasText: '测试门将01' }),
   ).toHaveAttribute('href', /\/team\/1001(\?season=\d{4})?$/);
@@ -575,6 +582,7 @@ test('C03 作废场次：分组外挂不跳转且正式球员可跳转', async (
   await expect(page.getByTestId('cancelled-banner')).toContainText('报名作废');
 
   await page.getByRole('button', { name: '分组' }).click();
+  await expectGroupingRulesLink(page);
   await expect(
     page.locator('.grouping-row--link').filter({ hasText: '测试门将01' }),
   ).toHaveAttribute('href', /\/team\/1001(\?season=\d{4})?$/);

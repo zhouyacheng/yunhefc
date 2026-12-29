@@ -40,6 +40,14 @@ export interface GroupingDistributionRow {
   b: number;
 }
 
+export interface GroupingSummaryView {
+  aTotalText: string;
+  aTeamName: string;
+  bTotalText: string;
+  bTeamName: string;
+  diffText: string;
+}
+
 export interface GroupingBoardView {
   hasGrouping: boolean;
   statusText: string;
@@ -60,6 +68,14 @@ export const GROUPING_STRATEGY_TEXT: Readonly<Record<GroupingStrategy, string>> 
   1: '按位置均衡',
   2: '按固定小组',
 };
+
+const EMPTY_SCORE_TEXT = '0.00';
+const DEFAULT_HOME_TEAM_NAME = '主队';
+const DEFAULT_AWAY_TEAM_NAME = '客队';
+
+function teamNameOr(name: string | null | undefined, fallback: string): string {
+  return name || fallback;
+}
 
 const FILL_REASON_TEXT: Readonly<Record<string, string>> = {
   POSITION_MATCH: '位置补位',
@@ -147,11 +163,17 @@ export function buildGroupingBoard(
         )
       : [],
     fills: (grouping.fills ?? []).map(fillText),
-    diffText: (grouping.diff ?? 0).toFixed(2),
+    // 空分组即使残留旧 diff 也按 0.00 展示（P-277）。
+    diffText: hasGrouping ? (grouping.diff ?? 0).toFixed(2) : EMPTY_SCORE_TEXT,
     warnings: grouping.warnings ?? [],
     columns: [
-      column('A', match.homeTeamName, grouping.teams.A, guestIds),
-      column('B', match.awayTeamName, grouping.teams.B, guestIds),
+      column('A', teamNameOr(match.homeTeamName, DEFAULT_HOME_TEAM_NAME), grouping.teams.A, guestIds),
+      column(
+        'B',
+        teamNameOr(match.awayTeamName, DEFAULT_AWAY_TEAM_NAME),
+        grouping.teams.B,
+        guestIds,
+      ),
     ],
     distribution: BUCKETS.map((bucket) => ({
       key: bucket.key,
@@ -159,5 +181,25 @@ export function buildGroupingBoard(
       a: grouping.teams.A.filter((player) => inBucket(player.position, bucket.key)).length,
       b: grouping.teams.B.filter((player) => inBucket(player.position, bucket.key)).length,
     })),
+  };
+}
+
+/** 分组卡顶部三格摘要：未分组或摘要未就绪时默认 0.00 与主客队名（P-277）。 */
+export function groupingSummaryOf(
+  board: Pick<GroupingBoardView, 'columns' | 'diffText'> | null,
+  match: Pick<MatchSummary, 'homeTeamName' | 'awayTeamName'> | null,
+): GroupingSummaryView {
+  return {
+    aTotalText: board ? board.columns[0].totalText : EMPTY_SCORE_TEXT,
+    aTeamName: teamNameOr(
+      board?.columns[0].teamName || match?.homeTeamName,
+      DEFAULT_HOME_TEAM_NAME,
+    ),
+    bTotalText: board ? board.columns[1].totalText : EMPTY_SCORE_TEXT,
+    bTeamName: teamNameOr(
+      board?.columns[1].teamName || match?.awayTeamName,
+      DEFAULT_AWAY_TEAM_NAME,
+    ),
+    diffText: board ? board.diffText : EMPTY_SCORE_TEXT,
   };
 }

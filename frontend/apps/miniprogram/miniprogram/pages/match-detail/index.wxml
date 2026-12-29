@@ -410,19 +410,26 @@
       <view class="card grouping-summary">
         <view class="card-head">
           <text class="card-title">队内分组</text>
-          <text class="muted small">{{groupingBoard ? groupingBoard.statusText : '尚未生成'}}{{groupingBoard && groupingBoard.strategyText ? ' · 策略：' + groupingBoard.strategyText : ''}}</text>
+          <view
+            class="ghost-link"
+            bindtap="goGroupingRules"
+            hover-class="link--pressed"
+            aria-role="link"
+            aria-label="查看分组规则"
+          >查看分组规则</view>
         </view>
-        <view wx:if="{{groupingBoard && groupingBoard.hasGrouping}}" class="stat-grid">
+        <text class="grouping-status muted small">{{groupingBoard ? groupingBoard.statusText : '尚未生成'}}{{groupingBoard && groupingBoard.strategyText ? ' · 策略：' + groupingBoard.strategyText : ''}}</text>
+        <view class="stat-grid">
           <view class="stat-tile">
-            <text class="stat-tile__value">{{groupingBoard.columns[0].totalText}}</text>
-            <text class="stat-tile__label">{{groupingBoard.columns[0].teamName}}</text>
+            <text class="stat-tile__value">{{groupingSummary.aTotalText}}</text>
+            <text class="stat-tile__label">{{groupingSummary.aTeamName}}</text>
           </view>
           <view class="stat-tile">
-            <text class="stat-tile__value">{{groupingBoard.columns[1].totalText}}</text>
-            <text class="stat-tile__label">{{groupingBoard.columns[1].teamName}}</text>
+            <text class="stat-tile__value">{{groupingSummary.bTotalText}}</text>
+            <text class="stat-tile__label">{{groupingSummary.bTeamName}}</text>
           </view>
           <view class="stat-tile">
-            <text class="stat-tile__value">{{groupingBoard.diffText}}</text>
+            <text class="stat-tile__value">{{groupingSummary.diffText}}</text>
             <text class="stat-tile__label">分差</text>
           </view>
         </view>

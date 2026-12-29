@@ -1566,9 +1566,12 @@ textarea {
   margin-bottom: 12px;
 }
 
+.grouping-summary__status {
+  margin: 0 0 8px;
+}
+
 .grouping-summary .ghost-link {
   display: inline-block;
-  margin-top: 10px;
 }
 
 .grouping-fixed-side {

@@ -663,7 +663,7 @@
       const warnings = grouping ? Y.combinedWarnings(grouping, summary) : [];
       const nameOf = (id) => Y.playerById(id)?.name || `#${id}`;
       return `<div class="card">
-        <div class="card-head"><h2>队内分组</h2>${Y.hasPermission('grouping:generate:any') ? `<a class="link" href="admin.html?section=grouping&match=${match.id}">去生成/调整 →</a>` : '<span class="muted">管理员生成，球员只读</span>'}</div>
+        <div class="card-head"><h2>队内分组</h2><span><a class="link" href="grouping-rules.html">查看分组规则</a>${Y.hasPermission('grouping:generate:any') ? '' : ' · <span class="muted">管理员生成，球员只读</span>'}</span></div>
         ${grouping
           ? `${rosterDiff.changed ? `<div class="banner banner-warn">名单已变化，建议重新生成。新增：${rosterDiff.addedIds.map(nameOf).join('、') || '无'}；移除：${rosterDiff.removedIds.map(nameOf).join('、') || '无'}。</div>` : ''}
              ${warnings.length ? `<div class="banner banner-warn">${warnings.map(esc).join('；')}</div>` : ''}

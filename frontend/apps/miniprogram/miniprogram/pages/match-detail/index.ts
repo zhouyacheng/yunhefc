@@ -13,7 +13,11 @@ import type {
 } from '../../types/api';
 import { errorMessage } from '../../utils/api-errors';
 import { openRelatedAlbum } from '../../utils/content-entry';
-import { buildGroupingBoard, type GroupingBoardView } from '../../utils/grouping-view';
+import {
+  buildGroupingBoard,
+  groupingSummaryOf,
+  type GroupingBoardView,
+} from '../../utils/grouping-view';
 import { createGuardedLoads, type GuardedLoads } from '../../utils/guarded-load';
 import { inviteLandingPath, type InvitePayload } from '../../utils/invite';
 import {
@@ -113,6 +117,11 @@ function toast(title: string): void {
 
 function guestIdsOf(roster: RosterView): ReadonlySet<number> {
   return new Set(roster.guest.map((row) => row.playerId));
+}
+
+/** 分组卡摘要与列表状态同步更新，避免调用方遗漏 `groupingSummary`。 */
+function groupingStateOf(board: GroupingBoardView | null, match: MatchDetail | null) {
+  return { groupingBoard: board, groupingSummary: groupingSummaryOf(board, match) };
 }
 
 function ownRosterRows(
@@ -261,7 +270,7 @@ Page({
     lineupLoading: false,
     lineupError: '',
     grouping: null as GroupingView | null,
-    groupingBoard: null as GroupingBoardView | null,
+    ...groupingStateOf(null, null),
     groupingLoading: false,
     groupingError: '',
     statusOpen: false,
@@ -335,6 +344,7 @@ Page({
             notFound: false,
             detail: null,
             header: null,
+            ...groupingStateOf(null, null),
             roster: EMPTY_ROSTER_VIEW,
             guestsResolved: false,
             events: [],
@@ -388,6 +398,7 @@ Page({
         notFound: false,
         detail,
         header: buildMatchDetailHeader(detail, detail.derivedScore ?? null),
+        ...groupingStateOf(this.data.groupingBoard, detail),
         queues: queuesOf(detail),
         authenticated,
         pending,
@@ -443,6 +454,7 @@ Page({
           notFound: true,
           detail: null,
           header: null,
+          ...groupingStateOf(null, null),
           roster: EMPTY_ROSTER_VIEW,
           guestsResolved: false,
           events: [],
@@ -461,6 +473,7 @@ Page({
         error: errorMessage(error, '加载失败，请稍后重试'),
         detail: null,
         header: null,
+        ...groupingStateOf(null, null),
       });
     }
   },
@@ -512,7 +525,7 @@ Page({
           roster,
           guestsResolved: loaded.guestsResolved,
           lineup,
-          groupingBoard,
+          ...groupingStateOf(groupingBoard, detail),
           eventPlayers: eventPlayersOf(loaded.confirmed),
           ...(loaded.attendanceError === undefined
             ? {}
@@ -943,16 +956,16 @@ Page({
     await this.guardedLoads().run({
       key: 'grouping',
       errorText: '分组加载失败，请稍后重试',
-      fallback: { grouping: null, groupingBoard: null },
+      fallback: { grouping: null, ...groupingStateOf(null, detail) },
       fetch: () => fetchGrouping(this.data.id),
-      map: (view) => ({
-        grouping: view,
-        groupingBoard: buildGroupingBoard(
+      map: (view) => {
+        const groupingBoard = buildGroupingBoard(
           view,
           detail,
           this.data.guestsResolved ? guestIdsOf(this.data.roster) : null,
-        ),
-      }),
+        );
+        return { grouping: view, ...groupingStateOf(groupingBoard, detail) };
+      },
     });
   },
 
@@ -1104,5 +1117,10 @@ Page({
 
   goHome() {
     void wx.switchTab({ url: '/pages/home/index' });
+  },
+
+  /** 分组卡片「查看分组规则」入口：进入 MP23 公开只读说明页。 */
+  goGroupingRules() {
+    void wx.navigateTo({ url: PAGE_PATHS.groupingRules });
   },
 });

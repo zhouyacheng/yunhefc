@@ -342,7 +342,7 @@
       $('[data-match-grid]', host).innerHTML = paged.items.map(Y.renderMatchCard).join('');
       $('[data-empty]', host).hidden = list.length > 0;
       const pager = $('[data-pagination]', host);
-      pager.innerHTML = Y.paginationHtml(paged.page, paged.totalPages, paged.total, pageSize);
+      pager.innerHTML = Y.matchPaginationHtml(paged.page, paged.totalPages, paged.total, pageSize);
       $$('[data-page]', pager).forEach((button) => {
         button.addEventListener('click', () => {
           page = Number(button.dataset.page);

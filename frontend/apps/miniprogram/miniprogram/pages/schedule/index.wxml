@@ -5,21 +5,21 @@
   <view class="page-head">
     <text class="page-head__eyebrow">MATCHDAY</text>
     <view class="page-head__title">比赛</view>
-    <text class="muted">共 {{feed.loaded ? feed.total : '—'}} 场比赛 · 按开赛时间降序</text>
+    <text class="muted">共 {{pager.loaded ? pager.total : '—'}} 场比赛 · 按开赛时间降序</text>
   </view>
 
   <template is="filter-trigger" />
 
-  <view wx:if="{{feed.loading && feed.items.length === 0}}" class="state">
+  <view wx:if="{{pager.loading && pager.items.length === 0}}" class="state">
     <van-loading size="20px">加载中…</van-loading>
   </view>
 
-  <view wx:elif="{{feed.error && feed.items.length === 0}}" class="state">
-    <text class="muted">{{feed.error}}</text>
+  <view wx:elif="{{pager.error && pager.items.length === 0}}" class="state">
+    <text class="muted">{{pager.error}}</text>
     <view class="btn btn--primary btn--small" bindtap="retry" hover-class="btn--pressed">重试</view>
   </view>
 
-  <view wx:elif="{{feed.loaded && feed.items.length === 0}}" class="state">
+  <view wx:elif="{{pager.loaded && pager.items.length === 0}}" class="state">
     <van-empty description="暂无符合条件的比赛" />
     <view class="btn btn--small btn--outline" bindtap="resetFilters" hover-class="btn--pressed">重置筛选</view>
   </view>
@@ -27,7 +27,7 @@
   <view wx:else class="match-list">
     <view
       class="match-card"
-      wx:for="{{feed.items}}"
+      wx:for="{{pager.items}}"
       wx:key="id"
       data-id="{{item.id}}"
       bindtap="goDetail"
@@ -37,14 +37,62 @@
     </view>
   </view>
 
-  <view wx:if="{{feed.items.length > 0}}" class="feed-footer">
-    <van-loading wx:if="{{feed.loadingMore}}" size="18px">加载中…</van-loading>
-    <block wx:elif="{{feed.error}}">
-      <text class="muted">{{feed.error}}</text>
-      <view class="btn btn--small btn--outline" bindtap="retryFooter" hover-class="btn--pressed">重试加载</view>
-    </block>
-    <text wx:elif="{{feed.page >= feed.totalPages}}" class="muted">已显示全部</text>
-    <text wx:else class="muted">上拉加载更多</text>
+  <view
+    wx:if="{{pager.loaded && pager.error && pager.items.length > 0}}"
+    class="match-pager__error"
+  >
+    <text class="muted">{{pager.error}}</text>
+    <view class="btn btn--small btn--outline" bindtap="retry" hover-class="btn--pressed">重试</view>
+  </view>
+
+  <view
+    wx:elif="{{pager.loaded && pager.total > 0 && pager.items.length > 0}}"
+    class="match-pager"
+  >
+    <view class="match-pager__meta">
+      <text class="match-pager__total">共 {{pager.total}} 条</text>
+      <picker
+        class="match-pager__size-picker"
+        mode="selector"
+        range="{{pageSizeLabels}}"
+        value="{{pager.pageSizeIndex}}"
+        bindchange="onPageSizeChange"
+      >
+        <view class="match-pager__size">
+          <text>{{pageSizeLabels[pager.pageSizeIndex]}}</text>
+          <view class="match-pager__caret"></view>
+        </view>
+      </picker>
+    </view>
+    <view class="match-pager__pages">
+      <view
+        class="match-pager__btn {{pager.page <= 1 ? 'is-disabled' : ''}}"
+        data-page="{{pager.page - 1}}"
+        bindtap="goToPage"
+        hover-class="match-pager__item--pressed"
+        aria-label="上一页"
+      >
+        <van-icon name="arrow-left" />
+      </view>
+      <view
+        wx:for="{{pager.pageNumbers}}"
+        wx:key="*this"
+        class="match-pager__page {{item === pager.page ? 'is-active' : ''}}"
+        data-page="{{item}}"
+        bindtap="goToPage"
+        hover-class="match-pager__item--pressed"
+        aria-label="第 {{item}} 页"
+      >{{item}}</view>
+      <view
+        class="match-pager__btn {{pager.page >= pager.totalPages ? 'is-disabled' : ''}}"
+        data-page="{{pager.page + 1}}"
+        bindtap="goToPage"
+        hover-class="match-pager__item--pressed"
+        aria-label="下一页"
+      >
+        <van-icon name="arrow" />
+      </view>
+    </view>
   </view>
 </view>
 

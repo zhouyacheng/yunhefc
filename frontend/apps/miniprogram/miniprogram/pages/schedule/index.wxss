@@ -2,11 +2,101 @@
   padding-bottom: calc(var(--yh-page-pad-y) + env(safe-area-inset-bottom));
 }
 
-.feed-footer {
+.match-pager__error {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 16rpx;
   padding: 32rpx 0 8rpx;
   font-size: 24rpx;
+}
+
+/* 分页样式对齐管理端 Element Plus：总数、每页条数、页码与前后翻页。 */
+.match-pager {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16rpx;
+  padding: 32rpx 0 8rpx;
+  color: var(--yh-muted);
+  font-size: 24rpx;
+}
+
+.match-pager__meta {
+  display: flex;
+  gap: 24rpx;
+  align-items: center;
+  justify-content: center;
+}
+
+.match-pager__total {
+  color: var(--yh-muted);
+  font-size: 24rpx;
+}
+
+.match-pager__size-picker {
+  padding: 12rpx 0;
+}
+
+.match-pager__size {
+  display: inline-flex;
+  gap: 10rpx;
+  align-items: center;
+  height: 64rpx;
+  padding: 0 16rpx;
+  color: var(--yh-muted);
+  font-size: 24rpx;
+  background: var(--yh-surface-soft);
+  border-radius: 16rpx;
+}
+
+.match-pager__caret {
+  width: 10rpx;
+  height: 10rpx;
+  margin-top: -6rpx;
+  border-right: 3rpx solid var(--yh-muted);
+  border-bottom: 3rpx solid var(--yh-muted);
+  transform: rotate(45deg);
+}
+
+.match-pager__pages {
+  display: flex;
+  gap: 16rpx;
+  align-items: center;
+  justify-content: center;
+}
+
+.match-pager__btn,
+.match-pager__page {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 64rpx;
+  height: 64rpx;
+  color: var(--yh-muted);
+  font-size: 24rpx;
+  line-height: 1;
+  border-radius: 16rpx;
+}
+
+.match-pager__page {
+  font-variant-numeric: tabular-nums;
+}
+
+.match-pager__page.is-active {
+  color: var(--yh-green-ink);
+  font-weight: 700;
+  background: var(--yh-green-soft);
+}
+
+.match-pager__btn.is-disabled {
+  opacity: 0.4;
+}
+
+.match-pager__item--pressed {
+  background: var(--yh-surface-soft);
+}
+
+.match-pager__page.is-active.match-pager__item--pressed {
+  background: var(--yh-green-soft);
 }

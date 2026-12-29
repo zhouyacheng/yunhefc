@@ -591,12 +591,38 @@
     return { items: list.slice((current - 1) * pageSize, current * pageSize), page: current, totalPages, total };
   }
 
+  const PAGINATION_PAGE_SIZES = [10, 20, 50, 100];
+
+  function paginationPages(page, totalPages) {
+    const count = Math.min(5, totalPages);
+    if (count <= 0) return [];
+    const maxStart = totalPages - count + 1;
+    const start = Math.min(Math.max(1, page - Math.floor(count / 2)), maxStart);
+    return Array.from({ length: count }, (_, index) => start + index);
+  }
+
   function paginationHtml(page, totalPages, total, pageSize) {
     return `<div class="pagination"${total ? '' : ' hidden'}>
-      <label class="pagination-size">每页<select class="input input-sm" data-page-size>${[10, 20, 50, 100].map((size) => `<option value="${size}"${size === pageSize ? ' selected' : ''}>${size} 条</option>`).join('')}</select></label>
+      <label class="pagination-size">每页<select class="input input-sm" data-page-size>${PAGINATION_PAGE_SIZES.map((size) => `<option value="${size}"${size === pageSize ? ' selected' : ''}>${size} 条</option>`).join('')}</select></label>
       <button class="btn btn-ghost btn-sm" data-page="${page - 1}"${page <= 1 ? ' disabled' : ''}>上一页</button>
       <span class="muted">第 ${page} / ${totalPages} 页 · 共 ${total} 条</span>
       <button class="btn btn-ghost btn-sm" data-page="${page + 1}"${page >= totalPages ? ' disabled' : ''}>下一页</button>
+    </div>`;
+  }
+
+  /** C02 赛程分页：对齐管理端 Element Plus 样式（仅比赛页使用，管理端原型仍用 paginationHtml）。 */
+  function matchPaginationHtml(page, totalPages, total, pageSize) {
+    const prevIcon = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" aria-hidden="true"><path fill="currentColor" d="M609.408 149.376 277.76 489.6a32 32 0 0 0 0 44.672l331.648 340.352a29.12 29.12 0 0 0 41.728 0 30.59 30.59 0 0 0 0-42.752L339.264 511.936l311.872-319.872a30.59 30.59 0 0 0 0-42.688 29.12 29.12 0 0 0-41.728 0"></path></svg>';
+    const nextIcon = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" aria-hidden="true"><path fill="currentColor" d="M340.864 149.312a30.59 30.59 0 0 0 0 42.752L652.736 512 340.864 831.872a30.59 30.59 0 0 0 0 42.752 29.12 29.12 0 0 0 41.728 0L714.24 534.336a32 32 0 0 0 0-44.672L382.592 149.376a29.12 29.12 0 0 0-41.728 0z"></path></svg>';
+    const pages = paginationPages(page, totalPages)
+      .map((number) => `<button class="pagination-page${number === page ? ' is-active' : ''}" type="button" data-page="${number}"${number === page ? ' aria-current="page"' : ''}>${number}</button>`)
+      .join('');
+    return `<div class="pagination pagination--element"${total ? '' : ' hidden'}>
+      <span class="pagination-total">共 ${total} 条</span>
+      <label class="pagination-size"><select class="pagination-select" data-page-size>${PAGINATION_PAGE_SIZES.map((size) => `<option value="${size}"${size === pageSize ? ' selected' : ''}>${size}条/页</option>`).join('')}</select></label>
+      <button class="pagination-btn" type="button" data-page="${page - 1}" aria-label="上一页"${page <= 1 ? ' disabled' : ''}>${prevIcon}</button>
+      ${pages}
+      <button class="pagination-btn" type="button" data-page="${page + 1}" aria-label="下一页"${page >= totalPages ? ' disabled' : ''}>${nextIcon}</button>
     </div>`;
   }
 
@@ -1210,6 +1236,7 @@
     matchById,
     paginate,
     paginationHtml,
+    matchPaginationHtml,
     inferOurSide,
     seasonKeyOf,
     currentSeason,

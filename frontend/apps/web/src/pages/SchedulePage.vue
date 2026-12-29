@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { MatchSummary, Page } from '@yunhefc/shared';
 import { usePagedFeed } from '@yunhefc/shared/use-paged-feed';
-import { Button, Empty, Loading, Pagination, Popup } from 'vant';
+import { Button, Empty, Icon, Loading, Pagination, Popup } from 'vant';
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { LocationQuery } from 'vue-router';
 import { useRoute, useRouter } from 'vue-router';
@@ -203,21 +203,166 @@ onBeforeUnmount(() => {
       </RouterLink>
     </div>
 
-    <footer v-if="!loading && !error && total > 0" class="page-footer">
-      <label class="page-size">
-        每页
-        <select :value="appliedQuery.pageSize" name="pageSize" @change="changePageSize">
-          <option v-for="size in PAGE_SIZE_OPTIONS" :key="size" :value="size">{{ size }}</option>
+    <footer v-if="!loading && !error && total > 0" class="match-pagination">
+      <span class="match-pagination__total">共 {{ total }} 条</span>
+      <label class="match-pagination__size">
+        <select
+          :value="appliedQuery.pageSize"
+          name="pageSize"
+          aria-label="每页条数"
+          @change="changePageSize"
+        >
+          <option v-for="size in PAGE_SIZE_OPTIONS" :key="size" :value="size">
+            {{ size }}条/页
+          </option>
         </select>
-        条
       </label>
       <Pagination
+        class="match-pagination__pager"
         :model-value="appliedQuery.page"
-        mode="simple"
+        mode="multi"
         :total-items="total"
         :items-per-page="appliedQuery.pageSize"
         @change="changePage"
-      />
+      >
+        <template #prev-text>
+          <Icon name="arrow-left" aria-hidden="true" />
+          <span class="sr-only">上一页</span>
+        </template>
+        <template #next-text>
+          <Icon name="arrow" aria-hidden="true" />
+          <span class="sr-only">下一页</span>
+        </template>
+      </Pagination>
     </footer>
   </section>
 </template>
+
+<style scoped>
+/* 分页样式对齐管理端 Element Plus：总数、每页条数、页码与前后翻页居中一行。 */
+.match-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  margin-top: 20px;
+  font-size: 12px;
+  color: var(--yh-muted);
+}
+
+.match-pagination__total {
+  color: var(--yh-muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.match-pagination__size {
+  display: inline-flex;
+  align-items: center;
+}
+
+.match-pagination__size select {
+  min-height: 32px;
+  padding: 2px 8px;
+  font-size: 12px;
+  color: var(--yh-muted);
+  background: var(--yh-surface-soft);
+  border: 0;
+  border-radius: 8px;
+}
+
+.match-pagination__pager {
+  --van-pagination-font-size: 12px;
+  --van-pagination-height: 32px;
+  --van-pagination-item-width: 32px;
+  --van-pagination-item-default-color: var(--yh-muted);
+  --van-pagination-item-disabled-color: var(--yh-muted);
+  --van-pagination-item-disabled-background: transparent;
+  --van-pagination-disabled-opacity: 0.4;
+}
+
+.match-pagination__pager :deep(.van-pagination__items) {
+  gap: 8px;
+  justify-content: center;
+}
+
+.match-pagination__pager :deep(.van-pagination__item) {
+  flex: none;
+  min-width: 32px;
+  height: 32px;
+  padding: 0;
+  color: var(--yh-muted);
+  background: transparent;
+  border-radius: 8px;
+}
+
+.match-pagination__pager :deep(.van-pagination__item)::after {
+  display: none;
+}
+
+.match-pagination__pager :deep(.van-pagination__item button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: inherit;
+  font-size: 12px;
+  background: transparent;
+}
+
+.match-pagination__pager :deep(.van-pagination__item--active),
+.match-pagination__pager :deep(.van-pagination__item--active:active) {
+  color: var(--yh-green-ink);
+  font-weight: 700;
+  background: var(--yh-green-soft);
+}
+
+.match-pagination__pager :deep(.van-pagination__item:active) {
+  color: var(--yh-green-ink);
+  background: var(--yh-green-soft);
+}
+
+.match-pagination__pager :deep(.van-pagination__item--disabled),
+.match-pagination__pager :deep(.van-pagination__item--disabled:active) {
+  color: var(--yh-muted);
+  background: transparent;
+  opacity: 0.4;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (max-width: 760px) {
+  .match-pagination {
+    gap: 6px;
+  }
+
+  .match-pagination__size {
+    padding: 6px 0;
+  }
+
+  .match-pagination__pager {
+    --van-pagination-height: 30px;
+    --van-pagination-item-width: 28px;
+    flex-basis: 100%;
+  }
+
+  .match-pagination__pager :deep(.van-pagination__items) {
+    gap: 3px;
+  }
+
+  .match-pagination__pager :deep(.van-pagination__item) {
+    min-width: 28px;
+    height: 30px;
+  }
+}
+</style>

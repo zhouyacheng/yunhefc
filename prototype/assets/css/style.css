@@ -10,6 +10,7 @@
   --green: #0f7a4d;
   --green-bright: #16a34a;
   --green-soft: #dcfce7;
+  --green-ink: #166534;
   --gold: #f5c451;
   --amber: #b45309;
   --amber-soft: #fef3c7;
@@ -1741,12 +1742,79 @@ a.player-chip:hover {
   margin-top: 16px;
 }
 
+.pagination--element {
+  flex-wrap: wrap;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.pagination-total {
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
 .pagination-size {
   display: flex;
   align-items: center;
   gap: 6px;
   color: var(--muted);
   font-size: 12px;
+}
+
+.pagination--element .pagination-size {
+  gap: 0;
+}
+
+.pagination-select {
+  min-height: 32px;
+  padding: 2px 8px;
+  color: var(--muted);
+  font-size: 12px;
+  background: var(--surface-soft);
+  border: 0;
+  border-radius: 8px;
+}
+
+.pagination-btn,
+.pagination-page {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  height: 32px;
+  padding: 0;
+  color: var(--muted);
+  font-size: 12px;
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+}
+
+.pagination-btn svg {
+  width: 12px;
+  height: 12px;
+}
+
+.pagination-page {
+  font-variant-numeric: tabular-nums;
+}
+
+.pagination-page.is-active {
+  color: var(--green-ink);
+  font-weight: 700;
+  background: var(--green-soft);
+}
+
+.pagination-btn:not([disabled]):hover,
+.pagination-page:not(.is-active):hover {
+  color: var(--green);
+}
+
+.pagination-btn[disabled] {
+  opacity: 0.4;
+  pointer-events: none;
 }
 
 .pagination .btn[disabled] {

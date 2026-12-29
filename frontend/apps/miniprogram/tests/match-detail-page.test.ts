@@ -5,6 +5,7 @@ import { currentSeason } from '../miniprogram/utils/season';
 const captured = vi.hoisted(() => ({
   page: null as unknown,
   navigateTo: vi.fn(),
+  switchTab: vi.fn(),
 }));
 
 interface PageInstance {
@@ -14,6 +15,7 @@ interface PageInstance {
     guestsResolved: boolean;
   };
   onPlayerTap: (event: { currentTarget: { dataset: { id?: number | string | null } } }) => void;
+  goHome: () => void;
 }
 
 beforeAll(async () => {
@@ -39,11 +41,19 @@ function pageInstance(
 
 beforeEach(() => {
   captured.navigateTo.mockReset();
-  vi.stubGlobal('wx', { navigateTo: captured.navigateTo });
+  captured.switchTab.mockReset();
+  vi.stubGlobal('wx', { navigateTo: captured.navigateTo, switchTab: captured.switchTab });
 });
 
 afterEach(() => {
   vi.unstubAllGlobals();
+});
+
+describe('MP04 比赛详情：回到首页快捷入口', () => {
+  it('点击后切换回首页 tab', () => {
+    pageInstance().goHome();
+    expect(captured.switchTab).toHaveBeenCalledWith({ url: '/pages/home/index' });
+  });
 });
 
 describe('MP04 比赛详情：球员点击跳转 MP20', () => {

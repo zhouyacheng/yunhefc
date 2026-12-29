@@ -815,8 +815,9 @@
       if (signup) {
         signup.addEventListener('click', () => {
           const result = Y.signup(match);
-          Y.toast(result.ok ? (result.status === 'CONFIRMED' ? '报名成功' : '名额已满，已进入候补') : result.message);
-          if (result.ok) render();
+          if (!result.ok) Y.toast(result.message);
+          // 失败也刷新：服务端状态可能已变化（如名额/截止）。
+          render();
         });
       }
       const cancel = $('[data-action="cancel"]', host);

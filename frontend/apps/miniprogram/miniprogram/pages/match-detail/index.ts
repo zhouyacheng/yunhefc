@@ -713,7 +713,8 @@ Page({
     }
     this.setData({ signupBusy: true, actionError: '', actionMessage: '' });
     try {
-      const outcome = await signup(detail.id);
+      // 比赛详情报名成功不提示，仅静默刷新页面状态。
+      const outcome = await signup(detail.id, { silent: true });
       if (!outcome.ok) {
         this.setData({ actionError: outcome.error });
       }

@@ -54,6 +54,12 @@ describe('signup', () => {
     await expect(signup(7)).resolves.toMatchObject({ toast: '已加入候补' });
   });
 
+  it('returns no toast in silent mode', async () => {
+    mocks.signupMatch.mockResolvedValue(registration(0));
+
+    await expect(signup(7, { silent: true })).resolves.toMatchObject({ toast: '' });
+  });
+
   it('reloads on a version conflict', async () => {
     mocks.signupMatch.mockRejectedValue(CONFLICT);
 

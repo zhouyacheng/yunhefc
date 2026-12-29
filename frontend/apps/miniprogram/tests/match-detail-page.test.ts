@@ -2,21 +2,48 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 
 import { currentSeason } from '../miniprogram/utils/season';
 
+const writes = vi.hoisted(() => ({
+  signup: vi.fn(),
+  cancel: vi.fn(),
+  confirmCancel: vi.fn(),
+}));
+
+vi.mock('../miniprogram/utils/registration-writes', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('../miniprogram/utils/registration-writes')>();
+  return {
+    ...actual,
+    signup: writes.signup,
+    cancel: writes.cancel,
+    confirmCancel: writes.confirmCancel,
+  };
+});
+
 const captured = vi.hoisted(() => ({
   page: null as unknown,
   navigateTo: vi.fn(),
   switchTab: vi.fn(),
+  showToast: vi.fn(),
 }));
 
+interface PageInstanceData {
+  detail: { id?: number; season: string } | null;
+  roster: { guest: { playerId: number }[] };
+  guestsResolved: boolean;
+  signupBusy?: boolean;
+  actionError?: string;
+  actionMessage?: string;
+  signup?: { visible: boolean; action: string; disabled: boolean } | null;
+}
+
 interface PageInstance {
-  data: {
-    detail: { season: string } | null;
-    roster: { guest: { playerId: number }[] };
-    guestsResolved: boolean;
-  };
+  data: PageInstanceData;
   onPlayerTap: (event: { currentTarget: { dataset: { id?: number | string | null } } }) => void;
   goHome: () => void;
   goGroupingRules: () => void;
+  signupNow: () => Promise<void>;
+  load: (silent: boolean) => Promise<void>;
+  setData: (patch: Partial<PageInstanceData>) => void;
 }
 
 beforeAll(async () => {
@@ -27,23 +54,34 @@ beforeAll(async () => {
 });
 
 function pageInstance(
-  detail: { season: string } | null = { season: '2025' },
+  detail: { id?: number; season: string } | null = { season: '2025' },
   guestIds: number[] = [],
   guestsResolved = true,
+  extraData: Partial<PageInstanceData> = {},
 ): PageInstance {
   const instance = Object.create(captured.page as Record<string, unknown>) as PageInstance;
   instance.data = {
     detail,
     roster: { guest: guestIds.map((playerId) => ({ playerId })) },
     guestsResolved,
+    ...extraData,
   };
+  instance.setData = (patch) => Object.assign(instance.data, patch);
   return instance;
 }
 
 beforeEach(() => {
   captured.navigateTo.mockReset();
   captured.switchTab.mockReset();
-  vi.stubGlobal('wx', { navigateTo: captured.navigateTo, switchTab: captured.switchTab });
+  captured.showToast.mockReset();
+  writes.signup.mockReset();
+  writes.cancel.mockReset();
+  writes.confirmCancel.mockReset();
+  vi.stubGlobal('wx', {
+    navigateTo: captured.navigateTo,
+    switchTab: captured.switchTab,
+    showToast: captured.showToast,
+  });
 });
 
 afterEach(() => {
@@ -98,6 +136,31 @@ describe('MP04 比赛详情：球员点击跳转 MP20', () => {
       currentTarget: { dataset: { id: 1002 } },
     });
     expect(captured.navigateTo).not.toHaveBeenCalled();
+  });
+});
+
+describe('MP04 比赛详情：报名成功提示', () => {
+  it('报名成功后不弹轻提示，仅静默刷新详情', async () => {
+    writes.signup.mockImplementation(async (_id: number, options?: { silent?: boolean }) => ({
+      ok: true,
+      patch: {},
+      toast: options?.silent ? '' : '报名成功',
+    }));
+    const instance = pageInstance({ id: 7, season: '2025' }, [], true, {
+      signupBusy: false,
+      actionError: '',
+      actionMessage: '',
+      signup: { visible: true, action: 'signup', disabled: false },
+    });
+    instance.load = vi.fn().mockResolvedValue(undefined);
+
+    await instance.signupNow();
+
+    expect(writes.signup).toHaveBeenCalledWith(7, { silent: true });
+    expect(instance.load).toHaveBeenCalledWith(true);
+    expect(captured.showToast).not.toHaveBeenCalled();
+    expect(instance.data.actionMessage).toBe('');
+    expect(instance.data.signupBusy).toBe(false);
   });
 });
 

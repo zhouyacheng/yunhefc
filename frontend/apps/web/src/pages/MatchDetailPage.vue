@@ -343,7 +343,7 @@ const checkInHint = computed(() => {
     return '仅确认报名的球员可以签到';
   }
   if (windowState.value === 'before') {
-    return '签到未开始：比赛当天 00:00 开放（且不早于报名截止与锁定）';
+    return '签到未开始：比赛当天 00:00 开放';
   }
   if (windowState.value === 'after') {
     return '签到已结束：比赛当天 23:59 截止';
@@ -816,13 +816,9 @@ async function signupNow(): Promise<void> {
   actionError.value = '';
   actionMessage.value = '';
   try {
-    const result = await api.post<{ registration: Registration }>(
-      `/matches/${matchId}/registrations`,
-      undefined,
-      { idempotencyKey: newIdempotencyKey() },
-    );
-    actionMessage.value =
-      result.registration.status === REGISTRATION_STATUS.WAITLISTED ? '已加入候补' : '报名成功';
+    await api.post<unknown>(`/matches/${matchId}/registrations`, undefined, {
+      idempotencyKey: newIdempotencyKey(),
+    });
     await load(true);
   } catch (caught) {
     actionError.value = isApiError(caught) ? caught.message : '报名失败，请稍后重试';

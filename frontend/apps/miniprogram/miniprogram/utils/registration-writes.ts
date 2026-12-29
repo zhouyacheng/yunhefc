@@ -56,14 +56,19 @@ export function failed(
   };
 }
 
-export async function signup(matchId: number): Promise<WriteOutcome> {
+export async function signup(
+  matchId: number,
+  options: { silent?: boolean } = {},
+): Promise<WriteOutcome> {
   try {
     const registration = await signupMatch(matchId);
     invalidate('my-registrations');
-    return succeeded(
-      {},
-      registration.status === REGISTRATION_STATUS.WAITLISTED ? '已加入候补' : '报名成功',
-    );
+    const toast = options.silent
+      ? ''
+      : registration.status === REGISTRATION_STATUS.WAITLISTED
+        ? '已加入候补'
+        : '报名成功';
+    return succeeded({}, toast);
   } catch (error) {
     return failed(error, '报名失败，请稍后重试');
   }

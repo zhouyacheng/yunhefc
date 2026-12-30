@@ -8,7 +8,10 @@
   }
 
   function formationById(id) {
-    return allFormations().find((formation) => formation.id === id) || DATA.formations[0];
+    const formations = allFormations();
+    return formations.find((formation) => formation.id === id)
+      || formations.find((formation) => formation.id === DATA.defaultFormationId)
+      || DATA.formations[0];
   }
 
   /** 当前侧别的比赛事件标识：GOAL 分进球/点球，乌龙球单列，助攻只随 GOAL；牌/换人不计（P-266/P-267）。 */

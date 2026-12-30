@@ -63,6 +63,7 @@ public class LineupApplicationService {
     private static final int PRESET = 1;
     private static final int CUSTOM = 0;
     private static final int ACTIVE_ACCOUNT = 1;
+    private static final String DEFAULT_PRESET_NAME = "3-1-3";
 
     private final LineupMapper lineupMapper;
     private final LineupSlotMapper lineupSlotMapper;
@@ -425,7 +426,7 @@ public class LineupApplicationService {
                 new LambdaQueryWrapper<FormationTemplate>()
                         .eq(FormationTemplate::getIsPreset, PRESET)
                         .isNull(FormationTemplate::getTeamId)
-                        .orderByAsc(FormationTemplate::getId)
+                        .eq(FormationTemplate::getName, DEFAULT_PRESET_NAME)
                         .last("LIMIT 1"));
         if (template == null) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "未配置预置阵型");

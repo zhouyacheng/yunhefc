@@ -340,7 +340,9 @@
       </view>
 
       <view class="card lineup-panel">
-        <view wx:if="{{lineupLoading}}" class="state state--inline"><van-loading size="18px">阵容加载中…</van-loading></view>
+        <view wx:if="{{lineupLoading}}" class="lineup-pitch lineup-pitch--loading">
+          <van-loading size="18px" color="#ffffff">阵容加载中…</van-loading>
+        </view>
         <view wx:elif="{{lineupError}}" class="state state--inline">
           <text class="muted">{{lineupError}}</text>
           <view class="btn btn--small btn--outline" bindtap="retryLineup" hover-class="btn--pressed">重试</view>

@@ -565,6 +565,13 @@
   border-radius: var(--yh-radius);
 }
 
+.lineup-pitch--loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  --loading-text-color: rgba(255, 255, 255, 0.85);
+}
+
 .lineup-pitch-line {
   position: absolute;
   top: 50%;

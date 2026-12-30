@@ -100,6 +100,13 @@ import { queuesOf } from '../../utils/match-view';
 
 type TabKey = 'overview' | 'events' | 'lineup' | 'grouping';
 
+interface LineupSideState {
+  view: LineupView | null;
+  loading: boolean;
+  error: string;
+  sideSeq: number;
+}
+
 /** 名单 loader 的返回值：完整名单或本人视角，都是空态之外的成功结果。 */
 interface RosterLoad {
   sections: RosterSections;
@@ -281,6 +288,17 @@ Page({
 
   /** 四个 loader + 封面 + 30 秒窗口周期共用的代次登记表；懒创建，卸载后连同页面实例一起回收。 */
   loadRegistry: null as GuardedLoads | null,
+  /** 阵容按侧别缓存原始视图与加载状态；切换已加载侧别直接复用，避免反复 loading 卸载闪屏。 */
+  lineupSides: {} as Record<number, LineupSideState>,
+
+  lineupSideState(side: number): LineupSideState {
+    let state = this.lineupSides[side];
+    if (!state) {
+      state = { view: null, loading: false, error: '', sideSeq: 0 };
+      this.lineupSides[side] = state;
+    }
+    return state;
+  },
 
   guardedLoads(): GuardedLoads {
     if (!this.loadRegistry) {
@@ -290,6 +308,7 @@ Page({
   },
 
   onLoad(query: Record<string, string | undefined>) {
+    this.lineupSides = {};
     enableShareMenu();
     const id = Number(query.id || 0);
     this.setData({ id });
@@ -326,10 +345,24 @@ Page({
 
   async load(silent: boolean): Promise<void> {
     const seq = this.data.seq + 1;
-    // 只作废四个 loader 的在途结果；封面（key 'cover'）跨 reload 保留，与旧版独立代次一致。
-    for (const key of ['roster', 'events', 'lineup', 'grouping']) {
+    const currentLineupSide = this.data.lineupSide;
+    const currentLineupView = this.lineupSides[currentLineupSide]?.view;
+    const lineupWasLoading = Boolean(this.lineupSides[currentLineupSide]?.loading);
+    // 只作废三个 loader 与阵容在途结果；封面（key 'cover'）跨 reload 保留，与旧版独立代次一致。
+    for (const key of ['roster', 'events', 'grouping']) {
       this.guardedLoads().invalidate(key);
     }
+    // 只保留当前侧阵容缓存并静默刷新，另一侧随刷新清空避免展示过期数据。
+    this.lineupSides = currentLineupView
+      ? {
+          [currentLineupSide]: {
+            view: currentLineupView,
+            loading: false,
+            error: '',
+            sideSeq: 0,
+          },
+        }
+      : {};
     this.setData({
       seq,
       rosterLoading: false,
@@ -433,8 +466,8 @@ Page({
       void this.loadRoster();
       // 等待事件刷新完成，冲突重试时 rawEvents 已是最新，editingVersion 不会拿到旧值。
       await this.loadEvents();
-      if (this.data.lineup) {
-        void this.loadLineup(this.data.lineupSide);
+      if (currentLineupView || lineupWasLoading) {
+        void this.loadLineup(currentLineupSide, { silent: Boolean(currentLineupView) });
       }
       if (this.data.grouping) {
         void this.loadGrouping();
@@ -926,26 +959,94 @@ Page({
     void this.loadEvents();
   },
 
-  async loadLineup(side: number): Promise<void> {
+  beginLineupSide(side: number): void {
+    this.lineupSideState(side).error = '';
+    this.setData({ lineupSide: side, lineupLoading: true, lineupError: '' });
+  },
+
+  showLineup(side: number, view: LineupView): void {
+    const state = this.lineupSideState(side);
+    state.view = view;
+    state.error = '';
+    this.setData({
+      lineupSide: side,
+      lineupRaw: view,
+      lineup: this.buildLineupFor(view, this.lineupEvents()),
+      lineupLoading: false,
+      lineupError: '',
+    });
+  },
+
+  // 阵容按侧别独立缓存/去重且与当前展示侧解耦，单 key guardedLoads 会互相作废，故在此自管代次。
+  async loadLineup(side: number, options: { silent?: boolean } = {}): Promise<void> {
     const detail = this.data.detail;
     if (!detail || !this.data.canViewLineup) {
       return;
     }
-    await this.guardedLoads().run({
-      key: 'lineup',
-      errorText: '阵容加载失败，请稍后重试',
-      begin: { lineupSide: side },
-      fallback: { lineup: null, lineupRaw: null },
-      fetch: () => fetchLineup(this.data.id, side),
-      map: (view) => ({
-        lineupRaw: view,
-        lineup: this.buildLineupFor(view, this.lineupEvents()) ?? this.data.lineup,
-      }),
-    });
+    const state = this.lineupSideState(side);
+    if (state.loading) {
+      return;
+    }
+    const pageSeq = this.data.seq;
+    state.loading = true;
+    state.sideSeq += 1;
+    const sideSeq = state.sideSeq;
+    const silent = options.silent === true || (side === this.data.lineupSide && state.view !== null);
+    if (!silent) {
+      this.beginLineupSide(side);
+    }
+    try {
+      const view = await fetchLineup(this.data.id, side);
+      if (pageSeq !== this.data.seq || state.sideSeq !== sideSeq) {
+        return;
+      }
+      state.view = view;
+      if (side === this.data.lineupSide) {
+        this.showLineup(side, view);
+      }
+    } catch (error) {
+      if (pageSeq !== this.data.seq || state.sideSeq !== sideSeq) {
+        return;
+      }
+      if (side === this.data.lineupSide) {
+        if (silent) {
+          toast(errorMessage(error, '刷新失败，请稍后重试'));
+        } else {
+          const message = errorMessage(error, '阵容加载失败，请稍后重试');
+          state.view = null;
+          state.error = message;
+          this.setData({
+            lineup: null,
+            lineupRaw: null,
+            lineupLoading: false,
+            lineupError: message,
+          });
+        }
+      }
+    } finally {
+      if (pageSeq === this.data.seq && state.sideSeq === sideSeq) {
+        state.loading = false;
+        if (side === this.data.lineupSide && this.data.lineupLoading) {
+          this.setData({ lineupLoading: false });
+        }
+      }
+    }
   },
 
   switchLineupSide(event: WechatMiniprogram.BaseEvent) {
     const side = Number(event.currentTarget.dataset.side);
+    if (side === this.data.lineupSide) {
+      return;
+    }
+    const state = this.lineupSideState(side);
+    if (state.view) {
+      this.showLineup(side, state.view);
+      return;
+    }
+    if (state.loading) {
+      this.beginLineupSide(side);
+      return;
+    }
     void this.loadLineup(side);
   },
 

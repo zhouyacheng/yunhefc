@@ -1,5 +1,6 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import type { LineupView } from '../miniprogram/types/api';
 import { currentSeason } from '../miniprogram/utils/season';
 
 const writes = vi.hoisted(() => ({
@@ -7,6 +8,13 @@ const writes = vi.hoisted(() => ({
   cancel: vi.fn(),
   confirmCancel: vi.fn(),
 }));
+
+const lineupApi = vi.hoisted(() => ({ fetchLineup: vi.fn() }));
+
+vi.mock('../miniprogram/utils/api-client', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../miniprogram/utils/api-client')>();
+  return { ...actual, fetchLineup: lineupApi.fetchLineup };
+});
 
 vi.mock('../miniprogram/utils/registration-writes', async (importOriginal) => {
   const actual =
@@ -27,20 +35,37 @@ const captured = vi.hoisted(() => ({
 }));
 
 interface PageInstanceData {
-  detail: { id?: number; season: string } | null;
+  id?: number;
+  seq?: number;
+  detail: { id?: number; season: string; type?: number; ourSide?: number } | null;
   roster: { guest: { playerId: number }[] };
   guestsResolved: boolean;
   signupBusy?: boolean;
   actionError?: string;
   actionMessage?: string;
   signup?: { visible: boolean; action: string; disabled: boolean } | null;
+  canViewLineup?: boolean;
+  lineupSide?: number;
+  lineupRaw?: LineupView | null;
+  lineup?: { formationName: string; slots: unknown[]; bench: unknown[] } | null;
+  lineupLoading?: boolean;
+  lineupError?: string;
+  eventsLoading?: boolean;
+  eventsError?: string;
+  rawEvents?: unknown[];
 }
 
 interface PageInstance {
   data: PageInstanceData;
+  lineupSides: Record<
+    number,
+    { view: LineupView | null; loading: boolean; error: string; sideSeq: number }
+  >;
   onPlayerTap: (event: { currentTarget: { dataset: { id?: number | string | null } } }) => void;
   goHome: () => void;
   goGroupingRules: () => void;
+  switchLineupSide: (event: { currentTarget: { dataset: { side?: number | string } } }) => void;
+  loadLineup: (side: number, options?: { silent?: boolean }) => Promise<void>;
   signupNow: () => Promise<void>;
   load: (silent: boolean) => Promise<void>;
   setData: (patch: Partial<PageInstanceData>) => void;
@@ -54,7 +79,7 @@ beforeAll(async () => {
 });
 
 function pageInstance(
-  detail: { id?: number; season: string } | null = { season: '2025' },
+  detail: PageInstanceData['detail'] = { season: '2025' },
   guestIds: number[] = [],
   guestsResolved = true,
   extraData: Partial<PageInstanceData> = {},
@@ -77,6 +102,7 @@ beforeEach(() => {
   writes.signup.mockReset();
   writes.cancel.mockReset();
   writes.confirmCancel.mockReset();
+  lineupApi.fetchLineup.mockReset();
   vi.stubGlobal('wx', {
     navigateTo: captured.navigateTo,
     switchTab: captured.switchTab,
@@ -161,6 +187,107 @@ describe('MP04 比赛详情：报名成功提示', () => {
     expect(captured.showToast).not.toHaveBeenCalled();
     expect(instance.data.actionMessage).toBe('');
     expect(instance.data.signupBusy).toBe(false);
+  });
+});
+
+describe('MP04 比赛详情：阵容侧别缓存与切换', () => {
+  const lineupOf = (side: 0 | 1): LineupView => ({
+    side,
+    formation: {
+      id: 1,
+      name: side === 0 ? '主队阵型' : '客队阵型',
+      isPreset: true,
+      slots: [{ slotKey: 'GK', role: 0, roleLabel: 'GOALKEEPER', x: 50, y: 90 }],
+    },
+    starters: [
+      {
+        slotKey: 'GK',
+        player: { id: side === 0 ? 1001 : 2001, name: `测试${side}`, jersey: 1, position: 0 },
+      },
+    ],
+    bench: [],
+  });
+
+  const sideState = (view: LineupView | null = null) => ({
+    view,
+    loading: false,
+    error: '',
+    sideSeq: 0,
+  });
+
+  function lineupInstance(extraData: Partial<PageInstanceData> = {}): PageInstance {
+    const instance = pageInstance({ id: 7, season: '2026', type: 0, ourSide: 0 }, [], true, {
+      seq: 1,
+      canViewLineup: true,
+      lineupSide: 0,
+      lineupRaw: null,
+      lineup: null,
+      lineupLoading: false,
+      lineupError: '',
+      eventsLoading: false,
+      eventsError: '',
+      rawEvents: [],
+      ...extraData,
+    });
+    instance.lineupSides = {};
+    return instance;
+  }
+
+  it('切到已缓存侧别直接展示，不重新请求也不进入加载态', () => {
+    const instance = lineupInstance({ lineupSide: 0, lineupRaw: lineupOf(0) });
+    instance.lineupSides = {
+      0: sideState(lineupOf(0)),
+      1: sideState(lineupOf(1)),
+    };
+
+    instance.switchLineupSide({ currentTarget: { dataset: { side: 1 } } });
+
+    expect(lineupApi.fetchLineup).not.toHaveBeenCalled();
+    expect(instance.data.lineupSide).toBe(1);
+    expect(instance.data.lineupLoading).toBe(false);
+    expect(instance.data.lineup?.formationName).toBe('客队阵型');
+  });
+
+  it('在途切换回原侧别后再切回不重复发起请求，且迟到结果仍落到当前侧别', async () => {
+    let resolve!: (view: LineupView) => void;
+    lineupApi.fetchLineup.mockReturnValue(
+      new Promise<LineupView>((res) => {
+        resolve = res;
+      }),
+    );
+    const instance = lineupInstance({ lineupSide: 0, lineupRaw: lineupOf(0) });
+    instance.lineupSides = { 0: sideState(lineupOf(0)) };
+
+    instance.switchLineupSide({ currentTarget: { dataset: { side: 1 } } });
+    expect(instance.data.lineupLoading).toBe(true);
+    instance.switchLineupSide({ currentTarget: { dataset: { side: 0 } } });
+    expect(instance.data.lineupLoading).toBe(false);
+    expect(instance.data.lineup?.formationName).toBe('主队阵型');
+    instance.switchLineupSide({ currentTarget: { dataset: { side: 1 } } });
+    expect(lineupApi.fetchLineup).toHaveBeenCalledTimes(1);
+
+    resolve(lineupOf(1));
+    await vi.waitFor(() => {
+      expect(instance.data.lineupLoading).toBe(false);
+    });
+    expect(instance.data.lineupSide).toBe(1);
+    expect(instance.data.lineup?.formationName).toBe('客队阵型');
+  });
+
+  it('静默刷新失败保留已展示阵容并轻提示', async () => {
+    lineupApi.fetchLineup.mockRejectedValue(new Error('网络异常'));
+    const instance = lineupInstance({
+      lineupSide: 0,
+      lineupRaw: lineupOf(0),
+      lineup: { formationName: '主队阵型', slots: [], bench: [] },
+    });
+    instance.lineupSides = { 0: sideState(lineupOf(0)) };
+
+    await instance.loadLineup(0, { silent: true });
+
+    expect(captured.showToast).toHaveBeenCalledWith({ title: '网络异常', icon: 'none' });
+    expect(instance.data.lineup?.formationName).toBe('主队阵型');
+    expect(instance.data.lineupError).toBe('');
   });
 });
 

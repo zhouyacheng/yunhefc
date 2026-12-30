@@ -508,6 +508,56 @@ test('C03 阵容：首发与替补按本场进球事件展示进球/助攻标识
   expect(errors).toEqual([]);
 });
 
+test('C03 阵容：按侧别缓存，往返切换不重复请求且不回到加载态', async ({ page }) => {
+  const errors = collectConsoleErrors(page);
+  const requests: Record<string, number> = { '0': 0, '1': 0 };
+  await page.route('**/api/v1/c/matches/1001/lineups/*', async (route) => {
+    if (route.request().method() !== 'GET') {
+      await route.continue();
+      return;
+    }
+    const side = new URL(route.request().url()).pathname.split('/').pop() ?? '0';
+    requests[side] = (requests[side] ?? 0) + 1;
+    const data =
+      side === '0'
+        ? lineup1001Data
+        : {
+            ...lineup1001Data,
+            side: 1,
+            formation: { ...lineup1001Data.formation, name: '客队阵型' },
+            starters: [
+              {
+                slotKey: 'GK',
+                player: { id: 1011, name: '测试客队门将', jersey: 1, position: 0 },
+              },
+            ],
+            bench: [],
+          };
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ code: 0, message: 'ok', data, requestId: 'test' }),
+    });
+  });
+
+  await loginAs(page, '13910000023', 'Passw0rd!');
+  await page.goto('/matches/1001');
+  await page.getByRole('button', { name: '阵容' }).click();
+  await expect(page.locator('.lineup-slot--filled').filter({ hasText: '测试门将01' })).toBeVisible();
+
+  await page.locator('.lineup-side').nth(1).click();
+  await expect(
+    page.locator('.lineup-slot--filled').filter({ hasText: '测试客队门将' }),
+  ).toBeVisible();
+  await expect(page.locator('.lineup-pitch--loading')).toHaveCount(0);
+
+  await page.locator('.lineup-side').nth(0).click();
+  await expect(page.locator('.lineup-slot--filled').filter({ hasText: '测试门将01' })).toBeVisible();
+  await expect(page.locator('.lineup-pitch--loading')).toHaveCount(0);
+  expect(requests).toEqual({ '0': 1, '1': 1 });
+  expect(errors).toEqual([]);
+});
+
 test('C03 阵容：事件加载失败时不展示标识', async ({ page }) => {
   const errors = collectConsoleErrors(page);
 

@@ -1760,6 +1760,14 @@ textarea {
   border-radius: var(--yh-radius);
 }
 
+.lineup-pitch--loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  --van-loading-spinner-color: #ffffff;
+  --van-loading-text-color: rgba(255, 255, 255, 0.85);
+}
+
 .lineup-pitch-line {
   position: absolute;
   top: 50%;

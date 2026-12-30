@@ -912,6 +912,8 @@
   ];
 
   window.YHFC_DATA = {
+    // 新建阵容的默认阵型。
+    defaultFormationId: '313',
     players,
     cooperationPlayers,
     cooperationCells,

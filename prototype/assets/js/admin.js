@@ -1239,7 +1239,7 @@
       const lineupRosterRow = ({ registration, player }) => `<div class="reg-admin-row">${Y.avatar(player, 'sm')}<div class="grow"><strong>${esc(player.name)}</strong><small>#${player.jersey ?? '—'} · ${Y.positionShort(player.position)} · ${registration.type === 'GUEST' ? '外挂' : '正式球员'}</small></div></div>`;
       if (!match.lineups[lineupSide]) {
         match.lineups[lineupSide] = {
-          formationId: '232',
+          formationId: Y.DATA.defaultFormationId,
           starters: {},
           bench: opponentSide ? [] : eligible.map((player) => player.id),
           version: 0

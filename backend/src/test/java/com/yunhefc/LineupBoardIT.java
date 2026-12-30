@@ -68,7 +68,7 @@ class LineupBoardIT extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.code").value(0))
                 .andExpect(jsonPath("$.data.side").value(0))
                 .andExpect(jsonPath("$.data.version").value(0))
-                .andExpect(jsonPath("$.data.formation.name").value("2-3-2"))
+                .andExpect(jsonPath("$.data.formation.name").value("3-1-3"))
                 .andExpect(jsonPath("$.data.formation.slots", hasSize(8)))
                 .andExpect(jsonPath("$.data.starters", hasSize(8)))
                 .andExpect(jsonPath("$.data.starters[0].slotKey").value("gk"))
@@ -79,7 +79,7 @@ class LineupBoardIT extends IntegrationTestSupport {
         mockMvc.perform(get("/api/v1/c/matches/" + matchId + "/lineups/0").cookie(formal))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.side").value(0))
-                .andExpect(jsonPath("$.data.formation.name").value("2-3-2"))
+                .andExpect(jsonPath("$.data.formation.name").value("3-1-3"))
                 .andExpect(jsonPath("$.data.starters", hasSize(8)))
                 .andExpect(jsonPath("$.data.bench", hasSize(10)))
                 .andExpect(jsonPath("$.data.version").doesNotExist());

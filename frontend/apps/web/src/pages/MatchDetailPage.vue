@@ -196,10 +196,20 @@ const groupingLoading = ref(false);
 const groupingError = ref('');
 const groupingTeams: GroupingTeam[] = ['A', 'B'];
 
-const lineup = ref<LineupView | null>(null);
+interface LineupSideState {
+  view: LineupView | null;
+  loading: boolean;
+  error: string;
+  sideSeq: number;
+}
+const lineupStates = reactive<Record<LineupSide, LineupSideState>>({
+  0: { view: null, loading: false, error: '', sideSeq: 0 },
+  1: { view: null, loading: false, error: '', sideSeq: 0 },
+});
 const lineupSide = ref<LineupSide>(0);
-const lineupLoading = ref(false);
-const lineupError = ref('');
+const lineup = computed<LineupView | null>(() => lineupStates[lineupSide.value].view);
+const lineupLoading = computed(() => lineupStates[lineupSide.value].loading);
+const lineupError = computed(() => lineupStates[lineupSide.value].error);
 const form = reactive({
   type: 0 as EventType,
   team: 0 as EventTeam,
@@ -595,6 +605,12 @@ async function load(silent = false): Promise<void> {
     void loadOverviewRoster(seq);
     if (!silent) {
       void loadEvents();
+    }
+    if (activeTab.value === 'lineup') {
+      const state = lineupStates[lineupSide.value];
+      if (!state.view && !state.loading) {
+        void loadLineup(lineupSide.value);
+      }
     }
   } catch (caught) {
     if (seq !== requestSeq) {
@@ -1364,21 +1380,42 @@ function defaultLineupSide(): LineupSide {
 }
 
 async function loadLineup(side: LineupSide): Promise<void> {
-  lineupLoading.value = true;
-  lineupError.value = '';
+  const state = lineupStates[side];
+  if (state.loading) {
+    return;
+  }
+  const pageSeq = requestSeq;
+  state.sideSeq += 1;
+  const sideSeq = state.sideSeq;
+  state.loading = true;
+  state.error = '';
+  let staleReload = false;
   try {
     const result = await api.get<LineupView>(`/matches/${matchId}/lineups/${side}`);
-    if (lineupSide.value === side) {
-      lineup.value = result;
+    if (state.sideSeq !== sideSeq) {
+      return;
     }
+    if (pageSeq !== requestSeq) {
+      staleReload = true;
+      return;
+    }
+    state.view = result;
   } catch (caught) {
-    if (lineupSide.value === side) {
-      lineup.value = null;
-      lineupError.value = isApiError(caught) ? caught.message : '阵容加载失败，请稍后重试';
+    if (state.sideSeq !== sideSeq) {
+      return;
     }
+    if (pageSeq !== requestSeq) {
+      staleReload = true;
+      return;
+    }
+    state.view = null;
+    state.error = isApiError(caught) ? caught.message : '阵容加载失败，请稍后重试';
   } finally {
-    if (lineupSide.value === side) {
-      lineupLoading.value = false;
+    if (state.sideSeq === sideSeq) {
+      state.loading = false;
+      if (staleReload && activeTab.value === 'lineup' && side === lineupSide.value && !state.view) {
+        void loadLineup(side);
+      }
     }
   }
 }
@@ -1388,8 +1425,10 @@ function switchLineupSide(next: LineupSide): void {
     return;
   }
   lineupSide.value = next;
-  lineup.value = null;
-  void loadLineup(next);
+  const state = lineupStates[next];
+  if (!state.view && !state.loading) {
+    void loadLineup(next);
+  }
 }
 
 function openLineupTab(): void {
@@ -1895,7 +1934,7 @@ onBeforeUnmount(() => {
         </section>
 
         <section class="card lineup-panel">
-          <div v-if="lineupLoading" class="state state--inline">
+          <div v-if="lineupLoading" class="lineup-pitch lineup-pitch--loading">
             <Loading size="20">阵容加载中…</Loading>
           </div>
 

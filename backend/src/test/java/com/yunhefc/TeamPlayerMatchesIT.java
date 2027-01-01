@@ -105,13 +105,16 @@ class TeamPlayerMatchesIT extends AccountITSupport {
     @Test
     void usesEffectiveSeasonWhenMatchSeasonIsBlank() throws Exception {
         Long player = targetPlayer("13900000741", "P202有效赛季", 13);
-        insertMatch(9011L, 1L, "", 4, twoYearsAgo(), 1, 0);
+        String twoYearsAgo = twoYearsAgo();
+        String effectiveSeason = twoYearsAgo.substring(0, 4);
+        insertMatch(9011L, 1L, "", 4, twoYearsAgo, 1, 0);
         register(9011L, player, 0);
 
-        mockMvc.perform(get("/api/v1/c/team/players/{id}/matches", player).param("season", "2024"))
+        mockMvc.perform(get("/api/v1/c/team/players/{id}/matches", player)
+                        .param("season", effectiveSeason))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.items.length()").value(1))
-                .andExpect(jsonPath("$.data.items[0].season").value("2024"))
+                .andExpect(jsonPath("$.data.items[0].season").value(effectiveSeason))
                 .andExpect(jsonPath("$.data.items[0].seasonMatchNo").value(11));
     }
 
@@ -168,7 +171,8 @@ class TeamPlayerMatchesIT extends AccountITSupport {
     @Test
     void anonymousAndPendingCanReadPublicPage() throws Exception {
         Long player = targetPlayer("13900000721", "P202公开", 11);
-        insertMatch(MATCH_GOAL, 1L, "2026", 4, "2026-03-01 10:00:00", 1, 0);
+        String currentSeason = String.valueOf(com.yunhefc.common.time.ShanghaiTime.now().getYear());
+        insertMatch(MATCH_GOAL, 1L, currentSeason, 4, currentSeason + "-03-01 10:00:00", 1, 0);
         register(MATCH_GOAL, player, 0);
 
         mockMvc.perform(get("/api/v1/c/team/players/{id}/matches", player))

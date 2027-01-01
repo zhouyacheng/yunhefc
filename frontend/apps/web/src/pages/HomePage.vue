@@ -16,6 +16,7 @@ import {
   allHomeMenusVisible,
   formatDayStartTime,
   matchStatusText,
+  matchStatusTone,
   matchTypeText,
   seasonMatchText,
 } from '@yunhefc/shared';
@@ -35,7 +36,7 @@ import { dashboardVisible } from '../features/dashboard/access';
 import { fixedGroupVisible } from '../features/fixedgroup/access';
 import { homeCta, type HomeCtaResult } from '../features/home/cta';
 import { loadHomeMenus } from '../features/home/menus';
-import { queuePercent, scoreText, statusTone, winnerSide } from '../features/matches/presentation';
+import { queuePercent, scoreText, winnerSide } from '../features/matches/presentation';
 import { voteVisible } from '../features/vote/access';
 import { useSessionStore } from '../stores/session';
 
@@ -326,7 +327,7 @@ onUnmounted(() => {
           <article class="home-hero__card">
             <div class="home-hero__meta-row">
               <span class="home-hero__eyebrow">{{ matchTypeText(hero.type) }}</span>
-              <Tag class="status-tag" :class="`status-tag--${statusTone(hero.status)}`">
+              <Tag class="status-tag" :class="`status-tag--${matchStatusTone(hero.status)}`">
                 {{ matchStatusText(hero.status) }}
               </Tag>
             </div>

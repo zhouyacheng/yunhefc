@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { PermissionView, SystemSettings } from './index';
 import {
   ATTENDANCE_SOURCE_TEXT,
+  activityStatusTone,
   AUTO_CREATE_MATCH_SCORE_KEYS,
   AUTO_CREATE_MATCH_TEMPLATE_LABELS,
   AUTO_CREATE_MATCH_TEXT_KEYS,
@@ -105,10 +106,24 @@ describe('enum helpers', () => {
   });
 
   it('maps match statuses to a shared tone', () => {
-    expect(matchStatusTone(6)).toBe('danger');
-    expect(matchStatusTone(4)).toBe('success');
-    expect(matchStatusTone(3)).toBe('warning');
-    expect(matchStatusTone(0)).toBe('neutral');
+    expect(matchStatusTone(0)).toBe('open');
+    expect(matchStatusTone(1)).toBe('closed');
+    expect(matchStatusTone(2)).toBe('locked');
+    expect(matchStatusTone(3)).toBe('live');
+    expect(matchStatusTone(4)).toBe('finished');
+    expect(matchStatusTone(5)).toBe('postponed');
+    expect(matchStatusTone(6)).toBe('cancelled');
+    expect(matchStatusTone(null)).toBe('closed');
+    expect(matchStatusTone(undefined)).toBe('closed');
+  });
+
+  it('maps activity statuses to a shared tone', () => {
+    expect(activityStatusTone(0)).toBe('open');
+    expect(activityStatusTone(1)).toBe('closed');
+    expect(activityStatusTone(2)).toBe('finished');
+    expect(activityStatusTone(3)).toBe('cancelled');
+    expect(activityStatusTone(null)).toBe('cancelled');
+    expect(activityStatusTone(undefined)).toBe('cancelled');
   });
 
   it('recognizes internal and training matches and maps grouping team names', () => {

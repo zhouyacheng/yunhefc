@@ -3,10 +3,18 @@ import {
   ACTIVITY_STATUS_TEXT,
   ACTIVITY_TYPE_TEXT,
   activityStatusText,
+  activityStatusTone,
   activityTypeText,
 } from '@yunhefc/shared';
 
-export { ACTIVITY_STATUS_TEXT, ACTIVITY_TYPE_TEXT, activityStatusText, activityTypeText };
+export {
+  ACTIVITY_STATUS_TEXT,
+  ACTIVITY_TYPE_TEXT,
+  activityStatusText,
+  activityStatusTone,
+  activityTypeText,
+};
+export type { ActivityStatusTone } from '@yunhefc/shared';
 
 export const ACTIVITY_SIGNUP_OPEN: ActivityStatus = 0;
 export const ACTIVITY_SIGNUP_CLOSED: ActivityStatus = 1;
@@ -14,8 +22,6 @@ export const ACTIVITY_FINISHED: ActivityStatus = 2;
 export const ACTIVITY_CANCELLED: ActivityStatus = 3;
 
 export const ACTIVITY_SIGNUP_ACTIVE: ActivitySignupStatus = 0;
-
-export type ActivityStatusTone = 'open' | 'closed' | 'finished' | 'cancelled';
 
 export interface ActivityGateInput {
   status: ActivityStatus;
@@ -47,16 +53,6 @@ export interface ActivityCancelState {
   label: string;
   disabled: boolean;
   reason: string;
-}
-
-export function activityStatusTone(status: ActivityStatus): ActivityStatusTone {
-  if (status === ACTIVITY_SIGNUP_OPEN) {
-    return 'open';
-  }
-  if (status === ACTIVITY_SIGNUP_CLOSED) {
-    return 'closed';
-  }
-  return status === ACTIVITY_FINISHED ? 'finished' : 'cancelled';
 }
 
 function withinDeadline(input: ActivityGateInput, now: number): boolean {

@@ -5,6 +5,7 @@ import com.yunhefc.activity.domain.TeamActivity;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
+import org.apache.ibatis.annotations.Update;
 
 import java.util.Collection;
 import java.util.List;
@@ -85,4 +86,24 @@ public interface TeamActivityMapper extends BaseMapper<TeamActivity> {
             """)
     List<TeamActivity> selectActiveByIdsRows(@Param("teamId") Long teamId,
                                              @Param("ids") Collection<Long> ids);
+
+    // 候选为未删除的报名中/报名截止活动；是否到达时间边界由领域层在锁行后统一判定，不写在 SQL。
+    @Select("""
+            SELECT id, team_id
+            FROM team_activity
+            WHERE is_deleted = 0 AND status IN (#{openStatus}, #{closedStatus})
+            """)
+    List<ActivityAutoAdvanceRow> selectAutoAdvanceCandidates(
+            @Param("openStatus") int openStatus, @Param("closedStatus") int closedStatus);
+
+    // 按主键 + 当前状态 + 版本条件更新：任务重复执行或与他人并发修改时不产生副作用。
+    @Update("""
+            UPDATE team_activity
+            SET status = #{target}, version = version + 1
+            WHERE id = #{id} AND team_id = #{teamId} AND is_deleted = 0
+              AND status = #{current} AND version = #{version}
+            """)
+    int advanceStatus(@Param("id") Long id, @Param("teamId") Long teamId,
+                      @Param("current") int current, @Param("target") int target,
+                      @Param("version") int version);
 }

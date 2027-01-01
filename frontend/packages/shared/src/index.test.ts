@@ -788,8 +788,8 @@ describe('match deadline validation', () => {
 });
 
 describe('audit labels', () => {
-  it('maps all 77 actions and 21 target types', () => {
-    expect(Object.keys(AUDIT_ACTION_TEXT)).toHaveLength(77);
+  it('maps all 78 actions and 21 target types', () => {
+    expect(Object.keys(AUDIT_ACTION_TEXT)).toHaveLength(78);
     expect(Object.keys(AUDIT_TARGET_TYPE_TEXT)).toHaveLength(21);
     expect(auditActionText('PLAYER_DEMOTE')).toBe('正式转外挂');
     expect(auditActionText('SETTINGS_UPDATE')).toBe('修改系统设置');
@@ -798,6 +798,7 @@ describe('audit labels', () => {
     expect(auditActionText('grouping.generate')).toBe('生成分组');
     expect(auditActionText('MATCH_DELETE')).toBe('删除比赛');
     expect(auditActionText('ACTIVITY_STATUS_CHANGE')).toBe('修改活动状态');
+    expect(auditActionText('ACTIVITY_AUTO_STATUS_CHANGE')).toBe('自动流转活动状态');
     expect(auditActionText('ACTIVITY_SIGNUP_ADD')).toBe('补录活动报名');
     expect(auditActionText('REGISTRATION_ADD')).toBe('补录报名');
     expect(auditActionText('ATTENDANCE_TEMP_REMOVE')).toBe('移除临时到场');

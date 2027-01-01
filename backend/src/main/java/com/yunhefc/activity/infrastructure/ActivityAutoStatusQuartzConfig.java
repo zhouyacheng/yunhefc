@@ -13,7 +13,7 @@ import java.util.TimeZone;
 @Configuration
 public class ActivityAutoStatusQuartzConfig {
 
-    private static final String DAILY_MIDNIGHT = "0 0 0 * * ?";
+    private static final String HOURLY = "0 0 * * * ?";
 
     @Bean
     JobDetail activityAutoStatusJobDetail() {
@@ -28,7 +28,7 @@ public class ActivityAutoStatusQuartzConfig {
         return TriggerBuilder.newTrigger()
                 .forJob(activityAutoStatusJobDetail)
                 .withIdentity("activityAutoStatusTrigger", "yunhefc")
-                .withSchedule(CronScheduleBuilder.cronSchedule(DAILY_MIDNIGHT)
+                .withSchedule(CronScheduleBuilder.cronSchedule(HOURLY)
                         .inTimeZone(TimeZone.getTimeZone("Asia/Shanghai"))
                         .withMisfireHandlingInstructionDoNothing())
                 .build();

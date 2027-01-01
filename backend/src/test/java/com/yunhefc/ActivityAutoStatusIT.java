@@ -166,7 +166,7 @@ class ActivityAutoStatusIT extends IntegrationTestSupport {
     }
 
     @Test
-    void quartzJobRunsDailyAtMidnight() {
+    void quartzJobRunsHourly() {
         JobDetail detail = context.getBean("activityAutoStatusJobDetail", JobDetail.class);
         assertThat(detail.getJobClass()).isEqualTo(ActivityAutoStatusJob.class);
         assertThat(detail.getKey()).isEqualTo(JobKey.jobKey("activityAutoStatusJob", "yunhefc"));
@@ -174,7 +174,7 @@ class ActivityAutoStatusIT extends IntegrationTestSupport {
         Trigger trigger = context.getBean("activityAutoStatusTrigger", Trigger.class);
         assertThat(trigger).isInstanceOf(CronTrigger.class);
         CronTrigger cronTrigger = (CronTrigger) trigger;
-        assertThat(cronTrigger.getCronExpression()).isEqualTo("0 0 0 * * ?");
+        assertThat(cronTrigger.getCronExpression()).isEqualTo("0 0 * * * ?");
         assertThat(cronTrigger.getTimeZone().getID()).isEqualTo("Asia/Shanghai");
         assertThat(trigger.getKey())
                 .isEqualTo(TriggerKey.triggerKey("activityAutoStatusTrigger", "yunhefc"));

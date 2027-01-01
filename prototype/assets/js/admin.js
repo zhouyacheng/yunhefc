@@ -2677,7 +2677,7 @@
       { jobName: 'matchAutoCreateJob', title: '自动创建周赛', description: '每周一 09:00 创建本周六的队内赛。', jobClass: 'MatchAutoCreateJob', cron: '0 0 9 ? * MON', enabled: true, last: '2026-12-07 09:00', next: '2026-12-14 09:00' },
       { jobName: 'cooperationStatsJob', title: '相互配合统计刷新', description: '每 5 分钟重算相互配合统计并刷新统计表与缓存。', jobClass: 'CooperationStatsJob', cron: '0 0/5 * * * ?', enabled: true, last: '2026-12-21 10:00', next: '2026-12-21 10:05' },
       { jobName: 'groupingAutoJob', title: '自动分组', description: '每周六 12:00 按球员星级均衡为已锁定且未开赛的队内赛/训练赛自动生成并保存分组。', jobClass: 'GroupingAutoJob', cron: '0 0 12 ? * SAT', enabled: true, last: '—', next: '2026-12-26 12:00' },
-      { jobName: 'activityAutoStatusJob', title: '活动状态自动流转', description: '每日 0 点按报名截止与结束时间推进活动状态。', jobClass: 'ActivityAutoStatusJob', cron: '0 0 0 * * ?', enabled: true, last: '—', next: '2027-01-02 00:00' }
+      { jobName: 'activityAutoStatusJob', title: '活动状态自动流转', description: '每小时整点按报名截止与结束时间推进活动状态。', jobClass: 'ActivityAutoStatusJob', cron: '0 0 * * * ?', enabled: true, last: '—', next: '2027-01-01 16:00' }
     ];
 
     /* ---------------- 消息中心（P-224） ---------------- */

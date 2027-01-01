@@ -34,7 +34,7 @@ public class ScheduledJobCatalog {
             new JobDefinition(10, "matchAutoCreateJob", "自动创建周赛", "每周一 09:00 创建本周六的队内赛。", true),
             new JobDefinition(11, "cooperationStatsJob", "相互配合统计刷新", "每 5 分钟重算相互配合统计并刷新统计表与缓存。", true),
             new JobDefinition(12, "groupingAutoJob", "自动分组", "每周六 12:00 按球员星级均衡为已锁定且未开赛的队内赛/训练赛自动生成并保存分组。", true),
-            new JobDefinition(13, "activityAutoStatusJob", "活动状态自动流转", "每日 0 点按报名截止与结束时间推进活动状态。", true));
+            new JobDefinition(13, "activityAutoStatusJob", "活动状态自动流转", "每小时整点按报名截止与结束时间推进活动状态。", true));
 
     public List<JobDefinition> jobs() {
         return JOBS;

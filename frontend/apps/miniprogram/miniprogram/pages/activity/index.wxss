@@ -2,7 +2,7 @@
   padding-bottom: calc(var(--yh-page-pad-y) + env(safe-area-inset-bottom));
 }
 
-/* 范围固定在页面顶部，默认最近活动；筛选按钮只承载类型/状态/时间条件。 */
+/* 范围固定在页面顶部，默认全部（与 C11 一致）；筛选按钮只承载类型/状态/时间条件。 */
 .activity-toolbar {
   display: flex;
   align-items: center;

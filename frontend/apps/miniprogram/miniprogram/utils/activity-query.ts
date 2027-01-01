@@ -20,7 +20,7 @@ export interface ActivityFilterOption<T> {
   label: string;
 }
 
-/** MP10 不提供「历史」（P-116）；已结束活动=已结束+已取消（P-126），历史活动经「全部」查看。 */
+/** MP10 不提供「历史」（P-116）；已结束活动=已结束+已取消（P-126），历史活动经「全部」查看；缺省「全部」与 C11 一致（P-285）。 */
 export const ACTIVITY_SCOPES: ActivityScopeOption[] = [
   { key: 'latest', label: '最近活动' },
   { key: 'finished', label: '已结束活动' },
@@ -43,7 +43,7 @@ export const ACTIVITY_STATUS_OPTIONS: ActivityFilterOption<ActivityStatus>[] = [
 ];
 
 export const DEFAULT_ACTIVITY_FILTERS: ActivityFilters = {
-  scope: 'latest',
+  scope: 'all',
   type: '',
   status: '',
   month: '',
@@ -62,7 +62,7 @@ function normalizeActivityTime(filters: ActivityFilters): ActivityFilters {
   };
 }
 
-/** key = 仅含非空条件的查询串（如 `scope=latest&month=2026-11`），同时用作 PagedFeed 的 key。 */
+/** key = 仅含非空条件的查询串（如 `scope=all&month=2026-11`），同时用作 PagedFeed 的 key。 */
 export function activityFeedKey(filters: ActivityFilters): string {
   const normalized = normalizeActivityTime(filters);
   const entries = [`scope=${normalized.scope}`];

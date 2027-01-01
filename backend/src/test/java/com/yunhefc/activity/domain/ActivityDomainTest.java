@@ -115,6 +115,57 @@ class ActivityDomainTest {
         assertThat(ActivityRules.signupOpen(activity, 0, beforeDeadline)).isFalse();
     }
 
+    @Test
+    void autoTargetAdvancesByDeadlineAndEndBoundary() {
+        LocalDateTime deadline = START.minusHours(1);
+        LocalDateTime end = START.plusHours(2);
+        // 未到报名截止：保持报名中。
+        assertThat(ActivityStatusMachine.autoTarget(
+                scheduled(ActivityStatus.SIGNUP_OPEN, START, end, deadline), deadline.minusSeconds(1)))
+                .isEqualTo(ActivityStatus.SIGNUP_OPEN);
+        // 到达报名截止边界：报名中 → 报名截止。
+        assertThat(ActivityStatusMachine.autoTarget(
+                scheduled(ActivityStatus.SIGNUP_OPEN, START, end, deadline), deadline))
+                .isEqualTo(ActivityStatus.SIGNUP_CLOSED);
+        // 报名截止状态在结束前保持不变（不回退）。
+        assertThat(ActivityStatusMachine.autoTarget(
+                scheduled(ActivityStatus.SIGNUP_CLOSED, START, end, deadline), deadline))
+                .isEqualTo(ActivityStatus.SIGNUP_CLOSED);
+        // 到达结束边界：报名中/报名截止 → 已结束；已过截止与结束直接追平到已结束。
+        assertThat(ActivityStatusMachine.autoTarget(
+                scheduled(ActivityStatus.SIGNUP_OPEN, START, end, deadline), end))
+                .isEqualTo(ActivityStatus.FINISHED);
+        assertThat(ActivityStatusMachine.autoTarget(
+                scheduled(ActivityStatus.SIGNUP_CLOSED, START, end, deadline), end))
+                .isEqualTo(ActivityStatus.FINISHED);
+        // endAt 为空时以 startAt 作为结束边界。
+        assertThat(ActivityStatusMachine.autoTarget(
+                scheduled(ActivityStatus.SIGNUP_CLOSED, START, null, deadline), START))
+                .isEqualTo(ActivityStatus.FINISHED);
+        assertThat(ActivityStatusMachine.autoTarget(
+                scheduled(ActivityStatus.SIGNUP_CLOSED, START, null, deadline), START.minusSeconds(1)))
+                .isEqualTo(ActivityStatus.SIGNUP_CLOSED);
+        // signupDeadline 缺失时按无截止边界处理，不空指针（列 NOT NULL，仅防御）。
+        assertThat(ActivityStatusMachine.autoTarget(
+                scheduled(ActivityStatus.SIGNUP_OPEN, START, end, null), deadline.minusSeconds(1)))
+                .isEqualTo(ActivityStatus.SIGNUP_OPEN);
+        // 已结束与已取消不自动流转（管理员手动重开后可再次按时间追平）。
+        assertThat(ActivityStatusMachine.autoTarget(
+                scheduled(ActivityStatus.FINISHED, START, end, deadline), end))
+                .isEqualTo(ActivityStatus.FINISHED);
+        assertThat(ActivityStatusMachine.autoTarget(
+                scheduled(ActivityStatus.CANCELLED, START, end, deadline), end))
+                .isEqualTo(ActivityStatus.CANCELLED);
+    }
+
+    private static TeamActivity scheduled(ActivityStatus status, LocalDateTime startAt,
+                                          LocalDateTime endAt, LocalDateTime deadline) {
+        TeamActivity activity = activity(status, deadline, 50);
+        activity.setStartAt(startAt);
+        activity.setEndAt(endAt);
+        return activity;
+    }
+
     private static void assertStateConflict(ActivityStatus from, ActivityStatus to) {
         assertThatThrownBy(() -> ActivityStatusMachine.requireTransition(from, to))
                 .isInstanceOf(BusinessException.class)

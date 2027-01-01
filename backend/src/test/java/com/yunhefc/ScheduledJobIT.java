@@ -82,7 +82,9 @@ class ScheduledJobIT extends AccountITSupport {
                 .andExpect(jsonPath("$.data.items[0].state").value("NORMAL"))
                 .andExpect(jsonPath("$.data.items[0].enabled").value(true))
                 .andExpect(jsonPath("$.data.items[11].jobName").value("groupingAutoJob"))
-                .andExpect(jsonPath("$.data.items[11].cron").value("0 0 12 ? * SAT"));
+                .andExpect(jsonPath("$.data.items[11].cron").value("0 0 12 ? * SAT"))
+                .andExpect(jsonPath("$.data.items[12].jobName").value("activityAutoStatusJob"))
+                .andExpect(jsonPath("$.data.items[12].cron").value("0 0 0 * * ?"));
     }
 
     @Test

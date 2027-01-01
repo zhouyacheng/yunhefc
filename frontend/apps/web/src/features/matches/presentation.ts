@@ -1,30 +1,6 @@
 import type { DerivedScore, MatchSummary } from '@yunhefc/shared';
 
-export type StatusTone =
-  'open' | 'closed' | 'locked' | 'live' | 'finished' | 'postponed' | 'cancelled';
 export type ResultTone = 'win' | 'draw' | 'loss' | 'muted';
-
-/** 与原型 prototype/assets/css/style.css 的状态徽标一一对应。 */
-export function statusTone(status: number | null | undefined): StatusTone {
-  switch (status) {
-    case 0:
-      return 'open';
-    case 1:
-      return 'closed';
-    case 2:
-      return 'locked';
-    case 3:
-      return 'live';
-    case 4:
-      return 'finished';
-    case 5:
-      return 'postponed';
-    case 6:
-      return 'cancelled';
-    default:
-      return 'closed';
-  }
-}
 
 export type TypeTone = 'external' | 'internal' | 'training' | 'friendly';
 

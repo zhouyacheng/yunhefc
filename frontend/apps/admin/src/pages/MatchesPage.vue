@@ -253,11 +253,6 @@ const totalCapacity = computed(() => {
 const ourSideNeeded = computed(() => matchForm.type === 0 || matchForm.type === 3);
 const matchDialogTitle = computed(() => (matchDialog.mode === 'create' ? '创建比赛' : '编辑比赛'));
 
-function statusTag(statusCode: number): 'primary' | 'success' | 'warning' | 'danger' | 'info' {
-  const tone = matchStatusTone(statusCode);
-  return tone === 'neutral' ? 'info' : tone;
-}
-
 function currentShanghaiSeason(): string {
   return String(new Date(Date.now() + SHANGHAI_OFFSET_MS).getUTCFullYear());
 }
@@ -1211,9 +1206,9 @@ onMounted(loadSeasons);
       </el-table-column>
       <el-table-column label="状态" width="110">
         <template #default="{ row }">
-          <el-tag :type="statusTag(row.status)" effect="light">
+          <span class="status-tag" :class="`status-tag--${matchStatusTone(row.status)}`">
             {{ matchStatusText(row.status) }}
-          </el-tag>
+          </span>
         </template>
       </el-table-column>
       <el-table-column label="创建方式" width="110">

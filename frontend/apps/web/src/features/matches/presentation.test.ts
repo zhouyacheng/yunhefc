@@ -5,7 +5,6 @@ import {
   resolveDisplayedScore,
   resultTone,
   scoreText,
-  statusTone,
   typeTone,
   winnerSide,
 } from './presentation';
@@ -18,20 +17,6 @@ describe('typeTone', () => {
     expect(typeTone(3)).toBe('friendly');
     expect(typeTone(null)).toBe('external');
     expect(typeTone(undefined)).toBe('external');
-  });
-});
-
-describe('statusTone', () => {
-  it('maps match statuses to prototype badge tones', () => {
-    expect(statusTone(0)).toBe('open');
-    expect(statusTone(1)).toBe('closed');
-    expect(statusTone(2)).toBe('locked');
-    expect(statusTone(3)).toBe('live');
-    expect(statusTone(4)).toBe('finished');
-    expect(statusTone(5)).toBe('postponed');
-    expect(statusTone(6)).toBe('cancelled');
-    expect(statusTone(null)).toBe('closed');
-    expect(statusTone(undefined)).toBe('closed');
   });
 });
 

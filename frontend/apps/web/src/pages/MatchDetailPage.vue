@@ -73,6 +73,7 @@ import {
   isOpponentLineupSide,
   lineupEventMarkers,
   matchStatusText,
+  matchStatusTone,
   matchTypeText,
   positionText,
   seasonMatchText,
@@ -119,7 +120,6 @@ import {
   resolveDisplayedScore,
   resultTone,
   scoreText,
-  statusTone,
   winnerSide,
 } from '../features/matches/presentation';
 import { toBrowserPath } from '../router';
@@ -1471,7 +1471,7 @@ onBeforeUnmount(() => {
       <header class="card match-hero">
         <div class="match-hero__top">
           <span class="small muted">{{ matchTypeText(match.type) }}</span>
-          <Tag class="status-tag" :class="`status-tag--${statusTone(match.status)}`">
+          <Tag class="status-tag" :class="`status-tag--${matchStatusTone(match.status)}`">
             {{ matchStatusText(match.status) }}
           </Tag>
         </div>

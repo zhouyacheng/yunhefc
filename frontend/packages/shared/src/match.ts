@@ -694,20 +694,38 @@ export function matchScorePairError(
   return hasHome === hasAway ? null : '比分必须成对填写';
 }
 
-/** 跨端统一的状态语气，由各组件库映射到自己的颜色类型。 */
-export type MatchStatusTone = 'neutral' | 'success' | 'warning' | 'danger';
+/** 跨端统一的比赛状态展示语气，对应各端状态标签的颜色修饰类。 */
+export type MatchStatusTone =
+  | 'open'
+  | 'closed'
+  | 'locked'
+  | 'live'
+  | 'finished'
+  | 'postponed'
+  | 'cancelled';
 
-export function matchStatusTone(code: number | null | undefined): MatchStatusTone {
-  if (code === 5 || code === 6) {
-    return 'danger';
+/** 与原型 prototype/assets/css/style.css 的状态徽标一一对应。 */
+export function matchStatusTone(
+  status: MatchStatus | null | undefined,
+): MatchStatusTone {
+  switch (status) {
+    case 0:
+      return 'open';
+    case 1:
+      return 'closed';
+    case 2:
+      return 'locked';
+    case 3:
+      return 'live';
+    case 4:
+      return 'finished';
+    case 5:
+      return 'postponed';
+    case 6:
+      return 'cancelled';
+    default:
+      return 'closed';
   }
-  if (code === 4) {
-    return 'success';
-  }
-  if (code === 3) {
-    return 'warning';
-  }
-  return 'neutral';
 }
 
 export const EVENT_TYPE_TEXT: Readonly<Record<EventType, string>> = {

@@ -6,13 +6,13 @@ import {
   REGISTRATION_STATUS_TEXT,
   formatDateTime,
   matchStatusText,
+  matchStatusTone,
   seasonMatchText,
 } from '@yunhefc/shared';
 import { Button, Empty, Loading, Pagination, Tag } from 'vant';
 import { computed, onActivated, onMounted, reactive, ref, watch } from 'vue';
 
 import { api } from '../api/client';
-import { statusTone as matchStatusTone } from '../features/matches/presentation';
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50, 100] as const;
 

@@ -792,8 +792,15 @@ test('C03 候补报名成功：同样不展示成功提示', async ({ page }) =>
     await route.fallback();
   });
 
+  const detailReload = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === '/api/v1/c/matches/1005' &&
+      response.request().method() === 'GET',
+  );
   await page.getByTestId('signup-button').click();
 
+  // 等待静默重取详情完成，避免用例结束时 mock 路由仍在读取响应体。
+  expect((await detailReload).ok()).toBe(true);
   await expect(page.getByTestId('action-message')).toHaveCount(0);
   await expect(page.getByTestId('action-error')).toHaveCount(0);
   expect(errors).toEqual([]);

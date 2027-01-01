@@ -18,6 +18,7 @@ import type {
 import {
   activityStatusCanTransit,
   activityStatusDisabledReason,
+  activityStatusTone,
   creatorDisplayText,
   formatDateTime,
   playerLabel,
@@ -37,7 +38,6 @@ import {
   ACTIVITY_TYPE_OPTIONS,
   activityFormError,
   activityStatusText,
-  activityStatusTone,
   activityTypeText,
   validateActivityImage,
 } from '../features/activity/form';
@@ -969,9 +969,9 @@ onBeforeUnmount(() => {
       </el-table-column>
       <el-table-column label="状态" width="100">
         <template #default="{ row }">
-          <el-tag :type="activityStatusTone(row.status)" effect="light">
+          <span class="status-tag" :class="`status-tag--${activityStatusTone(row.status)}`">
             {{ activityStatusText(row.status) }}
-          </el-tag>
+          </span>
         </template>
       </el-table-column>
       <el-table-column label="创建人" width="120">

@@ -3,6 +3,7 @@ import type { MatchSummary } from '@yunhefc/shared';
 import {
   formatDayStartTime,
   matchStatusText,
+  matchStatusTone,
   matchTypeText,
   seasonMatchText,
 } from '@yunhefc/shared';
@@ -12,7 +13,6 @@ import { computed } from 'vue';
 import {
   resultTone,
   scoreText,
-  statusTone,
   typeTone,
   winnerSide,
 } from '../features/matches/presentation';
@@ -69,7 +69,7 @@ const queueStats = computed(() => [
         {{ matchTypeText(match.type) }}
       </Tag>
       <span class="small">{{ match.venue }}</span>
-      <Tag class="status-tag" :class="`status-tag--${statusTone(match.status)}`">
+      <Tag class="status-tag" :class="`status-tag--${matchStatusTone(match.status)}`">
         {{ matchStatusText(match.status) }}
       </Tag>
       <div

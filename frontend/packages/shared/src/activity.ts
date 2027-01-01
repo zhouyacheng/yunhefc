@@ -93,6 +93,25 @@ export function activityStatusText(status: ActivityStatus): string {
   return ACTIVITY_STATUS_TEXT[status] ?? '—';
 }
 
+export type ActivityStatusTone = 'open' | 'closed' | 'finished' | 'cancelled';
+
+/** 跨端统一的活动状态展示语气，对应各端状态标签的颜色修饰类。 */
+export function activityStatusTone(
+  status: ActivityStatus | null | undefined,
+): ActivityStatusTone {
+  switch (status) {
+    case 0:
+      return 'open';
+    case 1:
+      return 'closed';
+    case 2:
+      return 'finished';
+    case 3:
+    default:
+      return 'cancelled';
+  }
+}
+
 /** ACT-10 状态合法目标集：0↔1、0/1→2/3、2→0/1、3→0/1。 */
 export const ACTIVITY_STATUS_TARGETS: Readonly<
   Record<ActivityStatus, readonly ActivityStatus[]>

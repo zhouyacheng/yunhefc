@@ -50,21 +50,6 @@ export interface ActivityFormValues {
   description: string;
 }
 
-export function activityStatusTone(
-  status: number,
-): 'primary' | 'success' | 'warning' | 'danger' | 'info' {
-  if (status === 0) {
-    return 'primary';
-  }
-  if (status === 1) {
-    return 'warning';
-  }
-  if (status === 2) {
-    return 'success';
-  }
-  return status === 3 ? 'danger' : 'info';
-}
-
 /** 返回表单校验错误文案；通过返回 null。 */
 export function activityFormError(form: ActivityFormValues): string | null {
   const title = form.title.trim();

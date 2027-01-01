@@ -714,3 +714,54 @@ h3 {
   max-height: 64px;
   object-fit: contain;
 }
+
+/* 比赛/活动状态标签：与用户端 .status-tag 保持同款颜色与胶囊样式。 */
+.status-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  color: var(--yh-slate-ink);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  background: var(--yh-slate-soft);
+  border: 0;
+  border-radius: 999px;
+}
+
+.status-tag--open {
+  color: var(--yh-green-ink);
+  background: var(--yh-green-soft);
+}
+
+.status-tag--closed {
+  color: var(--yh-slate-ink);
+  background: var(--yh-line);
+}
+
+.status-tag--locked {
+  color: var(--yh-blue-ink);
+  background: var(--yh-blue-soft);
+}
+
+.status-tag--live {
+  color: #ffffff;
+  background: var(--yh-red);
+}
+
+.status-tag--finished {
+  color: var(--yh-indigo-ink);
+  background: var(--yh-indigo-soft);
+}
+
+.status-tag--postponed {
+  color: var(--yh-amber-ink);
+  background: var(--yh-amber-soft);
+}
+
+.status-tag--cancelled {
+  color: var(--yh-muted);
+  background: var(--yh-slate-soft);
+}

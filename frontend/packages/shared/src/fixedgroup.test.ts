@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { FixedGroupCycleDetail, FixedGroupFill, FixedGroupMember } from './fixedgroup';
+import type { FixedGroupFill, FixedGroupMember } from './fixedgroup';
 import {
   fixedGroupFillReasonText,
   fixedGroupFillText,
@@ -8,7 +8,6 @@ import {
   fixedGroupGoalsAssists,
   fixedGroupLabels,
   fixedGroupMemberLabel,
-  fixedGroupMembersMissingPositions,
   fixedGroupName,
   fixedGroupOutfieldCoverage,
   fixedGroupQuarterOf,
@@ -16,7 +15,6 @@ import {
   fixedGroupSideText,
   fixedGroupStatusText,
   fixedGroupStatusTone,
-  hasCompleteFixedGroupPositions,
 } from './fixedgroup';
 
 function member(overrides: Partial<FixedGroupMember>): FixedGroupMember {
@@ -65,39 +63,6 @@ describe('fixed group display helpers', () => {
     expect(fixedGroupRateText(0)).toBe('0.0%');
     expect(fixedGroupRateText(null)).toBe('—');
     expect(fixedGroupRateText(undefined)).toBe('—');
-  });
-});
-
-describe('three-position completeness', () => {
-  it('requires all three positions and no duplicates', () => {
-    expect(hasCompleteFixedGroupPositions(member({}))).toBe(true);
-    expect(hasCompleteFixedGroupPositions(member({ thirdPosition: null }))).toBe(false);
-    expect(hasCompleteFixedGroupPositions(member({ secondaryPosition: null }))).toBe(false);
-    expect(hasCompleteFixedGroupPositions(member({ thirdPosition: 1 }))).toBe(false);
-  });
-
-  it('lists only fixed-group members missing positions, ordered by rank', () => {
-    const detail = {
-      groups: [
-        {
-          id: 1,
-          groupNo: 1,
-          name: '一组',
-          members: [
-            member({ playerId: 2, name: '李强', rankNo: 2, thirdPosition: null }),
-            member({ playerId: 1, name: '张伟', rankNo: 1 }),
-          ],
-        },
-        {
-          id: 2,
-          groupNo: 2,
-          name: '二组',
-          members: [member({ playerId: 3, name: '王磊', rankNo: 3, secondaryPosition: null })],
-        },
-      ],
-      pool: [member({ playerId: 9, name: '机动', rankNo: 9, thirdPosition: null })],
-    } as unknown as Pick<FixedGroupCycleDetail, 'groups'>;
-    expect(fixedGroupMembersMissingPositions(detail).map((row) => row.playerId)).toEqual([2, 3]);
   });
 });
 

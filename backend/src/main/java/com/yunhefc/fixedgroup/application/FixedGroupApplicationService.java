@@ -197,7 +197,8 @@ public class FixedGroupApplicationService {
     }
 
     /**
-     * FGR-06 公示：固定组成员三级位置未齐时 40925 并列出球员；同事务写 Outbox 通知 17。
+     * FGR-06 公示：固定组成员第一位置必填、已填写的第二/第三位置互不相同，不合法时 40925 并列出球员；
+     * 缺少第二/第三位置不阻断；同事务写 Outbox 通知 17。
      */
     @Transactional
     public FixedGroupCycleDetail publish(Long cycleId) {
@@ -207,15 +208,15 @@ public class FixedGroupApplicationService {
 
         List<FixedGroup> groups = groupMapper.selectByCycleId(cycleId);
         List<FixedGroupMember> members = memberMapper.selectByCycleId(cycleId);
-        List<Long> missing = FixedGroupRules.missingThreePositions(
+        List<Long> invalid = FixedGroupRules.invalidPositions(
                 memberships(groups, members), stats(members));
-        if (!missing.isEmpty()) {
-            Map<Long, String> names = loadNames(principal.teamId(), missing);
-            String listed = missing.stream()
+        if (!invalid.isEmpty()) {
+            Map<Long, String> names = loadNames(principal.teamId(), invalid);
+            String listed = invalid.stream()
                     .map(playerId -> names.getOrDefault(playerId, "球员#" + playerId))
                     .collect(Collectors.joining("、"));
             throw new BusinessException(ErrorCode.FIXED_GROUP_ROSTER_INVALID,
-                    "固定组成员三级位置未齐：" + listed);
+                    "固定组成员位置不合法：" + listed);
         }
 
         Map<String, Object> before = snapshot(cycle, groups, members);

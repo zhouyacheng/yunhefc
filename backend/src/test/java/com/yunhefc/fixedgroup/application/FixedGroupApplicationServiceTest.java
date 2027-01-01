@@ -253,12 +253,33 @@ class FixedGroupApplicationServiceTest {
     }
 
     @Test
-    void publishBlocksIncompleteThreePositionsAndListsPlayers() {
+    void publishAllowsMembersMissingOptionalPositions() {
         FixedGroupCycle cycle = cycle(FixedGroupCycleStatus.DRAFT, "fingerprint");
         when(cycleMapper.lockById(CYCLE_ID, TEAM_ID)).thenReturn(cycle);
         when(groupMapper.selectByCycleId(CYCLE_ID)).thenReturn(groups());
         List<FixedGroupMember> members = members();
-        members.get(0).setThirdPosition(null);
+        members.get(0).setSecondaryPosition(null);
+        members.get(1).setSecondaryPosition(null);
+        members.get(1).setThirdPosition(null);
+        when(memberMapper.selectByCycleId(CYCLE_ID)).thenReturn(members);
+        when(cycleMapper.publish(eq(CYCLE_ID), eq(USER_ID), any())).thenReturn(1);
+
+        FixedGroupCycleDetail detail = service.publish(CYCLE_ID);
+
+        assertThat(detail.cycle().getStatus()).isEqualTo(FixedGroupCycleStatus.PUBLISHED);
+        verify(cycleMapper).publish(eq(CYCLE_ID), eq(USER_ID), any());
+        verify(auditRecorder).recordCurrent(eq("FIXED_GROUP_PUBLISH"),
+                eq("FIXED_GROUP_CYCLE"), eq(CYCLE_ID), any(), any());
+    }
+
+    @Test
+    void publishBlocksInvalidPositionsAndListsPlayers() {
+        FixedGroupCycle cycle = cycle(FixedGroupCycleStatus.DRAFT, "fingerprint");
+        when(cycleMapper.lockById(CYCLE_ID, TEAM_ID)).thenReturn(cycle);
+        when(groupMapper.selectByCycleId(CYCLE_ID)).thenReturn(groups());
+        List<FixedGroupMember> members = members();
+        members.get(0).setSecondaryPosition(Position.of(1));
+        members.get(0).setPosition(Position.of(1));
         when(memberMapper.selectByCycleId(CYCLE_ID)).thenReturn(members);
         when(playerReadPort.findByIds(TEAM_ID, List.of(1L)))
                 .thenReturn(List.of(player(1L, "张三")));
@@ -268,7 +289,7 @@ class FixedGroupApplicationServiceTest {
                 .satisfies(exception -> {
                     BusinessException business = (BusinessException) exception;
                     assertThat(business.errorCode()).isEqualTo(ErrorCode.FIXED_GROUP_ROSTER_INVALID);
-                    assertThat(business.getMessage()).contains("张三");
+                    assertThat(business.getMessage()).contains("位置不合法").contains("张三");
                 });
         verify(cycleMapper, never()).publish(any(), any(), any());
     }

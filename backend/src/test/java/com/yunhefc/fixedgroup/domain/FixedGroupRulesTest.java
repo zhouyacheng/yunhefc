@@ -42,6 +42,36 @@ class FixedGroupRulesTest {
     }
 
     @Test
+    void publishRequiresFirstPositionOnlyAndDistinctOptionalPositions() {
+        List<FixedGroupMembership> members = List.of(
+                new FixedGroupMembership(1, 1L),
+                new FixedGroupMembership(1, 2L),
+                new FixedGroupMembership(1, 3L),
+                new FixedGroupMembership(1, 4L),
+                new FixedGroupMembership(1, 5L),
+                new FixedGroupMembership(2, 6L));
+        Map<Long, FixedGroupPlayerStat> stats = Map.of(
+                1L, stat(1L, 1, null, null),
+                2L, stat(2L, 1, 2, null),
+                3L, stat(3L, 1, null, 3),
+                4L, stat(4L, 1, 1, 2),
+                5L, stat(5L, 1, 2, 2),
+                6L, stat(6L, 1, 1, 2));
+
+        assertThat(FixedGroupRules.invalidPositions(members, stats))
+                .containsExactly(4L, 5L, 6L);
+        assertThat(FixedGroupRules.hasValidPositions(null, null, null)).isFalse();
+        assertThat(FixedGroupRules.hasValidPositions(4, null, null)).isFalse();
+        assertThat(FixedGroupRules.hasValidPositions(1, 4, null)).isFalse();
+        assertThat(FixedGroupRules.hasValidPositions(1, null, null)).isTrue();
+        assertThat(FixedGroupRules.hasValidPositions(1, 2, null)).isTrue();
+        assertThat(FixedGroupRules.hasValidPositions(1, null, 3)).isTrue();
+        assertThat(FixedGroupRules.hasValidPositions(1, null, 1)).isFalse();
+        assertThat(FixedGroupRules.hasValidPositions(1, 2, 3)).isTrue();
+        assertThat(FixedGroupRules.hasValidPositions(1, 2, 1)).isFalse();
+    }
+
+    @Test
     void nullFirstPositionCountsAsIncompleteInsteadOfThrowing() {
         assertThat(FixedGroupRules.hasCompleteThreePositions(null, 2, 3)).isFalse();
         assertThat(FixedGroupRules.hasCompleteThreePositions(1, null, 3)).isFalse();

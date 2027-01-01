@@ -166,27 +166,6 @@ export interface FixedGroupSwapRequest {
   inPlayerId: number;
 }
 
-/** 03/06 §215：三级位置齐全且互不相同（门将不要求每组一人）。 */
-export function hasCompleteFixedGroupPositions(
-  member: Pick<FixedGroupMember, 'position' | 'secondaryPosition' | 'thirdPosition'>,
-): boolean {
-  const { position, secondaryPosition, thirdPosition } = member;
-  if (position === null || secondaryPosition === null || thirdPosition === null) {
-    return false;
-  }
-  return new Set([position, secondaryPosition, thirdPosition]).size === 3;
-}
-
-/** 已公示前的阻断项：固定组成员三级位置未齐（机动池不校验）。 */
-export function fixedGroupMembersMissingPositions(
-  detail: Pick<FixedGroupCycleDetail, 'groups'>,
-): FixedGroupMember[] {
-  return detail.groups
-    .flatMap((group) => group.members)
-    .filter((member) => !hasCompleteFixedGroupPositions(member))
-    .sort((a, b) => a.rankNo - b.rankNo || a.playerId - b.playerId);
-}
-
 /** 球员展示名：优先「姓名 #号码」，无号码仅姓名。 */
 export function fixedGroupMemberLabel(member: Pick<FixedGroupMember, 'name' | 'jersey'>): string {
   return member.jersey === null || member.jersey === undefined

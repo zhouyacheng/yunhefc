@@ -2,11 +2,13 @@ package com.yunhefc.fixedgroup.domain;
 
 import com.yunhefc.common.error.BusinessException;
 import com.yunhefc.common.error.ErrorCode;
+import com.yunhefc.contracts.player.Position;
 
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Predicate;
 
 /**
  * 固定小组名单规则：规模推导、发布前置与草稿调整校验（GROUP-15/19、04 §8.1）。
@@ -35,15 +37,48 @@ public final class FixedGroupRules {
     }
 
     /**
-     * 发布前置：固定组成员第一/第二/第三位置齐全且互不相同；返回缺失球员 ID（升序）。
+     * 发布前置：固定组成员第一位置必填，第二/第三位置选填，填写时三者互不相同
+     * （缺少第二或第三位置不阻断，第三位置不以第二位置为前提）；返回不满足球员 ID（升序）。
      * 机动池成员不校验。
+     */
+    public static List<Long> invalidPositions(List<FixedGroupMembership> fixedMembers,
+                                              Map<Long, FixedGroupPlayerStat> stats) {
+        return positionsMatching(fixedMembers, stats, stat -> !hasValidPositions(stat));
+    }
+
+    /**
+     * 第一位置必填；第二/第三位置选填，填写时三者互不相同（第三位置不以第二位置为前提）。
+     */
+    public static boolean hasValidPositions(Integer position, Integer secondary, Integer third) {
+        if (!Position.exists(position)) {
+            return false;
+        }
+        if (secondary != null && (!Position.exists(secondary) || secondary.equals(position))) {
+            return false;
+        }
+        return third == null || (Position.exists(third)
+                && !third.equals(position) && !third.equals(secondary));
+    }
+
+    public static boolean hasValidPositions(FixedGroupPlayerStat stat) {
+        return hasValidPositions(stat.position(), stat.secondaryPosition(), stat.thirdPosition());
+    }
+
+    /**
+     * 三级位置齐全且互不相同（仅用于生成提醒，不阻断公示）。
      */
     public static List<Long> missingThreePositions(List<FixedGroupMembership> fixedMembers,
                                                    Map<Long, FixedGroupPlayerStat> stats) {
+        return positionsMatching(fixedMembers, stats, stat -> !hasCompleteThreePositions(stat));
+    }
+
+    private static List<Long> positionsMatching(List<FixedGroupMembership> fixedMembers,
+                                                Map<Long, FixedGroupPlayerStat> stats,
+                                                Predicate<FixedGroupPlayerStat> predicate) {
         return fixedMembers.stream()
                 .filter(member -> {
                     FixedGroupPlayerStat stat = stats.get(member.playerId());
-                    return stat == null || !hasCompleteThreePositions(stat);
+                    return stat == null || predicate.test(stat);
                 })
                 .map(FixedGroupMembership::playerId)
                 .distinct()

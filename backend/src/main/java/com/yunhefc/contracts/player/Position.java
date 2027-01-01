@@ -27,13 +27,25 @@ public enum Position implements CodedEnum {
         return name();
     }
 
-    public static Position of(int code) {
+    public static boolean exists(Integer code) {
+        return code != null && ofOrNull(code) != null;
+    }
+
+    private static Position ofOrNull(int code) {
         for (Position position : values()) {
             if (position.code == code) {
                 return position;
             }
         }
-        throw new IllegalArgumentException("未知位置: " + code);
+        return null;
+    }
+
+    public static Position of(int code) {
+        Position position = ofOrNull(code);
+        if (position == null) {
+            throw new IllegalArgumentException("未知位置: " + code);
+        }
+        return position;
     }
 
     public static Integer codeOrNull(Position position) {

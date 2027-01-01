@@ -121,7 +121,8 @@ async function stubMatchDetail(page: Page): Promise<void> {
 }
 
 test('C04 球队：四组名单、全量展示与公开字段', async ({ page }) => {
-  const season = currentShanghaiSeason();
+  // 种子比赛与统计固定在 2026 赛季，显式指定赛季避免跨年后默认当前赛季无数据。
+  const season = '2026';
   const errors = collectConsoleErrors(page);
   const rosterRequests: string[] = [];
   const statsRequests: string[] = [];
@@ -137,7 +138,7 @@ test('C04 球队：四组名单、全量展示与公开字段', async ({ page })
     }
   });
 
-  await page.goto('/team');
+  await page.goto('/team?season=2026');
 
   await expect(page.getByRole('heading', { name: '球队' })).toBeVisible();
   await expect(page.getByLabel('赛季')).toHaveValue(season);
@@ -300,7 +301,7 @@ test('C04 球队：统计缺失时降级展示', async ({ page }) => {
     },
   );
 
-  await page.goto('/team');
+  await page.goto('/team?season=2026');
   await expect(page.locator('.team-group__title')).toHaveCount(4);
   await expect.poll(() => statsRequests).toBe(1);
 

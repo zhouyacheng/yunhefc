@@ -48,11 +48,11 @@ describe('控件状态组装', () => {
 });
 
 describe('活动筛选编码', () => {
-  it('默认 key 可往返', () => {
-    expect(DEFAULT_ACTIVITY_KEY).toBe('scope=latest');
+  it('默认 key 可往返，缺省范围与 C11 一致为全部', () => {
+    expect(DEFAULT_ACTIVITY_KEY).toBe('scope=all');
     expect(parseActivityFeedKey(DEFAULT_ACTIVITY_KEY)).toEqual(DEFAULT_ACTIVITY_FILTERS);
     expect(activityListQuery(DEFAULT_ACTIVITY_FILTERS)).toEqual({
-      scope: 'latest',
+      scope: 'all',
       type: undefined,
       status: undefined,
     });
@@ -72,10 +72,10 @@ describe('活动筛选编码', () => {
 
   it('月份与自定义时间范围分别编码，范围优先', () => {
     expect(activityFeedKey({ ...DEFAULT_ACTIVITY_FILTERS, month: '2026-11' })).toBe(
-      'scope=latest&month=2026-11',
+      'scope=all&month=2026-11',
     );
     expect(activityListQuery({ ...DEFAULT_ACTIVITY_FILTERS, month: '2026-11' })).toEqual({
-      scope: 'latest',
+      scope: 'all',
       month: '2026-11',
     });
 
@@ -85,23 +85,24 @@ describe('活动筛选编码', () => {
       startDate: '2026-11-01',
       endDate: '2026-11-10',
     };
-    expect(activityFeedKey(ranged)).toBe('scope=latest&startDate=2026-11-01&endDate=2026-11-10');
+    expect(activityFeedKey(ranged)).toBe('scope=all&startDate=2026-11-01&endDate=2026-11-10');
     expect(activityListQuery(ranged)).toEqual({
-      scope: 'latest',
+      scope: 'all',
       startDate: '2026-11-01',
       endDate: '2026-11-10',
     });
   });
 
   it('非法月份或日期回落为空', () => {
-    expect(parseActivityFeedKey('scope=latest&month=2026-13')).toEqual(DEFAULT_ACTIVITY_FILTERS);
-    expect(parseActivityFeedKey('scope=latest&month=1999-12')).toEqual(DEFAULT_ACTIVITY_FILTERS);
-    expect(parseActivityFeedKey('scope=latest&month=2101-01')).toEqual(DEFAULT_ACTIVITY_FILTERS);
+    const latestEmpty = { ...DEFAULT_ACTIVITY_FILTERS, scope: 'latest' as const };
+    expect(parseActivityFeedKey('scope=latest&month=2026-13')).toEqual(latestEmpty);
+    expect(parseActivityFeedKey('scope=latest&month=1999-12')).toEqual(latestEmpty);
+    expect(parseActivityFeedKey('scope=latest&month=2101-01')).toEqual(latestEmpty);
     expect(parseActivityFeedKey('scope=latest&startDate=2026-02-30&endDate=2026-03-01')).toEqual(
-      DEFAULT_ACTIVITY_FILTERS,
+      latestEmpty,
     );
     expect(parseActivityFeedKey('scope=latest&startDate=2026-03-02&endDate=2026-03-01')).toEqual(
-      DEFAULT_ACTIVITY_FILTERS,
+      latestEmpty,
     );
   });
 
@@ -116,7 +117,7 @@ describe('活动筛选编码', () => {
   it('非法片段回落到默认值', () => {
     expect(parseActivityFeedKey('')).toEqual(DEFAULT_ACTIVITY_FILTERS);
     expect(parseActivityFeedKey('bogus&type=9&status=x')).toEqual(DEFAULT_ACTIVITY_FILTERS);
-    // P-116：MP10 不再提供历史范围，旧 key 回落缺省最近活动。
+    // P-116：MP10 不再提供历史范围，旧 key 回落缺省范围（全部，P-285）。
     expect(parseActivityFeedKey('scope=history')).toEqual(DEFAULT_ACTIVITY_FILTERS);
   });
 

@@ -23,12 +23,4 @@ public record FixedGroupPlayerStat(
     public int goalsPlusAssists() {
         return goals + assists;
     }
-
-    public boolean hasValidPositions() {
-        return FixedGroupRules.hasValidPositions(position, secondaryPosition, thirdPosition);
-    }
-
-    public boolean hasCompleteThreePositions() {
-        return FixedGroupRules.hasCompleteThreePositions(position, secondaryPosition, thirdPosition);
-    }
 }

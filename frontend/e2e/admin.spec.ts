@@ -1527,16 +1527,16 @@ test('B 端：B12 活动管理页渲染、状态流转与名单补录', async ({
   await row.getByRole('button', { name: '状态' }).click();
   await expect(page.getByRole('menuitem', { name: '报名中' })).toBeVisible();
   await page.getByRole('menuitem', { name: '报名截止' }).click();
-  await expect(row.locator('.el-tag').filter({ hasText: '报名截止' })).toBeVisible();
+  await expect(row.locator('.status-tag').filter({ hasText: '报名截止' })).toBeVisible();
 
   await row.getByRole('button', { name: '状态' }).click();
   await page.getByRole('menuitem', { name: '报名中' }).click();
-  await expect(row.locator('.el-tag').filter({ hasText: '报名中' })).toBeVisible();
+  await expect(row.locator('.status-tag').filter({ hasText: '报名中' })).toBeVisible();
 
   // 已结束仍可编辑（P-113）。
   await row.getByRole('button', { name: '状态' }).click();
   await page.getByRole('menuitem', { name: '已结束' }).click();
-  await expect(row.locator('.el-tag').filter({ hasText: '已结束' })).toBeVisible();
+  await expect(row.locator('.status-tag').filter({ hasText: '已结束' })).toBeVisible();
   await row.getByRole('button', { name: '编辑' }).click();
   await expect(editDialog).toBeVisible();
   await editDialog.getByRole('button', { name: '取消' }).click();
@@ -1545,14 +1545,14 @@ test('B 端：B12 活动管理页渲染、状态流转与名单补录', async ({
   // 已取消可恢复为报名中（P-114）。
   await row.getByRole('button', { name: '状态' }).click();
   await page.getByRole('menuitem', { name: '报名中' }).click();
-  await expect(row.locator('.el-tag').filter({ hasText: '报名中' })).toBeVisible();
+  await expect(row.locator('.status-tag').filter({ hasText: '报名中' })).toBeVisible();
   await row.getByRole('button', { name: '状态' }).click();
   await page.getByRole('menuitem', { name: '取消' }).click();
   const cancelDialog = page.locator('.el-dialog').filter({ hasText: '取消活动' });
   await expect(cancelDialog).toBeVisible();
   // 取消原因可选（P-120）。
   await cancelDialog.getByRole('button', { name: '确认取消' }).click();
-  await expect(row.locator('.el-tag').filter({ hasText: '已取消' })).toBeVisible();
+  await expect(row.locator('.status-tag').filter({ hasText: '已取消' })).toBeVisible();
   // 已取消仍可编辑（P-113）。
   await row.getByRole('button', { name: '编辑' }).click();
   await expect(editDialog).toBeVisible();
@@ -1560,7 +1560,7 @@ test('B 端：B12 活动管理页渲染、状态流转与名单补录', async ({
   await expect(editDialog).toBeHidden();
   await row.getByRole('button', { name: '状态' }).click();
   await page.getByRole('menuitem', { name: '报名中' }).click();
-  await expect(row.locator('.el-tag').filter({ hasText: '报名中' })).toBeVisible();
+  await expect(row.locator('.status-tag').filter({ hasText: '报名中' })).toBeVisible();
 
   expect(errors).toEqual([]);
 });

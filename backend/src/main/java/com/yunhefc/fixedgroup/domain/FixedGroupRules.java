@@ -2,11 +2,15 @@ package com.yunhefc.fixedgroup.domain;
 
 import com.yunhefc.common.error.BusinessException;
 import com.yunhefc.common.error.ErrorCode;
+import com.yunhefc.contracts.player.Position;
 
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Predicate;
+import java.util.stream.Collectors;
 
 /**
  * 固定小组名单规则：规模推导、发布前置与草稿调整校验（GROUP-15/19、04 §8.1）。
@@ -35,15 +39,46 @@ public final class FixedGroupRules {
     }
 
     /**
-     * 发布前置：固定组成员第一/第二/第三位置齐全且互不相同；返回缺失球员 ID（升序）。
+     * 发布前置：固定组成员第一位置必填，第二/第三位置选填，填写时三者互不相同
+     * （缺少第二或第三位置不阻断，第三位置不以第二位置为前提）；返回不满足球员 ID（升序）。
      * 机动池成员不校验。
+     */
+    public static List<Long> invalidPositions(List<FixedGroupMembership> fixedMembers,
+                                              Map<Long, FixedGroupPlayerStat> stats) {
+        return invalidPositionsMatching(fixedMembers, stats,
+                stat -> !stat.hasValidPositions());
+    }
+
+    /**
+     * 第一位置必填；第二/第三位置选填，填写时三者互不相同（第三位置不以第二位置为前提）。
+     */
+    public static boolean hasValidPositions(Integer position, Integer secondary, Integer third) {
+        if (!isPositionCode(position)) {
+            return false;
+        }
+        if (secondary != null && (!isPositionCode(secondary) || secondary.equals(position))) {
+            return false;
+        }
+        return third == null || (isPositionCode(third)
+                && !third.equals(position) && !third.equals(secondary));
+    }
+
+    /**
+     * 三级位置齐全且互不相同（仅用于生成提醒，不阻断公示）。
      */
     public static List<Long> missingThreePositions(List<FixedGroupMembership> fixedMembers,
                                                    Map<Long, FixedGroupPlayerStat> stats) {
+        return invalidPositionsMatching(fixedMembers, stats,
+                stat -> !stat.hasCompleteThreePositions());
+    }
+
+    private static List<Long> invalidPositionsMatching(List<FixedGroupMembership> fixedMembers,
+                                                       Map<Long, FixedGroupPlayerStat> stats,
+                                                       Predicate<FixedGroupPlayerStat> invalid) {
         return fixedMembers.stream()
                 .filter(member -> {
                     FixedGroupPlayerStat stat = stats.get(member.playerId());
-                    return stat == null || !hasCompleteThreePositions(stat);
+                    return stat == null || invalid.test(stat);
                 })
                 .map(FixedGroupMembership::playerId)
                 .distinct()
@@ -111,6 +146,14 @@ public final class FixedGroupRules {
                 throw invalid("调整方案存在重复球员");
             }
         }
+    }
+
+    private static final Set<Integer> POSITION_CODES = Arrays.stream(Position.values())
+            .map(Position::code)
+            .collect(Collectors.toUnmodifiableSet());
+
+    private static boolean isPositionCode(Integer code) {
+        return code != null && POSITION_CODES.contains(code);
     }
 
     private static BusinessException invalid(String message) {

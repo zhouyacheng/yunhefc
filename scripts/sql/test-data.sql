@@ -590,7 +590,7 @@ VALUES
   (1058, @team_id, 1058, '测试正式球员19', 67, 1, 3, NULL, NULL, '南通', NULL, 2.75),
   (1059, @team_id, 1059, '测试正式球员20', 68, 1, 3, NULL, NULL, '嘉兴', NULL, 4.25);
 
--- P-191 固定小组公示前置：全部正式球员插入后补齐缺失的三级位置（互不相同），保留已有值。
+-- P-191 固定小组演示/测试数据：全部正式球员插入后补齐缺失的三级位置（互不相同），保留已有值；P-283 后二级/三级位置选填，不再作为公示前置。
 UPDATE player
 SET secondary_position = CASE position WHEN 0 THEN 1 WHEN 1 THEN 2 WHEN 2 THEN 3 WHEN 3 THEN 1 END
 WHERE team_id = @team_id AND type = 1 AND is_deleted = 0 AND secondary_position IS NULL

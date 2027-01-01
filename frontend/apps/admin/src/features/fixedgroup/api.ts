@@ -55,7 +55,7 @@ export function adjustCycle(
   });
 }
 
-/** FGR-06：仅草稿；固定组成员三级位置未齐 40925；成功后广播通知 17。 */
+/** FGR-06：仅草稿；第二/第三位置未齐不阻断（仅生成提醒），位置不合法 40925；成功后广播通知 17。 */
 export function publishCycle(id: number): Promise<FixedGroupCycleDetail> {
   return api.post<FixedGroupCycleDetail>(`/fixed-groups/cycles/${id}/publish`, undefined, {
     idempotencyKey: newIdempotencyKey(),

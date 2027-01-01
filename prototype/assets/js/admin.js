@@ -3815,11 +3815,6 @@
         if (publish) publish.addEventListener('click', () => {
           const cycle = selected();
           if (!cycle) return;
-          const missing = (cycle.groups || []).flatMap((group) => group.members).filter((member) => !fixedPositionsComplete(member));
-          if (missing.length) {
-            Y.openModal('无法公示', `<p class="muted small">以下固定组成员三级位置未齐，无法公示：${missing.map((member) => esc(member.name)).join('、')}</p>`, '<button class="btn btn-primary" data-close-modal>知道了</button>');
-            return;
-          }
           if (!window.confirm(`公示「${cycle.quarter}」后名单锁定，仅允许固定组梯队内跨组等额互换，并通知全体正式球员与管理员。是否继续？`)) return;
           cycle.status = 1;
           cycle.statusLabel = '已公示';

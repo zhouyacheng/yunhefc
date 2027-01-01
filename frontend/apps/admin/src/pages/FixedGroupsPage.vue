@@ -11,7 +11,6 @@ import {
   creatorDisplayText,
   fixedGroupLabels,
   fixedGroupMemberLabel,
-  fixedGroupMembersMissingPositions,
   fixedGroupName,
   fixedGroupRateText,
   fixedGroupStatusText,
@@ -341,15 +340,6 @@ async function publish(): Promise<void> {
   }
   if (dirty.value) {
     ElMessage.warning('有未保存的草稿调整，请先保存后再公示');
-    return;
-  }
-  const missing = fixedGroupMembersMissingPositions(current);
-  if (missing.length > 0) {
-    await ElMessageBox.alert(
-      `以下固定组成员三级位置未齐，无法公示：${missing.map(fixedGroupMemberLabel).join('、')}`,
-      '无法公示',
-      { type: 'warning', confirmButtonText: '知道了' },
-    ).catch(() => undefined);
     return;
   }
   const confirmed = await ElMessageBox.confirm(

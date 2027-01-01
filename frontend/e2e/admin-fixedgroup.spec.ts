@@ -79,7 +79,7 @@ test('B 端：B16 生成草稿 → 公示 → 等额互换与错误分支', asyn
     await expect(drawer).toContainText('名单指纹');
     await drawer.getByRole('button', { name: '公示' }).click();
     await confirmMessageBox(page, '公示');
-    // 三级位置未齐时页面会弹出「无法公示」并列出球员；种子数据已补齐位置，应直接成功。
+    // P-283 后第二/第三位置未齐仅作为生成提醒，不再阻断公示。
     await expect(page.getByText('已公示，已通知正式球员与管理员')).toBeVisible();
     await expect(drawer.getByRole('heading', { level: 2 }).first()).toContainText('已公示');
     title = await drawer.getByRole('heading', { level: 2 }).first().innerText();
@@ -406,7 +406,7 @@ test('B 端：B06 策略 2 每队可选 1–4 组且上限截断', async ({ page
   expect(errors).toEqual([]);
 });
 
-test('B 端：B16 公示前置校验列出三级位置未齐球员', async ({ page }) => {
+test('B 端：B16 二级/三级位置缺失仅提醒且不阻断公示', async ({ page }) => {
   const errors = collectConsoleErrors(page);
   const draft = {
     ...FIXED_GROUP_DETAIL,
@@ -415,6 +415,7 @@ test('B 端：B16 公示前置校验列出三级位置未齐球员', async ({ pa
     status: 0,
     statusLabel: 'DRAFT',
     publishedAt: null,
+    warnings: ['三级位置未齐：固定成员1'],
     groups: FIXED_GROUP_DETAIL.groups.slice(0, 2).map((group, index) =>
       index === 0
         ? {
@@ -474,6 +475,24 @@ test('B 端：B16 公示前置校验列出三级位置未齐球员', async ({ pa
         body: JSON.stringify({ code: 0, message: 'ok', data: { items: [] } }),
       }),
   );
+  await page.route(
+    (url) => url.pathname === '/api/v1/b/fixed-groups/cycles/502/publish',
+    (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          code: 0,
+          message: 'ok',
+          data: {
+            ...draft,
+            status: 1,
+            statusLabel: 'PUBLISHED',
+            publishedAt: '2026-12-15T09:30:00+08:00',
+          },
+        }),
+      }),
+  );
 
   await loginAdmin(page);
   await openFixedGroups(page);
@@ -484,12 +503,15 @@ test('B 端：B16 公示前置校验列出三级位置未齐球员', async ({ pa
     .click();
   const drawer = page.locator('.el-drawer:not(.admin-nav-drawer)');
   await expect(drawer.getByRole('heading', { name: '2028Q1 · 草稿' })).toBeVisible();
+  await expect(drawer).toContainText('三级位置未齐：固定成员1');
   await drawer.getByRole('button', { name: '公示' }).click();
 
-  const alert = page.locator('.el-message-box').filter({ hasText: '无法公示' });
-  await expect(alert).toBeVisible();
-  await expect(alert).toContainText('固定成员1 #20');
-  await alert.getByRole('button', { name: '知道了' }).click();
+  const confirm = page.locator('.el-message-box').filter({ hasText: '公示固定小组' });
+  await expect(confirm).toBeVisible();
+  await expect(page.getByText('无法公示')).toHaveCount(0);
+  await confirm.getByRole('button', { name: '公示' }).click();
+  await expect(page.getByText('已公示，已通知正式球员与管理员')).toBeVisible();
+  await expect(drawer.getByRole('heading', { level: 2 }).first()).toContainText('已公示');
 
   expect(errors).toEqual([]);
 });

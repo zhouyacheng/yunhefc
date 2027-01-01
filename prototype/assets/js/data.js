@@ -775,7 +775,7 @@
     const target = round % 2 === 0 ? slot : fixedGroupCount - 1 - slot;
     fixedGroups[target].memberIds.push(member.playerId);
   });
-  // 演示周期快照补齐三级位置，便于演示公示；真实数据以球员资料为准（P-186）。
+  // 演示周期快照补齐三级位置，用于演示完整位置展示；P-283 后二级/三级位置选填，真实数据以球员资料为准（P-186）。
   function completedPositions(position, secondary, third) {
     const order = ['GOALKEEPER', 'DEFENDER', 'MIDFIELDER', 'FORWARD'];
     const second = secondary && secondary !== position

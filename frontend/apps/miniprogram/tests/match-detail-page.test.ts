@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { LineupView } from '../miniprogram/types/api';
+import type { GroupingView, LineupView } from '../miniprogram/types/api';
 import { currentSeason } from '../miniprogram/utils/season';
 
 const writes = vi.hoisted(() => ({
@@ -10,10 +10,15 @@ const writes = vi.hoisted(() => ({
 }));
 
 const lineupApi = vi.hoisted(() => ({ fetchLineup: vi.fn() }));
+const groupingApi = vi.hoisted(() => ({ fetchGrouping: vi.fn() }));
 
 vi.mock('../miniprogram/utils/api-client', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../miniprogram/utils/api-client')>();
-  return { ...actual, fetchLineup: lineupApi.fetchLineup };
+  return {
+    ...actual,
+    fetchLineup: lineupApi.fetchLineup,
+    fetchGrouping: groupingApi.fetchGrouping,
+  };
 });
 
 vi.mock('../miniprogram/utils/registration-writes', async (importOriginal) => {
@@ -53,6 +58,20 @@ interface PageInstanceData {
   eventsLoading?: boolean;
   eventsError?: string;
   rawEvents?: unknown[];
+  canViewGrouping?: boolean;
+  grouping?: unknown;
+  groupingBoard?: {
+    hasGrouping: boolean;
+    statusText: string;
+    strategyText: string;
+    sideRefs: string[];
+    fills: string[];
+    warnings: string[];
+    diffText: string;
+  } | null;
+  groupingSummary?: { aTotalText: string; bTotalText: string; diffText: string } | null;
+  groupingLoading?: boolean;
+  groupingError?: string;
 }
 
 interface PageInstance {
@@ -66,6 +85,7 @@ interface PageInstance {
   goGroupingRules: () => void;
   switchLineupSide: (event: { currentTarget: { dataset: { side?: number | string } } }) => void;
   loadLineup: (side: number, options?: { silent?: boolean }) => Promise<void>;
+  loadGrouping: () => Promise<void>;
   signupNow: () => Promise<void>;
   load: (silent: boolean) => Promise<void>;
   setData: (patch: Partial<PageInstanceData>) => void;
@@ -103,6 +123,7 @@ beforeEach(() => {
   writes.cancel.mockReset();
   writes.confirmCancel.mockReset();
   lineupApi.fetchLineup.mockReset();
+  groupingApi.fetchGrouping.mockReset();
   vi.stubGlobal('wx', {
     navigateTo: captured.navigateTo,
     switchTab: captured.switchTab,
@@ -125,6 +146,93 @@ describe('MP04 比赛详情：分组规则入口', () => {
   it('点击后进入 MP23 分组规则页', () => {
     pageInstance().goGroupingRules();
     expect(captured.navigateTo).toHaveBeenCalledWith({ url: '/pages/grouping-rules/index' });
+  });
+});
+
+describe('MP04 比赛详情：分组仅展示已保存结果', () => {
+  const draft: GroupingView = {
+    teams: {
+      A: [{ playerId: 1, name: '甲', jersey: 1, position: 0, finalScore: 4, captain: false }],
+      B: [{ playerId: 2, name: '乙', jersey: 2, position: 1, finalScore: 3, captain: false }],
+    },
+    diff: 1,
+    warnings: ['测试警告'],
+    savedAt: null,
+    strategy: 2,
+    strategyLabel: 'FIXED_GROUPS',
+    fixedGroups: { A: [{ id: 1, groupNo: 1, name: '一组' }], B: [] },
+    fills: [
+      {
+        playerId: 3,
+        name: '补位',
+        position: 2,
+        positionLabel: '中场',
+        groupNo: 'A',
+        reason: 'POSITION_MATCH',
+      },
+    ],
+  };
+
+  function groupingInstance(): PageInstance {
+    return pageInstance({ id: 7, season: '2026', type: 1, ourSide: 0 }, [], true, {
+      id: 7,
+      canViewGrouping: true,
+      grouping: null,
+      groupingBoard: null,
+      groupingSummary: null,
+      groupingLoading: false,
+      groupingError: '',
+    });
+  }
+
+  it('草稿返回时页面按尚未生成展示', async () => {
+    groupingApi.fetchGrouping.mockResolvedValue(draft);
+    const instance = groupingInstance();
+
+    await instance.loadGrouping();
+
+    expect(groupingApi.fetchGrouping).toHaveBeenCalledWith(7);
+    expect(instance.data.groupingBoard).toMatchObject({
+      hasGrouping: false,
+      statusText: '尚未生成',
+      strategyText: '',
+      sideRefs: [],
+      fills: [],
+      warnings: [],
+      diffText: '0.00',
+    });
+    expect(instance.data.groupingSummary).toMatchObject({
+      aTotalText: '0.00',
+      bTotalText: '0.00',
+      diffText: '0.00',
+    });
+  });
+
+  it('保存后页面展示已保存结果与总分', async () => {
+    groupingApi.fetchGrouping.mockResolvedValue({
+      ...draft,
+      savedAt: '2026-12-06T12:00:00+08:00',
+      strategy: 0,
+      strategyLabel: 'STAR_BALANCED',
+      fixedGroups: null,
+      fills: null,
+      warnings: [],
+    });
+    const instance = groupingInstance();
+
+    await instance.loadGrouping();
+
+    expect(instance.data.groupingBoard).toMatchObject({
+      hasGrouping: true,
+      statusText: '已保存',
+      strategyText: '按球员星级均衡',
+      diffText: '1.00',
+    });
+    expect(instance.data.groupingSummary).toMatchObject({
+      aTotalText: '4.00',
+      bTotalText: '3.00',
+      diffText: '1.00',
+    });
   });
 });
 

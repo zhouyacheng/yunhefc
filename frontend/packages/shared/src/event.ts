@@ -1,5 +1,11 @@
 import { isOpponentLineupSide } from './lineup';
-import { isInternalMatchType, type EventTeam, type GroupingView, type MatchSummary } from './match';
+import {
+  isInternalMatchType,
+  savedGroupingOf,
+  type EventTeam,
+  type GroupingView,
+  type MatchSummary,
+} from './match';
 
 export interface EventTeamRosterInput<T extends { id: number }> {
   match: Pick<MatchSummary, 'type' | 'ourSide'> | null | undefined;
@@ -20,8 +26,9 @@ export function eventTeamRoster<T extends { id: number }>(input: EventTeamRoster
   if (isOpponentLineupSide(match, team)) {
     return [];
   }
-  if (isInternalMatchType(match.type) && grouping?.savedAt) {
-    const members = team === 0 ? grouping.teams.A : grouping.teams.B;
+  const saved = savedGroupingOf(grouping);
+  if (isInternalMatchType(match.type) && saved) {
+    const members = team === 0 ? saved.teams.A : saved.teams.B;
     const ids = new Set(members.map((player) => player.playerId));
     return confirmed.filter((player) => ids.has(player.id));
   }

@@ -96,6 +96,43 @@ async function mockLineup1001(page: Page): Promise<void> {
   });
 }
 
+async function mockGrouping1001(page: Page, data: Record<string, unknown>): Promise<void> {
+  await page.route('**/api/v1/c/matches/1001/grouping', async (route) => {
+    if (route.request().method() !== 'GET') {
+      await route.continue();
+      return;
+    }
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ code: 0, message: 'ok', requestId: 'test', data }),
+    });
+  });
+}
+
+const groupingTeams1001 = {
+  A: [
+    {
+      playerId: 1001,
+      name: '测试门将01',
+      jersey: 21,
+      position: 0,
+      finalScore: 4,
+      captain: false,
+    },
+  ],
+  B: [
+    {
+      playerId: 1002,
+      name: '测试后卫01',
+      jersey: 22,
+      position: 1,
+      finalScore: 3,
+      captain: false,
+    },
+  ],
+};
+
 test('C03 访客：登录引导且不探测会话', async ({ page }) => {
   const errors = collectConsoleErrors(page);
   const paths = trackApiPaths(page);
@@ -397,6 +434,95 @@ test('C03 阵容与分组：正式球员跳转球员个人比赛数据页，外�
     'tagName',
     'DIV',
   );
+  expect(errors).toEqual([]);
+});
+
+test('C03 分组：未保存草稿按尚未生成展示', async ({ page }) => {
+  const errors = collectConsoleErrors(page);
+
+  await mockGrouping1001(page, {
+    teams: groupingTeams1001,
+    diff: 1,
+    warnings: ['测试警告'],
+    savedAt: null,
+    strategy: 2,
+    strategyLabel: 'FIXED_GROUPS',
+    fixedGroups: { A: [{ id: 1, groupNo: 1, name: '一组' }], B: [] },
+    fills: [
+      {
+        playerId: 1003,
+        name: '补位',
+        position: 2,
+        positionLabel: '中场',
+        groupNo: 'A',
+        reason: '位置补位',
+      },
+    ],
+  });
+
+  await loginAs(page, '13910000023', 'Passw0rd!');
+  await page.goto('/matches/1001');
+  await page.getByRole('button', { name: '分组' }).click();
+  await expectGroupingRulesLink(page);
+  await expect(page.locator('.grouping-summary__status')).toHaveText('尚未生成');
+  await expect(page.locator('.grouping-summary .stat-grid b')).toHaveText(['0.00', '0.00', '0.00']);
+  await expect(page.locator('.grouping-fixed-side')).toHaveCount(0);
+  await expect(page.locator('.grouping-panel')).toContainText('尚未生成分组');
+  await expect(page.locator('.grouping-row')).toHaveCount(0);
+  await expect(page.locator('.grouping-warning')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('C03 分组：已保存结果展示状态、策略与总分明细', async ({ page }) => {
+  const errors = collectConsoleErrors(page);
+
+  await mockGrouping1001(page, {
+    teams: groupingTeams1001,
+    diff: 1,
+    warnings: [],
+    savedAt: '2026-12-06T12:00:00+08:00',
+    strategy: 0,
+    strategyLabel: 'STAR_BALANCED',
+    fixedGroups: null,
+    fills: null,
+  });
+
+  await loginAs(page, '13910000023', 'Passw0rd!');
+  await page.goto('/matches/1001');
+  await page.getByRole('button', { name: '分组' }).click();
+
+  await expect(page.locator('.grouping-summary__status')).toContainText('已保存');
+  await expect(page.locator('.grouping-summary__status')).toContainText('策略：按球员星级均衡');
+  await expect(page.locator('.grouping-summary .stat-grid b')).toHaveText(['4.00', '3.00', '1.00']);
+  await expect(page.locator('.grouping-row')).toHaveCount(2);
+  await expect(page.locator('.grouping-panel')).toContainText('测试门将01');
+  await expect(page.locator('.grouping-panel')).toContainText('测试后卫01');
+  await expect(page.locator('.grouping-panel')).not.toContainText('尚未生成分组');
+  expect(errors).toEqual([]);
+});
+
+test('C03 分组：已保存但无名单按尚未生成展示', async ({ page }) => {
+  const errors = collectConsoleErrors(page);
+
+  await mockGrouping1001(page, {
+    teams: { A: [], B: [] },
+    diff: 0,
+    warnings: [],
+    savedAt: '2026-12-06T12:00:00+08:00',
+    strategy: 0,
+    strategyLabel: 'STAR_BALANCED',
+    fixedGroups: null,
+    fills: null,
+  });
+
+  await loginAs(page, '13910000023', 'Passw0rd!');
+  await page.goto('/matches/1001');
+  await page.getByRole('button', { name: '分组' }).click();
+
+  await expect(page.locator('.grouping-summary__status')).toHaveText('尚未生成');
+  await expect(page.locator('.grouping-summary .stat-grid b')).toHaveText(['0.00', '0.00', '0.00']);
+  await expect(page.locator('.grouping-panel')).toContainText('尚未生成分组');
+  await expect(page.locator('.grouping-row')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 

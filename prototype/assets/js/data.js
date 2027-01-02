@@ -160,7 +160,27 @@
       attendance: [],
       events: [],
       lineups: {},
-      grouping: null
+      // 已保存分组样例（P-286）：C 端分组只读页展示已保存结果；草稿样例可由管理端生成后验证。
+      grouping: {
+        A: [7, 8, 23, 25, 26, 29, 32, 33, 34, 36, 37, 38, 39, 41],
+        B: [1, 3, 4, 5, 6, 9, 22, 24, 27, 28, 30, 31, 35, 40],
+        captains: { A: 8, B: 4 },
+        scores: {
+          1: { final: 4 }, 3: { final: 4.5 }, 4: { final: 4 }, 5: { final: 4 },
+          6: { final: 3 }, 7: { final: 3 }, 8: { final: 4 }, 9: { final: 3 },
+          22: { final: 3 }, 23: { final: 3 }, 24: { final: 4 }, 25: { final: 2 },
+          26: { final: 4 }, 27: { final: 3 }, 28: { final: 3 }, 29: { final: 4 },
+          30: { final: 3 }, 31: { final: 2 }, 32: { final: 3 }, 33: { final: 3 },
+          34: { final: 3 }, 35: { final: 2 }, 36: { final: 4 }, 37: { final: 3 },
+          38: { final: 3 }, 39: { final: 4 }, 40: { final: 3 }, 41: { final: 2 }
+        },
+        rosterFingerprint: '1,3,4,5,6,7,8,9,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41',
+        generatedAt: iso(-1, 12, 0),
+        savedAt: iso(-1, 12, 5),
+        strategy: 0,
+        warnings: [],
+        snapshot: null
+      }
     },
     {
       id: 'm3',

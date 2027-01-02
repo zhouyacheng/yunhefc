@@ -108,7 +108,8 @@ public class GroupingApplicationService {
 
     @Transactional(readOnly = true)
     public GroupingView viewForPlayer(Long matchId) {
-        ReadModel model = readModel(matchId);
+        // C 端与小程序只展示已保存分组；未保存草稿按未生成返回空，草稿仅管理端可见。
+        ReadModel model = readModel(matchId, ReadAudience.PLAYER);
         return new GroupingView(model.teams(), model.diff(),
                 model.warnings(), model.savedAt(), model.strategy(), model.strategyLabel(),
                 model.fixedGroups(), model.fills());
@@ -116,7 +117,7 @@ public class GroupingApplicationService {
 
     @Transactional(readOnly = true)
     public GroupingAdminView adminView(Long matchId) {
-        ReadModel model = readModel(matchId);
+        ReadModel model = readModel(matchId, ReadAudience.ADMIN);
         return new GroupingAdminView(model.teams(), model.diff(),
                 model.warnings(), model.savedAt(), model.scores(), model.rosterFingerprint(),
                 model.generatedAt(), model.ungroupedPlayerIds(), model.rosterDiff(),
@@ -672,7 +673,7 @@ public class GroupingApplicationService {
         return grouping;
     }
 
-    private ReadModel readModel(Long matchId) {
+    private ReadModel readModel(Long matchId, ReadAudience audience) {
         AuthPrincipal principal = CurrentUser.principal();
         MatchSnapshot match = matchReadPort.findById(matchId)
                 .filter(item -> Objects.equals(item.teamId(), principal.teamId()))
@@ -681,7 +682,8 @@ public class GroupingApplicationService {
         List<GroupingCandidate> candidates = loadCandidates(match);
 
         MatchGrouping grouping = groupingMapper.selectByMatchIncludingDeleted(matchId);
-        boolean visible = visible(grouping);
+        boolean visible = visible(grouping)
+                && (audience == ReadAudience.ADMIN || grouping.getSavedAt() != null);
         List<MatchGroupingPlayer> rows = visible
                 ? groupingPlayerMapper.selectByGroupingId(grouping.getId()) : List.of();
         Map<Long, PlayerSnapshot> players = loadPlayers(match.teamId(),
@@ -988,6 +990,8 @@ public class GroupingApplicationService {
         }).toList());
         return values;
     }
+
+    private enum ReadAudience { PLAYER, ADMIN }
 
     private record ReadModel(
             GroupingTeamsView teams,

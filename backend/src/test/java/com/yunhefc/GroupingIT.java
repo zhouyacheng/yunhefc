@@ -232,10 +232,7 @@ class GroupingIT extends IntegrationTestSupport {
                 .isEqualTo(1);
 
         Cookie player = cLogin("13900002842", "Player123!");
-        mockMvc.perform(get("/api/v1/c/matches/" + matchId + "/grouping").cookie(player))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.strategy").value(1))
-                .andExpect(jsonPath("$.data.strategyLabel").value("POSITION_BALANCED"));
+        assertGroupingHiddenFromPlayer(player, matchId);
 
         adjust(admin, matchId, adjustBody(fingerprint,
                 teamIds(matchId, 0), teamIds(matchId, 1), false), key())
@@ -246,6 +243,24 @@ class GroupingIT extends IntegrationTestSupport {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.snapshot.strategy").value(1))
                 .andExpect(jsonPath("$.data.snapshot.strategyLabel").value("POSITION_BALANCED"));
+
+        mockMvc.perform(get("/api/v1/c/matches/" + matchId + "/grouping").cookie(player))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.savedAt").exists())
+                .andExpect(jsonPath("$.data.strategy").value(1))
+                .andExpect(jsonPath("$.data.strategyLabel").value("POSITION_BALANCED"));
+
+        // 已保存分组调整后回到草稿，C 端再次不可见。
+        List<Long> teamA = teamIds(matchId, 0);
+        List<Long> teamB = teamIds(matchId, 1);
+        List<Long> swappedA = new ArrayList<>(teamA);
+        List<Long> swappedB = new ArrayList<>(teamB);
+        swappedA.set(0, teamB.get(0));
+        swappedB.set(0, teamA.get(0));
+        adjust(admin, matchId, adjustBody(fingerprint, swappedA, swappedB, true), key())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.grouping.savedAt").value(nullValue()));
+        assertGroupingHiddenFromPlayer(player, matchId);
 
         generate(admin, matchId, "{\"confirm\":true,\"strategy\":2}", key())
                 .andExpect(status().isBadRequest())
@@ -258,6 +273,9 @@ class GroupingIT extends IntegrationTestSupport {
         assertThat(jdbc.queryForObject(
                 "SELECT strategy FROM match_grouping WHERE id = ?", Integer.class, groupingId))
                 .isZero();
+
+        // 重新生成回到草稿后，C 端再次不可见。
+        assertGroupingHiddenFromPlayer(player, matchId);
         String afterJson = jdbc.queryForObject("""
                 SELECT JSON_UNQUOTE(JSON_EXTRACT(payload_json, '$.afterJson'))
                 FROM outbox_event
@@ -734,12 +752,9 @@ class GroupingIT extends IntegrationTestSupport {
                 """, String.class);
         assertThat(afterJson).contains("\"captain\":true");
 
-        // C 端 GRP-01 与管理端 GRP-02 均返回队长标记。
+        // C 端 GRP-01 不返回草稿；管理端 GRP-02 返回队长标记。
         Cookie player = cLogin("13900002952", "Player123!");
-        mockMvc.perform(get("/api/v1/c/matches/" + matchId + "/grouping").cookie(player))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.teams.A[?(@.playerId == " + captainA
-                        + ")].captain", hasItem(true)));
+        assertGroupingHiddenFromPlayer(player, matchId);
         getAdminGrouping(admin, matchId)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.teams.B[?(@.playerId == " + captainB
@@ -764,10 +779,16 @@ class GroupingIT extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.code").value(40001));
         assertThat(captainIds(groupingId)).containsExactlyInAnyOrder(nextCaptainA, captainB);
 
-        // 保存快照带队长；缺省 captains 不修改既有队长。
+        // 保存快照带队长；缺省 captains 不修改既有队长；保存后 C 端可见队长标记。
         save(admin, matchId, saveBody(fingerprint, true), key())
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.snapshot.teams.A[?(@.playerId == " + nextCaptainA
+                        + ")].captain", hasItem(true)));
+        mockMvc.perform(get("/api/v1/c/matches/" + matchId + "/grouping").cookie(player))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.teams.A[?(@.playerId == " + nextCaptainA
+                        + ")].captain", hasItem(true)))
+                .andExpect(jsonPath("$.data.teams.B[?(@.playerId == " + captainB
                         + ")].captain", hasItem(true)));
         adjust(admin, matchId, adjustBody(fingerprint, teamA, teamB, false), key())
                 .andExpect(status().isOk())
@@ -817,6 +838,20 @@ class GroupingIT extends IntegrationTestSupport {
                 WHERE grouping_id = ? AND is_captain = 1
                 ORDER BY player_id
                 """, Long.class, groupingId);
+    }
+
+    private void assertGroupingHiddenFromPlayer(Cookie player, Long matchId) throws Exception {
+        mockMvc.perform(get("/api/v1/c/matches/" + matchId + "/grouping").cookie(player))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.teams.A.length()").value(0))
+                .andExpect(jsonPath("$.data.teams.B.length()").value(0))
+                .andExpect(jsonPath("$.data.diff").value(0))
+                .andExpect(jsonPath("$.data.warnings.length()").value(0))
+                .andExpect(jsonPath("$.data.savedAt").value(nullValue()))
+                .andExpect(jsonPath("$.data.strategy").value(nullValue()))
+                .andExpect(jsonPath("$.data.strategyLabel").value(nullValue()))
+                .andExpect(jsonPath("$.data.fixedGroups").value(nullValue()))
+                .andExpect(jsonPath("$.data.fills").value(nullValue()));
     }
 
     private ResultActions adjust(Cookie cookie, Long matchId, String body, String key)

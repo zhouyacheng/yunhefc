@@ -657,7 +657,7 @@
       if (!Y.INTERNAL_TYPES.includes(match.type)) {
         return `<div class="empty-state card"><h2>仅队内赛/训练赛支持分组</h2><p>对外比赛只有主队我方阵容，客队仅记录阵型。</p></div>`;
       }
-      const grouping = match.grouping;
+      const grouping = Y.savedGroupingOf(match.grouping);
       const summary = grouping ? Y.groupingSummary(match, grouping) : null;
       const rosterDiff = summary ? summary.rosterDiff : { changed: false, addedIds: [], removedIds: [] };
       const warnings = grouping ? Y.combinedWarnings(grouping, summary) : [];
@@ -668,7 +668,7 @@
           ? `${rosterDiff.changed ? `<div class="banner banner-warn">名单已变化，建议重新生成。新增：${rosterDiff.addedIds.map(nameOf).join('、') || '无'}；移除：${rosterDiff.removedIds.map(nameOf).join('、') || '无'}。</div>` : ''}
              ${warnings.length ? `<div class="banner banner-warn">${warnings.map(esc).join('；')}</div>` : ''}
              <div class="group-grid">${['A', 'B'].map((team) => groupColumn(team, grouping[team] || [], summary, grouping)).join('')}</div>
-             <p class="muted small">策略 ${Y.groupingStrategyLabel(grouping.strategy)} · 总分差 ${summary.diff.toFixed(2)}${grouping.savedAt ? ` · 保存于 ${Y.formatDateTime(grouping.savedAt)}` : ''}${grouping.snapshot ? ' · 已保存快照' : ''}</p>`
+             <p class="muted small">策略 ${Y.groupingStrategyLabel(grouping.strategy)} · 总分差 ${summary.diff.toFixed(2)} · 保存于 ${Y.formatDateTime(grouping.savedAt)}${grouping.snapshot ? ' · 已保存快照' : ''}</p>`
           : '<div class="empty-inline">尚未生成分组</div>'}
       </div>`;
     }

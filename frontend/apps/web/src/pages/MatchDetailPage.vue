@@ -69,6 +69,7 @@ import {
   formatTimeRange,
   groupingStrategyText,
   groupingTeamName,
+  savedGroupingOf,
   isInternalMatchType,
   isOpponentLineupSide,
   lineupEventMarkers,
@@ -407,9 +408,8 @@ const canViewGrouping = computed(
     session.isAuthenticated &&
     hasPermission(session.permissions, GROUPING_VIEW_ANY),
 );
-const hasGrouping = computed(() =>
-  Boolean(grouping.value && (grouping.value.teams.A.length || grouping.value.teams.B.length)),
-);
+/** 仅已保存分组对 C 端可见；草稿与空分组按未生成处理。 */
+const visibleGrouping = computed(() => savedGroupingOf(grouping.value));
 const groupingPositionBuckets = [
   { key: 0, label: positionText(0) },
   { key: 1, label: positionText(1) },
@@ -427,11 +427,11 @@ const groupingPositionRows = computed(() =>
     position: bucket.key,
     label: bucket.label,
     a:
-      grouping.value?.teams.A.filter((player) =>
+      visibleGrouping.value?.teams.A.filter((player) =>
         groupingPositionInBucket(player.position, bucket.key),
       ).length ?? 0,
     b:
-      grouping.value?.teams.B.filter((player) =>
+      visibleGrouping.value?.teams.B.filter((player) =>
         groupingPositionInBucket(player.position, bucket.key),
       ).length ?? 0,
   })),
@@ -1060,7 +1060,7 @@ function defaultEventTeam(): EventTeam {
   if (!internalMatch.value) {
     return (match.value?.ourSide ?? 0) as EventTeam;
   }
-  const saved = grouping.value?.savedAt ? grouping.value : null;
+  const saved = savedGroupingOf(grouping.value);
   if (
     !isEventAdmin.value &&
     saved &&
@@ -1242,7 +1242,7 @@ function groupingTeamLabel(team: GroupingTeam): string {
 }
 
 function groupingTotal(team: GroupingTeam): string {
-  const total = (grouping.value?.teams[team] ?? []).reduce(
+  const total = (visibleGrouping.value?.teams[team] ?? []).reduce(
     (sum, player) => sum + (player.finalScore ?? 0),
     0,
   );
@@ -1256,7 +1256,7 @@ interface GroupingRowView {
 }
 
 function groupingRows(team: GroupingTeam, position: number): GroupingRowView[] {
-  return (grouping.value?.teams[team] ?? [])
+  return (visibleGrouping.value?.teams[team] ?? [])
     .filter((player) => groupingPositionInBucket(player.position, position))
     .map((player) => ({
       player,
@@ -1293,9 +1293,9 @@ function openGroupingTab(): void {
   }
 }
 
-/** 策略 2 才返回侧别固定组与补位来源（GRP-01）；策略 0/1 保持原样。 */
-const groupingFixedSides = computed(() => groupingSideRefs(grouping.value?.fixedGroups));
-const groupingFills = computed(() => groupingFillRows(grouping.value?.fills));
+/** 策略 2 才返回侧别固定组与补位来源（GRP-01）；仅已保存分组展示。 */
+const groupingFixedSides = computed(() => groupingSideRefs(visibleGrouping.value?.fixedGroups));
+const groupingFills = computed(() => groupingFillRows(visibleGrouping.value?.fills));
 
 const canViewLineup = computed(
   () => session.isAuthenticated && hasPermission(session.permissions, LINEUP_VIEW_ANY),
@@ -2008,13 +2008,17 @@ onBeforeUnmount(() => {
             <RouterLink class="ghost-link" to="/grouping-rules">查看分组规则</RouterLink>
           </div>
           <p class="grouping-summary__status muted small">
-            {{ grouping?.savedAt ? '已保存' : hasGrouping ? '草稿' : '尚未生成' }}
+            {{ visibleGrouping ? '已保存' : '尚未生成' }}
             <template
               v-if="
-                hasGrouping && grouping?.strategy !== null && grouping?.strategy !== undefined
+                visibleGrouping &&
+                visibleGrouping.strategy !== null &&
+                visibleGrouping.strategy !== undefined
               "
             >
-              · 策略：{{ groupingStrategyText(grouping.strategy, grouping.strategyLabel) }}
+              · 策略：{{
+                groupingStrategyText(visibleGrouping.strategy, visibleGrouping.strategyLabel)
+              }}
             </template>
           </p>
           <div class="stat-grid">
@@ -2027,7 +2031,7 @@ onBeforeUnmount(() => {
               ><span>{{ groupingTeamLabel('B') }}</span>
             </div>
             <div>
-              <b>{{ (hasGrouping ? (grouping?.diff ?? 0) : 0).toFixed(2) }}</b
+              <b>{{ (visibleGrouping?.diff ?? 0).toFixed(2) }}</b
               ><span>分差</span>
             </div>
           </div>
@@ -2046,12 +2050,12 @@ onBeforeUnmount(() => {
             <Button size="small" @click="loadGrouping">重试</Button>
           </div>
 
-          <Empty v-else-if="!hasGrouping" description="尚未生成分组" />
+          <Empty v-else-if="!visibleGrouping" description="尚未生成分组" />
 
           <template v-else>
             <div class="grouping-warnings">
               <p
-                v-for="warning in grouping?.warnings ?? []"
+                v-for="warning in visibleGrouping?.warnings ?? []"
                 :key="warning"
                 class="grouping-warning"
               >

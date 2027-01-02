@@ -147,39 +147,46 @@ function groupingStrategyText(strategy: GroupingStrategy | null | undefined): st
     : '';
 }
 
+/** C 端可见分组口径：已保存（`savedAt` 非空）且 A/B 至少一侧有名单；草稿或空分组返回 null（P-286）。 */
+export function savedGroupingOf<T extends Pick<GroupingView, 'savedAt' | 'teams'>>(
+  grouping: T | null | undefined,
+): T | null {
+  return grouping?.savedAt && (grouping.teams.A.length || grouping.teams.B.length)
+    ? grouping
+    : null;
+}
+
 export function buildGroupingBoard(
   grouping: GroupingView,
   match: Pick<MatchSummary, 'homeTeamName' | 'awayTeamName'>,
   guestIds: ReadonlySet<number> | null = new Set(),
 ): GroupingBoardView {
-  const hasGrouping = grouping.teams.A.length + grouping.teams.B.length > 0;
+  const visible = savedGroupingOf(grouping);
+  const teamA = visible ? visible.teams.A : [];
+  const teamB = visible ? visible.teams.B : [];
   return {
-    hasGrouping,
-    statusText: hasGrouping ? (grouping.savedAt ? '已保存' : '草稿') : '尚未生成',
-    strategyText: hasGrouping ? groupingStrategyText(grouping.strategy) : '',
-    sideRefs: grouping.fixedGroups
-      ? [sideRef('A', grouping.fixedGroups.A), sideRef('B', grouping.fixedGroups.B)].filter(
-          (text) => text.length > 0,
-        )
-      : [],
-    fills: (grouping.fills ?? []).map(fillText),
+    hasGrouping: Boolean(visible),
+    statusText: visible ? '已保存' : '尚未生成',
+    strategyText: visible ? groupingStrategyText(grouping.strategy) : '',
+    sideRefs:
+      visible && grouping.fixedGroups
+        ? [sideRef('A', grouping.fixedGroups.A), sideRef('B', grouping.fixedGroups.B)].filter(
+            (text) => text.length > 0,
+          )
+        : [],
+    fills: visible ? (grouping.fills ?? []).map(fillText) : [],
     // 空分组即使残留旧 diff 也按 0.00 展示（P-277）。
-    diffText: hasGrouping ? (grouping.diff ?? 0).toFixed(2) : EMPTY_SCORE_TEXT,
-    warnings: grouping.warnings ?? [],
+    diffText: visible ? (grouping.diff ?? 0).toFixed(2) : EMPTY_SCORE_TEXT,
+    warnings: visible ? (grouping.warnings ?? []) : [],
     columns: [
-      column('A', teamNameOr(match.homeTeamName, DEFAULT_HOME_TEAM_NAME), grouping.teams.A, guestIds),
-      column(
-        'B',
-        teamNameOr(match.awayTeamName, DEFAULT_AWAY_TEAM_NAME),
-        grouping.teams.B,
-        guestIds,
-      ),
+      column('A', teamNameOr(match.homeTeamName, DEFAULT_HOME_TEAM_NAME), teamA, guestIds),
+      column('B', teamNameOr(match.awayTeamName, DEFAULT_AWAY_TEAM_NAME), teamB, guestIds),
     ],
     distribution: BUCKETS.map((bucket) => ({
       key: bucket.key,
       label: bucket.label,
-      a: grouping.teams.A.filter((player) => inBucket(player.position, bucket.key)).length,
-      b: grouping.teams.B.filter((player) => inBucket(player.position, bucket.key)).length,
+      a: teamA.filter((player) => inBucket(player.position, bucket.key)).length,
+      b: teamB.filter((player) => inBucket(player.position, bucket.key)).length,
     })),
   };
 }

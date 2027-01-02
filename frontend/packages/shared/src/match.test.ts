@@ -8,6 +8,7 @@ import {
   matchScoreLine,
   matchScoreValue,
   matchStatusCommandOptions,
+  savedGroupingOf,
   seasonMatchText,
   SYSTEM_MATCH_CREATED_BY,
 } from './index';
@@ -215,5 +216,28 @@ describe('matchScoreLine', () => {
         scoreAway: null,
       }),
     ).toBe('橙队 VS 兰队');
+  });
+});
+
+describe('savedGroupingOf', () => {
+  const player = {
+    playerId: 1,
+    name: '甲',
+    jersey: 7,
+    position: 0,
+    finalScore: 3,
+    captain: false,
+  };
+
+  it('returns saved grouping with at least one side', () => {
+    const saved = { savedAt: '2026-01-01T00:00:00', teams: { A: [player], B: [] } };
+    expect(savedGroupingOf(saved)).toBe(saved);
+  });
+
+  it('hides draft and saved-but-empty groupings', () => {
+    expect(savedGroupingOf({ savedAt: null, teams: { A: [player], B: [] } })).toBeNull();
+    expect(savedGroupingOf({ savedAt: '2026-01-01T00:00:00', teams: { A: [], B: [] } })).toBeNull();
+    expect(savedGroupingOf(null)).toBeNull();
+    expect(savedGroupingOf(undefined)).toBeNull();
   });
 });

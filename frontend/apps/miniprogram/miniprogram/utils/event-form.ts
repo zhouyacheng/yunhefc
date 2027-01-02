@@ -6,6 +6,7 @@ import type {
   MatchEvent,
   MatchSummary,
 } from '../types/api';
+import { savedGroupingOf } from './grouping-view';
 import { isInternalMatchType } from './match-type';
 import { eventEditWindowOpen, eventEntryOpen } from './match-window';
 import { EVENT_TYPE_TEXT, positionText } from './presentation';
@@ -53,8 +54,9 @@ export function eventTeamRoster<T extends { id: number }>(input: EventTeamRoster
   if (isOpponentSide(match, team)) {
     return [];
   }
-  if (isInternalMatchType(match.type) && grouping?.savedAt) {
-    const members = team === 0 ? grouping.teams.A : grouping.teams.B;
+  const saved = savedGroupingOf(grouping);
+  if (isInternalMatchType(match.type) && saved) {
+    const members = team === 0 ? saved.teams.A : saved.teams.B;
     const ids = new Set(members.map((player) => player.playerId));
     return confirmed.filter((player) => ids.has(player.id));
   }
@@ -168,7 +170,7 @@ export function defaultEventTeam(
   if (!isInternalMatchType(match?.type)) {
     return match?.ourSide ?? 0;
   }
-  const saved = grouping?.savedAt ? grouping : null;
+  const saved = savedGroupingOf(grouping);
   if (
     !isAdmin &&
     saved &&

@@ -67,8 +67,38 @@ describe('buildGroupingBoard', () => {
     expect(board.columns[1].buckets[2].players[0].clickable).toBe(false);
   });
 
-  it('shows a draft when savedAt is missing and handles empty grouping', () => {
-    expect(buildGroupingBoard({ ...grouping, savedAt: null }, match()).statusText).toBe('草稿');
+  it('hides unsaved draft and handles empty grouping', () => {
+    const draft = buildGroupingBoard(
+      {
+        ...grouping,
+        savedAt: null,
+        fixedGroups: {
+          A: [{ id: 1, groupNo: 1, name: '一组' }],
+          B: [],
+        },
+        fills: [
+          {
+            playerId: 9,
+            name: '补位',
+            position: 2,
+            positionLabel: '中场',
+            groupNo: 'A',
+            reason: '位置补位',
+          },
+        ],
+      },
+      match(),
+    );
+    expect(draft).toMatchObject({
+      hasGrouping: false,
+      statusText: '尚未生成',
+      strategyText: '',
+      diffText: '0.00',
+      sideRefs: [],
+      fills: [],
+      warnings: [],
+    });
+    expect(draft.columns.map((column) => column.totalText)).toEqual(['0.00', '0.00']);
     const empty = buildGroupingBoard(
       { ...grouping, teams: { A: [], B: [] }, savedAt: null },
       match(),
@@ -80,6 +110,17 @@ describe('buildGroupingBoard', () => {
       diffText: '0.00',
     });
     expect(empty.columns.map((column) => column.totalText)).toEqual(['0.00', '0.00']);
+    const savedEmpty = buildGroupingBoard({ ...grouping, teams: { A: [], B: [] } }, match());
+    expect(savedEmpty).toMatchObject({
+      hasGrouping: false,
+      statusText: '尚未生成',
+      strategyText: '',
+      diffText: '0.00',
+      sideRefs: [],
+      fills: [],
+      warnings: [],
+    });
+    expect(savedEmpty.columns.map((column) => column.totalText)).toEqual(['0.00', '0.00']);
     expect(
       buildGroupingBoard({ ...grouping, strategy: 0, strategyLabel: 'STAR_BALANCED' }, match())
         .strategyText,

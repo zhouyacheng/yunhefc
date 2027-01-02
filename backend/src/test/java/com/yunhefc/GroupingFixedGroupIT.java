@@ -1,6 +1,7 @@
 package com.yunhefc;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -170,12 +171,7 @@ class GroupingFixedGroupIT extends AccountITSupport {
                 "$.data.grouping.rosterFingerprint");
 
         Cookie player = cLogin(phone(1), "Player123!");
-        mockMvc.perform(get("/api/v1/c/matches/" + matchId + "/grouping").cookie(player))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.strategy").value(2))
-                .andExpect(jsonPath("$.data.strategyLabel").value("FIXED_GROUPS"))
-                .andExpect(jsonPath("$.data.fixedGroups.A[0].groupNo").value(1))
-                .andExpect(jsonPath("$.data.fills.length()").value(2));
+        assertGroupingHiddenFromPlayer(player, matchId);
 
         MvcResult saved = mockMvc.perform(post("/api/v1/b/matches/" + matchId + "/grouping/save")
                         .cookie(admin)
@@ -191,6 +187,14 @@ class GroupingFixedGroupIT extends AccountITSupport {
                 .andExpect(jsonPath("$.data.snapshot.fills.length()").value(2))
                 .andReturn();
         assertThat(saved.getResponse().getContentAsString()).contains("FIXED_GROUPS");
+
+        mockMvc.perform(get("/api/v1/c/matches/" + matchId + "/grouping").cookie(player))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.savedAt").exists())
+                .andExpect(jsonPath("$.data.strategy").value(2))
+                .andExpect(jsonPath("$.data.strategyLabel").value("FIXED_GROUPS"))
+                .andExpect(jsonPath("$.data.fixedGroups.A[0].groupNo").value(1))
+                .andExpect(jsonPath("$.data.fills.length()").value(2));
     }
 
     @Test
@@ -419,6 +423,20 @@ class GroupingFixedGroupIT extends AccountITSupport {
                 INSERT INTO registration (match_id, player_id, type, status, registered_at)
                 VALUES (?, ?, ?, 0, NOW(3))
                 """, matchId, playerId, type);
+    }
+
+    private void assertGroupingHiddenFromPlayer(Cookie player, Long matchId) throws Exception {
+        mockMvc.perform(get("/api/v1/c/matches/" + matchId + "/grouping").cookie(player))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.teams.A.length()").value(0))
+                .andExpect(jsonPath("$.data.teams.B.length()").value(0))
+                .andExpect(jsonPath("$.data.diff").value(0))
+                .andExpect(jsonPath("$.data.warnings.length()").value(0))
+                .andExpect(jsonPath("$.data.savedAt").value(nullValue()))
+                .andExpect(jsonPath("$.data.strategy").value(nullValue()))
+                .andExpect(jsonPath("$.data.strategyLabel").value(nullValue()))
+                .andExpect(jsonPath("$.data.fixedGroups").value(nullValue()))
+                .andExpect(jsonPath("$.data.fills").value(nullValue()));
     }
 
     private ResultActions generate(Cookie cookie, Long matchId, String body, String key)

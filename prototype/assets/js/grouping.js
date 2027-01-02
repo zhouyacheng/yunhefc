@@ -469,6 +469,13 @@
     };
   }
 
+  /** C 端可见分组口径：已保存（savedAt 非空）且 A/B 至少一侧有名单；草稿或空分组返回 null（P-286）。 */
+  function savedGroupingOf(grouping) {
+    return grouping && grouping.savedAt && ((grouping.A || []).length || (grouping.B || []).length)
+      ? grouping
+      : null;
+  }
+
   function groupingSummary(match, grouping) {
     const A = (grouping && grouping.A) || [];
     const B = (grouping && grouping.B) || [];
@@ -548,5 +555,5 @@
     ]));
   }
 
-  Object.assign(Y, { groupingEligiblePlayers, groupingProfiles, groupingStrategyLabel, normalizeGroupingStrategy, groupingEffectivePositions, positionCountsOf, groupingObjective, buildGrouping, buildFixedGrouping, groupingSummary, groupingRosterDiff, saveGroupingSnapshot, combinedWarnings, GROUPING_RULES_NOTE, GROUPING_STRATEGY_RULES, GROUPING_RULES_NOTE_TECHNICAL, GROUPING_STRATEGY_RULES_TECHNICAL, groupingRuleCardHtml });
+  Object.assign(Y, { groupingEligiblePlayers, groupingProfiles, groupingStrategyLabel, normalizeGroupingStrategy, groupingEffectivePositions, positionCountsOf, groupingObjective, buildGrouping, buildFixedGrouping, savedGroupingOf, groupingSummary, groupingRosterDiff, saveGroupingSnapshot, combinedWarnings, GROUPING_RULES_NOTE, GROUPING_STRATEGY_RULES, GROUPING_RULES_NOTE_TECHNICAL, GROUPING_STRATEGY_RULES_TECHNICAL, groupingRuleCardHtml });
 })();

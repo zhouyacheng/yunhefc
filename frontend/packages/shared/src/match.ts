@@ -325,6 +325,15 @@ export interface GroupingView {
   fills?: FixedGroupFill[] | null;
 }
 
+/** C 端可见分组口径：已保存（`savedAt` 非空）且 A/B 至少一侧有名单；草稿或空分组返回 null（P-286）。 */
+export function savedGroupingOf<T extends Pick<GroupingView, 'savedAt' | 'teams'>>(
+  grouping: T | null | undefined,
+): T | null {
+  return grouping?.savedAt && (grouping.teams.A.length || grouping.teams.B.length)
+    ? grouping
+    : null;
+}
+
 export interface GroupingScores {
   A: number;
   B: number;

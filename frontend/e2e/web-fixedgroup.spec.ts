@@ -232,7 +232,7 @@ test('C03 比赛详情：策略 2 展示侧别固定组与自动补位来源', a
             },
             diff: 1,
             warnings: ['已从机动池自动补位 1 人'],
-            savedAt: null,
+            savedAt: '2026-12-06T12:00:00+08:00',
             strategy: 2,
             strategyLabel: '按固定小组',
             fixedGroups: {
